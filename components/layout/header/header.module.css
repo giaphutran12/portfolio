@@ -1,124 +1,85 @@
 .header {
   position: fixed;
   top: 0;
-  left: 0;
   right: 0;
+  left: 0;
   z-index: var(--z-header);
-  background: transparent;
-  transition:
-    background-color 0.3s ease,
-    backdrop-filter 0.3s ease;
-  padding: 1.5rem 2rem;
+  transition: background-color 0.3s ease;
 }
 
-/* while the menu is open the header must out-stack the AI assistant (90/91)
-   and project dialogs (--z-overlay / +1), or they paint over the overlay */
 .header.isNavOpen {
   z-index: calc(var(--z-overlay) + 10);
 }
 
 .header.isScrolled {
-  background-color: rgba(10, 10, 8, 0.8);
-  backdrop-filter: blur(12px);
+  background-color: var(--color-primary);
 }
 
 .container {
-  max-width: 1400px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
-  /* keep logo + hamburger above the .navMobile overlay (z-index 40) */
   position: relative;
   z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  width: var(--page-width);
+  height: var(--bar-height);
+  margin: 0 auto;
 }
 
 .logo {
-  flex-shrink: 0;
-}
-
-.logoText {
-  font-family: var(--next-font-body);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-secondary);
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .navDesktop {
-  flex: 1;
   display: none;
-}
-
-@media (--desktop) {
-  .navDesktop {
-    display: block;
-  }
 }
 
 .navList {
   display: flex;
-  gap: 2.5rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  margin-left: -14px;
 }
 
 .navLink {
-  font-family: var(--next-font-body);
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  font-size: 16px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-secondary);
-  background: none;
-  border: none;
-  cursor: pointer;
   transition: color 0.2s ease;
-  padding: 0;
-}
-
-.navLink:hover {
-  color: var(--color-contrast);
 }
 
 .hamburger {
-  --hamburger-gap: 0.4rem;
+  --hamburger-gap: 6px;
   --hamburger-line: 2px;
-  align-items: center;
-  background: none;
-  border: none;
-  cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: var(--hamburger-gap);
+  align-items: center;
   justify-content: center;
-  margin: -0.75rem;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0.75rem;
-}
-
-@media (--desktop) {
-  .hamburger {
-    display: none;
-  }
+  gap: var(--hamburger-gap);
+  width: 48px;
+  height: 48px;
+  margin-right: -12px;
+  margin-left: auto;
+  cursor: pointer;
 }
 
 .hamburgerLine {
   display: block;
-  width: 20px;
+  width: 22px;
   height: var(--hamburger-line);
+  border-radius: 2px;
   background-color: var(--color-secondary);
   transition:
     transform 0.3s ease,
     opacity 0.3s ease;
 }
 
-/* line height + gap = center-to-center offset */
 .hamburger.isOpen .line1 {
   transform: translateY(calc(var(--hamburger-gap) + var(--hamburger-line)))
     rotate(45deg);
@@ -137,19 +98,13 @@
 
 .navMobile {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(10, 10, 8, 0.95);
-  backdrop-filter: blur(12px);
-  /* below .container (60) within the header stacking context so the
-     logo + hamburger stay visible and tappable above the overlay */
+  inset: 0;
   z-index: 40;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
+  padding: 32px;
+  background-color: rgb(10 10 8 / 0.97);
   overscroll-behavior: contain;
   animation: navFadeIn 0.25s ease both;
 }
@@ -163,48 +118,47 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .navMobile {
-    animation: none;
-  }
+.navListMobile {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
 
-  .hamburgerLine {
-    transition: none;
+.navLinkMobile {
+  display: inline-block;
+  padding: 10px 24px;
+  font-family: var(--next-font-display);
+  font-size: 48px;
+  font-weight: 300;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+@media (--hover) {
+  .navLink:hover,
+  .navLinkMobile:hover {
+    color: var(--color-contrast);
   }
 }
 
 @media (--desktop) {
+  .navDesktop {
+    display: block;
+  }
+
+  .hamburger,
   .navMobile {
     display: none;
   }
 }
 
-.navListMobile {
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  text-align: center;
-}
+@media (--reduced-motion) {
+  .navMobile {
+    animation: none;
+  }
 
-.navLinkMobile {
-  background: none;
-  border: none;
-  color: var(--color-secondary);
-  cursor: pointer;
-  font-family: var(--next-font-body);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 10px 24px;
-  text-transform: uppercase;
-  transition: color 0.2s ease;
-}
-
-.navLinkMobile:hover {
-  color: var(--color-contrast);
+  .header,
+  .hamburgerLine {
+    transition: none;
+  }
 }

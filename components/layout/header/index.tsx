@@ -1,8 +1,8 @@
 'use client'
 
 import cn from 'clsx'
-import { useLenis } from 'lenis/react'
-import { useEffect, useRef, useState } from 'react'
+import { type MouseEvent, useEffect, useRef, useState } from 'react'
+import { Link } from '@/components/ui/link'
 import { useStore } from '@/lib/hooks/store'
 import { breakpoints } from '@/styles/config'
 import s from './header.module.css'
@@ -18,7 +18,6 @@ export function Header() {
   const [isScrolled, setIsScrolled] = useState(false)
   const isNavOpened = useStore((state) => state.isNavOpened)
   const setIsNavOpened = useStore((state) => state.setIsNavOpened)
-  const lenis = useLenis()
   const navRef = useRef<HTMLElement>(null)
   const hamburgerRef = useRef<HTMLButtonElement>(null)
   const wasOpenedRef = useRef(false)
@@ -26,15 +25,22 @@ export function Header() {
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 0)
+      setIsScrolled(window.scrollY > 8)
     }
 
-    window.addEventListener('scroll', handleScroll)
+    handleScroll()
+    window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  // If this header ever unmounts with the menu open (route change, HMR), the
-  // store outlives it and would leave the Lenis scroll-lock stuck on.
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('overflow-hidden', isNavOpened)
+    return () => root.classList.remove('overflow-hidden')
+  }, [isNavOpened])
+
+  // The store outlives this header, so an open menu must not leave the
+  // scroll-lock on after a route change.
   useEffect(
     () => () => {
       setIsNavOpened(false)
@@ -63,7 +69,7 @@ export function Header() {
 
         const focusables: HTMLElement[] = [
           hamburger,
-          ...Array.from(nav.querySelectorAll<HTMLElement>('button')),
+          ...Array.from(nav.querySelectorAll<HTMLElement>('a')),
         ]
         const first = focusables[0]
         const last = focusables[focusables.length - 1]
@@ -95,7 +101,7 @@ export function Header() {
   useEffect(() => {
     if (isNavOpened) {
       wasOpenedRef.current = true
-      navRef.current?.querySelector('button')?.focus()
+      navRef.current?.querySelector('a')?.focus()
     } else if (wasOpenedRef.current) {
       wasOpenedRef.current = false
       hamburgerRef.current?.focus()
@@ -121,7 +127,11 @@ export function Header() {
     return () => desktopQuery.removeEventListener('change', handleChange)
   }, [setIsNavOpened])
 
-  const handleNavClick = (sectionId: string) => {
+  const handleNavClick = (
+    event: MouseEvent<HTMLElement>,
+    sectionId: string
+  ) => {
+    event.preventDefault()
     setIsNavOpened(false)
 
     const target = document.getElementById(sectionId)
@@ -133,16 +143,13 @@ export function Header() {
     }
 
     const scrollToSection = () => {
-      if (lenis) {
-        lenis.scrollTo(target, {
-          offset: 0,
-          duration: 1.2,
-          easing: (t: number) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
-          force: true,
-        })
-      } else {
-        target.scrollIntoView({ behavior: 'smooth' })
-      }
+      const isStill = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches
+      target.scrollIntoView({ behavior: isStill ? 'auto' : 'smooth' })
+      target.setAttribute('tabindex', '-1')
+      target.focus({ preventScroll: true })
+      window.history.replaceState(null, '', `#${sectionId}`)
     }
 
     // The nav scroll-lock (html.overflow-hidden) is removed in an effect after
@@ -168,21 +175,26 @@ export function Header() {
       data-testid="nav-header"
     >
       <div className={s.container}>
-        <div className={s.logo}>
-          <span className={s.logoText}>ET</span>
-        </div>
+        <Link
+          href="#hero"
+          className={s.logo}
+          aria-label="Edward Tran, back to top"
+          onClick={(event) => handleNavClick(event, 'hero')}
+        >
+          ET
+        </Link>
 
-        <nav className={s.navDesktop}>
+        <nav className={s.navDesktop} aria-label="Sections">
           <ul className={s.navList}>
             {NAV_LINKS.map((link) => (
               <li key={link.id}>
-                <button
-                  onClick={() => handleNavClick(link.id)}
+                <Link
+                  href={`#${link.id}`}
+                  onClick={(event) => handleNavClick(event, link.id)}
                   className={s.navLink}
-                  type="button"
                 >
                   {link.label}
-                </button>
+                </Link>
               </li>
             ))}
           </ul>
@@ -221,13 +233,13 @@ export function Header() {
           <ul className={s.navListMobile}>
             {NAV_LINKS.map((link) => (
               <li key={link.id}>
-                <button
-                  onClick={() => handleNavClick(link.id)}
+                <Link
+                  href={`#${link.id}`}
+                  onClick={(event) => handleNavClick(event, link.id)}
                   className={s.navLinkMobile}
-                  type="button"
                 >
                   {link.label}
-                </button>
+                </Link>
               </li>
             ))}
           </ul>

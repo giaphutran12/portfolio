@@ -1,0 +1,143 @@
+.dog {
+  --dog-width: 104px;
+  position: absolute;
+  top: calc(100svh - 104px);
+  right: 20px;
+  z-index: calc(var(--z-header) + 1);
+  width: var(--dog-width);
+  aspect-ratio: 140 / 96;
+  cursor: pointer;
+}
+
+.sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-image: url("/dog/dog-idle.webp");
+  background-size: 500% 500%;
+  transform: scaleX(-1);
+  animation:
+    columns 0.5s steps(5, jump-none) infinite,
+    rows 2.5s steps(5, jump-none) infinite;
+}
+
+.isWalking {
+  animation: arrive 1.8s linear both;
+}
+
+.isWalking .sprite {
+  background-image: url("/dog/dog-walk.webp");
+  animation-duration: 0.4s, 2s;
+}
+
+.bubble {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 10px);
+  padding: 9px 14px;
+  border-radius: 14px 14px 3px;
+  background: #1f1c17;
+  color: var(--color-secondary);
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: translateY(-70%);
+  transition: opacity 0.2s ease;
+}
+
+.isWalking .bubble {
+  opacity: 0;
+}
+
+.dog[data-spot="edge"] {
+  --dog-width: 60px;
+  position: fixed;
+  top: 13px;
+  right: 72px;
+}
+
+.dog[data-spot="edge"] .bubble {
+  opacity: 0;
+  transition: none;
+}
+
+@media (width >= 600px) {
+  .dog[data-spot="edge"] {
+    right: 104px;
+  }
+}
+
+@media (width >= 800px) {
+  .dog,
+  .dog[data-spot="edge"] {
+    right: 48px;
+  }
+
+  .dog[data-spot="edge"]:hover .bubble,
+  .dog[data-spot="edge"]:focus-visible .bubble {
+    opacity: 1;
+    transform: translateY(-50%);
+  }
+}
+
+@media (width >= 1180px) {
+  .dog,
+  .dog[data-spot="edge"] {
+    --dog-width: 104px;
+    position: fixed;
+    top: auto;
+    right: calc((var(--dog-gutter) - var(--dog-width)) / 2);
+    bottom: 24px;
+  }
+
+  .bubble,
+  .dog[data-spot="edge"] .bubble {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+    left: 0;
+    padding: 9px 10px;
+    text-align: center;
+    white-space: normal;
+    transform: none;
+  }
+
+  .dog[data-spot="edge"]:hover .bubble,
+  .dog[data-spot="edge"]:focus-visible .bubble {
+    transform: none;
+  }
+}
+
+@media (--reduced-motion) {
+  .dog,
+  .sprite {
+    animation: none;
+  }
+}
+
+@keyframes arrive {
+  from {
+    transform: translateX(160px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes columns {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 100%;
+  }
+}
+
+@keyframes rows {
+  from {
+    background-position-y: 0%;
+  }
+  to {
+    background-position-y: 100%;
+  }
+}

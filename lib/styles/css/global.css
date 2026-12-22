@@ -1,6 +1,12 @@
 /* GLOBAL CSS FILE - Contains global styles that shouldn't be reset */
 
 html {
+  --color-soft: #d0c9bd;
+  --color-muted: #b3ac9f;
+  --color-rule: rgb(200 169 126 / 0.18);
+  --page-width: calc(100vw - 40px);
+  --dog-gutter: 130px;
+  --bar-height: 68px;
   --scrollbar-gutter: 0px;
   scrollbar-gutter: stable; /* This is needed to prevent the scrollbar from jumping */
   background-color: var(--color-primary);
@@ -24,10 +30,43 @@ body {
   overscroll-behavior: none;
   background: transparent;
   color: var(--color-secondary);
+  font-family: var(--next-font-body), system-ui, sans-serif;
+  font-variant-numeric: lining-nums;
   display: flex;
   flex-direction: column;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+@media (width >= 600px) {
+  html {
+    --page-width: calc(100vw - 96px);
+  }
+}
+
+@media (width >= 1180px) {
+  html {
+    --page-width: min(1320px, calc(100vw - 2 * var(--dog-gutter)));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+section[id] {
+  scroll-margin-top: 24px;
+}
+
+.section-heading {
+  font-family: var(--next-font-display);
+  font-size: clamp(44px, 5.6vw, 88px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 0.98;
+  text-wrap: balance;
 }
 
 /* Selection styling */
@@ -62,6 +101,7 @@ svg.icon {
 /* Focus states */
 *:focus-visible {
   outline: 2px solid var(--color-contrast);
+  outline-offset: 4px;
 }
 
 html.scrollbar-grabbing,

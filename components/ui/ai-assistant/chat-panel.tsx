@@ -25,8 +25,8 @@ type ChatScrollState = {
 }
 
 const QUICK_PROMPTS = [
-  "What's your stack?",
-  'Tell me about X Rec Algo',
+  'What is Tower?',
+  'What’s your stack?',
   'What did you build at TinyFish?',
   'How can I contact you?',
 ]
@@ -81,17 +81,17 @@ export function ChatPanel({
     }
 
     if (shouldAutoScroll(previousScrollStateRef.current, nextState)) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+      messagesEndRef.current?.scrollIntoView({ block: 'nearest' })
     }
 
     previousScrollStateRef.current = nextState
   }, [open, messages.length, isLoading])
 
   useEffect(() => {
-    if (open) {
-      inputRef.current?.focus()
+    if (open && !isLoading) {
+      inputRef.current?.focus({ preventScroll: true })
     }
-  }, [open])
+  }, [open, isLoading])
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -105,13 +105,15 @@ export function ChatPanel({
 
   return (
     <div
+      role="dialog"
+      aria-label="Ask about Edward"
       className={cn(s.chatPanel, open && s.chatPanelOpen)}
       aria-hidden={!open}
       inert={!open}
       data-lenis-prevent=""
     >
       <div className={s.chatHeader}>
-        <h3 className={s.chatTitle}>Ask Edward&apos;s AI</h3>
+        <h2 className={s.chatTitle}>Ask about Edward</h2>
         <button
           type="button"
           className={s.chatClose}
@@ -124,7 +126,7 @@ export function ChatPanel({
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -135,7 +137,12 @@ export function ChatPanel({
         </button>
       </div>
 
-      <div className={s.messages} data-lenis-prevent="">
+      <div className={s.messages} aria-live="polite" data-lenis-prevent="">
+        {messages.length === 0 && (
+          <p className={cn(s.message, s.messageAssistant)}>
+            Woof. I know what Edward has built and where he works.
+          </p>
+        )}
         {messages.map((message, index) => (
           <div
             key={`${message.role}-${index}`}
@@ -155,35 +162,32 @@ export function ChatPanel({
         <div ref={messagesEndRef} />
       </div>
 
-      <div className={s.quickPrompts}>
-        {QUICK_PROMPTS.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            className={s.quickPrompt}
-            onClick={() => onSend(prompt)}
-            disabled={isLoading}
-          >
-            {prompt}
-          </button>
-        ))}
-      </div>
+      {messages.length === 0 && (
+        <div className={s.quickPrompts}>
+          {QUICK_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className={s.quickPrompt}
+              onClick={() => onSend(prompt)}
+              disabled={isLoading}
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      )}
 
       <form className={s.inputArea} onSubmit={handleSubmit}>
         <input
           ref={inputRef}
           type="text"
           className={s.input}
-          placeholder="Ask anything..."
+          placeholder="Ask me anything"
           disabled={isLoading}
-          aria-label="Message"
+          aria-label="Your question"
         />
-        <button
-          type="submit"
-          className={s.sendButton}
-          disabled={isLoading}
-          aria-label="Send message"
-        >
+        <button type="submit" className={s.sendButton} disabled={isLoading}>
           Send
         </button>
       </form>

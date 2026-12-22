@@ -1,0 +1,54 @@
+.activities {
+  padding-block: clamp(56px, 7vw, 104px);
+}
+
+.grid {
+  display: grid;
+  gap: 44px 56px;
+  margin-top: clamp(32px, 4vw, 56px);
+}
+
+.activity {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.title {
+  font-family: var(--next-font-display);
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.place {
+  color: var(--color-contrast);
+}
+
+.link {
+  text-decoration: underline;
+  text-decoration-color: rgb(200 169 126 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.text {
+  max-width: 32em;
+  color: var(--color-soft);
+  font-size: 18px;
+}
+
+@media (--hover) {
+  .link:hover {
+    color: var(--color-secondary);
+  }
+}
+
+@media (width >= 800px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

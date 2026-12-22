@@ -87,8 +87,10 @@ describe('Header mobile nav', () => {
 
     expect(getByTestId('nav-mobile')).toBeTruthy()
     expect(hamburger.getAttribute('aria-expanded')).toBe('true')
-    // Lenis reads this flag to lock body scroll behind the overlay
     expect(useStore.getState().isNavOpened).toBe(true)
+    expect(document.documentElement.classList.contains('overflow-hidden')).toBe(
+      true
+    )
   })
 
   test('hamburger closes an open menu', () => {
@@ -117,7 +119,7 @@ describe('Header mobile nav', () => {
       const { hamburger, getByTestId, queryByTestId } = renderHeader()
 
       fireEvent.click(hamburger)
-      const aboutLink = getByTestId('nav-mobile').querySelector('button')
+      const aboutLink = getByTestId('nav-mobile').querySelector('a')
       expect(aboutLink).toBeTruthy()
 
       if (aboutLink) {
@@ -195,7 +197,7 @@ describe('Header mobile nav', () => {
     const { hamburger, getByTestId } = renderHeader()
 
     fireEvent.click(hamburger)
-    const firstLink = getByTestId('nav-mobile').querySelector('button')
+    const firstLink = getByTestId('nav-mobile').querySelector('a')
     expect(document.activeElement).toBe(firstLink)
 
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -206,9 +208,7 @@ describe('Header mobile nav', () => {
     const { hamburger, getByTestId } = renderHeader()
 
     fireEvent.click(hamburger)
-    const links = Array.from(
-      getByTestId('nav-mobile').querySelectorAll('button')
-    )
+    const links = Array.from(getByTestId('nav-mobile').querySelectorAll('a'))
     const lastLink = links[links.length - 1] ?? null
     expect(lastLink).toBeTruthy()
 
@@ -259,7 +259,7 @@ describe('Header mobile nav', () => {
     expect(useStore.getState().isNavOpened).toBe(true)
   })
 
-  test('nav link click falls back to native scrollIntoView when lenis is absent', async () => {
+  test('nav link click scrolls to its section after the scroll-lock lifts', async () => {
     const section = mountSection('about')
     const scrollCalls: ScrollIntoViewOptions[] = []
     section.scrollIntoView = ((options?: boolean | ScrollIntoViewOptions) => {
@@ -270,7 +270,7 @@ describe('Header mobile nav', () => {
       const { hamburger, getByTestId } = renderHeader()
 
       fireEvent.click(hamburger)
-      const aboutLink = getByTestId('nav-mobile').querySelector('button')
+      const aboutLink = getByTestId('nav-mobile').querySelector('a')
       expect(aboutLink).toBeTruthy()
       if (aboutLink) {
         fireEvent.click(aboutLink)
@@ -292,7 +292,7 @@ describe('Header mobile nav', () => {
     const { hamburger, getByTestId, queryByTestId } = renderHeader()
 
     fireEvent.click(hamburger)
-    const aboutLink = getByTestId('nav-mobile').querySelector('button')
+    const aboutLink = getByTestId('nav-mobile').querySelector('a')
     expect(aboutLink).toBeTruthy()
     if (aboutLink) {
       // no #about section mounted — the handler must bail before deferring

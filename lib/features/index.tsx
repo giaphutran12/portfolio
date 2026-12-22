@@ -1,11 +1,3 @@
-/**
- * Optional Features for Root Layout
- *
- * Conditionally loads optional features based on usage.
- * WebGL/WebGPU canvas is lazy-loaded and only mounts when a page
- * uses `<Wrapper webgl>`. No configuration required.
- */
-
 'use client'
 
 import dynamic from 'next/dynamic'
@@ -35,29 +27,30 @@ const GSAPRuntime = dynamic(
   { ssr: false }
 )
 
-/**
- * Conditionally loads optional root layout features
- *
- * Note: React Compiler handles memoization automatically.
- * No manual useMemo/useCallback needed.
- */
-export function OptionalFeatures() {
+function useIsClient() {
   const [isClient, setIsClient] = useState(false)
+  useEffect(() => setIsClient(true), [])
+  return isClient
+}
 
-  useEffect(() => {
-    setIsClient(true)
-  }, [])
+/** Development tools, mounted once in the root layout. */
+export function OptionalFeatures() {
+  const isClient = useIsClient()
+  return isClient && isDevelopment ? <OrchestraTools /> : null
+}
 
-  if (!isClient) return null
+/**
+ * GSAP ticker and the shared WebGL canvas. Mounted by `<Wrapper>` only, so
+ * pages that do not use it never download GSAP or three.js.
+ */
+export function AnimationRuntime() {
+  if (!useIsClient()) return null
 
   return (
     <>
-      {/* GSAP Runtime - always included (lightweight) */}
       <GSAPRuntime />
       {/* WebGL/WebGPU Canvas - lazy loaded, only mounts when <Wrapper webgl> is used */}
       <LazyGlobalCanvas forceWebGL />
-      {/* Development tools - only in development */}
-      {isDevelopment && <OrchestraTools />}
     </>
   )
 }

@@ -1,12 +1,11 @@
 import type { MetadataRoute } from 'next'
-import AppData from '@/package.json'
 import { themes } from '@/styles/colors'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: AppData.name,
-    short_name: AppData.name,
-    description: AppData.description,
+    name: 'Edward Tran',
+    short_name: 'Edward Tran',
+    description: 'AI engineer in Vancouver.',
     start_url: '/',
     display: 'standalone',
     background_color: themes.dark.primary,
