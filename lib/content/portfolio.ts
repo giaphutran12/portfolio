@@ -84,12 +84,11 @@ export const leadProjects: readonly Project[] = [
     summary:
       'One app with a built-in AI assistant. It replaced our Linear, Slack, email and calendar subscriptions.',
     details: [
-      'I built it at BLI. It is private, so there is nothing to click here.',
+      'I built it at BLI. It is private, so there is nothing to click here. The data in the film is invented.',
     ],
     links: [],
-    demo: demoFor('tower'),
+    film: filmFor('tower'),
     pictureAlt: 'Tower, the all-in-one work app, shown with invented data',
-    demoNote: 'The data in this clip is invented.',
   },
   {
     slug: 'rizzcode',

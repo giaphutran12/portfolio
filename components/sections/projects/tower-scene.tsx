@@ -29,6 +29,7 @@ export function TowerScene() {
             alt={media?.alt ?? project.name}
             video={media?.video}
             poster={media?.poster}
+            hasSound={media?.hasSound}
             sizes="100vw"
           >
             <TowerDrawing />
