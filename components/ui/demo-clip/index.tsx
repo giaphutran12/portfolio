@@ -112,7 +112,6 @@ export function DemoClip({
   const toggleSound = () => {
     const player = videoRef.current
     if (!player) return
-    if (!isLoud) player.currentTime = 0
     player.muted = isLoud
     setIsLoud(!isLoud)
     setIsPaused(false)
@@ -156,7 +155,7 @@ export function DemoClip({
             <button
               type="button"
               className={cn(s.control, isCompact && s.isRound)}
-              aria-label={`${isLoud ? 'Mute' : 'Restart with sound:'} the ${name} film`}
+              aria-label={`${isLoud ? 'Mute' : 'Turn on sound for'} the ${name} film`}
               onClick={toggleSound}
             >
               {isCompact ? <Speaker isLoud={isLoud} /> : soundLabel}
