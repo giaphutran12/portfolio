@@ -69,6 +69,35 @@ section[id] {
   text-wrap: balance;
 }
 
+.message-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 100svh;
+  padding: 48px 20px;
+  text-align: center;
+
+  p {
+    max-width: 30em;
+    font-size: 18px;
+    line-height: 1.6;
+    text-wrap: balance;
+  }
+
+  a,
+  button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding-inline: 24px;
+    border-radius: 999px;
+    background: #26221b;
+    font-weight: 500;
+  }
+}
+
 /* Selection styling */
 *::selection {
   background-color: var(--color-contrast);

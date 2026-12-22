@@ -104,7 +104,7 @@
   align-items: center;
   justify-content: center;
   padding: 32px;
-  background-color: rgb(10 10 8 / 0.97);
+  background-color: var(--color-primary);
   overscroll-behavior: contain;
   animation: navFadeIn 0.25s ease both;
 }
