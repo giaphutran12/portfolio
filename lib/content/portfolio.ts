@@ -441,7 +441,8 @@ export const hackathonPhoto = {
   caption: '3rd place, OpenAI Codex Hackathon, Ho Chi Minh City, Dec 2026',
 } as const
 
-export const linkedInReach = '537K views on my posts in the past year, 173K on one.'
+export const linkedInReach =
+  '537K views on my posts in the past year, 173K on one.'
 
 export const lifePhotos = [
   {
