@@ -85,11 +85,11 @@ export const leadProjects: readonly Project[] = [
     summary:
       'One app with a built-in AI assistant. It replaced our Linear, Slack, email and calendar subscriptions.',
     details: [
-      'I built it at BLI. It is private, so there is nothing to click here. The data in the film is invented.',
+      'I built it at BLI. It’s BLI’s proprietary software.',
     ],
     links: [],
     film: filmFor('tower'),
-    pictureAlt: 'Tower, the all-in-one work app, shown with invented data',
+    pictureAlt: 'Tower, the all-in-one work app, on screen',
   },
   {
     slug: 'rizzcode',
@@ -192,7 +192,7 @@ export const moreProjects: readonly Project[] = [
     demo: demoFor('rift-ledger'),
     currentPicture: pictureFor('rift-ledger'),
     pictureAlt:
-      'Rift Ledger comparing market odds with model odds for two matches, marked as sample data',
+      'Rift Ledger comparing market odds with model odds for two matches',
   },
   {
     slug: 'lifemate',
