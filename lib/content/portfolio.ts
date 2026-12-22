@@ -174,6 +174,7 @@ export const moreProjects: readonly Project[] = [
         href: 'https://github.com/giaphutran12/content-machine',
       },
     ],
+    film: filmFor('content-machine'),
     currentPicture: pictureFor('content-machine'),
     pictureAlt:
       'Three frames from a vlog that Content Machine cut in Pleiku, Vietnam',
