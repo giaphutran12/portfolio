@@ -4,17 +4,23 @@
  * IMPORTANT: This component ALREADY includes <Header> and <Footer>.
  * Do NOT add Header/Footer to layout.tsx or individual pages - they render here.
  *
+ * The home page does not use this. It uses `<PortfolioShell>`, which ships
+ * without Lenis, GSAP and WebGL.
+ *
  * Customize the Header and Footer components for your project needs.
  */
 'use client'
 
 import cn from 'clsx'
 import type { LenisOptions } from 'lenis'
+import { ReactTempus } from 'tempus/react'
 import { Footer } from '@/components/layout/footer'
 import { Header } from '@/components/layout/header'
 import { Lenis } from '@/components/layout/lenis'
 import { Theme } from '@/components/layout/theme'
-import { AiAssistant } from '@/components/ui/ai-assistant'
+import { RealViewport } from '@/components/ui/real-viewport'
+import { AnimationRuntime } from '@/lib/features'
+import { TransformProvider } from '@/lib/hooks/use-transform'
 import type { ThemeName } from '@/styles/config'
 import { Canvas } from '@/webgl/components/canvas'
 
@@ -107,17 +113,20 @@ export function Wrapper({
 }: WrapperProps) {
   return (
     <Theme theme={theme} global>
+      <RealViewport />
       {/* Header is rendered here - do NOT add another in layout.tsx */}
       <Header />
-      <Canvas root={webgl}>
-        <main
-          id="main-content"
-          className={cn('relative z-20 flex grow flex-col', className)}
-          {...props}
-        >
-          {children}
-        </main>
-      </Canvas>
+      <TransformProvider>
+        <Canvas root={webgl}>
+          <main
+            id="main-content"
+            className={cn('relative z-20 flex grow flex-col', className)}
+            {...props}
+          >
+            {children}
+          </main>
+        </Canvas>
+      </TransformProvider>
       {/* Footer is rendered here - do NOT add another in layout.tsx */}
       <Footer />
       {lenis && (
@@ -127,7 +136,8 @@ export function Wrapper({
           options={typeof lenis === 'object' ? lenis : {}}
         />
       )}
-      <AiAssistant />
+      <AnimationRuntime />
+      <ReactTempus patch />
     </Theme>
   )
 }

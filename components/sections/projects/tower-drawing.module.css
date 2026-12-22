@@ -1,0 +1,29 @@
+.drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.strands path {
+  fill: none;
+  stroke: var(--color-contrast);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+
+.knot {
+  fill: var(--color-contrast);
+}
+
+.labels text {
+  fill: var(--color-secondary);
+  font-family: var(--next-font-body);
+  font-size: 26px;
+}
+
+.tower {
+  fill: var(--color-secondary);
+  font-family: var(--next-font-display);
+  font-size: 54px;
+  text-anchor: middle;
+}

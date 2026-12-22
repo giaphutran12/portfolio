@@ -1,0 +1,88 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { ChatPanel, type Message } from './chat-panel'
+
+const STORAGE_KEY = 'edward-portfolio-chat'
+
+function readSavedMessages(): Message[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+    return Array.isArray(saved) ? (saved as Message[]) : []
+  } catch {
+    console.warn('[chat] saved messages were unreadable, starting fresh')
+    return []
+  }
+}
+
+function saveMessages(messages: Message[]) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(messages))
+  } catch {
+    console.warn(`[chat] storage refused ${messages.length} messages`)
+  }
+}
+
+interface ChatProps {
+  isOpen: boolean
+  onClose: () => void
+}
+
+export function Chat({ isOpen, onClose }: ChatProps) {
+  const [messages, setMessages] = useState<Message[]>(readSavedMessages)
+  const [isLoading, setIsLoading] = useState(false)
+  const isSendingRef = useRef(false)
+
+  useEffect(() => saveMessages(messages), [messages])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, onClose])
+
+  const send = async (text: string) => {
+    const question = text.trim()
+    if (!question || isSendingRef.current) return
+
+    isSendingRef.current = true
+    const history: Message[] = [
+      ...messages,
+      { role: 'user', content: question },
+    ]
+    setMessages(history)
+    setIsLoading(true)
+
+    let reply =
+      'Sorry, my brain is a little fuzzy right now. The Email link at the bottom of the page goes straight to Edward.'
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history.slice(-50) }),
+      })
+      if (!response.ok) throw new Error(`status ${response.status}`)
+      reply = await response.text()
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'unknown'
+      console.error(`[chat] reply failed: ${reason}`)
+    }
+
+    setMessages([...history, { role: 'assistant', content: reply }])
+    setIsLoading(false)
+    isSendingRef.current = false
+  }
+
+  return (
+    <ChatPanel
+      open={isOpen}
+      messages={messages}
+      isLoading={isLoading}
+      onClose={onClose}
+      onSend={send}
+    />
+  )
+}

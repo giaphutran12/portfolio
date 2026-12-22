@@ -1,72 +1,35 @@
 .about {
-  background-color: var(--color-primary);
-  color: var(--color-secondary);
-  overflow: hidden;
-  padding: 80px 0;
-
-  @media (--desktop) {
-    padding: 120px 0;
-  }
+  display: grid;
+  gap: 56px;
+  padding-block: clamp(72px, 9vw, 136px);
 }
 
-.inner {
-  margin: 0 auto;
-  max-width: 900px;
-  padding: 0 clamp(24px, 5vw, 80px);
+.paragraphs {
+  display: grid;
+  gap: 20px;
+  max-width: 34em;
+  margin-top: clamp(28px, 3vw, 44px);
+  font-size: clamp(18px, 1.4vw, 21px);
+  line-height: 1.6;
 }
 
-.label {
-  color: var(--color-contrast);
-  letter-spacing: 0.12em;
-  margin-bottom: 24px;
-  text-transform: uppercase;
-
-  @media (--desktop) {
-    margin-bottom: 40px;
-  }
-}
-
-.heading {
-  color: var(--color-secondary);
-  margin-bottom: 40px;
-  overflow-wrap: break-word;
-  word-break: keep-all;
-
-  @media (--desktop) {
-    margin-bottom: 64px;
-  }
-}
-
-.body {
-  display: flex;
-  flex-direction: column;
+.facts {
+  display: grid;
+  align-content: end;
   gap: 24px;
-  max-width: 680px;
-
-  @media (--desktop) {
-    gap: 32px;
-  }
+  color: var(--color-muted);
+  font-size: 16px;
+  line-height: 1.6;
 }
 
-.paragraph {
-  color: color-mix(in srgb, var(--color-secondary) 80%, transparent);
+.facts dt {
+  color: var(--color-secondary);
+  font-weight: 500;
 }
 
-.accent {
-  color: var(--color-contrast);
-}
-
-.divider {
-  background: linear-gradient(to right, var(--color-contrast), transparent);
-  height: 1px;
-  margin-bottom: 40px;
-  width: 80px;
-
-  @media (--desktop) {
-    margin-bottom: 64px;
-  }
-
-  @media (--reduced-motion) {
-    opacity: 0.4;
+@media (width >= 1000px) {
+  .about {
+    grid-template-columns: 7fr 4fr;
+    gap: 80px;
   }
 }

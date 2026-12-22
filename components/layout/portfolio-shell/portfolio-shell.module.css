@@ -1,0 +1,19 @@
+.shell {
+  position: relative;
+  overflow-x: clip;
+}
+
+.main {
+  position: relative;
+  z-index: var(--z-content);
+  width: var(--page-width);
+  margin-inline: auto;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.main section:focus {
+  outline: none;
+}

@@ -4,13 +4,13 @@ Conditionally loaded features for the root layout.
 
 ## Overview
 
-`OptionalFeatures` is mounted in `app/layout.tsx` and conditionally loads heavy dependencies based on usage. This prevents unused features from bloating the client bundle.
+`OptionalFeatures` (dev tools) is mounted in `app/layout.tsx`. `AnimationRuntime` (GSAP and the WebGL canvas) is mounted by `<Wrapper>`, so a page that does not use `<Wrapper>`, like the home page, downloads neither.
 
 ## Features
 
 | Feature | Trigger | Description |
 |---------|---------|-------------|
-| GSAP Runtime | Always loaded | Syncs GSAP with Tempus RAF |
+| GSAP Runtime | `<Wrapper>` | Syncs GSAP with Tempus RAF |
 | WebGL/WebGPU Canvas | `<Wrapper webgl>` | Global Three.js canvas with WebGPU support |
 | Dev Tools | Development mode | Orchestra debug panel |
 

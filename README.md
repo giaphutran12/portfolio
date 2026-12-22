@@ -54,6 +54,7 @@ lib/                    # Everything non-UI
 
 | Area | Documentation |
 |------|---------------|
+| The portfolio page | [docs/portfolio.md](docs/portfolio.md): change the words, add a demo clip |
 | Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) — Key decisions & patterns |
 | Customization | [BOUNDARIES.md](BOUNDARIES.md) — What to modify vs what's framework |
 | Components | [COMPONENTS.md](COMPONENTS.md) — Complete component/hook/utility inventory |

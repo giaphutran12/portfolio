@@ -1,0 +1,420 @@
+export interface ContentLink {
+  label: string
+  href: string
+}
+
+export interface Demo {
+  video: string
+  poster: string
+}
+
+export interface Project {
+  slug: string
+  name: string
+  summary: string
+  date?: string
+  details: readonly string[]
+  links: readonly ContentLink[]
+  demo?: Demo
+  currentPicture?: string
+  pictureAlt?: string
+  demoNote?: string
+}
+
+export interface Job {
+  title: string
+  company: string
+  companyUrl: string
+  companyNote?: string
+  start: string
+  end: string
+  location: string
+  points: readonly string[]
+}
+
+export interface Activity {
+  title: string
+  place?: string
+  url?: string
+  time?: string
+  text?: string
+}
+
+function demoFor(slug: string): Demo {
+  return { video: `/demos/${slug}.mp4`, poster: `/demos/${slug}.avif` }
+}
+
+function pictureFor(slug: string): string {
+  return `/project-pic/posters/${slug}.avif`
+}
+
+export const person = {
+  name: 'Edward Tran',
+  role: 'AI Engineer',
+  location: 'Vancouver',
+  now: 'Lead software engineer at Blue Pearl Mortgage. Intern at TinyFish.',
+  email: 'giaphutran012@gmail.com',
+  github: 'https://github.com/giaphutran12',
+  linkedin: 'https://www.linkedin.com/in/edwardtran123/',
+  website: 'https://www.edwardtran.ca',
+} as const
+
+export const about = {
+  heading: 'I build things that work.',
+  paragraphs: [
+    'AI engineer who ships. Not “I watched a tutorial” ships. I lead 8 engineers at Blue Pearl Mortgage, and I intern at TinyFish.',
+    'After work I teach kids math, lead youth at VEYM, and train Muay Thai.',
+  ],
+} as const
+
+export const leadProjects: readonly Project[] = [
+  {
+    slug: 'tower',
+    name: 'Tower',
+    summary:
+      'One app with a built-in AI assistant. It replaced our Linear, Slack, email and calendar subscriptions.',
+    details: [
+      'I built it at Blue Pearl Mortgage. It is private, so there is nothing to click here.',
+    ],
+    links: [],
+    demo: demoFor('tower'),
+    pictureAlt: 'Tower, the all-in-one work app, shown with invented data',
+    demoNote: 'The data in this clip is invented.',
+  },
+  {
+    slug: 'rizzcode',
+    name: 'RizzCode',
+    summary: 'LeetCode, but for dating.',
+    date: 'Jul to Sep 2026',
+    details: [
+      'Grind rizz like LeetCode: **67 problems** from Easy to Hard, an AI date that texts back, and an AI judge that grades you.',
+    ],
+    links: [{ label: 'Open RizzCode', href: 'https://rizzcodes.com' }],
+    demo: demoFor('rizzcode'),
+    currentPicture: pictureFor('rizzcode'),
+    pictureAlt:
+      'RizzCode home page with the headline: Stop rehearsing. Start getting good reps.',
+  },
+  {
+    slug: 'x-recommendation-algorithm',
+    name: 'X’s recommendation algorithm',
+    summary:
+      'I reimplemented X’s rec algorithm: a 5-stage pipeline that narrows **50K tweets** to a personalized 50.',
+    date: 'Mar 2026',
+    details: [
+      'Trained a two-tower neural network in PyTorch on **670K+ samples**, then exported it to ONNX so it runs in TypeScript.',
+    ],
+    links: [
+      {
+        label: 'Open the web app',
+        href: 'https://x-recommendation-algo.vercel.app/',
+      },
+      {
+        label: 'Code',
+        href: 'https://github.com/giaphutran12/x-recommendation-algo',
+      },
+      {
+        label: 'X’s original',
+        href: 'https://github.com/xai-org/x-algorithm',
+      },
+    ],
+    demo: demoFor('x-recommendation-algorithm'),
+    currentPicture: pictureFor('x-recommendation-algorithm'),
+    pictureAlt:
+      'A ranked feed where each post shows why it was picked, next to sliders for the algorithm weights',
+  },
+]
+
+export const moreProjects: readonly Project[] = [
+  {
+    slug: 'pencil-tutor',
+    name: 'Pencil Tutor',
+    summary: 'Tutoring at 0.1x the cost.',
+    date: 'Nov 2026 to now',
+    details: [
+      'A math tutoring iPad app that reads your handwriting, gives hints, teaches concepts and test-preps you.',
+    ],
+    links: [
+      {
+        label: 'Code',
+        href: 'https://github.com/pencil-tutor-app/pencil-tutor',
+      },
+    ],
+    demo: demoFor('pencil-tutor'),
+    currentPicture: pictureFor('pencil-tutor'),
+    pictureAlt:
+      'Handwritten calculus on an iPad with the wrong step circled in red and a hint beside it',
+  },
+  {
+    slug: 'rift-ledger',
+    name: 'Rift Ledger',
+    summary: 'A League of Legends betting analyst for Polymarket.',
+    date: 'Oct to Nov 2026',
+    details: [
+      'Reads live Polymarket odds every 30 min. My Elo model beat the market’s pre-match odds on 21 pro matches.',
+    ],
+    links: [{ label: 'Demo', href: 'https://rift-ledger-two.vercel.app/demo' }],
+    demo: demoFor('rift-ledger'),
+    currentPicture: pictureFor('rift-ledger'),
+    pictureAlt:
+      'Rift Ledger comparing market odds with model odds for two matches, marked as sample data',
+  },
+  {
+    slug: 'lifemate',
+    name: 'LifeMate',
+    summary: 'A voice agent that uses phone apps.',
+    date: 'Oct to Nov 2026',
+    details: [
+      'Fine-tuned Qwen3.5 4B (LoRA) to run phone apps by voice. It got **2x** better at finishing tasks in 2 weeks.',
+    ],
+    links: [],
+  },
+  {
+    slug: 'bli-memory',
+    name: 'BLI Memory',
+    summary: 'In-house long-term memory for AI coding agents.',
+    date: 'Sep 2026',
+    details: [
+      'Replaced our $399/mo Supermemory plan with memory we built on Postgres.',
+    ],
+    links: [],
+  },
+  {
+    slug: 'predict-trump',
+    name: 'Predict Trump',
+    summary: 'A fine-tuned model that guesses what Trump says next.',
+    date: 'Aug 2026',
+    details: [
+      'Fine-tuned Qwen3 8B and Qwen3.5 9B (3 runs, largest 28,010 examples).',
+      'Caught my own benchmark leaking future data (157 of 560 test contracts), rebuilt it, and published the negative result.',
+      'Learned a knowledge graph beats fine-tuning here: it doubled name recall (8.8% to 18.0%).',
+    ],
+    links: [
+      {
+        label: 'Code',
+        href: 'https://github.com/giaphutran12/predict-trump',
+      },
+    ],
+    demo: demoFor('predict-trump'),
+    currentPicture: pictureFor('predict-trump'),
+    pictureAlt: 'The Predict Trump repository on GitHub',
+  },
+]
+
+export const smallBuilds: readonly Project[] = [
+  {
+    slug: 'notioncode',
+    name: 'NotionCode',
+    summary: 'Let your whole team ship code without ever leaving Notion.',
+    details: [],
+    links: [],
+    demo: demoFor('notioncode'),
+    pictureAlt: 'NotionCode turning a Notion ticket into code',
+  },
+  {
+    slug: 'viet-bike-scout',
+    name: 'Viet Bike Scout',
+    summary:
+      'Browser agents visit motorbike rental shops in Vietnam and compare the prices for you.',
+    details: [],
+    links: [{ label: 'Open', href: 'https://viet-bike-scout.vercel.app' }],
+    demo: demoFor('viet-bike-scout'),
+    currentPicture: pictureFor('viet-bike-scout'),
+    pictureAlt: 'Browser agents reading several motorbike rental sites at once',
+  },
+  {
+    slug: 'self-improving-prompt',
+    name: 'Self-Improving Prompt',
+    summary:
+      'Tests your prompt, works out why it failed, writes a better one, repeats.',
+    details: [],
+    links: [
+      {
+        label: 'Code',
+        href: 'https://github.com/giaphutran12/self-improving-prompt',
+      },
+    ],
+    demo: demoFor('self-improving-prompt'),
+    currentPicture: pictureFor('self-improving-prompt'),
+    pictureAlt: 'Diagram of the prompt improvement loop',
+  },
+  {
+    slug: 'ai-customer-support',
+    name: 'AI Customer Support',
+    summary: 'A support agent you can call. It answers from the company docs.',
+    details: [],
+    links: [
+      {
+        label: 'Code',
+        href: 'https://github.com/giaphutran12/ai-customer-support-agent-aven',
+      },
+    ],
+    demo: demoFor('ai-customer-support'),
+    currentPicture: pictureFor('ai-customer-support'),
+    pictureAlt: 'A live voice call with the support agent, transcribed',
+  },
+  {
+    slug: 'lovable-clone',
+    name: 'Lovable Clone',
+    summary: 'Type a prompt, get a working website next to the chat.',
+    details: [],
+    links: [{ label: 'Open', href: 'https://vibe-saas-psi.vercel.app' }],
+    demo: demoFor('lovable-clone'),
+    currentPicture: pictureFor('lovable-clone'),
+    pictureAlt:
+      'A chat on the left and the dashboard it generated on the right',
+  },
+  {
+    slug: 'image-style-transfer',
+    name: 'Image Style Transfer',
+    summary:
+      'Turns photos into paintings in your browser, with Rust and WebAssembly.',
+    details: [],
+    links: [
+      { label: 'Open', href: 'https://webassembly-image-transfer.vercel.app' },
+    ],
+    demo: demoFor('image-style-transfer'),
+    currentPicture: pictureFor('image-style-transfer'),
+    pictureAlt: 'A photo of Edward by the sea and the same photo as a painting',
+  },
+  {
+    slug: 'autoresearch-macos',
+    name: 'AutoResearch on a Mac',
+    summary:
+      'Karpathy’s autoresearch on my Mac: AI agents train a tiny language model.',
+    details: [],
+    links: [
+      {
+        label: 'Code',
+        href: 'https://github.com/giaphutran12/autoresearch-macos',
+      },
+    ],
+    demo: demoFor('autoresearch-macos'),
+    currentPicture: pictureFor('autoresearch-macos'),
+    pictureAlt: 'The tiny language model writing nonsense in a terminal',
+  },
+  {
+    slug: 'stocktwits-clone',
+    name: 'StockTwits Clone',
+    summary: 'Twitter for stocks. AI rates how good each take is.',
+    details: [],
+    links: [{ label: 'Open', href: 'https://stocktwits-clone-2.vercel.app' }],
+    demo: demoFor('stocktwits-clone'),
+    currentPicture: pictureFor('stocktwits-clone'),
+    pictureAlt: 'A feed of stock posts, each with an AI rating',
+  },
+]
+
+export const jobs: readonly Job[] = [
+  {
+    title: 'Lead Software Engineer',
+    company: 'Blue Pearl Mortgage',
+    companyUrl: 'https://bluepearl.ca',
+    start: 'Apr 2026',
+    end: 'Present',
+    location: 'Remote, Surrey, BC, Canada',
+    points: [
+      'Core team across 6 client products: I run client meetings, set product direction and the engineering rules.',
+      'Lead 8 engineers. Onboarded 4+ interns who shipped production code in their first week.',
+      'Built Tower, one app with a built-in AI assistant that replaced our Linear, Slack, email and calendar subscriptions.',
+      'Cut the company’s AI bill **79%** ($50 to $10.67 a day) with the same output, through model routing and caching.',
+      'Made a production query **300x** faster (22 s to 73 ms) and our desktop app 4x faster with 45% less memory.',
+      'Built a **software factory** that turns production errors into fixes, shipped as tested pull requests.',
+    ],
+  },
+  {
+    title: 'Software Engineering Intern',
+    company: 'TinyFish',
+    companyUrl: 'https://www.tinyfish.ai/',
+    companyNote: '47M Series A',
+    start: 'Mar 2026',
+    end: 'Present',
+    location: 'Remote, San Francisco, USA',
+    points: [
+      'Wrote the first TinyFish plugin for [OpenClaw](https://github.com/openclaw/openclaw/pull/58645) (**395k** stars). The PR built on it merged to main.',
+      'Core maintainer of [tinyfish-cookbook](https://github.com/tinyfish-io/tinyfish-cookbook), chosen by TinyFish. Helped grow it from 1.1k to **2.3k** stars with 4 apps and 2 skills.',
+      'Represented TinyFish as the booth engineer at Agentic AI Build Week, a **2,000**-builder hackathon in Vietnam.',
+      'Fixed launch issues in [BigSet](https://github.com/tinyfish-io/bigset-oss) (TinyFish’s open-source dataset builder, **1.7k** stars): setup, live status, emails.',
+    ],
+  },
+  {
+    title: 'Software Engineer',
+    company: 'Build Launch Iterate',
+    companyUrl: 'https://buildlaunchiterate.ca',
+    start: 'Aug 2025',
+    end: 'Jan 2026',
+    location: 'Surrey, BC, Canada',
+    points: [
+      'Launched an all-in-one CRM that managed $2M+ daily, and secured a **6-figure** enterprise contract.',
+      'Built a Loan Proposal and AML tool to save brokers 2h/day. Rebuilt the company website to be 2x faster and convert 3x better.',
+    ],
+  },
+  {
+    title: 'Software Engineer Intern',
+    company: 'Douglas College',
+    companyUrl: 'https://www.douglascollege.ca/',
+    start: 'Apr 2024',
+    end: 'Dec 2024',
+    location: 'New Westminster, BC, Canada',
+    points: [
+      'Built WhiteBoard v4 (internal tool, IT department): 120+ DAU, cut time spent delegating organizational tasks by 75%.',
+      'IP-based log in, CRUD using PHP and MySQL, sub 50ms latency.',
+    ],
+  },
+]
+
+export const education = {
+  school: 'Douglas College',
+  credential: 'Diploma in Computer Science',
+  date: 'Graduation: Jan 2026',
+  honours:
+    '4x honour roll, Dean’s List, 3x hackathon winner incl. Codex Build Weekend',
+} as const
+
+export const skills = {
+  languages: ['TypeScript/JavaScript', 'SQL', 'Python', 'C++', 'Java', 'PHP'],
+  software: [
+    'Claude Code',
+    'Codex',
+    'Next.js',
+    'Postgres',
+    'Supabase',
+    'AI SDK',
+    'Mastra',
+    'MCP',
+    'Railway',
+  ],
+} as const
+
+export const activities: readonly Activity[] = [
+  {
+    title: 'Founder',
+    place: 'Smart Math BC',
+    url: 'https://www.linkedin.com/company/smart-math-bc',
+    text: 'I pitch and sell to moms. I teach kids to do math.',
+  },
+  {
+    title: 'Gas Turbine Technician Intern',
+    place: 'MTU Aero Engines',
+    url: 'https://www.mtu.de',
+    text: 'I help taking apart a HUGE airplane engine and putting it back together.',
+  },
+  {
+    title: 'Youth Leader',
+    place: 'VEYM',
+    url: 'https://veym.net',
+    time: '7 years',
+    text: 'I teach kids about Jesus and the Catholic faith. My public speaking is natural at this point.',
+  },
+  {
+    title: 'Campus Ambassador',
+    place: 'vancouver.dev',
+    url: 'https://vancouver.dev',
+    time: '3 years',
+    text: 'I helped host 10+ tech events.',
+  },
+  {
+    title: 'Muay Thai',
+    time: '6 months',
+  },
+]

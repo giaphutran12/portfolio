@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { draftMode, headers } from 'next/headers'
-import type { PropsWithChildren } from 'react'
+import { type PropsWithChildren, Suspense } from 'react'
 
 export const metadata: Metadata = {
   title: 'Sanity Studio',
@@ -10,7 +10,15 @@ export const metadata: Metadata = {
   },
 }
 
-export default async function StudioLayout({ children }: PropsWithChildren) {
+export default function StudioLayout({ children }: PropsWithChildren) {
+  return (
+    <Suspense fallback={<p>Loading the studio</p>}>
+      <StudioRequest>{children}</StudioRequest>
+    </Suspense>
+  )
+}
+
+async function StudioRequest({ children }: PropsWithChildren) {
   await headers()
 
   // Reload of entire app is happening only when entering the studio

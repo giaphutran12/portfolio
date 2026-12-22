@@ -1,61 +1,32 @@
 'use client'
 
+import '@/lib/styles/css/index.css'
 import { useEffect } from 'react'
-import { Wrapper } from '@/components/layout/wrapper'
+import { MessagePage } from '@/components/ui/message-page'
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
+interface GlobalErrorProps {
   error: Error & { digest?: string }
   reset: () => void
-}) {
+}
+
+export default function GlobalError({ error, reset }: GlobalErrorProps) {
   useEffect(() => {
-    // Log the error to an error reporting service
-    console.error('Global error boundary caught:', error)
+    console.error(`[site] render failed, digest ${error.digest ?? 'none'}`)
   }, [error])
 
   return (
-    <Wrapper theme="dark" className="font-mono" webgl>
-      <div className="dr-gap-y-24 my-auto flex flex-col items-center justify-center uppercase">
-        <h1 className="mb-4 font-bold text-4xl">Critical Error</h1>
-        <p className="mb-6 text-gray-600 text-lg">
-          A critical error occurred. Please refresh the page or contact support
-          if the problem persists.
-        </p>
-
-        {process.env.NODE_ENV === 'development' && (
-          <details className="mb-6 text-left">
-            <summary className="cursor-pointer text-gray-500 text-sm hover:text-gray-700">
-              Error Details (Development Only)
-            </summary>
-            <pre className="mt-2 overflow-auto rounded bg-gray-100 p-4 text-xs">
-              {error.message}
-              {error.digest && `\nDigest: ${error.digest}`}
-              {error.stack && `\n\n${error.stack}`}
-            </pre>
-          </details>
-        )}
-
-        <div className="flex justify-center gap-4">
-          <button
-            onClick={reset}
-            type="button"
-            className="rounded bg-black px-6 py-3 text-white transition-colors hover:bg-gray-800"
-          >
-            Try Again
+    <html lang="en" data-theme="dark">
+      <body>
+        <title>Edward Tran</title>
+        <MessagePage
+          heading="That broke."
+          text="The site failed to load. Loading it again usually fixes it."
+        >
+          <button type="button" onClick={reset}>
+            Load it again
           </button>
-          <button
-            onClick={() => {
-              window.location.href = '/'
-            }}
-            type="button"
-            className="rounded border border-gray-300 px-6 py-3 transition-colors hover:bg-gray-50"
-          >
-            Go Home
-          </button>
-        </div>
-      </div>
-    </Wrapper>
+        </MessagePage>
+      </body>
+    </html>
   )
 }
