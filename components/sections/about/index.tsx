@@ -3,6 +3,7 @@ import {
   about,
   education,
   hackathonPhoto,
+  linkedInReach,
   skills,
 } from '@/lib/content/portfolio'
 import s from './about.module.css'
@@ -43,6 +44,10 @@ export function About() {
           <dd>
             {education.credential}. {education.date}. {education.honours}.
           </dd>
+        </div>
+        <div>
+          <dt>LinkedIn</dt>
+          <dd>{linkedInReach}</dd>
         </div>
       </dl>
     </section>

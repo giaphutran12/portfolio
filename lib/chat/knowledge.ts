@@ -5,6 +5,7 @@ import {
   education,
   employers,
   leadProjects,
+  linkedInReach,
   moreProjects,
   type Project,
   person,
@@ -159,7 +160,7 @@ const contactNote: Note = {
     'salary',
     'phone',
   ],
-  text: 'The best way to reach Edward is email. He is also on LinkedIn and GitHub, and makes vlogs on YouTube. The site does not say if he is open to new work, or what he charges.',
+  text: `The best way to reach Edward is email. He is also on LinkedIn and GitHub, and makes vlogs on YouTube. LinkedIn: ${linkedInReach} The site does not say if he is open to new work, or what he charges.`,
   links: [
     { label: 'email Edward', href: `mailto:${person.email}` },
     { label: 'LinkedIn', href: person.linkedin },

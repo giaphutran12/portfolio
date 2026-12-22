@@ -178,7 +178,7 @@ export const moreProjects: readonly Project[] = [
     ],
     currentPicture: pictureFor('content-machine'),
     pictureAlt:
-      'Content Machine: drop the footage, get the vlog, with three frames from a finished vlog',
+      'Three frames from a vlog that Content Machine cut in Pleiku, Vietnam',
   },
   {
     slug: 'rift-ledger',
@@ -440,6 +440,21 @@ export const hackathonPhoto = {
   alt: 'Edward and three teammates smiling behind a 3rd place board at the OpenAI Codex Hackathon',
   caption: '3rd place, OpenAI Codex Hackathon, Ho Chi Minh City, Dec 2026',
 } as const
+
+export const linkedInReach = '537K views on my posts in the past year, 173K on one.'
+
+export const lifePhotos = [
+  {
+    src: '/project-pic/pleiku-kids.avif',
+    alt: 'Edward giving a thumbs up in front of a crowd of kids',
+    caption: 'With the kids in Pleiku, Vietnam',
+  },
+  {
+    src: '/project-pic/muay-thai.avif',
+    alt: 'Edward in red and blue Muay Thai shorts, in the gym mirror',
+    caption: 'Muay Thai, after training',
+  },
+] as const
 
 export const skills = {
   languages: ['TypeScript/JavaScript', 'SQL', 'Python', 'C++', 'Java', 'PHP'],

@@ -1,5 +1,6 @@
+import { Image } from '@/components/ui/image'
 import { Link } from '@/components/ui/link'
-import { activities } from '@/lib/content/portfolio'
+import { activities, lifePhotos } from '@/lib/content/portfolio'
 import s from './activities.module.css'
 
 export function Activities() {
@@ -25,6 +26,21 @@ export function Activities() {
             )}
             {activity.text && <p className={s.text}>{activity.text}</p>}
           </article>
+        ))}
+      </div>
+      <div className={s.photos}>
+        {lifePhotos.map((photo) => (
+          <figure key={photo.src}>
+            <div className={s.photoFrame}>
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                fill
+                sizes="(max-width: 799px) 100vw, 45vw"
+              />
+            </div>
+            <figcaption>{photo.caption}</figcaption>
+          </figure>
         ))}
       </div>
     </section>
