@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0.0] - 2026-12-22
+
+### Changed
+- Rebuilt the home page. All text is server-rendered and comes from one typed file, `lib/content/portfolio.ts`, instead of Sanity.
+- Projects lead with Tower, RizzCode and X's recommendation algorithm. The rest is a compact list with a 16:10 clip or picture each.
+- The gold lines are drawn behind everything in a worker and fade behind text. The dog has a fixed home at the edge.
+- The chat dog answers from the same content file as the page.
+- GSAP, Lenis and three.js load only on pages that use `<Wrapper>`.
+- Replaced the starter template's share image and icons, and rewrote the error and 404 pages.
+
+### Added
+- Demo clips: drop `<slug>.mp4` and `<slug>.avif` into `public/demos`. See `docs/portfolio.md`.
+
+### Removed
+- Logo marquees, tag chips, colour tints over screenshots, the scroll label, the project dialog and the "insider scoop" line.
+
 ## [0.0.2.0] - 2026-07-23
 
 ### Fixed
