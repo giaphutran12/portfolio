@@ -6,6 +6,7 @@ import s from './scramble-name.module.css'
 const KATAKANA = 'アイウエオカキクケコサシスセソタチツテト'
 const DURATION = 1500
 const SWAP_EVERY = 70
+const REST_BEFORE_REPLAY = 20_000
 
 function lettersOf(word: string) {
   return Array.from(word, (letter, position) => ({
@@ -34,6 +35,7 @@ export function ScrambleName({ name }: ScrambleNameProps) {
     }
 
     let frame = 0
+    let playedAt = Number.NEGATIVE_INFINITY
 
     function restore() {
       cancelAnimationFrame(frame)
@@ -42,8 +44,9 @@ export function ScrambleName({ name }: ScrambleNameProps) {
     }
 
     function play() {
-      if (frame) return
       const startedAt = performance.now()
+      if (frame || startedAt - playedAt < REST_BEFORE_REPLAY) return
+      playedAt = startedAt
       let swappedAt = Number.NEGATIVE_INFINITY
 
       function step(now: number) {

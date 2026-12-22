@@ -83,28 +83,7 @@
 @media (width >= 1180px) {
   .dog,
   .dog[data-spot="edge"] {
-    --dog-width: 104px;
-    position: fixed;
-    top: auto;
-    right: calc((var(--dog-gutter) - var(--dog-width)) / 2);
-    bottom: 24px;
-  }
-
-  .bubble,
-  .dog[data-spot="edge"] .bubble {
-    top: auto;
-    right: 0;
-    bottom: calc(100% + 8px);
-    left: 0;
-    padding: 9px 10px;
-    text-align: center;
-    white-space: normal;
-    transform: none;
-  }
-
-  .dog[data-spot="edge"]:hover .bubble,
-  .dog[data-spot="edge"]:focus-visible .bubble {
-    transform: none;
+    right: 56px;
   }
 }
 

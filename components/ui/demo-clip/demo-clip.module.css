@@ -22,30 +22,57 @@
   opacity: 1;
 }
 
-.toggle {
+.controls {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  color: var(--color-secondary);
+  right: 12px;
+  bottom: 12px;
+  display: flex;
 }
 
-.toggle svg {
-  width: 32px;
-  height: 32px;
-  padding: 9px;
-  border-radius: 50%;
-  background: rgb(10 10 8 / 0.78);
+.controls.isCompact {
+  right: auto;
+  bottom: 8px;
+  left: 8px;
+}
+
+.control {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  height: 48px;
+  padding-inline: 18px;
+  border-radius: 999px;
+  background: #0a0a08;
+  color: #e8e3d9;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.control + .control {
+  margin-left: 6px;
+}
+
+.control.isRound {
+  padding: 0;
+}
+
+.control svg {
+  width: 16px;
+  height: 16px;
   fill: currentColor;
 }
 
+.wave {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
 @media (--hover) {
-  .toggle:hover svg {
-    background: #0a0a08;
-    color: var(--color-contrast);
+  .control:hover {
+    background: var(--color-contrast);
+    color: #0a0a08;
   }
 }
 

@@ -1,16 +1,17 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { getFallbackAnswer, SYSTEM_PROMPT } from './chat-facts'
 import { mediaFor } from './demos'
+import * as content from './portfolio'
 import {
-  jobs,
+  employers,
   leadProjects,
   moreProjects,
   type Project,
+  person,
   smallBuilds,
 } from './portfolio'
-import { parseRichText, toPlainText } from './rich-text'
+import { parseRichText } from './rich-text'
 
 const everyProject = [...leadProjects, ...moreProjects, ...smallBuilds]
 
@@ -48,12 +49,35 @@ describe('demo clips', () => {
   test('a missing clip leaves the current picture', () => {
     expect(mediaFor(rizzcode, () => false)).toEqual({
       alt: rizzcode.pictureAlt as string,
+      hasSound: false,
       poster: '/project-pic/posters/rizzcode.avif',
     })
   })
 
   test('a project with neither clip nor picture shows no media', () => {
-    expect(mediaFor(notioncode, () => false)).toBeNull()
+    const lifemate = moreProjects.find(({ slug }) => slug === 'lifemate')
+    expect(mediaFor(lifemate as Project, () => true)).toBeNull()
+  })
+
+  test('his own film plays until a new clip arrives', () => {
+    const algorithm = leadProjects[2] as Project
+    const onlyFilms = (path: string) => path.startsWith('/films/')
+    expect(mediaFor(algorithm, onlyFilms)).toMatchObject({
+      video: '/films/x-recommendation-algorithm.mp4',
+      hasSound: true,
+    })
+    expect(mediaFor(algorithm, () => true)).toMatchObject({
+      video: '/demos/x-recommendation-algorithm.mp4',
+      hasSound: false,
+    })
+  })
+
+  test('every film is in the repo with its poster', () => {
+    for (const { film } of everyProject) {
+      if (!film) continue
+      expect(existsSync(join('public', film.video))).toBe(true)
+      expect(existsSync(join('public', film.poster))).toBe(true)
+    }
   })
 
   test('dropped files take over', () => {
@@ -83,26 +107,38 @@ describe('text', () => {
   })
 
   test('the copy has no em dashes', () => {
-    expect(JSON.stringify([everyProject, jobs])).not.toContain('—')
+    expect(JSON.stringify(content)).not.toContain('—')
   })
 })
 
-describe('chat facts', () => {
-  test('the prompt carries every job and project, and no retired claims', () => {
-    for (const job of jobs) expect(SYSTEM_PROMPT).toContain(job.company)
-    for (const project of everyProject) {
-      expect(SYSTEM_PROMPT).toContain(project.name)
-      expect(SYSTEM_PROMPT).toContain(toPlainText(project.summary))
-    }
-    expect(SYSTEM_PROMPT).not.toMatch(/SFU|Headstarter|Salesforce|\+42%/)
+describe('where Edward works', () => {
+  const everything = JSON.stringify(content)
+
+  test('TinyFish is past, and only dated 2026', () => {
+    const tinyfish = employers.find(({ company }) => company === 'TinyFish')
+    expect(tinyfish?.roles).toHaveLength(1)
+    expect(tinyfish?.roles[0]).toMatchObject({
+      title: 'Software Engineering Intern',
+      dates: '2026',
+    })
+    expect(person.before).toBe('Previously an intern at TinyFish.')
   })
 
-  test('fallback answers come from the content', () => {
-    expect(getFallbackAnswer('What is Tower?')).toContain('Linear, Slack')
-    expect(getFallbackAnswer('What did you build at TinyFish?')).toContain(
-      'OpenClaw'
+  test('both BLI jobs sit under one heading, with the client named', () => {
+    const bli = employers.filter(
+      ({ company }) => company === 'Build Launch Iterate'
     )
-    expect(getFallbackAnswer('Tell me about X Rec Algo')).toContain('5-stage')
-    expect(getFallbackAnswer('How can I contact you?')).toContain('LinkedIn')
+    expect(bli).toHaveLength(1)
+    expect(bli[0]?.roles.map(({ dates }) => dates)).toEqual([
+      'Apr 2026 to Present',
+      'Aug 2025 to Jan 2026',
+    ])
+    expect(bli[0]?.roles[0]?.client?.label).toBe('Blue Pearl Mortgage')
+  })
+
+  test('retired wording is gone', () => {
+    expect(everything).not.toMatch(
+      /Intern at TinyFish\.|I intern at|engineer at Blue Pearl|built it at Blue Pearl/
+    )
   })
 })

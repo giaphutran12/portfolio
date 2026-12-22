@@ -1,0 +1,215 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import s from './field.module.css'
+import type { FieldMessage, FieldReport, FieldSize } from './messages'
+import { paintPlain, SOFTWARE_DRAWING } from './plain'
+import { Wireframe } from './wireframe'
+
+const LIVELY_SECTIONS = ['hero', 'contact'] as const
+const CALM_OPACITY = 0.28
+const SMALL_SCREEN = 800
+const FORCE_KEY = 'field-force'
+
+/** Set localStorage 'field-force' to 'yes' to test on a machine without a GPU. */
+function isForced() {
+  try {
+    return window.localStorage.getItem(FORCE_KEY) === 'yes'
+  } catch {
+    return false
+  }
+}
+
+/** How much of the screen the hero or the contact section fills, 0 to 1. */
+function livelyShare() {
+  let share = 0
+  for (const id of LIVELY_SECTIONS) {
+    const rect = document.getElementById(id)?.getBoundingClientRect()
+    if (!rect) continue
+    const visible =
+      Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
+    share = Math.max(share, visible / Math.min(rect.height, window.innerHeight))
+  }
+  return Math.min(1, share)
+}
+
+function sizeOf(layer: HTMLElement): FieldSize {
+  return {
+    width: layer.clientWidth,
+    height: layer.clientHeight,
+    ratio: Math.min(window.devicePixelRatio, 1.5),
+  }
+}
+
+function addCanvas(layer: HTMLElement) {
+  const canvas = document.createElement('canvas')
+  canvas.className = s.canvas ?? ''
+  layer.append(canvas)
+  return canvas
+}
+
+function opacityFor(share: number) {
+  return String(CALM_OPACITY + (1 - CALM_OPACITY) * share ** 1.5)
+}
+
+/** One drawing of the lines, for reduced motion and old browsers. */
+function drawStill(layer: HTMLElement) {
+  const canvas = addCanvas(layer)
+  const context = canvas.getContext(
+    '2d',
+    SOFTWARE_DRAWING
+  ) as CanvasRenderingContext2D | null
+  if (!context) {
+    console.warn('[field] no canvas here, the background stays flat')
+    return () => canvas.remove()
+  }
+  const wireframe = new Wireframe()
+  const draw = () => {
+    const { width, height, ratio } = sizeOf(layer)
+    canvas.width = width * ratio
+    canvas.height = height * ratio
+    context.setTransform(ratio, 0, 0, ratio, 0, 0)
+    wireframe.resize(width, height)
+    paintPlain(context, wireframe)
+  }
+  const settle = () => {
+    layer.style.opacity = opacityFor(livelyShare())
+  }
+  const observer = new ResizeObserver(draw)
+  observer.observe(layer)
+  settle()
+  window.addEventListener('scroll', settle, { passive: true })
+  return () => {
+    observer.disconnect()
+    window.removeEventListener('scroll', settle)
+    canvas.remove()
+  }
+}
+
+function runInWorker(layer: HTMLElement) {
+  const canvas = addCanvas(layer)
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), {
+    type: 'module',
+  })
+  const send = (message: FieldMessage, transfer: Transferable[] = []) =>
+    worker.postMessage(message, transfer)
+
+  worker.addEventListener('message', ({ data }: MessageEvent<FieldReport>) => {
+    layer.dataset.renderer = data.name
+    console.info(`[field] drawing with ${data.name}`)
+  })
+  worker.addEventListener('error', () => {
+    console.warn('[field] the drawing worker stopped')
+    layer.dataset.renderer = 'stopped'
+  })
+
+  const offscreen = canvas.transferControlToOffscreen()
+  send(
+    {
+      type: 'start',
+      canvas: offscreen,
+      canForce: isForced(),
+      small: window.innerWidth < SMALL_SCREEN,
+    },
+    [offscreen]
+  )
+
+  let scrollY = window.scrollY
+  const settle = () => {
+    const share = livelyShare()
+    layer.style.opacity = opacityFor(share)
+    send({ type: 'mood', lively: share, isVisible: !document.hidden })
+    const bodies = Array.from(
+      document.querySelectorAll('[data-pushes-field]'),
+      (element) => element.getBoundingClientRect()
+    )
+      .filter(({ top, bottom }) => bottom > 0 && top < window.innerHeight)
+      .map(({ left, top, right, bottom }) => ({ left, top, right, bottom }))
+    send({ type: 'bodies', bodies })
+  }
+  const onScroll = () => {
+    const by = window.scrollY - scrollY
+    scrollY = window.scrollY
+    settle()
+    if (by !== 0) send({ type: 'scroll', by })
+  }
+  const onPoint = ({ clientX: x, clientY: y }: PointerEvent) =>
+    send({ type: 'point', x, y })
+  const onTouch = ({ touches }: TouchEvent) => {
+    const touch = touches[0]
+    if (touch) send({ type: 'point', x: touch.clientX, y: touch.clientY })
+  }
+  const onLeave = () => send({ type: 'leave' })
+
+  const observer = new ResizeObserver(() =>
+    send({ type: 'resize', size: sizeOf(layer) })
+  )
+  observer.observe(layer)
+  settle()
+
+  const passive = { passive: true } as const
+  window.addEventListener('scroll', onScroll, passive)
+  window.addEventListener('pointermove', onPoint, passive)
+  window.addEventListener('touchmove', onTouch, passive)
+  window.addEventListener('touchend', onLeave, passive)
+  document.documentElement.addEventListener('pointerleave', onLeave)
+  document.addEventListener('visibilitychange', settle)
+
+  return () => {
+    observer.disconnect()
+    window.removeEventListener('scroll', onScroll)
+    window.removeEventListener('pointermove', onPoint)
+    window.removeEventListener('touchmove', onTouch)
+    window.removeEventListener('touchend', onLeave)
+    document.documentElement.removeEventListener('pointerleave', onLeave)
+    document.removeEventListener('visibilitychange', settle)
+    worker.terminate()
+    canvas.remove()
+  }
+}
+
+/** Waits for the first paint and a quiet moment before drawing anything. */
+function whenQuiet(run: () => void) {
+  let cancel = () => undefined as undefined
+  const wait = () => {
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(run, { timeout: 1500 })
+      cancel = () => void window.cancelIdleCallback(id)
+    } else {
+      const id = setTimeout(run, 200)
+      cancel = () => void clearTimeout(id)
+    }
+  }
+  if (document.readyState === 'complete') wait()
+  else window.addEventListener('load', wait, { once: true })
+  return () => {
+    window.removeEventListener('load', wait)
+    cancel()
+  }
+}
+
+export function Field() {
+  const layerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const layer = layerRef.current
+    if (!layer) return
+    let end: (() => void) | undefined
+
+    const cancel = whenQuiet(() => {
+      const isStill = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches
+      const canUseWorker =
+        typeof Worker !== 'undefined' &&
+        'transferControlToOffscreen' in HTMLCanvasElement.prototype
+      end = isStill || !canUseWorker ? drawStill(layer) : runInWorker(layer)
+    })
+    return () => {
+      cancel()
+      end?.()
+    }
+  }, [])
+
+  return <div ref={layerRef} className={s.layer} aria-hidden="true" />
+}

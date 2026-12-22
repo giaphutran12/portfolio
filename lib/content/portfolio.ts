@@ -16,20 +16,25 @@ export interface Project {
   details: readonly string[]
   links: readonly ContentLink[]
   demo?: Demo
+  film?: Demo
   currentPicture?: string
   pictureAlt?: string
   demoNote?: string
 }
 
-export interface Job {
+export interface Role {
   title: string
+  dates: string
+  location: string
+  client?: ContentLink
+  points: readonly string[]
+}
+
+export interface Employer {
   company: string
   companyUrl: string
   companyNote?: string
-  start: string
-  end: string
-  location: string
-  points: readonly string[]
+  roles: readonly Role[]
 }
 
 export interface Activity {
@@ -44,6 +49,10 @@ function demoFor(slug: string): Demo {
   return { video: `/demos/${slug}.mp4`, poster: `/demos/${slug}.avif` }
 }
 
+function filmFor(slug: string): Demo {
+  return { video: `/films/${slug}.mp4`, poster: `/films/${slug}.avif` }
+}
+
 function pictureFor(slug: string): string {
   return `/project-pic/posters/${slug}.avif`
 }
@@ -52,7 +61,8 @@ export const person = {
   name: 'Edward Tran',
   role: 'AI Engineer',
   location: 'Vancouver',
-  now: 'Lead software engineer at Blue Pearl Mortgage. Intern at TinyFish.',
+  now: 'Lead software engineer at Build Launch Iterate (BLI).',
+  before: 'Previously an intern at TinyFish.',
   email: 'giaphutran012@gmail.com',
   github: 'https://github.com/giaphutran12',
   linkedin: 'https://www.linkedin.com/in/edwardtran123/',
@@ -62,7 +72,7 @@ export const person = {
 export const about = {
   heading: 'I build things that work.',
   paragraphs: [
-    'AI engineer who ships. Not “I watched a tutorial” ships. I lead 8 engineers at Blue Pearl Mortgage, and I intern at TinyFish.',
+    'AI engineer who ships. Not “I watched a tutorial” ships. I lead 8 engineers at Build Launch Iterate.',
     'After work I teach kids math, lead youth at VEYM, and train Muay Thai.',
   ],
 } as const
@@ -74,7 +84,7 @@ export const leadProjects: readonly Project[] = [
     summary:
       'One app with a built-in AI assistant. It replaced our Linear, Slack, email and calendar subscriptions.',
     details: [
-      'I built it at Blue Pearl Mortgage. It is private, so there is nothing to click here.',
+      'I built it at BLI. It is private, so there is nothing to click here.',
     ],
     links: [],
     demo: demoFor('tower'),
@@ -119,11 +129,18 @@ export const leadProjects: readonly Project[] = [
       },
     ],
     demo: demoFor('x-recommendation-algorithm'),
+    film: filmFor('x-recommendation-algorithm'),
     currentPicture: pictureFor('x-recommendation-algorithm'),
     pictureAlt:
       'A ranked feed where each post shows why it was picked, next to sliders for the algorithm weights',
   },
 ]
+
+export function leadProject(slug: string): Project {
+  const project = leadProjects.find((candidate) => candidate.slug === slug)
+  if (!project) throw new Error(`No lead project named ${slug}`)
+  return project
+}
 
 export const moreProjects: readonly Project[] = [
   {
@@ -207,9 +224,10 @@ export const smallBuilds: readonly Project[] = [
     name: 'NotionCode',
     summary: 'Let your whole team ship code without ever leaving Notion.',
     details: [],
-    links: [],
+    links: [{ label: 'Open', href: 'https://notion-code-landing.vercel.app' }],
     demo: demoFor('notioncode'),
-    pictureAlt: 'NotionCode turning a Notion ticket into code',
+    currentPicture: pictureFor('notioncode'),
+    pictureAlt: 'NotionCode home page: Drag a ticket. Ship a migration.',
   },
   {
     slug: 'viet-bike-scout',
@@ -219,6 +237,7 @@ export const smallBuilds: readonly Project[] = [
     details: [],
     links: [{ label: 'Open', href: 'https://viet-bike-scout.vercel.app' }],
     demo: demoFor('viet-bike-scout'),
+    film: filmFor('viet-bike-scout'),
     currentPicture: pictureFor('viet-bike-scout'),
     pictureAlt: 'Browser agents reading several motorbike rental sites at once',
   },
@@ -235,6 +254,7 @@ export const smallBuilds: readonly Project[] = [
       },
     ],
     demo: demoFor('self-improving-prompt'),
+    film: filmFor('self-improving-prompt'),
     currentPicture: pictureFor('self-improving-prompt'),
     pictureAlt: 'Diagram of the prompt improvement loop',
   },
@@ -250,6 +270,7 @@ export const smallBuilds: readonly Project[] = [
       },
     ],
     demo: demoFor('ai-customer-support'),
+    film: filmFor('ai-customer-support'),
     currentPicture: pictureFor('ai-customer-support'),
     pictureAlt: 'A live voice call with the support agent, transcribed',
   },
@@ -260,6 +281,7 @@ export const smallBuilds: readonly Project[] = [
     details: [],
     links: [{ label: 'Open', href: 'https://vibe-saas-psi.vercel.app' }],
     demo: demoFor('lovable-clone'),
+    film: filmFor('lovable-clone'),
     currentPicture: pictureFor('lovable-clone'),
     pictureAlt:
       'A chat on the left and the dashboard it generated on the right',
@@ -274,6 +296,7 @@ export const smallBuilds: readonly Project[] = [
       { label: 'Open', href: 'https://webassembly-image-transfer.vercel.app' },
     ],
     demo: demoFor('image-style-transfer'),
+    film: filmFor('image-style-transfer'),
     currentPicture: pictureFor('image-style-transfer'),
     pictureAlt: 'A photo of Edward by the sea and the same photo as a painting',
   },
@@ -290,6 +313,7 @@ export const smallBuilds: readonly Project[] = [
       },
     ],
     demo: demoFor('autoresearch-macos'),
+    film: filmFor('autoresearch-macos'),
     currentPicture: pictureFor('autoresearch-macos'),
     pictureAlt: 'The tiny language model writing nonsense in a terminal',
   },
@@ -300,65 +324,74 @@ export const smallBuilds: readonly Project[] = [
     details: [],
     links: [{ label: 'Open', href: 'https://stocktwits-clone-2.vercel.app' }],
     demo: demoFor('stocktwits-clone'),
+    film: filmFor('stocktwits-clone'),
     currentPicture: pictureFor('stocktwits-clone'),
     pictureAlt: 'A feed of stock posts, each with an AI rating',
   },
 ]
 
-export const jobs: readonly Job[] = [
+export const employers: readonly Employer[] = [
   {
-    title: 'Lead Software Engineer',
-    company: 'Blue Pearl Mortgage',
-    companyUrl: 'https://bluepearl.ca',
-    start: 'Apr 2026',
-    end: 'Present',
-    location: 'Remote, Surrey, BC, Canada',
-    points: [
-      'Core team across 6 client products: I run client meetings, set product direction and the engineering rules.',
-      'Lead 8 engineers. Onboarded 4+ interns who shipped production code in their first week.',
-      'Built Tower, one app with a built-in AI assistant that replaced our Linear, Slack, email and calendar subscriptions.',
-      'Cut the company’s AI bill **79%** ($50 to $10.67 a day) with the same output, through model routing and caching.',
-      'Made a production query **300x** faster (22 s to 73 ms) and our desktop app 4x faster with 45% less memory.',
-      'Built a **software factory** that turns production errors into fixes, shipped as tested pull requests.',
+    company: 'Build Launch Iterate',
+    companyUrl: 'https://buildlaunchiterate.ca',
+    companyNote: 'BLI',
+    roles: [
+      {
+        title: 'Lead Software Engineer',
+        dates: 'Apr 2026 to Present',
+        location: 'Remote, Surrey, BC, Canada',
+        client: { label: 'Blue Pearl Mortgage', href: 'https://bluepearl.ca' },
+        points: [
+          'Core team across 6 client products: I run client meetings, set product direction and the engineering rules.',
+          'Lead 8 engineers. Onboarded 4+ interns who shipped production code in their first week.',
+          'Built Tower, one app with a built-in AI assistant that replaced our Linear, Slack, email and calendar subscriptions.',
+          'Cut the company’s AI bill **79%** ($50 to $10.67 a day) with the same output, through model routing and caching.',
+          'Made a production query **300x** faster (22 s to 73 ms) and our desktop app 4x faster with 45% less memory.',
+          'Built a **software factory** that turns production errors into fixes, shipped as tested pull requests.',
+        ],
+      },
+      {
+        title: 'Software Engineer',
+        dates: 'Aug 2025 to Jan 2026',
+        location: 'Surrey, BC, Canada',
+        points: [
+          'Launched an all-in-one CRM that managed $2M+ daily, and secured a **6-figure** enterprise contract.',
+          'Built a Loan Proposal and AML tool to save brokers 2h/day. Rebuilt the company website to be 2x faster and convert 3x better.',
+        ],
+      },
     ],
   },
   {
-    title: 'Software Engineering Intern',
     company: 'TinyFish',
     companyUrl: 'https://www.tinyfish.ai/',
     companyNote: '47M Series A',
-    start: 'Mar 2026',
-    end: 'Present',
-    location: 'Remote, San Francisco, USA',
-    points: [
-      'Wrote the first TinyFish plugin for [OpenClaw](https://github.com/openclaw/openclaw/pull/58645) (**395k** stars). The PR built on it merged to main.',
-      'Core maintainer of [tinyfish-cookbook](https://github.com/tinyfish-io/tinyfish-cookbook), chosen by TinyFish. Helped grow it from 1.1k to **2.3k** stars with 4 apps and 2 skills.',
-      'Represented TinyFish as the booth engineer at Agentic AI Build Week, a **2,000**-builder hackathon in Vietnam.',
-      'Fixed launch issues in [BigSet](https://github.com/tinyfish-io/bigset-oss) (TinyFish’s open-source dataset builder, **1.7k** stars): setup, live status, emails.',
+    roles: [
+      {
+        title: 'Software Engineering Intern',
+        dates: '2026',
+        location: 'Remote, San Francisco, USA',
+        points: [
+          'Wrote the first TinyFish plugin for [OpenClaw](https://github.com/openclaw/openclaw/pull/58645) (**395k** stars). The PR built on it merged to main.',
+          'Was a core maintainer of [tinyfish-cookbook](https://github.com/tinyfish-io/tinyfish-cookbook), chosen by TinyFish. Helped grow it from 1.1k to **2.3k** stars with 4 apps and 2 skills.',
+          'Represented TinyFish as the booth engineer at Agentic AI Build Week, a **2,000**-builder hackathon in Vietnam.',
+          'Fixed launch issues in [BigSet](https://github.com/tinyfish-io/bigset-oss) (TinyFish’s open-source dataset builder, **1.7k** stars): setup, live status, emails.',
+        ],
+      },
     ],
   },
   {
-    title: 'Software Engineer',
-    company: 'Build Launch Iterate',
-    companyUrl: 'https://buildlaunchiterate.ca',
-    start: 'Aug 2025',
-    end: 'Jan 2026',
-    location: 'Surrey, BC, Canada',
-    points: [
-      'Launched an all-in-one CRM that managed $2M+ daily, and secured a **6-figure** enterprise contract.',
-      'Built a Loan Proposal and AML tool to save brokers 2h/day. Rebuilt the company website to be 2x faster and convert 3x better.',
-    ],
-  },
-  {
-    title: 'Software Engineer Intern',
     company: 'Douglas College',
     companyUrl: 'https://www.douglascollege.ca/',
-    start: 'Apr 2024',
-    end: 'Dec 2024',
-    location: 'New Westminster, BC, Canada',
-    points: [
-      'Built WhiteBoard v4 (internal tool, IT department): 120+ DAU, cut time spent delegating organizational tasks by 75%.',
-      'IP-based log in, CRUD using PHP and MySQL, sub 50ms latency.',
+    roles: [
+      {
+        title: 'Software Engineer Intern',
+        dates: 'Apr 2024 to Dec 2024',
+        location: 'New Westminster, BC, Canada',
+        points: [
+          'Built WhiteBoard v4 (internal tool, IT department): 120+ DAU, cut time spent delegating organizational tasks by 75%.',
+          'IP-based log in, CRUD using PHP and MySQL, sub 50ms latency.',
+        ],
+      },
     ],
   },
 ]

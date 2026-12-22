@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { OPENAI_FALLBACK_MODEL, resolveChatProviders } from './providers'
+import { OPENAI_MODEL, resolveChatProviders } from './providers'
 
 describe('resolveChatProviders', () => {
-  test('returns Kimi first, then OpenAI fallback', () => {
+  test('the model is the one Edward chose', () => {
+    expect(OPENAI_MODEL).toBe('gpt-6-luna')
+  })
+
+  test('asks OpenAI first and keeps Kimi as a backup', () => {
     expect(
       resolveChatProviders({
         KIMI_API_KEY: 'sk-kimi',
@@ -10,15 +14,15 @@ describe('resolveChatProviders', () => {
       })
     ).toEqual([
       {
+        name: 'openai',
+        apiKey: 'sk-openai',
+        model: OPENAI_MODEL,
+      },
+      {
         name: 'kimi',
         apiKey: 'sk-kimi',
         model: 'kimi-k2.5',
         baseURL: 'https://api.moonshot.ai/v1',
-      },
-      {
-        name: 'openai',
-        apiKey: 'sk-openai',
-        model: OPENAI_FALLBACK_MODEL,
       },
     ])
   })
@@ -32,7 +36,7 @@ describe('resolveChatProviders', () => {
       {
         name: 'openai',
         apiKey: 'sk-openai',
-        model: OPENAI_FALLBACK_MODEL,
+        model: OPENAI_MODEL,
       },
     ])
   })

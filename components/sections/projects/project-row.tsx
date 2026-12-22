@@ -13,38 +13,43 @@ interface ProjectRowProps {
 
 export function ProjectRow({ project, isSmall = false }: ProjectRowProps) {
   const media = mediaFor(project)
+  const clip = media && (
+    <DemoClip
+      className={s.rowClip}
+      name={project.name}
+      alt={media.alt}
+      video={media.video}
+      poster={media.poster}
+      hasSound={media.hasSound}
+      pushesField={!isSmall}
+      isCompact={isSmall}
+      sizes={
+        isSmall
+          ? '(max-width: 639px) 100vw, (max-width: 1179px) 50vw, 340px'
+          : '(max-width: 899px) 100vw, 800px'
+      }
+    />
+  )
 
   return (
     <article className={cn(s.row, isSmall && s.isSmall)}>
-      <div className={s.rowTitle}>
-        <h4 className={s.rowName}>{project.name}</h4>
-        {project.date && <p className={s.date}>{project.date}</p>}
-      </div>
-      <div className={s.rowBody}>
-        <p className={s.rowSummary}>
-          <Emphasis text={project.summary} />
-        </p>
-        {project.details.map((detail) => (
-          <p key={detail}>
-            <Emphasis text={detail} />
+      {isSmall && clip}
+      <div className={s.rowWords}>
+        <h3 className={s.rowName}>{project.name}</h3>
+        <div className={s.rowBody}>
+          <p className={s.rowSummary}>
+            <Emphasis text={project.summary} />
           </p>
-        ))}
-        <ProjectLinks project={project} />
+          {project.details.map((detail) => (
+            <p key={detail}>
+              <Emphasis text={detail} />
+            </p>
+          ))}
+          {project.date && <p>{project.date}</p>}
+          <ProjectLinks project={project} />
+        </div>
       </div>
-      {media && (
-        <DemoClip
-          className={s.rowClip}
-          name={project.name}
-          alt={media.alt}
-          video={media.video}
-          poster={media.poster}
-          sizes={
-            isSmall
-              ? '(max-width: 799px) 40vw, 220px'
-              : '(max-width: 799px) 100vw, 340px'
-          }
-        />
-      )}
+      {!isSmall && clip}
     </article>
   )
 }
