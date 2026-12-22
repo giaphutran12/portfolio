@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0.0] - 2026-12-22
+
+### Added
+- Koi that swim over the page. The water bends the words they pass, a click makes a ripple, and they avoid the pointer.
+- One koi becomes a dragon as the page is scrolled to the end, and a koi again on the way back up.
+
+### Changed
+- The gold lines part around the fish.
+- Lining digits are now the default digits in both font files. The page looks the same.
+
 ## [0.2.0.0] - 2026-12-22
 
 ### Added

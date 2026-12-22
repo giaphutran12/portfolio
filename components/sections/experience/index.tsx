@@ -48,7 +48,7 @@ function EmployerEntry({ employer }: { employer: Employer }) {
 
 export function Experience() {
   return (
-    <section id="experience" className={s.experience} data-tone="cream">
+    <section id="experience" className={s.experience} data-tone="light">
       <div className={s.inner}>
         <h2 className="section-heading">Experience</h2>
         {employers.map((employer) => (

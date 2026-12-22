@@ -40,6 +40,7 @@ ffmpeg -i in.mp4 -vf "scale=960:600:force_original_aspect_ratio=increase,crop=96
 | `smoke.ts` | Fluid simulation in WebGL2, no library. |
 | `ribbons.ts` | Draws the lines, lit by the smoke. |
 | `plain.ts` | Draws the lines without WebGL. |
+| `signal.ts` | Tells the koi whether this device has real graphics, and carries their positions back so the lines part around them. |
 | `speed-test.ts` | Times a small drawing job. Over 14 ms means no real graphics card, so no smoke. |
 
 - It halves the smoke detail on a slow device, then switches smoke off.
@@ -48,6 +49,38 @@ ffmpeg -i in.mp4 -vf "scale=960:600:force_original_aspect_ratio=increase,crop=96
 - To see the smoke on a machine without a graphics card, run
   `localStorage.setItem('field-force', 'yes')` and reload. The console says which
   renderer runs.
+
+## Koi
+
+`components/effects/koi`. Koi swim over the page and bend the words they pass.
+One of them turns into a dragon between the top of the page and the end, and back
+again on the way up.
+
+| File | What |
+|------|------|
+| `index.tsx`, `run.ts` | Start and stop. The code is only downloaded after the gold lines report real graphics (`field/signal.ts`). |
+| `life.ts` | Who swims where, which words are under water, when to use less power. |
+| `swimmer.ts`, `spine.ts` | Steering and the body wave. |
+| `anatomy.ts`, `head.ts` | The koi and the dragon, one drawing with a `dragon` number from 0 to 1. |
+| `words.ts` | Pictures of the words near a fish. |
+| `pond.ts`, `shaders.ts`, `mesh.ts` | WebGL2 drawing, no library, no image files. |
+
+How the words bend: near a fish, a block of text gets `data-under-water`, which
+makes its letters transparent, and the canvas draws the same letters in the same
+place, seen through the water. The real text stays in the page: it can be
+selected, read aloud, clicked and indexed. When the water settles the attribute
+goes away. No HTML-in-canvas or SVG filter is used, so every browser draws it the
+same way.
+
+- `data-floats`: fish pass below this element (films, photos, buttons).
+- `data-tone="light"`: a light section, so the fish use darker ink.
+- The digits in both font files are the lining ones, because a canvas cannot ask
+  for them.
+- Reduced motion, forced colours or no real graphics: no koi, nothing downloaded.
+- A slow device first gets a less sharp pond, then one fish, then no pond.
+- Phones get one companion instead of three.
+
+To see it on a machine without a graphics card use `field-force`, as above.
 
 ## Project scenes
 

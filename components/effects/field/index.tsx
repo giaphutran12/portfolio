@@ -2,8 +2,14 @@
 
 import { useEffect, useRef } from 'react'
 import s from './field.module.css'
-import type { FieldMessage, FieldReport, FieldSize } from './messages'
+import type {
+  FieldMessage,
+  FieldReport,
+  FieldSize,
+  SwimmerSpot,
+} from './messages'
 import { paintPlain, SOFTWARE_DRAWING } from './plain'
+import { announce, SWIMMERS_EVENT } from './signal'
 import { Wireframe } from './wireframe'
 
 const LIVELY_SECTIONS = ['hero', 'contact'] as const
@@ -96,6 +102,7 @@ function runInWorker(layer: HTMLElement) {
 
   worker.addEventListener('message', ({ data }: MessageEvent<FieldReport>) => {
     layer.dataset.renderer = data.name
+    if (data.name === 'webgl') announce(true)
     console.info(`[field] drawing with ${data.name}`)
   })
   worker.addEventListener('error', () => {
@@ -140,6 +147,8 @@ function runInWorker(layer: HTMLElement) {
     if (touch) send({ type: 'point', x: touch.clientX, y: touch.clientY })
   }
   const onLeave = () => send({ type: 'leave' })
+  const onSwimmers = ({ detail }: CustomEvent<readonly SwimmerSpot[]>) =>
+    send({ type: 'swimmers', swimmers: detail })
 
   const observer = new ResizeObserver(() =>
     send({ type: 'resize', size: sizeOf(layer) })
@@ -152,6 +161,7 @@ function runInWorker(layer: HTMLElement) {
   window.addEventListener('pointermove', onPoint, passive)
   window.addEventListener('touchmove', onTouch, passive)
   window.addEventListener('touchend', onLeave, passive)
+  window.addEventListener(SWIMMERS_EVENT, onSwimmers)
   document.documentElement.addEventListener('pointerleave', onLeave)
   document.addEventListener('visibilitychange', settle)
 
@@ -161,6 +171,8 @@ function runInWorker(layer: HTMLElement) {
     window.removeEventListener('pointermove', onPoint)
     window.removeEventListener('touchmove', onTouch)
     window.removeEventListener('touchend', onLeave)
+    window.removeEventListener(SWIMMERS_EVENT, onSwimmers)
+    announce(false)
     document.documentElement.removeEventListener('pointerleave', onLeave)
     document.removeEventListener('visibilitychange', settle)
     worker.terminate()

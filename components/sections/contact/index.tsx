@@ -16,7 +16,7 @@ export function Contact() {
       <ul className={s.links}>
         {LINKS.map((link) => (
           <li key={link.label}>
-            <Link href={link.href} className={s.link}>
+            <Link href={link.href} className={s.link} data-floats="">
               {link.label}
             </Link>
           </li>
