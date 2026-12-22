@@ -82,6 +82,44 @@ same way.
 
 To see it on a machine without a graphics card use `field-force`, as above.
 
+## The end of the page
+
+`components/layout/site-footer`. A black sky with the links in it, over an
+engraving: a domed church, a Gothic cathedral, and King Baldwin IV with a golden
+cross between them.
+
+| File | What |
+|------|------|
+| `index.tsx` | The links and the copyright line. Server rendered. |
+| `scene.tsx` | Eleven plates on top of each other. Loads them 1200 px ahead, fires the rays once, and steps the four walking plates every 120 ms while they are in view. |
+| `scene.module.css` | `--u` is one pixel of the drawing. It picks the size so that the picture fits under the header; a low, wide window sees more desert. |
+| `layers.module.css` | Where each plate goes. Written by the export script, not by hand. |
+
+- Two inks, `#0a0a08` and `#efe7d8`. The gold `#c8a97e` is on the cross only.
+- Under 600 px it is another composition, with its own plates.
+- Reduced motion: one still frame, nothing moves.
+- It lies over the koi, so nothing swims across the picture.
+
+### Drawing it again
+
+`lib/scripts/footer-scene`. Python and Blender as a library; no picture comes
+from anywhere else. Everything is built from numbers in 3D, then `engrave.py`
+cuts the lines.
+
+```bash
+cd lib/scripts/footer-scene && mkdir -p ../buf ../out
+uv venv --python 3.11 && uv pip install bpy numpy scipy numba pillow scikit-image opencv-python-headless OpenEXR shapely
+python orthodox.py && python cathedral.py     # the two churches
+python scene.py all                           # light everything, cut every plate
+python frames.py king 0 10 && python frames.py knights 0 10
+FOOTER_OUT=../../../public/footer \
+FOOTER_CSS=../../../components/layout/site-footer/layers.module.css \
+python export.py
+```
+
+`../buf` and `../out` are working folders of about 1 GB. Do not commit them, nor
+the `places.json` that the export leaves beside the pictures.
+
 ## Project scenes
 
 `components/sections/projects`: `tower-scene`, `rizzcode-scene`,

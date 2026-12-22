@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0.0] - 2026-12-22
+
+### Added
+- The page ends in an engraved desert: a domed church, a Gothic cathedral, and King Baldwin IV riding between them with a golden cross. Drawn by scripts in this repo.
+- The horses walk, the cloak and pennants move, and the light shoots out once when the scene comes into view.
+
+### Changed
+- The contact links and the copyright line moved from "Let's connect" into the sky of the new footer.
+
 ## [0.3.0.0] - 2026-12-22
 
 ### Added

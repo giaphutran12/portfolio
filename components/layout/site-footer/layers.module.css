@@ -1,0 +1,177 @@
+/* Written by lib/scripts/footer-scene/export.py, in pixels of the canvas.
+   Change the picture there, not here. */
+
+.stage {
+  --tall: 1760;
+}
+
+.rays {
+  top: calc(148 * var(--u));
+  left: calc(50% + -441 * var(--u));
+  width: calc(936 * var(--u));
+  height: calc(1083 * var(--u));
+  --light: 47.12% 102.12%;
+  --picture: url("/footer/phone-rays.webp");
+}
+
+.hills {
+  top: calc(1127.04 * var(--u));
+  left: calc(50% + -589.28 * var(--u));
+  width: calc(1178.56 * var(--u));
+  height: calc(102.08 * var(--u));
+  --picture: url("/footer/phone-hills.webp");
+}
+
+.church {
+  top: calc(375 * var(--u));
+  left: calc(50% + -585 * var(--u));
+  width: calc(575 * var(--u));
+  height: calc(919 * var(--u));
+  --picture: url("/footer/phone-church.webp");
+}
+
+.cathedral {
+  top: calc(82 * var(--u));
+  left: calc(50% + 133 * var(--u));
+  width: calc(452 * var(--u));
+  height: calc(1201 * var(--u));
+  --picture: url("/footer/phone-cathedral.webp");
+}
+
+.land {
+  top: calc(1180.4 * var(--u));
+  left: calc(50% + -589.28 * var(--u));
+  width: calc(1178.56 * var(--u));
+  height: calc(582.32 * var(--u));
+  --picture: url("/footer/phone-land.webp");
+}
+
+.streaks {
+  top: calc(1311.48 * var(--u));
+  left: calc(50% + -589.28 * var(--u));
+  width: calc(1178.56 * var(--u));
+  height: calc(451.24 * var(--u));
+  --light: 50.0% -12.74%;
+  --picture: url("/footer/phone-streaks.webp");
+}
+
+.shrubs {
+  top: calc(1338 * var(--u));
+  left: calc(50% + -585 * var(--u));
+  width: calc(1141 * var(--u));
+  height: calc(352 * var(--u));
+  --picture: url("/footer/phone-shrubs.webp");
+}
+
+.shadow {
+  top: calc(1570.16 * var(--u));
+  left: calc(50% + -813.16 * var(--u));
+  width: calc(1252.8 * var(--u));
+  height: calc(213.44 * var(--u));
+  --picture: url("/footer/shadow.webp");
+}
+
+.king {
+  top: calc(347.52 * var(--u));
+  left: calc(50% + -511.42 * var(--u));
+  width: calc(810.84 * var(--u));
+  height: calc(1256.28 * var(--u));
+  --picture: url("/footer/king.webp");
+}
+
+@media (width >= 600px) {
+  .stage {
+    --tall: 1640;
+  }
+
+  .rays {
+    top: calc(89 * var(--u));
+    left: calc(50% + -405 * var(--u));
+    width: calc(888 * var(--u));
+    height: calc(987 * var(--u));
+    --light: 45.61% 110.94%;
+    --picture: url("/footer/wide-rays.webp");
+  }
+
+  .hills {
+    top: calc(1068 * var(--u));
+    left: calc(50% + -2400 * var(--u));
+    width: calc(4800 * var(--u));
+    height: calc(116 * var(--u));
+    --picture: url("/footer/wide-hills.webp");
+  }
+
+  .land {
+    top: calc(1054 * var(--u));
+    left: calc(50% + -2400 * var(--u));
+    width: calc(4800 * var(--u));
+    height: calc(586 * var(--u));
+    --picture: url("/footer/wide-land.webp");
+  }
+
+  .streaks {
+    top: calc(1233 * var(--u));
+    left: calc(50% + -1140 * var(--u));
+    width: calc(2832 * var(--u));
+    height: calc(407 * var(--u));
+    --light: 40.25% -12.04%;
+    --picture: url("/footer/wide-streaks.webp");
+  }
+
+  .shrubs {
+    top: calc(1234 * var(--u));
+    left: calc(50% + -2245 * var(--u));
+    width: calc(4590 * var(--u));
+    height: calc(400 * var(--u));
+    --picture: url("/footer/wide-shrubs.webp");
+  }
+
+  .church {
+    top: calc(281 * var(--u));
+    left: calc(0 * var(--u));
+    width: calc(765 * var(--u));
+    height: calc(945 * var(--u));
+    --picture: url("/footer/wide-church.webp");
+  }
+
+  .cathedral {
+    top: calc(12 * var(--u));
+    left: auto;
+    right: calc(0 * var(--u));
+    width: calc(802 * var(--u));
+    height: calc(1201 * var(--u));
+    --picture: url("/footer/wide-cathedral.webp");
+  }
+
+  .knight1 {
+    top: calc(878.8 * var(--u));
+    left: calc(50% + -624.57 * var(--u));
+    width: calc(160 * var(--u));
+    height: calc(224 * var(--u));
+    --picture: url("/footer/knight-1.webp");
+  }
+
+  .knight2 {
+    top: calc(935.14 * var(--u));
+    left: calc(50% + -780.55 * var(--u));
+    width: calc(114 * var(--u));
+    height: calc(160 * var(--u));
+    --picture: url("/footer/knight-2.webp");
+  }
+
+  .shadow {
+    top: calc(1456 * var(--u));
+    left: calc(50% + -701 * var(--u));
+    width: calc(1080 * var(--u));
+    height: calc(184 * var(--u));
+    --picture: url("/footer/shadow.webp");
+  }
+
+  .king {
+    top: calc(402 * var(--u));
+    left: calc(50% + -440.88 * var(--u));
+    width: calc(699 * var(--u));
+    height: calc(1083 * var(--u));
+    --picture: url("/footer/king.webp");
+  }
+}
