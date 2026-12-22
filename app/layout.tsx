@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import type { PropsWithChildren } from 'react'
 import { Suspense } from 'react'
 import { Link } from '@/components/ui/link'
+import { person } from '@/lib/content/portfolio'
 import { OptionalFeatures } from '@/lib/features'
 import { themes } from '@/lib/styles/colors'
 import { fontsVariable } from '@/lib/styles/fonts'
@@ -13,8 +14,7 @@ const APP_DEFAULT_TITLE = 'Edward Tran, AI Engineer'
 const APP_TITLE_TEMPLATE = '%s, Edward Tran'
 const APP_DESCRIPTION =
   'Edward Tran is an AI engineer in Vancouver. Lead software engineer at Blue Pearl Mortgage, intern at TinyFish. Projects, experience and a dog you can chat with.'
-const APP_BASE_URL =
-  process.env.NEXT_PUBLIC_BASE_URL ?? 'https://localhost:3000'
+const APP_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? person.website
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_BASE_URL),
@@ -68,7 +68,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: themes.dark.primary,
-  colorScheme: 'normal',
+  colorScheme: 'dark',
 }
 
 export default function Layout({ children }: PropsWithChildren) {

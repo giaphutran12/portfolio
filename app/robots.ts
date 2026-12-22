@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
+import { person } from '@/lib/content/portfolio'
 
-const APP_BASE_URL =
-  process.env.NEXT_PUBLIC_BASE_URL ?? 'https://localhost:3000'
+const APP_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? person.website
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -10,6 +10,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: ['/studio/', '/api/draft-mode/'],
     },
-    sitemap: `${APP_BASE_URL}/sitemap.xml`,
+    sitemap: new URL('/sitemap.xml', APP_BASE_URL).href,
   }
 }

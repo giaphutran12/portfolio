@@ -14,7 +14,6 @@ app/
 │   ├── draft-mode/       # Sanity draft mode
 │   └── revalidate/       # Webhook endpoint
 ├── studio/               # Sanity Studio
-├── loading.tsx           # Global loading
 ├── error.tsx             # Error boundary
 └── not-found.tsx         # 404 page
 ```

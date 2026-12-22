@@ -56,7 +56,7 @@ export const person = {
   email: 'giaphutran012@gmail.com',
   github: 'https://github.com/giaphutran12',
   linkedin: 'https://www.linkedin.com/in/edwardtran123/',
-  website: 'https://www.edwardtran.ca/',
+  website: 'https://www.edwardtran.ca',
 } as const
 
 export const about = {
