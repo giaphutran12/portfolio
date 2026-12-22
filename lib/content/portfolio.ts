@@ -84,9 +84,7 @@ export const leadProjects: readonly Project[] = [
     name: 'Tower',
     summary:
       'One app with a built-in AI assistant. It replaced our Linear, Slack, email and calendar subscriptions.',
-    details: [
-      'I built it at BLI. It’s BLI’s proprietary software.',
-    ],
+    details: ['I built it at BLI. It’s BLI’s proprietary software.'],
     links: [],
     film: filmFor('tower'),
     pictureAlt: 'Tower, the all-in-one work app, on screen',
