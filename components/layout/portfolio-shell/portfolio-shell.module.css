@@ -6,8 +6,6 @@
 .main {
   position: relative;
   z-index: var(--z-content);
-  width: var(--page-width);
-  margin-inline: auto;
 }
 
 .main:focus {

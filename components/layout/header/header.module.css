@@ -11,6 +11,19 @@
   z-index: calc(var(--z-overlay) + 10);
 }
 
+.header::before {
+  position: absolute;
+  inset: 0 0 -28px;
+  z-index: -1;
+  background: linear-gradient(rgb(10 10 8 / 0.86) 45%, rgb(10 10 8 / 0));
+  content: "";
+  pointer-events: none;
+}
+
+.header.isScrolled::before {
+  content: none;
+}
+
 .header.isScrolled {
   background-color: var(--color-primary);
 }

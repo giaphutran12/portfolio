@@ -29,7 +29,7 @@ export function Dog({
     <button
       ref={ref}
       type="button"
-      className={cn(s.dog, isWalking && s.isWalking)}
+      className={cn(s.dog, isWalking && spot === 'hero' && s.isWalking)}
       data-spot={spot}
       data-testid="dog"
       aria-label="Ask me anything. Opens a chat about Edward."

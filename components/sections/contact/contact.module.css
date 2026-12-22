@@ -12,7 +12,7 @@
 
 .heading {
   font-family: var(--next-font-display);
-  font-size: clamp(56px, 9vw, 160px);
+  font-size: clamp(64px, 14vw, 280px);
   font-weight: 300;
   letter-spacing: -0.025em;
   line-height: 0.95;
@@ -40,7 +40,7 @@
 .copyright {
   position: absolute;
   bottom: 32px;
-  color: var(--color-muted);
+  color: var(--color-secondary);
   font-size: 15px;
 }
 

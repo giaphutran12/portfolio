@@ -2,6 +2,7 @@
 
 import cn from 'clsx'
 import { useEffect, useRef } from 'react'
+import { LONGEST_QUESTION } from '@/lib/chat/limits'
 import s from './ai-assistant.module.css'
 import { MessageContent } from './message-content'
 
@@ -26,9 +27,9 @@ type ChatScrollState = {
 
 const QUICK_PROMPTS = [
   'What is Tower?',
-  'What’s your stack?',
-  'What did you build at TinyFish?',
-  'How can I contact you?',
+  'What is he good at?',
+  'What did he do at TinyFish?',
+  'How do I reach him?',
 ]
 
 function TypingIndicator() {
@@ -140,7 +141,7 @@ export function ChatPanel({
       <div className={s.messages} aria-live="polite" data-lenis-prevent="">
         {messages.length === 0 && (
           <p className={cn(s.message, s.messageAssistant)}>
-            Woof. I know what Edward has built and where he works.
+            Woof. I know what Edward built. If I don’t know something, I say so.
           </p>
         )}
         {messages.map((message, index) => (
@@ -182,6 +183,7 @@ export function ChatPanel({
         <input
           ref={inputRef}
           type="text"
+          maxLength={LONGEST_QUESTION}
           className={s.input}
           placeholder="Ask me anything"
           disabled={isLoading}

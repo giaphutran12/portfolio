@@ -4,8 +4,8 @@ html {
   --color-soft: #d0c9bd;
   --color-muted: #b3ac9f;
   --color-rule: rgb(200 169 126 / 0.18);
+  --color-paper: #efe7d8;
   --page-width: calc(100vw - 40px);
-  --dog-gutter: 130px;
   --bar-height: 68px;
   --scrollbar-gutter: 0px;
   scrollbar-gutter: stable; /* This is needed to prevent the scrollbar from jumping */
@@ -46,7 +46,7 @@ body {
 
 @media (width >= 1180px) {
   html {
-    --page-width: min(1320px, calc(100vw - 2 * var(--dog-gutter)));
+    --page-width: min(1560px, calc(100vw - 112px));
   }
 }
 
@@ -62,10 +62,10 @@ section[id] {
 
 .section-heading {
   font-family: var(--next-font-display);
-  font-size: clamp(44px, 5.6vw, 88px);
+  font-size: clamp(56px, 9.5vw, 176px);
   font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 0.98;
+  letter-spacing: -0.03em;
+  line-height: 0.9;
   text-wrap: balance;
 }
 

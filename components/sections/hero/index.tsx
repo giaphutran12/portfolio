@@ -11,6 +11,7 @@ export function Hero() {
       <div className={s.intro}>
         <p className={s.role}>{person.role}</p>
         <p className={s.now}>{person.now}</p>
+        <p className={s.now}>{person.before}</p>
       </div>
     </section>
   )

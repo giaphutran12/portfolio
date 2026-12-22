@@ -8,33 +8,74 @@ read that file, so one edit updates both. Sanity is not read by the page.
 
 `**bold**` and `[label](url)` work inside summaries, details and job points.
 
-## Add a demo clip
+## Clips, films and pictures
 
-Drop the files in `public/demos/` and rebuild. No code change.
+The build picks the first one it finds for each project (`lib/content/demos.ts`):
+
+1. `public/demos/<slug>.mp4` and `.avif`: a new silent demo clip, 1600x1000,
+   8 to 15 s, under 4 MB. Drop the files in and rebuild. No code change.
+2. `public/films/<slug>.mp4` and `.avif`: Edward's own film with sound, made
+   small from `public/project-videos`. The page adds a sound button.
+3. `currentPicture`: a still.
+
+`components/ui/demo-clip` shows the poster first, asks for the video within 500px
+of the screen, plays it at 40% visible and pauses it out of view. Reduced motion
+or data saver: the poster only.
+
+To make a film small:
+
+```bash
+ffmpeg -i in.mp4 -vf "scale=960:600:force_original_aspect_ratio=increase,crop=960:600,fps=24" \
+  -c:v libx264 -crf 31 -tune animation -pix_fmt yuv420p -c:a aac -ac 1 -b:a 56k \
+  -movflags +faststart public/films/<slug>.mp4
+```
+
+## Smoke and wireframe
+
+`components/effects/field`, all in one worker, started after the first paint.
 
 | File | What |
 |------|------|
-| `<slug>.mp4` | silent loop, 1600x1000, 8 to 15 s, under 4 MB |
-| `<slug>.avif` | poster, 1600x1000 |
+| `wireframe.ts` | The gold lines as cloth on springs. The pointer, scrolling and anything marked `data-pushes-field` shove them. |
+| `smoke.ts` | Fluid simulation in WebGL2, no library. |
+| `ribbons.ts` | Draws the lines, lit by the smoke. |
+| `plain.ts` | Draws the lines without WebGL. |
+| `speed-test.ts` | Times a small drawing job. Over 14 ms means no real graphics card, so no smoke. |
 
-- The build looks for each file (`lib/content/demos.ts`). A missing clip is
-  skipped and the project keeps its `currentPicture`. With neither, no box shows.
-- Tower has no current picture. Until its clip arrives it shows a line drawing.
-- `components/ui/demo-clip` shows the poster first, fetches the clip when it is
-  within 400px of the screen, plays it at 40% visible, pauses it out of view.
-  Reduced motion or data saver: the poster only, no download.
+- It halves the smoke detail on a slow device, then switches smoke off.
+- It stops when the tab is hidden, and when the lines have settled in a calm part
+  of the page. Reduced motion gets one still drawing.
+- To see the smoke on a machine without a graphics card, run
+  `localStorage.setItem('field-force', 'yes')` and reload. The console says which
+  renderer runs.
 
-## The pieces
+## Project scenes
 
-| Piece | Where | Note |
-|-------|-------|------|
-| Gold lines | `components/effects/gold-lines` | Drawn in a worker behind everything. Full strength at the top and at Contact, 20% behind text, one still frame for reduced motion. |
-| Name | `components/effects/scramble-name` | Katakana sit on top of the real letters, so nothing moves. Font is a 4 KB subset of Shippori Mincho (OFL). |
-| Dog and chat | `components/ui/ai-assistant` | Sits in the right gutter from 1180px, in the header bar below that. The chat code loads on hover, focus or click. |
-| Chat facts | `lib/content/chat-facts.ts` | Built from the content file. |
-| Page shell | `components/layout/portfolio-shell` | Ships without Lenis, GSAP and three.js. `<Wrapper>` still has them for other pages. |
+`components/sections/projects`: `tower-scene`, `rizzcode-scene`,
+`algorithm-scene`. The scroll moments are CSS only (`animation-timeline`), in
+`scenes.module.css`. A browser without them, or with reduced motion, shows each
+scene finished.
 
-All text is server-rendered. The page needs neither JavaScript nor WebGL to be read.
+## The dog
+
+`app/api/chat/route.ts` takes the question, `lib/chat` answers it.
+
+- `knowledge.ts` turns `portfolio.ts` and `readme-facts.ts` into notes and picks
+  up to six for the question. Add README facts by hand in `readme-facts.ts`.
+- `reply.ts` holds the rules. A reply with a number that is not in the notes, or
+  that speaks as Edward, or that gives a reason for a ranking he never made, is
+  refused. It gets one retry, then an honest "I don't know".
+- Model: `gpt-6-luna` in `lib/integrations/chat/providers.ts`. Kimi is a backup
+  when its key is set.
+- Limits: 20 questions a minute, 500 characters in, 700 out (`limits.ts`).
+- A failed call logs `[chat] ... failed: <code>` and the visitor reads that the
+  dog is asleep, with an email link.
+- `bun run ask:dog` asks the real model 15 questions. Needs `OPENAI_API_KEY`.
+
+## The icon
+
+`app/icon.svg`, `app/favicon.ico` (16, 32, 48), `app/apple-icon.png` (180) and
+`public/icons` for the manifest: an E made of three of the gold lines.
 
 ## Fonts
 

@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0.0] - 2026-12-22
+
+### Added
+- Smoke that follows the pointer and a wireframe that gets shoved aside, in one worker with no 3D library. Only on devices that pass a speed test.
+- One full-width scene each for Tower, RizzCode and X's algorithm, with its own scroll moment.
+- Edward's own films, small, with a sound button.
+- A knowledge base for the dog, checks on every reply, length caps, and an honest line when it cannot answer.
+- New icon: an E made of three pushed lines.
+
+### Changed
+- Black, cream and gold sections, much larger type.
+- Both Build Launch Iterate jobs sit under one heading, with Blue Pearl Mortgage as the client. TinyFish is in the past.
+- The dog runs on gpt-6-luna.
+
 ## [0.1.0.0] - 2026-12-22
 
 ### Changed

@@ -66,6 +66,6 @@
 
 @media (width >= 1000px) {
   .name {
-    font-size: clamp(132px, 13vw, 248px);
+    font-size: clamp(150px, 17.2vw, 340px);
   }
 }

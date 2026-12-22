@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { ASLEEP } from '@/lib/chat/limits'
 import { ChatPanel, type Message } from './chat-panel'
 
-const STORAGE_KEY = 'edward-portfolio-chat'
+const STORAGE_KEY = 'edward-portfolio-chat-2'
+const MOST_SENT = 20
 
 function readSavedMessages(): Message[] {
   try {
@@ -56,19 +58,21 @@ export function Chat({ isOpen, onClose }: ChatProps) {
     setMessages(history)
     setIsLoading(true)
 
-    let reply =
-      'Sorry, my brain is a little fuzzy right now. The Email link at the bottom of the page goes straight to Edward.'
+    let reply = ASLEEP
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history.slice(-50) }),
+        body: JSON.stringify({ messages: history.slice(-MOST_SENT) }),
       })
-      if (!response.ok) throw new Error(`status ${response.status}`)
-      reply = await response.text()
+      if (!response.ok) console.warn(`[chat] status ${response.status}`)
+      const isText = response.headers
+        .get('Content-Type')
+        ?.includes('text/plain')
+      if (isText) reply = await response.text()
     } catch (error) {
-      const reason = error instanceof Error ? error.message : 'unknown'
-      console.error(`[chat] reply failed: ${reason}`)
+      const reason = error instanceof Error ? error.name : 'unknown'
+      console.warn(`[chat] request failed: ${reason}`)
     }
 
     setMessages([...history, { role: 'assistant', content: reply }])

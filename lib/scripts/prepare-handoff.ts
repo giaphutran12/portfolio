@@ -46,7 +46,7 @@ const removeBrandingAssets = async (dryRun: boolean): Promise<boolean> => {
     'app/opengraph-image.jpg',
     'app/twitter-image.jpg',
     'app/apple-icon.png',
-    'app/icon.png',
+    'app/icon.svg',
   ]
 
   let removedCount = 0

@@ -5,6 +5,7 @@ import type { Project } from './portfolio'
 export interface ProjectMedia {
   video?: string
   poster?: string
+  hasSound: boolean
   alt: string
 }
 
@@ -12,18 +13,25 @@ function isInPublic(path: string): boolean {
   return existsSync(join(process.cwd(), 'public', path))
 }
 
+/** A new demo clip wins, then Edward's own film, then a still picture. */
 export function mediaFor(
   project: Project,
   exists: (path: string) => boolean = isInPublic
 ): ProjectMedia | null {
-  const { demo, currentPicture } = project
-  const video = demo && exists(demo.video) ? demo.video : undefined
-  const poster = demo && exists(demo.poster) ? demo.poster : currentPicture
-  if (!(video || poster)) return null
+  const { demo, film, currentPicture } = project
+  const alt = project.pictureAlt ?? project.name
 
-  return {
-    alt: project.pictureAlt ?? project.name,
-    ...(video ? { video } : {}),
-    ...(poster ? { poster } : {}),
+  for (const clip of [demo, film]) {
+    if (!(clip && exists(clip.video))) continue
+    const poster = exists(clip.poster) ? clip.poster : currentPicture
+    return {
+      alt,
+      hasSound: clip === film,
+      video: clip.video,
+      ...(poster ? { poster } : {}),
+    }
   }
+
+  const poster = demo && exists(demo.poster) ? demo.poster : currentPicture
+  return poster ? { alt, hasSound: false, poster } : null
 }

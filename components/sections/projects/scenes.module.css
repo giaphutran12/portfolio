@@ -1,0 +1,357 @@
+.scene {
+  position: relative;
+}
+
+.name {
+  font-family: var(--next-font-display);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 0.8;
+}
+
+.text {
+  display: grid;
+  gap: 28px;
+  width: var(--page-width);
+  margin-inline: auto;
+}
+
+.summary {
+  max-width: 17em;
+  font-size: clamp(24px, 2.7vw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+
+.summary strong {
+  color: var(--color-contrast);
+  font-weight: 500;
+}
+
+.details {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  max-width: 32em;
+  color: var(--color-soft);
+  font-size: clamp(17px, 1.25vw, 20px);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.details strong {
+  color: var(--color-secondary);
+  font-weight: 600;
+}
+
+.wide {
+  width: min(100vw, 1600px);
+  margin-inline: auto;
+  border-radius: 0;
+}
+
+/* Tower: four apps fly into one, and the one fills the screen */
+
+.tower {
+  padding-top: clamp(96px, 13vw, 220px);
+}
+
+.tower .name {
+  width: var(--page-width);
+  margin: 0 auto clamp(32px, 5vw, 80px);
+  font-size: clamp(120px, 34vw, 640px);
+  text-indent: -0.04em;
+}
+
+.track {
+  margin-top: clamp(56px, 7vw, 120px);
+}
+
+.stage {
+  position: relative;
+}
+
+.replaced {
+  display: none;
+}
+
+.growing {
+  border-radius: 0;
+}
+
+/* RizzCode: cream paper, two halves that meet */
+
+.rizzcode {
+  z-index: 1;
+  overflow: clip;
+  padding-block: clamp(72px, 9vw, 150px) clamp(72px, 9vw, 150px);
+  background: var(--color-paper);
+  color: var(--color-primary);
+}
+
+.rizzcode .name {
+  display: flex;
+  justify-content: center;
+  font-size: clamp(84px, 24.6vw, 480px);
+}
+
+.rizzcode .wide {
+  width: min(var(--page-width), 1360px);
+  margin-top: clamp(28px, 3.6vw, 64px);
+  border-radius: clamp(10px, 1.4vw, 22px);
+}
+
+.rizzcode .text {
+  margin-top: clamp(40px, 5vw, 84px);
+}
+
+.rizzcode .details {
+  color: #3a3329;
+}
+
+.rizzcode .details strong {
+  color: var(--color-primary);
+}
+
+/* X: a crowd that thins to fifty */
+
+.algorithm {
+  z-index: 1;
+  padding-bottom: clamp(72px, 9vw, 150px);
+  background: var(--color-primary);
+}
+
+.rizzcode :focus-visible {
+  outline-color: var(--color-primary);
+}
+
+.crowdStage {
+  position: relative;
+  display: grid;
+  align-items: center;
+  overflow: clip;
+  min-height: 78svh;
+}
+
+.crowd {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.crowd path {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.dropped {
+  stroke: #5b5348;
+  stroke-width: 2.5;
+}
+
+.kept {
+  stroke: var(--color-contrast);
+  stroke-width: 7;
+}
+
+.algorithm .name {
+  position: relative;
+  width: var(--page-width);
+  margin-inline: auto;
+  font-size: clamp(58px, 12vw, 236px);
+  line-height: 0.86;
+  text-wrap: balance;
+}
+
+.algorithm .text {
+  margin-top: clamp(40px, 5vw, 84px);
+}
+
+@media (width >= 900px) {
+  .dropped {
+    stroke-width: 4;
+  }
+
+  .kept {
+    stroke-width: 12;
+  }
+
+  .text {
+    grid-template-columns: 7fr 5fr;
+    gap: 64px;
+  }
+}
+
+@media (--reduced-motion) {
+  .dropped {
+    stroke-opacity: 0.35;
+  }
+}
+
+/* The scroll moments. Browsers without them show each scene finished. */
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @media (width >= 900px) {
+      .track {
+        height: 230svh;
+        margin-top: 0;
+        view-timeline: --tower block;
+      }
+
+      .stage {
+        position: sticky;
+        top: var(--bar-height);
+        display: grid;
+        place-items: center;
+        overflow: clip;
+        height: calc(100svh - var(--bar-height));
+      }
+
+      .growing {
+        width: min(100%, calc((100svh - var(--bar-height)) * 1.6));
+        animation: grow linear both;
+        animation-timeline: --tower;
+        animation-range: contain 0% contain 78%;
+      }
+
+      .replaced {
+        position: absolute;
+        inset: 0;
+        display: block;
+        font-family: var(--next-font-display);
+        font-size: clamp(56px, 7.2vw, 140px);
+        font-weight: 300;
+        letter-spacing: -0.02em;
+        line-height: 1;
+      }
+
+      .replaced span {
+        position: absolute;
+        animation: fly-in cubic-bezier(0.5, 0, 0.9, 0.6) both;
+        animation-timeline: --tower;
+        animation-range: contain 6% contain 58%;
+      }
+
+      .replaced span:nth-child(1) {
+        --to: 26vw, 22svh;
+        top: 16%;
+        left: 3.5vw;
+      }
+
+      .replaced span:nth-child(2) {
+        --to: -28vw, 20svh;
+        top: 20%;
+        right: 4vw;
+      }
+
+      .replaced span:nth-child(3) {
+        --to: 28vw, -22svh;
+        bottom: 17%;
+        left: 5vw;
+      }
+
+      .replaced span:nth-child(4) {
+        --to: -26vw, -20svh;
+        right: 2.5vw;
+        bottom: 13%;
+      }
+    }
+
+    .rizzcode {
+      view-timeline: --rizz block;
+    }
+
+    .rizzcode .name span {
+      animation: slide-together cubic-bezier(0.2, 0.7, 0.2, 1) both;
+      animation-timeline: --rizz;
+      animation-range: entry 0% entry 95%;
+    }
+
+    .rizzcode .name span:first-child {
+      --from: -46vw;
+    }
+
+    .rizzcode .name span:last-child {
+      --from: 46vw;
+    }
+
+    .crowdTrack {
+      height: 240svh;
+      view-timeline: --crowd block;
+    }
+
+    .crowdStage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+    }
+
+    .dropped {
+      animation: drop-out linear both;
+      animation-timeline: --crowd;
+    }
+
+    .dropped[data-stage="0"] {
+      animation-range: contain 4% contain 16%;
+    }
+
+    .dropped[data-stage="1"] {
+      animation-range: contain 20% contain 32%;
+    }
+
+    .dropped[data-stage="2"] {
+      animation-range: contain 36% contain 48%;
+    }
+
+    .dropped[data-stage="3"] {
+      animation-range: contain 52% contain 64%;
+    }
+
+    .dropped[data-stage="4"] {
+      animation-range: contain 68% contain 80%;
+    }
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scale(0.44);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes fly-in {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translate(var(--to)) scale(0.25);
+  }
+}
+
+@keyframes slide-together {
+  from {
+    transform: translateX(var(--from));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes drop-out {
+  from {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    transform: translateY(70px);
+    opacity: 0;
+  }
+}

@@ -12,7 +12,7 @@ type Block =
 const ORDERED_LIST_PATTERN = /^\d+\.\s+/
 const UNORDERED_LIST_PATTERN = /^[-*]\s+/
 const INLINE_PATTERN =
-  /(\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))|(\*\*([^*]+)\*\*)|(__([^_\n]+)__)|(`([^`]+)`)|(\*([^*\n]+)\*)|(_([^_\n]+)_)/g
+  /(\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\))|(\*\*([^*]+)\*\*)|(__([^_\n]+)__)|(`([^`]+)`)|(\*([^*\n]+)\*)|(_([^_\n]+)_)/g
 
 function parseBlocks(content: string): Block[] {
   const normalized = content.replace(/\r\n/g, '\n').trim()

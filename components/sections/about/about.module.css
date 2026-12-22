@@ -1,7 +1,9 @@
 .about {
+  width: var(--page-width);
+  margin-inline: auto;
   display: grid;
   gap: 56px;
-  padding-block: clamp(72px, 9vw, 136px);
+  padding-block: clamp(96px, 13vw, 220px) clamp(40px, 5vw, 80px);
 }
 
 .paragraphs {
@@ -9,8 +11,9 @@
   gap: 20px;
   max-width: 34em;
   margin-top: clamp(28px, 3vw, 44px);
-  font-size: clamp(18px, 1.4vw, 21px);
-  line-height: 1.6;
+  font-size: clamp(20px, 1.9vw, 30px);
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
 .facts {
