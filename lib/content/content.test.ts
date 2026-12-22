@@ -16,7 +16,6 @@ import { parseRichText } from './rich-text'
 const everyProject = [...leadProjects, ...moreProjects, ...smallBuilds]
 
 const DEMO_SLUGS = [
-  'tower',
   'rizzcode',
   'rift-ledger',
   'x-recommendation-algorithm',

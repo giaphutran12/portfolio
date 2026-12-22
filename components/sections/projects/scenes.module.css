@@ -77,7 +77,8 @@
   display: none;
 }
 
-.growing {
+.tower .growing {
+  aspect-ratio: 16 / 9;
   border-radius: 0;
 }
 
@@ -213,7 +214,7 @@
       }
 
       .growing {
-        width: min(100%, calc((100svh - var(--bar-height)) * 1.6));
+        width: min(100%, calc((100svh - var(--bar-height)) * 16 / 9));
         animation: grow linear both;
         animation-timeline: --tower;
         animation-range: contain 0% contain 78%;
