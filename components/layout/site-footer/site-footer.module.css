@@ -1,0 +1,121 @@
+/* The gold lines behind the page sink into a plain black sky. The footer lies
+   over the koi, so nothing swims across the picture. */
+.footer {
+  --fade: 180px;
+  position: relative;
+  z-index: calc(var(--z-content) + 6);
+  margin-top: calc(var(--fade) * -1);
+  padding-top: var(--fade);
+  background: linear-gradient(
+    rgb(10 10 8 / 0),
+    var(--color-primary) var(--fade)
+  );
+  container-type: inline-size;
+}
+
+.sky {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: var(--page-width);
+  padding-top: 12px;
+  margin-inline: auto;
+}
+
+.contact {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  column-gap: 0.62em;
+  font-family: var(--next-font-display);
+  font-size: clamp(36px, 11.6vw, 72px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.16;
+}
+
+.contactLink {
+  display: inline-block;
+  color: var(--color-paper);
+  text-decoration: underline transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.12em;
+  transition: text-decoration-color 0.2s ease;
+}
+
+.contactLink:focus-visible,
+.pageLink:focus-visible {
+  outline: 2px solid var(--color-paper);
+  outline-offset: 4px;
+}
+
+.small {
+  color: var(--color-paper);
+  font-size: 15px;
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+}
+
+.pageLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: underline transparent;
+  text-underline-offset: 0.3em;
+  transition: text-decoration-color 0.2s ease;
+}
+
+.copyright {
+  color: var(--color-muted);
+}
+
+@media (width >= 600px) {
+  .pages {
+    column-gap: 28px;
+  }
+}
+
+/* From here on the links hang in the sky of the picture itself. */
+@media (width >= 1000px) {
+  .footer {
+    --fade: 240px;
+    --links-room: 96px;
+    padding-top: calc(var(--fade) + var(--links-room));
+  }
+
+  .sky {
+    position: absolute;
+    inset: calc(var(--fade) + 14px) 0 auto;
+    flex-direction: row;
+    justify-content: space-between;
+    padding-top: 0;
+    pointer-events: none;
+  }
+
+  .sky a {
+    pointer-events: auto;
+  }
+
+  .contact {
+    font-size: clamp(52px, 4.6vw, 80px);
+    line-height: 1.12;
+  }
+
+  .small {
+    font-size: 16px;
+    text-align: right;
+  }
+}
+
+@media (--hover) {
+  .contactLink:hover,
+  .pageLink:hover {
+    text-decoration-color: currentcolor;
+  }
+}
