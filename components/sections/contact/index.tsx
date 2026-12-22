@@ -6,6 +6,7 @@ const LINKS = [
   { label: 'Email', href: `mailto:${person.email}` },
   { label: 'GitHub', href: person.github },
   { label: 'LinkedIn', href: person.linkedin },
+  { label: 'YouTube', href: person.youtube },
 ] as const
 
 export function Contact() {

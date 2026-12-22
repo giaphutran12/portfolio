@@ -1,4 +1,10 @@
-import { about, education, skills } from '@/lib/content/portfolio'
+import { Image } from '@/components/ui/image'
+import {
+  about,
+  education,
+  hackathonPhoto,
+  skills,
+} from '@/lib/content/portfolio'
 import s from './about.module.css'
 
 export function About() {
@@ -12,6 +18,17 @@ export function About() {
           ))}
         </div>
       </div>
+      <figure className={s.photo}>
+        <div className={s.photoFrame}>
+          <Image
+            src={hackathonPhoto.src}
+            alt={hackathonPhoto.alt}
+            fill
+            sizes="(max-width: 999px) 100vw, 400px"
+          />
+        </div>
+        <figcaption>{hackathonPhoto.caption}</figcaption>
+      </figure>
       <dl className={s.facts}>
         <div>
           <dt>Languages</dt>
