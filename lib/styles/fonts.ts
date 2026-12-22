@@ -25,8 +25,7 @@ const mono = localFont({
 
 const display = Cormorant_Garamond({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  style: ['normal', 'italic'],
+  weight: ['300', '400'],
   display: 'swap',
   variable: '--next-font-display',
   preload: true,
@@ -34,13 +33,21 @@ const display = Cormorant_Garamond({
 
 const body = Syne({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600'],
   display: 'swap',
   variable: '--next-font-body',
-  preload: false,
+  preload: true,
 })
 
-const fonts = [mono, display, body]
+const katakana = localFont({
+  src: '../../public/fonts/ShipporiMincho/ShipporiMincho-katakana.woff2',
+  display: 'swap',
+  variable: '--next-font-katakana',
+  preload: false,
+  adjustFontFallback: false,
+})
+
+const fonts = [mono, display, body, katakana]
 const fontsVariable = fonts.map((font) => font.variable).join(' ')
 
 export { fontsVariable }

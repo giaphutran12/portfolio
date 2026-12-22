@@ -1,0 +1,31 @@
+.name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: inherit;
+  column-gap: 0.24em;
+}
+
+.word {
+  white-space: nowrap;
+}
+
+.word span {
+  position: relative;
+}
+
+.word span[data-glyph] {
+  color: transparent;
+}
+
+.word span[data-glyph]::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--color-contrast);
+  font-family: var(--next-font-katakana), serif;
+  font-size: 0.52em;
+  letter-spacing: 0;
+  line-height: 1;
+  content: attr(data-glyph);
+  transform: translate(-50%, -38%);
+}
