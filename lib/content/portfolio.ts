@@ -66,6 +66,7 @@ export const person = {
   email: 'giaphutran012@gmail.com',
   github: 'https://github.com/giaphutran12',
   linkedin: 'https://www.linkedin.com/in/edwardtran123/',
+  youtube: 'https://www.youtube.com/@edwardtran137',
   website: 'https://www.edwardtran.ca',
 } as const
 
@@ -73,7 +74,7 @@ export const about = {
   heading: 'I build things that work.',
   paragraphs: [
     'AI engineer who ships. Not “I watched a tutorial” ships. I lead 8 engineers at Build Launch Iterate.',
-    'After work I teach kids math, lead youth at VEYM, and train Muay Thai.',
+    'After work I teach kids math, lead youth at VEYM, train Muay Thai, and make vlogs.',
   ],
 } as const
 
@@ -162,6 +163,24 @@ export const moreProjects: readonly Project[] = [
       'Handwritten calculus on an iPad with the wrong step circled in red and a hint beside it',
   },
   {
+    slug: 'content-machine',
+    name: 'Content Machine',
+    summary: 'Your AI agent edits your vlogs.',
+    date: 'Dec 2026',
+    details: [
+      'Raw clips and a voice memo go in, a finished cut comes out: the AI only writes the plan, and the framework around it does the real work.',
+    ],
+    links: [
+      {
+        label: 'Code',
+        href: 'https://github.com/giaphutran12/content-machine',
+      },
+    ],
+    currentPicture: pictureFor('content-machine'),
+    pictureAlt:
+      'Content Machine: drop the footage, get the vlog, with three frames from a finished vlog',
+  },
+  {
     slug: 'rift-ledger',
     name: 'Rift Ledger',
     summary: 'A League of Legends betting analyst for Polymarket.',
@@ -184,6 +203,19 @@ export const moreProjects: readonly Project[] = [
       'Fine-tuned Qwen3.5 4B (LoRA) to run phone apps by voice. It got **2x** better at finishing tasks in 2 weeks.',
     ],
     links: [],
+  },
+  {
+    slug: 'skyward',
+    name: 'Skyward',
+    summary: 'I took apart OpenAI’s Skydive and built my own.',
+    date: 'Dec 2026',
+    details: [
+      'It can open a new note and type in it, and that is about it: computer use is still really limited.',
+    ],
+    links: [],
+    currentPicture: pictureFor('skyward'),
+    pictureAlt:
+      'The Skyward Mac app in its offline test mode, asking for approval before a click',
   },
   {
     slug: 'bli-memory',
@@ -400,7 +432,13 @@ export const education = {
   credential: 'Diploma in Computer Science',
   date: 'Graduation: Jan 2026',
   honours:
-    '4x honour roll, Dean’s List, 3x hackathon winner incl. Codex Build Weekend',
+    '4x honour roll, Dean’s List, 4x hackathon winner incl. Codex Build Weekend',
+} as const
+
+export const hackathonPhoto = {
+  src: '/project-pic/codex-hackathon.avif',
+  alt: 'Edward and three teammates smiling behind a 3rd place board at the OpenAI Codex Hackathon',
+  caption: '3rd place, OpenAI Codex Hackathon, Ho Chi Minh City, Dec 2026',
 } as const
 
 export const skills = {

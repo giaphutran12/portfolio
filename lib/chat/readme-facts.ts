@@ -42,6 +42,14 @@ export const readmeFacts: readonly ReadmeFacts[] = [
     ],
   },
   {
+    slug: 'content-machine',
+    source: 'https://github.com/giaphutran12/content-machine',
+    facts: [
+      'It takes raw phone clips and one voice memo, and renders vertical cuts plus a Premiere timeline.',
+      'The steps are inventory, transcribe, plan, check and render. Planning is the only AI step. The check is plain code that stops a bad draft.',
+    ],
+  },
+  {
     slug: 'predict-trump',
     source: 'https://github.com/giaphutran12/predict-trump',
     facts: [
