@@ -125,6 +125,7 @@ export function DemoClip({
       ref={frameRef}
       className={cn(s.frame, className)}
       data-pushes-field={pushesField || undefined}
+      data-floats=""
     >
       {poster ? (
         <Image src={poster} alt={alt} fill sizes={sizes} placeholder="empty" />

@@ -31,7 +31,7 @@ export function Activities() {
       <div className={s.photos}>
         {lifePhotos.map((photo) => (
           <figure key={photo.src}>
-            <div className={s.photoFrame}>
+            <div className={s.photoFrame} data-floats="">
               <Image
                 src={photo.src}
                 alt={photo.alt}

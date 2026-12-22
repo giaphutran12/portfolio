@@ -36,6 +36,20 @@ export class Program {
     this.program = program
   }
 
+  /** Uniform arrays: numbers, or groups of two or four. */
+  lists(values: Record<string, Float32Array>) {
+    const { gl } = this
+    for (const [name, list] of Object.entries(values)) {
+      if (!this.places.has(name)) {
+        this.places.set(name, gl.getUniformLocation(this.program, name))
+      }
+      const place = this.places.get(name) ?? null
+      if (name === 'corners') gl.uniform1fv(place, list)
+      else if (name === 'bands') gl.uniform2fv(place, list)
+      else gl.uniform4fv(place, list)
+    }
+  }
+
   use(values: Record<string, number | number[] | Target>) {
     const { gl } = this
     gl.useProgram(this.program)

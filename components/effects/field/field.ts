@@ -1,4 +1,4 @@
-import type { FieldSize } from './messages'
+import type { FieldSize, SwimmerSpot } from './messages'
 import { paintPlain, SOFTWARE_DRAWING } from './plain'
 import { Ribbons } from './ribbons'
 import { Smoke } from './smoke'
@@ -12,6 +12,7 @@ const SLOW_FRAME_MS = 26
 const FRAMES_TO_JUDGE = 90
 const CELLS = 144
 const LEAST_DETAIL = 128
+const SWIMMER_STRENGTH = 0.42
 
 const PLUMES = [
   [0, 0.00021],
@@ -77,6 +78,7 @@ export class Field {
   trail: Point | null = null
   judged: { frames: number; ms: number } | null = null
   private bodies: readonly Body[] = []
+  private swimmers: readonly SwimmerSpot[] = []
   private hasSmoke = true
   private scrolled = 0
   private lively = 1
@@ -132,6 +134,12 @@ export class Field {
 
   setBodies(bodies: readonly Body[]) {
     this.bodies = bodies
+  }
+
+  /** Fish part the lines as they pass. */
+  setSwimmers(swimmers: readonly SwimmerSpot[]) {
+    this.swimmers = swimmers
+    this.start()
   }
 
   setMood(lively: number, isVisible: boolean) {
@@ -196,7 +204,11 @@ export class Field {
   /** The visitor's pointer, plus an unseen one that opens the show. */
   private gatherPushers(now: number): Pusher[] {
     const { pointer, trail, size } = this
-    const pushers: Pusher[] = []
+    const pushers: Pusher[] = this.swimmers.map((swimmer) => ({
+      ...swimmer,
+      strength: SWIMMER_STRENGTH,
+    }))
+    this.swimmers = []
 
     if (pointer && trail) {
       const vx = pointer.x - trail.x

@@ -10,7 +10,7 @@ export function RizzCodeScene() {
   const media = mediaFor(project)
 
   return (
-    <article className={cn(s.scene, s.rizzcode)}>
+    <article className={cn(s.scene, s.rizzcode)} data-tone="light">
       <h2 className={s.name} aria-label={project.name}>
         <span aria-hidden="true">Rizz</span>
         <span aria-hidden="true">Code</span>

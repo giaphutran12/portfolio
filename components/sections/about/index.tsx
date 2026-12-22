@@ -20,7 +20,7 @@ export function About() {
         </div>
       </div>
       <figure className={s.photo}>
-        <div className={s.photoFrame}>
+        <div className={s.photoFrame} data-floats="">
           <Image
             src={hackathonPhoto.src}
             alt={hackathonPhoto.alt}

@@ -1,0 +1,257 @@
+const PADDING = 44
+const SHARPEST = 2
+const UNDER_WATER = 'data-under-water'
+
+export interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** One block of real text, and a picture of it for the water to bend. */
+export interface Words {
+  element: HTMLElement
+  fontSize: number
+  texture: WebGLTexture | null
+  /** Changes when the text does, so the picture is taken again. */
+  signature: string
+  blur: number
+  isUnder: boolean
+  /** The size of the picture in CSS pixels, before any scaling. */
+  size: { width: number; height: number } | null
+}
+
+function blockOf(node: Node): HTMLElement | null {
+  let element = node.parentElement
+  while (element && getComputedStyle(element).display.startsWith('inline')) {
+    element = element.parentElement
+  }
+  return element
+}
+
+/** Every block that directly holds words, inside `root`. */
+export function findWords(root: HTMLElement): Words[] {
+  const found = new Set<HTMLElement>()
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (!node.textContent?.trim()) continue
+    if (node.parentElement?.closest('svg, video, [data-floats], .sr-only')) {
+      continue
+    }
+    const block = blockOf(node)
+    if (block) found.add(block)
+  }
+  return Array.from(found)
+    .filter(
+      (element) => ![...found].some((e) => e !== element && e.contains(element))
+    )
+    .map((element) => ({
+      element,
+      fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+      texture: null,
+      signature: '',
+      blur: 3,
+      isUnder: false,
+      size: null,
+    }))
+}
+
+function signatureOf(element: HTMLElement): string {
+  const swapped = element.querySelectorAll<HTMLElement>('[data-glyph]')
+  const glyphs = Array.from(swapped, ({ dataset }) => dataset.glyph).join('')
+  return `${element.offsetWidth}x${element.offsetHeight}${glyphs}`
+}
+
+const sharpness = () => Math.min(window.devicePixelRatio, SHARPEST)
+
+/** Lands on whole pixels, as the browser does with letters. */
+function snap(value: number): number {
+  const ratio = sharpness()
+  return Math.round(value * ratio) / ratio
+}
+
+/** The box of the picture on screen: the block and some room to bend in. */
+export function boxOf({ element, size }: Words): Box {
+  const { left, top, width } = element.getBoundingClientRect()
+  const scale = element.offsetWidth ? width / element.offsetWidth : 1
+  const room = PADDING * scale
+  const wide = size?.width ?? element.offsetWidth + PADDING * 2
+  const high = size?.height ?? element.offsetHeight + PADDING * 2
+  return {
+    left: snap(left) - room,
+    top: snap(top) - room,
+    width: wide * scale,
+    height: high * scale,
+  }
+}
+
+interface Pen {
+  context: CanvasRenderingContext2D
+  left: number
+  top: number
+  scale: number
+}
+
+function setFont({ context }: Pen, style: CSSStyleDeclaration) {
+  context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  context.fillStyle = style.color
+  if ('letterSpacing' in context) {
+    context.letterSpacing =
+      style.letterSpacing === 'normal' ? '0px' : style.letterSpacing
+  }
+}
+
+function writePiece(pen: Pen, node: Text, start: number, end: number) {
+  const range = document.createRange()
+  range.setStart(node, start)
+  range.setEnd(node, end)
+  const rects = range.getClientRects()
+  if (rects.length > 1 && end - start > 1) {
+    for (let i = start; i < end; i++) writePiece(pen, node, i, i + 1)
+    return
+  }
+  const rect = rects[0]
+  if (!rect?.width) return
+  const { context, scale } = pen
+  const text = node.data.slice(start, end)
+  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } =
+    context.measureText(text)
+  const extra = rect.height / scale - Math.round(up) - Math.round(down)
+  const base = rect.top + (Math.round(up) + extra / 2) * scale
+  context.fillText(
+    text,
+    (rect.left - pen.left) / scale,
+    (snap(base) - pen.top) / scale
+  )
+}
+
+function writeNode(pen: Pen, node: Text) {
+  const parent = node.parentElement
+  if (!parent || parent.closest('.sr-only')) return
+  const style = getComputedStyle(parent)
+  const letter = parent.closest<HTMLElement>('[data-glyph]')
+  if (letter?.dataset.glyph) {
+    writeGlyph(pen, letter, letter.dataset.glyph)
+    return
+  }
+  setFont(pen, style)
+  const pieces = 'letterSpacing' in pen.context ? /\S+/g : /\S/g
+  for (const { index, 0: piece } of node.data.matchAll(pieces)) {
+    writePiece(pen, node, index, index + piece.length)
+  }
+  const linked = parent.closest('a')
+  if (linked) underline(pen, linked)
+}
+
+/** The Japanese letter that stands in while the name scrambles. */
+function writeGlyph(pen: Pen, letter: HTMLElement, glyph: string) {
+  const style = getComputedStyle(letter, '::after')
+  const rect = letter.getBoundingClientRect()
+  const size = Number.parseFloat(style.fontSize)
+  setFont(pen, style)
+  pen.context.textAlign = 'center'
+  pen.context.fillText(
+    glyph,
+    (rect.left + rect.width / 2 - pen.left) / pen.scale,
+    (rect.top + rect.height / 2 - pen.top) / pen.scale + size * 0.5
+  )
+  pen.context.textAlign = 'left'
+}
+
+function underline(pen: Pen, link: HTMLElement) {
+  const style = getComputedStyle(link)
+  if (!style.textDecorationLine.includes('underline')) return
+  const { context, scale } = pen
+  const thick = Number.parseFloat(style.textDecorationThickness) || 1
+  const below = Number.parseFloat(style.textUnderlineOffset) || 2
+  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } =
+    context.measureText('x')
+  const range = document.createRange()
+  range.selectNodeContents(link)
+  context.fillStyle = style.textDecorationColor
+  for (const rect of range.getClientRects()) {
+    const base =
+      (rect.top + rect.height / 2 - pen.top) / scale + (up - down) / 2
+    context.fillRect(
+      (rect.left - pen.left) / scale,
+      base + below,
+      rect.width / scale,
+      thick
+    )
+  }
+}
+
+/** Keeps pictures of the words near the fish, and hides the real ones there. */
+export class WordPictures {
+  private gl: WebGL2RenderingContext
+  private canvas = document.createElement('canvas')
+  context: CanvasRenderingContext2D | null
+
+  constructor(gl: WebGL2RenderingContext) {
+    this.gl = gl
+    this.context = this.canvas.getContext('2d')
+  }
+
+  /** Puts a block under water. Returns false when it cannot be drawn. */
+  sink(words: Words): boolean {
+    const signature = signatureOf(words.element)
+    if (!(words.texture && words.signature === signature)) {
+      if (!this.take(words)) return false
+      words.signature = signature
+    }
+    if (!words.isUnder) {
+      words.isUnder = true
+      words.element.setAttribute(UNDER_WATER, '')
+    }
+    return true
+  }
+
+  surface(words: Words) {
+    if (!words.isUnder) return
+    words.isUnder = false
+    words.element.removeAttribute(UNDER_WATER)
+  }
+
+  forget(words: Words) {
+    this.surface(words)
+    this.gl.deleteTexture(words.texture)
+    words.texture = null
+  }
+
+  private take(words: Words): boolean {
+    const { gl, canvas, context } = this
+    const { element } = words
+    const box = element.getBoundingClientRect()
+    if (!(context && box.width && element.offsetWidth)) return false
+
+    const ratio = sharpness()
+    canvas.width = Math.ceil((element.offsetWidth + PADDING * 2) * ratio)
+    canvas.height = Math.ceil((element.offsetHeight + PADDING * 2) * ratio)
+    words.size = { width: canvas.width / ratio, height: canvas.height / ratio }
+    const scale = box.width / element.offsetWidth
+    context.setTransform(ratio, 0, 0, ratio, PADDING * ratio, PADDING * ratio)
+    context.textBaseline = 'alphabetic'
+    const pen = { context, left: snap(box.left), top: snap(box.top), scale }
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) writeNode(pen, walker.currentNode as Text)
+
+    words.texture ??= gl.createTexture()
+    words.blur = Math.log2(Math.max(4, words.fontSize * 0.16 * ratio))
+    gl.bindTexture(gl.TEXTURE_2D, words.texture)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MIN_FILTER,
+      gl.LINEAR_MIPMAP_LINEAR
+    )
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    return true
+  }
+}

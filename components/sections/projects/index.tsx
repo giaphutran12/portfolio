@@ -21,7 +21,7 @@ export function Projects() {
         </div>
       </div>
 
-      <div className={s.small}>
+      <div className={s.small} data-tone="light">
         <h2 className="section-heading">Smaller builds</h2>
         <div className={s.grid}>
           {smallBuilds.map((project) => (

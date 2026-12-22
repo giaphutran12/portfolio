@@ -6,6 +6,14 @@ export interface FieldSize {
   ratio: number
 }
 
+/** Where a fish is, and how far it moved since the last message. */
+export interface SwimmerSpot {
+  x: number
+  y: number
+  vx: number
+  vy: number
+}
+
 export type FieldMessage =
   | {
       type: 'start'
@@ -18,6 +26,7 @@ export type FieldMessage =
   | { type: 'leave' }
   | { type: 'scroll'; by: number }
   | { type: 'bodies'; bodies: readonly Body[] }
+  | { type: 'swimmers'; swimmers: readonly SwimmerSpot[] }
   | { type: 'mood'; lively: number; isVisible: boolean }
 
 export type FieldReport = { type: 'renderer'; name: string }
