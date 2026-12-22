@@ -5,7 +5,7 @@ import s from './hero.module.css'
 export function Hero() {
   return (
     <section id="hero" className={s.hero}>
-      <h1 className={s.name} data-testid="hero-name">
+      <h1 className={s.name} aria-label={person.name} data-testid="hero-name">
         <ScrambleName name={person.name} />
       </h1>
       <div className={s.intro}>

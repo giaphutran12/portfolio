@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import s from './scramble-name.module.css'
 
 const KATAKANA = 'アイウエオカキクケコサシスセソタチツテト'
@@ -90,24 +90,23 @@ export function ScrambleName({ name }: ScrambleNameProps) {
   }, [])
 
   return (
-    <>
-      <span className="sr-only">{name}</span>
-      <span
-        ref={lettersRef}
-        aria-hidden="true"
-        className={s.name}
-        onPointerEnter={() => playRef.current?.()}
-      >
-        {name.split(' ').map((word) => (
-          <span key={word} className={s.word}>
+    <span
+      ref={lettersRef}
+      aria-hidden="true"
+      className={s.name}
+      onPointerEnter={() => playRef.current?.()}
+    >
+      {name.split(' ').map((word) => (
+        <Fragment key={word}>
+          <span className={s.word}>
             {lettersOf(word).map(({ id, letter }) => (
               <span key={id} data-letter="">
                 {letter}
               </span>
             ))}
-          </span>
-        ))}
-      </span>
-    </>
+          </span>{' '}
+        </Fragment>
+      ))}
+    </span>
   )
 }

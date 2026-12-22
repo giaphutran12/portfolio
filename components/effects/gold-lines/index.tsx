@@ -1,176 +1,127 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { type FieldSize, GoldField } from './field'
 import s from './gold-lines.module.css'
-import { Noise } from './noise'
+import type { LinesMessage } from './worker'
 
-const LINE_GAP = 10
-const POINT_GAP = 32
-const OVERSCAN = 100
-const WAVE_X = 64
-const WAVE_Y = 40
-const STROKE = 'rgba(200, 169, 126, 0.2)'
-const MAX_PIXEL_RATIO = 1.5
+const LIVELY_SECTIONS = ['hero', 'contact'] as const
 const CALM_OPACITY = 0.2
-const CURSOR_RADIUS = 220
-const CURSOR_PUSH = 46
+const MAX_PIXEL_RATIO = 1.5
 
-interface GoldLinesProps {
-  lively?: readonly string[]
-}
-
-function visibleShare(ids: readonly string[]) {
+function livelyShare() {
   let share = 0
-  for (const id of ids) {
+  for (const id of LIVELY_SECTIONS) {
     const rect = document.getElementById(id)?.getBoundingClientRect()
     if (!rect) continue
     const visible =
       Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
     share = Math.max(share, visible / Math.min(rect.height, window.innerHeight))
   }
-  return Math.min(1, Math.max(0, share))
+  return Math.min(1, share)
 }
 
-export function GoldLines({ lively = ['hero', 'contact'] }: GoldLinesProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+interface Lines {
+  resize: (size: FieldSize) => void
+  point: (x: number, y: number) => void
+  flow: (isFlowing: boolean) => void
+  end: () => void
+}
+
+function drawStill(canvas: HTMLCanvasElement): Lines | null {
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  const field = new GoldField(context)
+  const ignore = () => undefined
+  return {
+    resize: (size) => field.resize(size),
+    point: ignore,
+    flow: ignore,
+    end: ignore,
+  }
+}
+
+function drawInWorker(canvas: HTMLCanvasElement): Lines {
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), {
+    type: 'module',
+  })
+  const send = (message: LinesMessage, transfer: Transferable[] = []) =>
+    worker.postMessage(message, transfer)
+
+  const offscreen = canvas.transferControlToOffscreen()
+  send({ type: 'start', canvas: offscreen }, [offscreen])
+  return {
+    resize: (size) => send({ type: 'resize', size }),
+    point: (x, y) => send({ type: 'point', x, y }),
+    flow: (isFlowing) => send({ type: 'flow', isFlowing }),
+    end: () => worker.terminate(),
+  }
+}
+
+function startLines(canvas: HTMLCanvasElement): Lines | null {
+  const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const canUseWorker =
+    'transferControlToOffscreen' in canvas && typeof Worker !== 'undefined'
+  return isStill || !canUseWorker ? drawStill(canvas) : drawInWorker(canvas)
+}
+
+export function GoldLines() {
+  const layerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!(canvas && context)) return
+    const layer = layerRef.current
+    if (!layer) return
 
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const noise = new Noise(Math.random())
-    const cursor = { x: -9999, y: -9999, easedX: -9999, easedY: -9999 }
-    let width = 0
-    let height = 0
-    let frame = 0
-    let time = 0
-    let last = 0
+    const canvas = document.createElement('canvas')
+    canvas.className = s.canvas ?? ''
+    layer.append(canvas)
 
-    function draw() {
-      if (!context) return
-      context.clearRect(0, 0, width, height)
-      context.strokeStyle = STROKE
-      context.lineWidth = 1
-
-      const lines = Math.ceil((width + OVERSCAN * 2) / LINE_GAP)
-      const points = Math.ceil((height + OVERSCAN * 2) / POINT_GAP)
-
-      for (let i = 0; i <= lines; i++) {
-        const baseX = i * LINE_GAP - OVERSCAN
-        let previousX = 0
-        let previousY = 0
-        context.beginPath()
-
-        for (let j = 0; j <= points; j++) {
-          const baseY = j * POINT_GAP - OVERSCAN
-          const angle =
-            noise.perlin2(
-              (baseX + time * 0.0125) * 0.002,
-              (baseY + time * 0.005) * 0.0015
-            ) * 20
-          let x = baseX + Math.cos(angle) * WAVE_X
-          let y = baseY + Math.sin(angle) * WAVE_Y
-
-          const dx = x - cursor.easedX
-          const dy = y - cursor.easedY
-          const distance = Math.hypot(dx, dy)
-          if (distance < CURSOR_RADIUS && distance > 0) {
-            const push = (1 - distance / CURSOR_RADIUS) ** 2 * CURSOR_PUSH
-            x += (dx / distance) * push
-            y += (dy / distance) * push
-          }
-
-          if (j === 0) {
-            context.moveTo(x, y)
-          } else {
-            context.quadraticCurveTo(
-              previousX,
-              previousY,
-              (previousX + x) / 2,
-              (previousY + y) / 2
-            )
-          }
-          previousX = x
-          previousY = y
-        }
-        context.stroke()
-      }
+    const lines = startLines(canvas)
+    if (!lines) {
+      console.warn(
+        '[gold-lines] no 2D canvas here, leaving the background flat'
+      )
+      canvas.remove()
+      return
     }
 
-    function resize() {
-      if (!(canvas && context)) return
-      const ratio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO)
-      width = canvas.clientWidth
-      height = canvas.clientHeight
-      canvas.width = Math.round(width * ratio)
-      canvas.height = Math.round(height * ratio)
-      context.setTransform(ratio, 0, 0, ratio, 0, 0)
-      draw()
-    }
+    const resize = () =>
+      lines.resize({
+        width: layer.clientWidth,
+        height: layer.clientHeight,
+        ratio: Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO),
+      })
 
-    function tick(now: number) {
-      time += Math.min(now - last, 50)
-      last = now
-      cursor.easedX += (cursor.x - cursor.easedX) * 0.08
-      cursor.easedY += (cursor.y - cursor.easedY) * 0.08
-      draw()
-      frame = requestAnimationFrame(tick)
-    }
-
-    function start() {
-      if (frame || still || document.hidden) return
-      last = performance.now()
-      frame = requestAnimationFrame(tick)
-    }
-
-    function stop() {
-      cancelAnimationFrame(frame)
-      frame = 0
-    }
-
-    function settle() {
-      if (!canvas) return
-      const share = visibleShare(lively)
-      canvas.style.opacity = String(
+    const settle = () => {
+      const share = livelyShare()
+      layer.style.opacity = String(
         CALM_OPACITY + (1 - CALM_OPACITY) * share ** 2
       )
-      if (share > 0.05) start()
-      else stop()
+      lines.flow(share > 0.05 && !document.hidden)
     }
 
-    function onPointerMove(event: PointerEvent) {
-      if (event.pointerType === 'touch') return
-      if (cursor.x === -9999) {
-        cursor.easedX = event.clientX
-        cursor.easedY = event.clientY
+    const follow = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') {
+        lines.point(event.clientX, event.clientY)
       }
-      cursor.x = event.clientX
-      cursor.y = event.clientY
     }
 
-    function onVisibility() {
-      if (document.hidden) stop()
-      else settle()
-    }
-
-    resize()
     settle()
-    window.addEventListener('scroll', settle, { passive: true })
-    window.addEventListener('pointermove', onPointerMove, { passive: true })
-    document.addEventListener('visibilitychange', onVisibility)
     const observer = new ResizeObserver(resize)
-    observer.observe(canvas)
+    observer.observe(layer)
+    window.addEventListener('scroll', settle, { passive: true })
+    window.addEventListener('pointermove', follow, { passive: true })
+    document.addEventListener('visibilitychange', settle)
 
     return () => {
-      stop()
       observer.disconnect()
       window.removeEventListener('scroll', settle)
-      window.removeEventListener('pointermove', onPointerMove)
-      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pointermove', follow)
+      document.removeEventListener('visibilitychange', settle)
+      lines.end()
+      canvas.remove()
     }
-  }, [lively])
+  }, [])
 
-  return <canvas ref={canvasRef} className={s.canvas} />
+  return <div ref={layerRef} className={s.layer} aria-hidden="true" />
 }

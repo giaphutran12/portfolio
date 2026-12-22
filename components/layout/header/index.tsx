@@ -178,7 +178,7 @@ export function Header() {
         <Link
           href="#hero"
           className={s.logo}
-          aria-label="Edward Tran, back to top"
+          aria-label="ET, back to top"
           onClick={(event) => handleNavClick(event, 'hero')}
         >
           ET
