@@ -35,3 +35,16 @@ Drop the files in `public/demos/` and rebuild. No code change.
 | Page shell | `components/layout/portfolio-shell` | Ships without Lenis, GSAP and three.js. `<Wrapper>` still has them for other pages. |
 
 All text is server-rendered. The page needs neither JavaScript nor WebGL to be read.
+
+## Fonts
+
+All fonts are files in `public/fonts`, each with its licence, loaded by
+`lib/styles/fonts.ts` through `next/font/local`. The build never contacts Google.
+
+| Font | Weights in the file | Characters |
+|------|---------------------|------------|
+| Cormorant Garamond | 300 to 400, variable | Latin, Vietnamese |
+| Syne | 400 to 600, variable | Latin. Syne has no letters such as `ạ`, `ế` or `ư`, so those use the system font. |
+
+To use a weight outside these ranges, rebuild the file from the Google Fonts
+source with `fonttools varLib.instancer` and `pyftsubset`.

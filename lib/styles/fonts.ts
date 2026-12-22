@@ -1,4 +1,3 @@
-import { Cormorant_Garamond, Syne } from 'next/font/google'
 import localFont from 'next/font/local'
 
 const mono = localFont({
@@ -23,20 +22,24 @@ const mono = localFont({
   ],
 })
 
-const display = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['300', '400'],
+const display = localFont({
+  src: '../../public/fonts/CormorantGaramond/CormorantGaramond-latin-vietnamese-wght300-400.woff2',
+  weight: '300 400',
+  style: 'normal',
   display: 'swap',
   variable: '--next-font-display',
   preload: true,
+  adjustFontFallback: 'Times New Roman',
 })
 
-const body = Syne({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const body = localFont({
+  src: '../../public/fonts/Syne/Syne-latin-wght400-600.woff2',
+  weight: '400 600',
+  style: 'normal',
   display: 'swap',
   variable: '--next-font-body',
   preload: true,
+  adjustFontFallback: 'Arial',
 })
 
 const katakana = localFont({
