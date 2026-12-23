@@ -318,7 +318,8 @@ the fallen cross upright, and Baldwin raising his hand.
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `black` through `night`, which is blue, to `gold`, then the next one fades in. It waits while nobody looks. A later visit opens on the next scene. |
+| `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `black` through `night`, which is blue, to `gold`, then the next one comes in through a veil. It waits while nobody looks. A later visit opens on the next scene. |
+| `crossing.ts`, `veil-paint.ts` | From one scene into the next, each in its own way: into the flame and out of the dust, into the window and out among petals, behind a cloak, through the light of the cross, and from the glint on the mask to the lamp. `PASSAGES` holds the spot the eye goes to on each drawing. One shader, one clock. Without WebGL the scenes fade. |
 | `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
 | `details.tsx`, `details.module.css` | What moves on each still: the flag and a spark on the mask, falling petals, dust in gusts and the candle in the castle window, motes in the light. Code, not film. One version for every screen: only the place on the drawing differs between the wide and the tall one. |
 | `cloth.ts`, `flag-paint.ts` | The flag of Jerusalem: a net of points that wind and weight pull on. `flag-*.webp` is the drawn flag, cut out of the picture in each light. Every point of that drawing moves as far from its place as the cloth is from where it usually hangs, so it stays an engraving. `sky-*.webp` hides the still one, and only while the cloth is painted. |
