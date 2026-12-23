@@ -1,7 +1,17 @@
+import { existsSync, readdirSync } from 'node:fs'
 import bundleAnalyzer from '@next/bundle-analyzer'
 import type { NextConfig } from 'next'
 
+const clips = ['demos', 'films'].flatMap((folder) =>
+  existsSync(`public/${folder}`)
+    ? readdirSync(`public/${folder}`).map((name) => `/${folder}/${name}`)
+    : []
+)
+
 const nextConfig: NextConfig = {
+  env: { PUBLIC_CLIPS: clips.join(',') },
+  // Films inside the server code once passed Vercel's 250 MB limit.
+  outputFileTracingExcludes: { '/*': ['public/**'] },
   reactStrictMode: true,
   reactCompiler: true,
   poweredByHeader: false,

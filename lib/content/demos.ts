@@ -9,8 +9,11 @@ export interface ProjectMedia {
   alt: string
 }
 
+/** Written by next.config.ts at build time. The live server has no public folder. */
+const CLIPS = process.env.PUBLIC_CLIPS?.split(',')
+
 function isInPublic(path: string): boolean {
-  return existsSync(join(process.cwd(), 'public', path))
+  return CLIPS?.includes(path) ?? existsSync(join(process.cwd(), 'public', path))
 }
 
 /** A new demo clip wins, then Edward's own film, then a still picture. */
