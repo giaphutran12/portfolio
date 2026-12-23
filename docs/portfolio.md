@@ -243,9 +243,9 @@ the fallen cross upright, and Baldwin raising his hand.
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | Loads the drawing 1200 px ahead. A new one fades in after a minute on screen, and a later visit opens on the next one. Scene and shade change together, so all 15 pairs have a turn. |
+| `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `night` through `black` to `gold`, then the next one fades in. It waits while nobody looks. A later visit opens on the next scene. |
 | `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
-| `public/footer/*.avif` | The drawings, 2560 x 1440. Each scene in `night`, `black` and `gold`. `chess` is without the flame. Only the one on screen is loaded. |
+| `public/footer/*.avif` | The drawings, 2560 x 1440. Each scene in `night`, `black` and `gold`. `chess` is without the flame. Only the scene on screen is loaded, and the next one as it comes. |
 | `public/footer/flame.webp` | The flame alone, so that it can move. |
 
 - One or two things in a scene. Busy pictures show their mistakes.
@@ -253,8 +253,8 @@ the fallen cross upright, and Baldwin raising his hand.
 - One colour when you squint, whatever the shade: `night` is blue out of `#0a0a08`, ivory lines, and gold
   on the lamp only. The top 42% of the drawing rises slowly out of the black of
   the page, so there is no edge.
-- Only opacity and transform move. Reduced motion: the flame stands still
-  and the scene changes only between visits.
+- Only opacity and transform move. Reduced motion: the flame and the view stand still, the drawing
+  stays in `night`, and the scene changes only between visits.
 - The pond lies over it, but the dragon steers beside the people
   (`peopleIn` in `components/effects/koi/life.ts`). Every scene must keep them in the
   left half.
@@ -282,7 +282,10 @@ When you change a text, count its lines again at 600 px and at 390 px. Name ever
 animation in its `animation` shorthand: without a name the CSS minifier drops
 `linear both`. The column has `data-floats`, so the koi swim under it.
 
-## The dog
+## The chat
+
+`components/ui/ai-assistant`. The button is a speech bubble in one stroke of ink
+with the dragon’s eye in it (`eye.tsx`). The dragon is the one who answers.
 
 `app/api/chat/route.ts` takes the question, `lib/chat` answers it.
 
@@ -295,8 +298,8 @@ animation in its `animation` shorthand: without a name the CSS minifier drops
   when its key is set.
 - Limits: 20 questions a minute, 500 characters in, 700 out (`limits.ts`).
 - A failed call logs `[chat] ... failed: <code>` and the visitor reads that the
-  dog is asleep, with an email link.
-- `bun run ask:dog` asks the real model 15 questions. Needs `OPENAI_API_KEY`.
+  dragon is asleep, with an email link.
+- `bun run ask:dragon` asks the real model 15 questions. Needs `OPENAI_API_KEY`.
 
 ## The icon
 

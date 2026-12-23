@@ -26,38 +26,36 @@ const SCENES = [
   },
 ] as const
 
+/** Every picture begins in the first shade and warms into the last one. */
 const SHADES = ['night', 'black', 'gold'] as const
-
-/** Scene and shade both move on every turn. Five and three share no factor, so every pair has its turn. */
-const LOOKS = SCENES.length * SHADES.length
 
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
 
-const EACH_SCENE_MS = 60_000
-
 const NEXT_VISIT_KEY = 'footer-scene'
 
-const after = (look: number) => (look + 1) % LOOKS
+const after = (scene: number) => (scene + 1) % SCENES.length
 
-const sceneOf = (look: number) => SCENES[look % SCENES.length] ?? SCENES[0]
+const sceneAt = (scene: number) => SCENES[scene] ?? SCENES[0]
 
-const urlOf = (look: number) =>
-  `/footer/${sceneOf(look).file}-${SHADES[look % SHADES.length]}.avif`
+const urlOf = (scene: number, shade: (typeof SHADES)[number]) =>
+  `/footer/${sceneAt(scene).file}-${shade}.avif`
 
-/** A first visit opens on the chess game, a later one on the look after the last. */
-function firstLook(): number {
+/** A first visit opens on the chess game, a later one on the scene after the last. */
+function firstScene(): number {
   try {
     const saved = Number(localStorage.getItem(NEXT_VISIT_KEY))
-    return Number.isInteger(saved) && saved >= 0 && saved < LOOKS ? saved : 0
+    return Number.isInteger(saved) && saved >= 0 && saved < SCENES.length
+      ? saved
+      : 0
   } catch {
     return 0
   }
 }
 
-function rememberNext(look: number) {
+function rememberNext(scene: number) {
   try {
-    localStorage.setItem(NEXT_VISIT_KEY, String(after(look)))
+    localStorage.setItem(NEXT_VISIT_KEY, String(after(scene)))
   } catch {
     console.info(
       'footer: storage is closed, every visit opens on the chess game'
@@ -78,7 +76,7 @@ export function Scene() {
     const loader = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return
-        const first = firstLook()
+        const first = firstScene()
         setCurrent(first)
         setLoaded([first])
         setIsNear(true)
@@ -102,48 +100,55 @@ export function Scene() {
   }, [isNear])
 
   useEffect(() => {
-    if (!isSeen) return
-    rememberNext(current)
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let isOver = false
-    const turn = setTimeout(async () => {
-      const next = after(current)
-      const picture = new Image()
-      picture.src = urlOf(next)
-      try {
-        await picture.decode()
-      } catch {
-        console.warn(`footer: ${urlOf(next)} did not load, the scene stays`)
-        return
-      }
-      if (isOver) return
-      setLoaded([current, next])
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => setCurrent(next))
-      })
-    }, EACH_SCENE_MS)
-    return () => {
-      isOver = true
-      clearTimeout(turn)
-    }
+    if (isSeen) rememberNext(current)
   }, [isSeen, current])
+
+  /** The slow move over a picture has ended: the next one may come. */
+  const turn = async () => {
+    const next = after(current)
+    const picture = new Image()
+    picture.src = urlOf(next, 'night')
+    try {
+      await picture.decode()
+    } catch {
+      console.warn(`footer: ${picture.src} did not load, the scene stays`)
+      return
+    }
+    setLoaded([current, next])
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => setCurrent(next))
+    })
+  }
 
   return (
     <div
       ref={stageRef}
       role="img"
-      aria-label={sceneOf(current).alt}
+      aria-label={sceneAt(current).alt}
       data-loads-pictures={isNear || undefined}
+      data-seen={isSeen || undefined}
       className={s.stage}
     >
-      {loaded.map((look) => (
+      {loaded.map((scene) => (
         <div
-          key={look}
+          key={scene}
           className={s.picture}
-          data-shown={look === current || undefined}
-          style={{ backgroundImage: `url("${urlOf(look)}")` }}
+          data-shown={scene === current || undefined}
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget && scene === current) {
+              turn()
+            }
+          }}
         >
-          {sceneOf(look).file === 'chess' && (
+          {SHADES.map((shade) => (
+            <div
+              key={shade}
+              className={s.shade}
+              data-shade={shade}
+              style={{ backgroundImage: `url("${urlOf(scene, shade)}")` }}
+            />
+          ))}
+          {sceneAt(scene).file === 'chess' && (
             <>
               <div className={s.glow} />
               <div className={s.flame} />
