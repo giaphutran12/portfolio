@@ -360,8 +360,11 @@ with the dragon’s eye in it (`eye.tsx`). The dragon is the one who answers.
 
 `app/api/chat/route.ts` takes the question, `lib/chat` answers it.
 
-- `knowledge.ts` turns `portfolio.ts` and `readme-facts.ts` into notes and picks
-  up to six for the question. Add README facts by hand in `readme-facts.ts`.
+- `knowledge.ts` turns `portfolio.ts`, `readme-facts.ts` and `about-edward.ts`
+  into notes and picks up to six for the question. Add README facts by hand in
+  `readme-facts.ts`.
+- `about-edward.ts` is what Edward said about himself in public posts, each fact
+  with its post. No public post, no fact.
 - `reply.ts` holds the rules. A reply with a number that is not in the notes, or
   that speaks as Edward, or that gives a reason for a ranking he never made, is
   refused. It gets one retry, then an honest "I don't know".
