@@ -116,3 +116,8 @@
     text-decoration-color: currentcolor;
   }
 }
+@media (width >= 1000px) {
+  .footer[data-links="l"] .sky {
+    inset: calc(var(--fade) + 6cqw) auto auto 5cqw;
+  }
+}

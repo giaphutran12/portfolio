@@ -22,3 +22,36 @@
     height: min(56.25cqw, max(100svh, 51cqw));
   }
 }
+.picker {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  color: #f4efe2;
+  font-size: 15px;
+  background: rgb(10 10 8 / 0.82);
+  border-radius: 14px;
+  transform: translateX(-50%);
+}
+
+.picker p {
+  min-width: 12em;
+}
+
+.picker button {
+  min-width: 38px;
+  min-height: 40px;
+  border-radius: 8px;
+}
+
+.picker button[aria-pressed="true"] {
+  color: #0a0a08;
+  background: #e0b45c;
+}
