@@ -81,6 +81,8 @@ const LEAST_DIVE = 330
 /** Seconds out of the window, after which it comes in from the edge again. */
 const MOST_UNSEEN = 0.1
 const GOALS = 36
+/** Strokes of wind in a second. */
+const GUSTS = 4
 /** The bar of the page lies over the top of the window. */
 const HEADER = 60
 const UP = -Math.PI / 2
@@ -526,6 +528,7 @@ export class World {
         }
       : { x: 0, y: 0 }
     scene.pose(this.at, TICK, { top: view.top, look })
+    this.gust(rise(0.48, 0.6, this.at))
     if (at < 0 && this.at < 0.004) {
       leader.takeOver(leader.length * 1.1)
       leader.figure.growth = KOI
@@ -662,6 +665,7 @@ export class World {
       figure.scale += (this.airScale - figure.scale) * 0.009
     }
 
+    this.leader.figure.air.over(view)
     if (this.beat === 'home') {
       if (wasHome && this.moved !== 0) {
         flight.shift(0, this.moved)
@@ -681,6 +685,7 @@ export class World {
     flight.pose(TICK)
     if (this.beat === 'fly') this.findAgain()
     this.wind(view)
+    this.gust(1)
   }
 
   /** Only when the window itself changed can it be out of it for long. */
@@ -826,6 +831,21 @@ export class World {
         y > view.top - unit &&
         y < view.top + view.height + unit
     )
+  }
+
+  /** Now and then the wind itself can be seen: a thin stroke along the air. */
+  private gust(share: number) {
+    const { view, stage, dice, leader } = this
+    if (dice() > TICK * GUSTS * share) return
+    const { air } = leader.figure
+    const x = dice() * view.width
+    const y = view.top + dice() * view.height
+    const { x: vx, y: vy } = air.at(x, y, { x: 0, y: 0 })
+    const speed = Math.hypot(vx, vy)
+    if (speed < 0.35) return
+    /** A stroke is drawn backwards, as something it has left behind. */
+    const way = Math.atan2(-vy, -vx)
+    stage.streak(x, y, way, mix(70, 200, dice()) * Math.min(1.3, speed))
   }
 
   /** Wind runs along its flanks when it is fast. */

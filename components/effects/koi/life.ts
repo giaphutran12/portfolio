@@ -667,11 +667,10 @@ export class PondLife {
         corner: Math.max(frame.corner, box.corner),
         media,
         lean: leanOf(media),
+        buttons: Array.from(element.querySelectorAll('button')).flatMap(
+          (button) => floatOf(button, offset, most) ?? []
+        ),
       })
-      for (const button of element.querySelectorAll('button')) {
-        const hole = floatOf(button, offset, most)
-        if (hole) floats.push(hole)
-      }
     }
     this.pond.forgetFilms(new Set(films.map(({ media }) => media)))
     return { floats, films }
