@@ -169,13 +169,20 @@ export function neckManeOf(seed: number): StrandGroup[] {
   }))
 }
 
+/** Beside the mouth. A koi's snout is much shorter than a dragon's. */
+export const whiskerRoot = (skull: number, side: number): Vec => [
+  mix(0.84, 1.62, skull),
+  mix(-0.04, 0.02, skull),
+  side * mix(0.15, 0.2, skull),
+]
+
 export function whiskersOf(): StrandGroup[] {
   return SIDES.map((side) => ({
     place: 'head',
     grows: 'whiskers',
     plans: [
       {
-        root: [1.62, 0.02, side * 0.2],
+        root: whiskerRoot(0, side),
         way: unitWay(0.75, -0.35, side * 1),
         tip: unitWay(-1, 0.25, side * 0.3),
         length: 4.4,

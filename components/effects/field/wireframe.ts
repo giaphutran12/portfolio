@@ -1,8 +1,8 @@
 import { Noise } from './noise'
 
 const LINE_GAP = 10
-/** On the floor of the pond there are a third as many lines. */
-export const POND = { gap: 30, sway: 0.42, turns: 7 } as const
+/** On the floor of the pond: fewer lines, wound into loose knots. */
+export const POND = { gap: 17, sway: 1.15, turns: 20 } as const
 const CLOTH = { gap: LINE_GAP, sway: 1, turns: 20 } as const
 const POINT_GAP = 24
 const OVERSCAN = 120

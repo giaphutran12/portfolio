@@ -27,6 +27,8 @@ const OPENING_MS = 350
 /** A jump this far without a report between is a new touch, not a stroke. */
 const JUMP_PIXELS = 420
 const JUMP_MS = 140
+/** How strong the water is behind the rest of the page. */
+const BODY_WATER = 0.6
 /** Koi send where they swam times this. */
 const SWIMMER_STRETCH = 2.6
 
@@ -152,6 +154,7 @@ export class Field {
   private hasOpened = false
   private level = 0
   private isLost = false
+  private isVisible = true
 
   private constructor(renderer: Renderer, small: boolean, canForce: boolean) {
     this.renderer = renderer
@@ -239,7 +242,6 @@ export class Field {
 
   /** Koi make the same wakes as a finger, only smaller. */
   setSwimmers(swimmers: readonly SwimmerSpot[]) {
-    if (this.leaving >= 1) return
     for (const { x, y, vx, vy } of swimmers) {
       if (y < -60 || y > this.size.height + 60) continue
       const from: Point = {
@@ -252,16 +254,17 @@ export class Field {
     if (swimmers.length > 0) this.wake()
   }
 
-  /** Below the top there is no work to do. */
+  /** Below the top only the water is left, without smoke or lines. */
   setMood(leaving: number, isVisible: boolean) {
     this.leaving = leaving
-    if (!isVisible || leaving >= 1) this.stop()
-    else this.start()
+    this.isVisible = isVisible
+    if (isVisible) this.start()
+    else this.stop()
   }
 
   private wake() {
     this.touchedAt = performance.now()
-    if (this.leaving < 1) this.start()
+    if (this.isVisible) this.start()
   }
 
   private start() {
@@ -433,7 +436,7 @@ export class Field {
       ink,
       size: view,
       bar,
-      water: 1 - between(0.35, 1, leaving),
+      water: 1 - (1 - BODY_WATER) * between(0.35, 1, leaving),
       smoke: 1 - between(0.2, 0.8, leaving),
     })
     const strength = 1 - between(0.02, 0.42, leaving)

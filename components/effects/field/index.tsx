@@ -38,6 +38,15 @@ function leavingShare() {
   return Math.max(0, Math.min(1, (scrollY / innerHeight - 0.05) / GONE_AFTER))
 }
 
+/** Past this share of a screen the water lies over the page, not under it. */
+const OVER_AFTER = 0.7
+
+/** The footer has a picture of its own. */
+function isFooterFull() {
+  const footer = document.querySelector('footer')
+  return footer !== null && footer.getBoundingClientRect().top <= 0
+}
+
 function sizeOf(layer: HTMLElement): FieldSize {
   const bar = getComputedStyle(layer).getPropertyValue('--bar-height')
   return {
@@ -123,13 +132,17 @@ function runInWorker(layer: HTMLElement) {
   )
 
   let scrollY = window.scrollY
+  let isAway = false
   const settle = () => {
     const leaving = leavingShare()
     const isPlain = layer.dataset.renderer === 'plain'
     layer.style.opacity = isPlain ? plainOpacity() : '1'
-    layer.style.visibility = leaving >= 1 ? 'hidden' : 'visible'
-    send({ type: 'mood', leaving, isVisible: !document.hidden })
-    if (leaving >= 1) return
+    isAway = isFooterFull() || (isPlain && leaving >= 1)
+    layer.style.visibility = isAway ? 'hidden' : 'visible'
+    const isOver = window.scrollY > window.innerHeight * OVER_AFTER
+    layer.dataset.over = isOver && !isPlain ? 'yes' : 'no'
+    send({ type: 'mood', leaving, isVisible: !(document.hidden || isAway) })
+    if (isAway || leaving >= 1) return
     const bodies = Array.from(
       document.querySelectorAll('[data-pushes-field]'),
       (element) => element.getBoundingClientRect()
@@ -144,10 +157,9 @@ function runInWorker(layer: HTMLElement) {
     settle()
     if (by !== 0 && leavingShare() < 1) send({ type: 'scroll', by })
   }
-  const isAway = () => leavingShare() >= 1
   /** A mouse moves more often than the screen draws. Nothing of it is lost. */
   const onMove = (event: PointerEvent) => {
-    if (event.pointerType === 'touch' || isAway()) return
+    if (event.pointerType === 'touch' || isAway) return
     const between = event.getCoalescedEvents?.() ?? []
     const all = between.length > 0 ? between : [event]
     send({
@@ -157,12 +169,12 @@ function runInWorker(layer: HTMLElement) {
   }
   const onTouch = ({ touches }: TouchEvent) => {
     const touch = touches[0]
-    if (!touch || isAway()) return
+    if (!touch || isAway) return
     send({ type: 'trace', places: [touch.clientX, touch.clientY] })
   }
   const onLeave = () => send({ type: 'leave' })
   const onDown = ({ clientX: x, clientY: y, isPrimary }: PointerEvent) => {
-    if (isPrimary && !isAway()) send({ type: 'drop', x, y })
+    if (isPrimary && !isAway) send({ type: 'drop', x, y })
   }
   const onSwimmers = ({ detail }: CustomEvent<readonly SwimmerSpot[]>) =>
     send({ type: 'swimmers', swimmers: detail })
