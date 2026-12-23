@@ -85,40 +85,39 @@ To see it on a machine without a graphics card use `field-force`, as above.
 ## The end of the page
 
 `components/layout/site-footer`. A black sky with the links in it, over an
-engraving: a domed church, a Gothic cathedral, and King Baldwin IV with a golden
-cross between them.
+engraving: King Baldwin IV on a white horse with a golden cross, the Church of
+the Savior on Spilled Blood on the left hill, Saint Peter's Basilica on the
+right one.
 
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | Eleven plates on top of each other. Loads them 1200 px ahead, fires the rays once, and steps the four walking plates every 120 ms while they are in view. |
+| `scene.tsx` | Seven plates on top of each other. Loads them 1200 px ahead and fires the rays once. |
 | `scene.module.css` | `--u` is one pixel of the drawing. It picks the size so that the picture fits under the header; a low, wide window sees more desert. |
 | `layers.module.css` | Where each plate goes. Written by the export script, not by hand. |
 
-- Two inks, `#0a0a08` and `#efe7d8`. The gold `#c8a97e` is on the cross only.
-- Under 600 px it is another composition, with its own plates.
-- Reduced motion: one still frame, nothing moves.
+- Cream `#efe7d8` on `#0a0a08`. The gold `#c8a97e` is on the staff's cross only.
+- Under 600 px it is another composition: its own ground and rays, the same king
+  and churches.
+- While the last screen scrolls in, the hills rise a little behind the king.
+  Reduced motion: nothing moves.
 - It lies over the koi, so nothing swims across the picture.
 
-### Drawing it again
+### Making the plates again
 
-`lib/scripts/footer-scene`. Python and Blender as a library; no picture comes
-from anywhere else. Everything is built from numbers in 3D, then `engrave.py`
-cuts the lines.
+`lib/scripts/footer-scene`. The king and the two churches are pictures Edward
+chose; they are too large for the repo. Put `king.png`, `left.png` and
+`right.png` in one folder. `cut.py` takes them out of their black, `ground.py`
+and `rays.py` draw the desert and the light, `export.py` lays it all out.
 
 ```bash
-cd lib/scripts/footer-scene && mkdir -p ../buf ../out
-uv venv --python 3.11 && uv pip install bpy numpy scipy numba pillow scikit-image opencv-python-headless OpenEXR shapely
-python orthodox.py && python cathedral.py     # the two churches
-python scene.py all                           # light everything, cut every plate
-python frames.py king 0 10 && python frames.py knights 0 10
+cd lib/scripts/footer-scene
+uv venv --python 3.11 && uv pip install numpy numba pillow opencv-python-headless
+FOOTER_PICTURES=/path/to/the/pictures \
 FOOTER_OUT=../../../public/footer \
 FOOTER_CSS=../../../components/layout/site-footer/layers.module.css \
 python export.py
 ```
-
-`../buf` and `../out` are working folders of about 1 GB. Do not commit them, nor
-the `places.json` that the export leaves beside the pictures.
 
 ## Project scenes
 
@@ -126,6 +125,22 @@ the `places.json` that the export leaves beside the pictures.
 `algorithm-scene`. The scroll moments are CSS only (`animation-timeline`), in
 `scenes.module.css`. A browser without them, or with reduced motion, shows each
 scene finished.
+
+### The feed
+
+X's algorithm is told as a timeline: posts run past, four are filtered out with
+the reason on them, the rest are ranked, nine stay.
+
+| File | What |
+|------|------|
+| `feed-posts.ts` | The invented posts, their rank and how many lines their text takes. Every handle is longer than the 15 characters X allows, so none can belong to a person. |
+| `feed-places.ts` | Where each post stands after each step, as CSS sums. |
+| `feed.tsx`, `feed-art.tsx` | The markup, the drawn avatars and photos. |
+| `feed.module.css` | X's dark theme and the scroll animation. |
+
+When you change a text, count its lines again at 600 px and at 390 px. Name every
+animation in its `animation` shorthand: without a name the CSS minifier drops
+`linear both`. The column has `data-floats`, so the koi swim under it.
 
 ## The dog
 

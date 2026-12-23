@@ -1,68 +1,177 @@
-"""Composes both pictures, the wide one and the phone one, and writes the web layers with their places. Run after scene.py and frames.py."""
-import io, json; from scene import *
-OUT = os.environ.get("FOOTER_OUT", "../web"); os.makedirs(OUT, exist_ok=True); N = 10; PLACES = {"wide": dict(width=W, height=H, layers={}), "phone": dict(width=1170, height=1760, layers={})}
-def save(name, x):
-    """One plate as a picture: nothing, cream, black, gold. Lossless, so every pixel stays one ink."""
-    p = np.array([[0, 0, 0, 0], [*e.CREAM, 255], [*e.BLACK, 255], [*e.GILT, 255]], np.uint8)[x]; b = io.BytesIO(); Image.fromarray(p).save(b, "WEBP", lossless=True, quality=100, method=6); open(f"{OUT}/{name}.webp", "wb").write(b.getvalue()); return len(b.getvalue())
-def trim(x, w, h, grow=2):
-    ys, xs = np.nonzero(x); a, b, c, d = max(0, ys.min() - grow), min(h, ys.max() + 1 + grow), max(0, xs.min() - grow), min(w, xs.max() + 1 + grow); return x[a:b, c:d], c, a
-def note(sheet, name, x, y, w, h, hang, **more):
-    """Where a plate goes, in canvas pixels: down from the top, and across from the middle, the left edge or the right edge of the page."""
-    W_ = PLACES[sheet]["width"]; PLACES[sheet]["layers"][name] = dict(hang=hang, x=round({"middle": x - W_ / 2, "left": x, "right": W_ - x - w}[hang], 2), y=round(y, 2), width=round(w, 2), height=round(h, 2), **more)
-def layer(sheet, name, x, scale=1.0, at=(0, 0), hang="middle"):
-    """Trims a plate, saves it, notes its place."""
-    t, ox, oy = trim(x, x.shape[1], x.shape[0]); size = save(f"{sheet}-{name}", t.astype(np.uint8)); note(sheet, name, at[0] + ox * scale, at[1] + oy * scale, t.shape[1] * scale, t.shape[0] * scale, hang, pixels=[t.shape[1], t.shape[0]], kb=round(size / 1024, 1))
-def walk(name, files, hx, hy, x, scale=1.0, sheets=(("wide", 0, 0, 1.0),)):
-    F = [np.load(f) for f in files]; u = np.any([f > 0 for f in F], 0); ys, xs = np.nonzero(u); a, b, c, d = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; C = [f[a:b, c:d].astype(np.uint8) for f in F]; size = save(name, np.vstack([np.hstack(C[:5]), np.hstack(C[5:])]))
-    return u, dict(ox=c - hx, oy=a - hy, w=d - c, h=b - a, kb=round(size / 1024, 1))
-def put(sheet, name, s, cx, cy, scale, file): note(sheet, name, cx + s["ox"] * scale, cy + s["oy"] * scale, s["w"] * scale, s["h"] * scale, "middle", pixels=[s["w"], s["h"]], kb=s["kb"], file=file, frames=N)
-SHRUBS = [(VX + x, y, s_, n) for x, y, s_, n in ((-1250, 1530, 60, 7), (-980, 1590, 74, 5), (1200, 1500, 62, 7), (920, 1585, 80, 5), (-680, 1300, 24, 7), (740, 1290, 26, 8), (-1080, 1260, 20, 9), (1150, 1262, 20, 9), (-1720, 1420, 40, 6), (-2080, 1560, 70, 6), (1640, 1400, 38, 6), (1980, 1540, 72, 6))]
-def tufts(w, h, spots, seed, clear=(0, 0)):
-    t = np.zeros((h * 3, w * 3), np.uint8); q = np.random.default_rng(seed)
-    for x, y, s_, n in spots:
-        for _ in range(n):
-            at = x + q.normal() * s_ * 2.6
-            if not clear[0] < at < clear[1]: rays.shrub(t, at, y + q.normal() * s_ * .35, s_ * q.uniform(.6, 1.1), q, 3)
-    return np.where(shrink(t), 2, 0).astype(np.uint8)
-PHONE_SKY = [(7, .8, 1.0, 6.5), (16, .4, .9, 3.4), (34, .15, .7, 2.0)]
-def quiet_of(m, h, w, r=11):
-    s = cv2.resize(m.astype(np.uint8), None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA); return cv2.resize(around(s, r).astype(np.uint8), (w, h), interpolation=cv2.INTER_LINEAR) > 0
+"""Lays out both pictures, the wide one and the phone one, and writes the plates and their places for the page.
+
+FOOTER_PICTURES=folder FOOTER_OUT=public/footer FOOTER_CSS=components/layout/site-footer/layers.module.css python export.py"""
+import io
+import math
+import os
+import cv2
+import numpy as np
+from PIL import Image
+import rays
+from cut import CREAM, INK, cut
+from ground import heights, view
+
+OUT, CSS = os.environ.get("FOOTER_OUT", "web"), os.environ.get("FOOTER_CSS", "web/layers.module.css")
+os.makedirs(OUT, exist_ok=True)
+SHARP = 1.1          # picture pixels for every pixel of the drawing
+SHEETS = {
+    "wide": dict(size=(4800, 1640), horizon=1180, king=(1400, 1562), church=dict(left=(700, 0, 90), right=(660, 0, 90)), room=1560),
+    "phone": dict(size=(1170, 1600), horizon=1110, king=(1150, 1540), church=dict(left=(400, 0, 14), right=(372, 0, 18)), room=9999),
+}
+DUNES = {
+    "wide": [(58, 3.45, 13, 40, -60, -8, 16, 6, 0.4), (60, 3.45, 13, 40, 8, 60, 16, 6, 2.1), (105, 5.0, 20, 50, -160, -10, 50, 12, 1.1), (112, 5.0, 20, 50, 6, 160, 50, -10, 3.3), (170, 5.4, 30, 60, -80, 100, 70, 14, 0.3)],
+    "phone": [(46, 10.0, 30, 30, -34, 1.5, 7.0, 0, 0.5), (47, 10.0, 30, 30, -1.5, 34, 7.0, 0, 2.2), (120, 8.0, 40, 50, -60, 60, 26, 10, 1.1)],
+}
+NEAR = [(17.5, 0.34, 4.0, 9, 3.6, 19, 5, 3, 0.8), (13.5, 0.30, 3.4, 8, -18, -4.6, 5, 2.5, 2.0)]
+CREAM_, INK_ = CREAM / 255, INK / 255
+
+
+def unit(*v):
+    return np.array(v, np.float32) / np.linalg.norm(v)
+
+
+MOON, GLOW = unit(-0.62, -0.42, 0.66), unit(0.0, 0.94, 0.34)
+
+
+def hill_tone(x, y, z, n, d):
+    """The moon stands to the left, as it does on the churches; the light behind the king catches the backs of the dunes."""
+    return 0.07 + 0.62 * np.clip(n @ MOON - 0.42, 0, 1) + 0.9 * np.clip(n @ GLOW - 0.36, 0, 1) - 0.10 * np.clip((60 - d) / 60, 0, 1)
+
+
+def phone_hills(x, y, z, n, d):
+    """Two steep shoulders under the churches, sinking into black behind the king and towards his feet."""
+    side = np.clip((np.abs(x) * 2990 / d - 110) / 420, 0, 1)
+    return 0.05 + 0.34 * side * np.clip((z + 1.5) / 9, 0, 1) + 0.5 * np.clip(n @ GLOW - 0.36, 0, 1)
+
+
+def sand_tone(x, y, z, n, d):
+    """Flat sand: most light where he stands, dying out towards the edges and towards us."""
+    pool = np.exp(-((x / 6.2) ** 2) - ((y + 0.4) / 5.5) ** 2)
+    path = np.exp(-((x / (1.4 + d * 0.16)) ** 2)) * np.clip((d - 14) / 30, 0, 1)
+    return 0.05 + 0.40 * pool + 0.30 * path + 0.9 * np.clip(n @ MOON - 0.66, 0, 1)
+
+
+def shadow(q, W, H, horizon, feet, left):
+    """The light is behind him, so his shadow falls towards us: his own outline, laid flat, soft at the far end."""
+    a = (q[..., 3] > 0.5).astype(np.float32)
+    h, w = a.shape
+    X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
+    d0 = feet - horizon
+    d = np.maximum(Y - horizon, 1)
+    up = (1 - d0 / d) * 0.62 * h          # height on him whose shadow falls here
+    middle = left + w / 2
+    m = cv2.remap(a, middle - left + (X - W / 2) * d0 / d + W / 2 - middle, h - 1 - up, cv2.INTER_LINEAR, borderValue=0) * (Y > feet - 6)
+    soft = cv2.GaussianBlur(m, (0, 0), 9)
+    far = np.clip((Y - feet) / 90, 0, 1)
+    under = np.zeros((H, W), np.float32)          # close under every hoof it is darkest
+    foot = a[-26:].max(0)
+    n, label = cv2.connectedComponents((foot > 0).astype(np.uint8)[None])
+    for i in range(1, n):
+        c = np.nonzero(label[0] == i)[0]
+        if len(c) > 20:
+            cv2.ellipse(under, (int(left + c.mean()), feet - 3), (int(len(c) * 0.62), 15), 0, 0, 360, 1, -1, cv2.LINE_AA)
+    return np.maximum((m * (1 - far) + soft * far) * (1 - 0.35 * far), cv2.GaussianBlur(under, (0, 0), 3))
+
+
+def save(name, rgba, quality):
+    """rgba: premultiplied colour 0..255 and transparency 0..1."""
+    a = rgba[..., 3:]
+    colour = np.where(a > 0.002, rgba[..., :3] / np.maximum(a, 0.002), CREAM)
+    img = Image.fromarray(np.dstack([np.clip(colour, 0, 255), a * 255]).round().astype(np.uint8))
+    if os.environ.get("KEEP"):
+        img.save(f"{OUT}/{name}.png")
+    b = io.BytesIO()
+    img.save(b, "AVIF", quality=quality, speed=3, subsampling="4:2:0")
+    with open(f"{OUT}/{name}.avif", "wb") as f:
+        f.write(b.getvalue())
+    print(f"{name}: {img.size}, {len(b.getvalue()) / 1024:.0f} KB")
+    return img
+
+
+def plate(cream, land):
+    cream = np.clip(cream, 0, 1)[..., None]
+    return np.dstack([(INK + (CREAM - INK) * cream) * land[..., None], land])
+
+
+def around(mask, r):
+    small = cv2.resize(mask.astype(np.uint8), None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    return cv2.resize(cv2.dilate(small, k), (mask.shape[1], mask.shape[0]), interpolation=cv2.INTER_LINEAR) > 0
+
+
+def trimmed(rgba):
+    ys, xs = np.nonzero(rgba[..., 3] > 0.01)
+    y, x = max(ys.min() - 2, 0), max(xs.min() - 2, 0)
+    return rgba[y : ys.max() + 3, x : xs.max() + 3], x, y
+
+
+def main():
+    rules, seen = {}, {}
+    pictures = {n: cut(n, round(h * SHARP)) for n, h in (("king", 1400), ("left", 700), ("right", 660))}
+    for n, q in pictures.items():
+        seen[n] = save(n, q, dict(king=60, left=52, right=52)[n])
+    for sheet, o in SHEETS.items():
+        (W, H), horizon, rule, middle = o["size"], o["horizon"], [], o["size"][0] / 2
+
+        def note(name, x, y, w, h, file, extra=()):
+            u = lambda n: f"calc({n:.6g} * var(--u))"
+            where = f"left: calc(50% + {x - middle:.6g} * var(--u));"
+            if name in ("left", "right"):          # a church keeps to its edge of the page, but never strays far from the king
+                where = f"left: max({u(x)}, calc(50% - {o['room']} * var(--u)));" if name == "left" else f"left: auto;\n  right: max({u(x)}, calc(50% - {o['room']} * var(--u)));"
+            rule.append(f".{name} {{\n  top: {u(y)};\n  {where}\n  width: {u(w)};\n  height: {u(h)};\n" + "".join(f"  {e}\n" for e in extra) + f'  --picture: url("/footer/{file}.avif");\n}}')
+
+        def add(name, rgba, extra=lambda x, y, w, h: ()):
+            q, x, y = trimmed(rgba)
+            seen[f"{sheet}-{name}"] = save(f"{sheet}-{name}", q, 50)
+            h, w = q.shape[:2]
+            note(name, x, y, w, h, f"{sheet}-{name}", extra(x, y, w, h))
+
+        kh, feet = o["king"]
+        k = pictures["king"]
+        kw = kh * k.shape[1] / k.shape[0]
+        q = cv2.resize(k, (round(kw), kh), interpolation=cv2.INTER_AREA)
+        kx = round(middle - kw * o.get("lean", 0.5))
+        man = np.zeros((H, W), np.float32)
+        x0, x1 = max(kx, 0), min(kx + q.shape[1], W)
+        man[feet - kh : feet, x0:x1] = q[..., 3][:, x0 - kx : x1 - kx]
+        hills, there = view(heights(DUNES[sheet], 0.004), W, H, horizon, 30, 900, hill_tone if sheet == "wide" else phone_hills)
+        sand, here = view(heights(NEAR if sheet == "wide" else [], 0.012), W, H, horizon, 5.0, 34, sand_tone)
+        sky = rays.burst(W, horizon + 30, W // 2, horizon - 30, 11 if sheet == "wide" else 23, [(9, 0.8, 1.0, 6.0), (30, 0.45, 0.95, 3.2), (70, 0.2, 0.8, 1.9)] if sheet == "wide" else [(5, 0.8, 1.0, 6.0), (13, 0.5, 0.95, 3.4), (24, 0.3, 0.8, 2.0)], (lambda t: 420 + 760 * math.exp(-((t / 44) ** 2))) if sheet == "wide" else (lambda t: 560 + 560 * math.exp(-((t / 34) ** 2))), cap=1130 if sheet == "wide" else 1010, spread=74 if sheet == "wide" else 30)
+        light = np.zeros((H, W), np.float32)
+        light[: horizon + 30] = cv2.resize(sky, (W, horizon + 30), interpolation=cv2.INTER_AREA) / 255
+        light *= ~around(man > 0.3, 9)
+        churches = {}
+        for name, (high, _, x) in o["church"].items():
+            p = pictures[name]
+            wide = round(high * p.shape[1] / p.shape[0])
+            inset = (W - 2880) // 2 if sheet == "wide" else 0          # the wide ones stand near the edges of a page 2880 wide
+            at = inset + x if name == "left" else W - inset - x - wide
+            base = round(np.percentile(np.argmax(there > 0.5, 0)[at : at + wide], 85)) + 4          # its lowest corner just touches the sand
+            churches[name] = (high, base, x)
+            light[max(0, base - high - 60) :, max(0, at - 18) : at + wide + 18] = 0          # no ray behind a church
+        count, label, stats, _ = cv2.connectedComponentsWithStats((light > 0.2).astype(np.uint8))
+        light *= ~np.isin(label, np.nonzero(stats[:, 3] < 26)[0])          # crumbs left by the clear space round him
+        streak = rays.burst(W, H - horizon, W // 2, -4, 12, [(8, 0.7, 1.0, 8), (18, 0.4, 0.9, 4.5), (30, 0.15, 0.7, 2.6)], lambda t: 520 + 1000 * (t / 88) ** 1.5, False, spread=78)
+        streaks = np.zeros((H, W), np.float32)
+        streaks[horizon:] = cv2.resize(streak, (W, H - horizon), interpolation=cv2.INTER_AREA) / 255
+        dark = shadow(q, W, H, horizon, feet, kx)
+        streaks *= (here > 0.5) * ~around((man > 0.3) | (dark > 0.35), 6)
+        grow = lambda x, y, w, h: (f"--light: {(middle - x) / w * 100:.4g}% {(horizon - y) / h * 100:.4g}%;",)
+        add("rays", np.dstack([light[..., None] * CREAM, light]), grow)
+        add("hills", plate(hills, there))
+        for name, (high, base, x) in churches.items():
+            p = pictures[name]
+            note(name, x, base - high, high * p.shape[1] / p.shape[0], high, name)
+        fade = np.clip((np.arange(H, dtype=np.float32) - (horizon + 40)) / 46, 0, 1)[:, None] if sheet == "wide" else np.clip((np.arange(H, dtype=np.float32) - (horizon + 60)) / 60, 0, 1)[:, None]
+        add("land", plate(sand * (1 - dark), here * fade))
+        add("streaks", np.dstack([streaks[..., None] * CREAM, streaks]), grow)
+        note("king", kx, feet - kh, kw, kh, "king")
+        rules[sheet] = f".stage {{\n  --tall: {H};\n}}\n\n" + "\n\n".join(rule)
+    wide = "\n".join("  " + line if line else line for line in rules["wide"].split("\n"))
+    with open(CSS, "w") as f:
+        f.write("/* Written by lib/scripts/footer-scene/export.py, in pixels of the drawing.\n   Change the picture there, not here. */\n\n" + rules["phone"] + "\n\n@media (width >= 600px) {\n" + wide + "\n}\n")
+    print("all pictures together:", round(sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT) if f.endswith(".avif")) / 1024), "KB")
+
 
 if __name__ == "__main__":
-    hills, land_, dy, full = dune_plates(); hills, land_, base = shoulders(hills, land_, full); left, lx, lyy = church(*CHURCHES["left"]); right, rx, ry = church(*CHURCHES["right"]); kx = VX + KX * PPM; hx, hy = -KBOX[0] * PPM, (KBOX[3] - EYE) * PPM
-    ku, ks = walk("king", [f"../out/walk_king_{i}.npy" for i in range(N)], hx, hy, 0); su, ss_ = walk("shadow", [f"../out/walk_shadow_{i}.npy" for i in range(N)], VX, HOR, 0); kn = []
-    for i, (x, D, *_) in enumerate(KNIGHTS): ppm = PPM * FAR / D; kn.append((*walk(f"knight-{i + 1}", [f"../out/walk_knight{i}_{j}.npy" for j in range(N)], -NBOX[0] * ppm, NBOX[3] * ppm, 0), x, base[i], ppm))
-    side = lambda a: np.where((np.arange(W) >= EDGE) & (np.arange(W) < W - EDGE), a, 0)[:, EDGE:-EDGE]; man = place(ku.astype(np.uint8), None, hx, hy, kx) > 0; men = np.zeros((H, W), bool)
-    for u, s, x, y, ppm in kn: men |= place(u.astype(np.uint8), None, -NBOX[0] * ppm, NBOX[3] * ppm, x, y) > 0
-    sky = np.zeros((H, W), bool); sky[:HOR + 30] = shrink(rays.burst(W, HOR + 30, VX, HOR + 4, 11, SKY, SKY_REACH, cap=1130)); sky &= ~quiet_of(man, H, W) & ~around(men, 12) & (full == 0)
-    g = np.zeros((H, W), bool); g[HOR:] = shrink(rays.burst(W, H - HOR, VX, -4, 12, GROUND, GROUND_REACH, False, spread=78)); g &= (dy < 60) & (land_ == 1) & ~under(man) & ~around(su, 20)
-    # the wide picture
-    layer("wide", "rays", np.where(sky, 1, 0)); layer("wide", "hills", hills); layer("wide", "land", land_); layer("wide", "streaks", np.where(g, 2, 0)); layer("wide", "shrubs", tufts(W, H, SHRUBS, 8))
-    for name, p, cx, cy, x, hang in (("church", left, lx, lyy, LEFT, "left"), ("cathedral", right, rx, ry, RIGHT, "right")): q = side(place(p, None, cx, cy, EDGE + x)); layer("wide", name, q, 1, (0 if hang == "left" else W - NOMINAL, 0), hang)
-    for i, (u, s, x, y, ppm) in enumerate(kn): put("wide", f"knight-{i + 1}", s, x, y, 1, f"knight-{i + 1}")
-    put("wide", "shadow", ss_, VX, HOR, 1, "shadow"); put("wide", "king", ks, kx, HOR, 1, "king"); PLACES["wide"]["point"] = [0, HOR + 4]
-    # the phone picture: he and the ground a little larger, the churches cropped behind him
-    pw, ph, ph0, z = 1170, 1760, 1250, 1.16; half = int(round(pw / 2 / z)); X0, X1, Y0 = VX - half - 4, VX + half + 4, HOR - 60; at = (pw / 2 - (VX - X0) * z, ph0 - (HOR - Y0) * z); k1 = min(H, HOR + int((ph - ph0) / z) + 3)
-    def church_at(p, cx, cy, x): out = np.zeros((ph, pw + 40), np.uint8); h_, w_ = p.shape; x0, y0 = int(round(x + 20 - cx)), int(round(ph0 - cy)); a0, b0, a1, b1 = max(0, x0), max(0, y0), min(pw + 40, x0 + w_), min(ph, y0 + h_); out[b0:b1, a0:a1] = p[b0 - y0:b1 - y0, a0 - x0:a1 - x0]; return out[:, 20:-20]
-    big = cv2.resize(ku.astype(np.uint8), None, fx=z, fy=z, interpolation=cv2.INTER_NEAREST); pm = np.zeros((ph, pw), bool); bx, by = int(round(pw / 2 + (KX * PPM - hx) * z)), int(round(ph0 - hy * z)); a0, b0 = max(0, bx), max(0, by); sub = big[b0 - by:ph - by, a0 - bx:pw - bx] > 0; pm[b0:b0 + sub.shape[0], a0:a0 + sub.shape[1]] = sub
-    ps = np.zeros((ph, pw), bool); ps[:ph0 + 20] = shrink(rays.burst(pw, ph0 + 20, pw // 2, ph0 + 4, 23, PHONE_SKY, lambda t: 420 + 780 * math.exp(-(t / 30) ** 2), cap=1190)); ps &= ~quiet_of(pm, ph, pw)
-    layer("phone", "rays", np.where(ps, 1, 0)); layer("phone", "hills", hills[Y0 - 60:, X0:X1], z, (at[0], at[1] - 60 * z)); layer("phone", "church", church_at(left, lx, lyy, 20)); layer("phone", "cathedral", church_at(right, rx, ry, 960)); layer("phone", "land", land_[Y0:k1, X0:X1], z, at); layer("phone", "streaks", np.where(g, 2, 0)[Y0:k1, X0:X1], z, at)
-    layer("phone", "shrubs", tufts(pw, ph, ((70, 1660, 48, 5), (1095, 1620, 54, 5), (1060, 1385, 20, 5), (110, 1365, 18, 4)), 5, (270, 900))); put("phone", "shadow", ss_, pw / 2, ph0, z, "shadow"); put("phone", "king", ks, pw / 2 + KX * PPM * z, ph0, z, "king"); PLACES["phone"]["point"] = [0, ph0 + 4]
-    json.dump(PLACES, open(f"{OUT}/places.json", "w"), indent=1, default=float); t = {s: round(sum(l["kb"] for l in v["layers"].values())) for s, v in PLACES.items()}; print({s: {k: (l["kb"], l["pixels"]) for k, l in v["layers"].items()} for s, v in PLACES.items()}); print("KB", t)
-    # the places, as a stylesheet for the page
-    if "FOOTER_CSS" in os.environ:
-        def rules(sheet):
-            P = PLACES[sheet]; out = [f".stage {{\n  --tall: {P['height']};\n}}"]
-            for k, l in P["layers"].items():
-                name = "".join(q if i == 0 else q.title() for i, q in enumerate(k.split("-"))); u = lambda n: f"calc({n:g} * var(--u))"; lines = [f"top: {u(l['y'])};", *({"middle": [f"left: calc(50% + {l['x']:g} * var(--u));"], "left": [f"left: {u(l['x'])};"], "right": ["left: auto;", f"right: {u(l['x'])};"]}[l["hang"]]), f"width: {u(l['width'])};", f"height: {u(l['height'])};"]
-                if k in ("rays", "streaks"): lines.append(f"--light: {round((P['point'][0] - l['x']) / l['width'] * 100, 2)}% {round((P['point'][1] - l['y']) / l['height'] * 100, 2)}%;")          # the rays grow out of this point
-                lines.append(f"--picture: url(\"/footer/{l.get('file') or sheet + '-' + k}.webp\");"); out.append(f".{name} {{\n" + "\n".join("  " + q for q in lines) + "\n}")
-            return "\n\n".join(out)
-        wide = "\n".join("  " + q if q else q for q in rules("wide").split("\n")); open(os.environ["FOOTER_CSS"], "w").write("/* Written by lib/scripts/footer-scene/export.py, in pixels of the canvas.\n   Change the picture there, not here. */\n\n" + rules("phone") + "\n\n@media (width >= 600px) {\n" + wide + "\n}\n")
-    # look at both, the wide one also in a low window
-    for s, width in (("wide", NOMINAL), ("wide", 3760), ("phone", 1170)):
-        v = PLACES[s]; S = Image.new("RGB", (width, v["height"]), e.BLACK)
-        for k in ("rays", "hills", "church", "cathedral", "knight-2", "knight-1", "land", "streaks", "shadow", "shrubs", "king"):
-            if k not in v["layers"]: continue
-            l = v["layers"][k]; p = Image.open(f"{OUT}/{l.get('file') or s + '-' + k}.webp").convert("RGBA"); p = p.crop((0, 0, *l["pixels"])) if "frames" in l else p; ww = int(round(l["width"])); p = p.resize((ww, int(round(l["height"]))), Image.NEAREST if ww == p.width else Image.LANCZOS); x = {"middle": width / 2 + l["x"], "left": l["x"], "right": width - l["x"] - l["width"]}[l["hang"]]; S.paste(p, (int(round(x)), int(round(l["y"]))), p)
-        S.save(f"../buf/{s}{'' if width != 3760 else '-low'}.png")
+    main()

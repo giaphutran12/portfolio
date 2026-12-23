@@ -112,47 +112,16 @@
   color: var(--color-primary);
 }
 
-/* X: a crowd that thins to fifty */
+/* X: a timeline that ranks itself, in feed.module.css */
 
 .algorithm {
   z-index: 1;
-  padding-bottom: clamp(72px, 9vw, 150px);
+  padding-block: clamp(96px, 13vw, 220px) clamp(72px, 9vw, 150px);
   background: var(--color-primary);
 }
 
 .rizzcode :focus-visible {
   outline-color: var(--color-primary);
-}
-
-.crowdStage {
-  position: relative;
-  display: grid;
-  align-items: center;
-  overflow: clip;
-  min-height: 78svh;
-}
-
-.crowd {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.crowd path {
-  vector-effect: non-scaling-stroke;
-  fill: none;
-  stroke-linecap: round;
-}
-
-.dropped {
-  stroke: #5b5348;
-  stroke-width: 2.5;
-}
-
-.kept {
-  stroke: var(--color-contrast);
-  stroke-width: 7;
 }
 
 .algorithm .name {
@@ -169,23 +138,9 @@
 }
 
 @media (width >= 900px) {
-  .dropped {
-    stroke-width: 4;
-  }
-
-  .kept {
-    stroke-width: 12;
-  }
-
   .text {
     grid-template-columns: 7fr 5fr;
     gap: 64px;
-  }
-}
-
-@media (--reduced-motion) {
-  .dropped {
-    stroke-opacity: 0.35;
   }
 }
 
@@ -234,42 +189,6 @@
     .rizzcode .name span:last-child {
       --from: 46vw;
     }
-
-    .crowdTrack {
-      height: 240svh;
-      view-timeline: --crowd block;
-    }
-
-    .crowdStage {
-      position: sticky;
-      top: 0;
-      height: 100svh;
-    }
-
-    .dropped {
-      animation: drop-out linear both;
-      animation-timeline: --crowd;
-    }
-
-    .dropped[data-stage="0"] {
-      animation-range: contain 4% contain 16%;
-    }
-
-    .dropped[data-stage="1"] {
-      animation-range: contain 20% contain 32%;
-    }
-
-    .dropped[data-stage="2"] {
-      animation-range: contain 36% contain 48%;
-    }
-
-    .dropped[data-stage="3"] {
-      animation-range: contain 52% contain 64%;
-    }
-
-    .dropped[data-stage="4"] {
-      animation-range: contain 68% contain 80%;
-    }
   }
 }
 
@@ -288,16 +207,5 @@
   }
   to {
     transform: none;
-  }
-}
-
-@keyframes drop-out {
-  from {
-    transform: none;
-    opacity: 1;
-  }
-  to {
-    transform: translateY(70px);
-    opacity: 0;
   }
 }
