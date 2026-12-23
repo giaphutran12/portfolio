@@ -219,6 +219,11 @@ void main() {
     shine = tone * (core * 1.4 + arms * 0.8 * (1.0 - move) + halo) * spark * ends;
   }
 
+  /** The drawings rise out of the black of the page, and so does the veil. */
+  float dawn = smoothstep(0.0, size.y > size.x ? 0.3 : 0.16, share.y);
+  paint = mix(vec3(0.039, 0.039, 0.031), paint, dawn);
+  shine *= dawn;
+
   float light = clamp(max(shine.r, max(shine.g, shine.b)), 0.0, 1.0);
   color = vec4(paint * cover * (1.0 - light * 0.5) + shine, min(1.0, cover + light));
 }`
