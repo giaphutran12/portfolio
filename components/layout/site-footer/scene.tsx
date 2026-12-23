@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import s from './scene.module.css'
 
 const ALT =
-  'An engraving: Baldwin IV, the leper king of Jerusalem, in a silver mask and a white hood, raises his open hand from the saddle. His knights and their banners stand behind him. Far off on its hill, Jerusalem catches the last light.'
+  'An engraving: Baldwin IV, the leper king of Jerusalem, in a silver mask and a white hood, thinks over a game of chess by the light of an oil lamp. The chair across from him is empty.'
 
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
@@ -35,6 +35,11 @@ export function Scene() {
       aria-label={ALT}
       data-loads-pictures={isNear || undefined}
       className={s.stage}
-    />
+    >
+      <div className={s.picture}>
+        <div className={s.glow} />
+        <div className={s.flame} />
+      </div>
+    </div>
   )
 }
