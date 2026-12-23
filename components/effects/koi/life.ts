@@ -54,6 +54,8 @@ const MOST_PHOTOS = 8
 const LENS_REACH = 64
 /** Share of the loose ink that stays off the words over the page. */
 const TIDY = 0.85
+/** The dragon circles these, and flies across them. */
+const LAST_WORDS = '#contact h2'
 /** Things lower than this are buttons, and count as words. */
 const LEAST_PICTURE = 90
 const TRACE_GAP_MS = 180
@@ -250,7 +252,17 @@ export class PondLife {
   private *layRoom(width: number): Generator<void> {
     const { scrollY } = window
     const { world } = this
+    const last = document.querySelector(LAST_WORDS)
+    const end = last?.getBoundingClientRect()
+    world.words = end?.width
+      ? {
+          x: end.left + end.width / 2,
+          y: world.wet(end.top + scrollY + end.height / 2),
+        }
+      : null
     const words = this.words.flatMap(({ element, lines }) => {
+      /** It is meant to fly over those. */
+      if (element === last) return []
       const home = element.getBoundingClientRect()
       return lines.map((line) => ({
         ...line,

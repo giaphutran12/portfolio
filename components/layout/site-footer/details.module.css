@@ -1,0 +1,305 @@
+/* One small thing that moves on each still drawing. Places are percent of the
+   drawing: the tall one first, then the wide one. All of it waits while nobody
+   looks (data-seen), and none of it is there with reduced motion. */
+
+.flag,
+.mask,
+.petals,
+.dust,
+.motes {
+  position: absolute;
+}
+
+.strip,
+.glint,
+.petals > *,
+.dust > *,
+.motes > * {
+  position: absolute;
+  animation-play-state: paused;
+}
+
+[data-seen] .strip,
+[data-seen] .glint,
+[data-seen] :is(.petals, .dust, .motes) > * {
+  animation-play-state: running;
+}
+
+/* Baldwin: the flag of Jerusalem, and his silver mask */
+
+.flag {
+  top: 49.5%;
+  left: 14.2%;
+  width: 11.6%;
+  height: 13%;
+}
+
+.strip {
+  top: 0;
+  width: calc(100% / var(--strips) + 0.6px);
+  height: 100%;
+  background-image: var(--tall);
+  background-position: var(--tall-at);
+  background-size: var(--tall-size);
+  animation:
+    sway calc(var(--wave) / 2) ease-in-out var(--late) infinite alternate,
+    lean calc(var(--wave) / 2) ease-in-out calc(var(--late) - var(--wave) / 4)
+    infinite alternate;
+}
+
+.mask {
+  top: 53.7%;
+  left: 50%;
+  width: 13%;
+  height: 6.7%;
+  overflow: hidden;
+  border-radius: 50%;
+  mix-blend-mode: color-dodge;
+}
+
+.glint {
+  top: -30%;
+  left: 0;
+  width: 46%;
+  height: 160%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.5) 45%,
+    rgb(255 255 255 / 0.62) 55%,
+    transparent
+  );
+  animation: cross 8s ease-in-out infinite;
+}
+
+/* Around the cross: petals land among those that lie there */
+
+.petals {
+  top: 80%;
+  left: 12%;
+  width: 78%;
+  height: 14%;
+}
+
+.petals > * {
+  --drop: 62vw;
+  --drift: 9vw;
+  width: calc(var(--size) * 9px);
+  aspect-ratio: 1.5;
+  border-radius: 80% 20% 70% 30%;
+  background: var(--color-paper);
+  opacity: 0;
+  animation: fall var(--pace) linear var(--late) infinite;
+}
+
+/* The parley: dust runs low over the sand */
+
+.dust {
+  top: 78%;
+  left: -12%;
+  width: 96%;
+  height: 13%;
+}
+
+.dust > * {
+  width: calc(var(--size) * 34vw);
+  aspect-ratio: 7;
+  background: radial-gradient(
+    closest-side,
+    rgb(236 224 200 / 0.17),
+    transparent
+  );
+  opacity: 0;
+  animation: blow var(--pace) linear var(--late) infinite;
+}
+
+/* The upright cross: motes hang in the light beside the curtain */
+
+.motes {
+  top: 48%;
+  left: 22%;
+  width: 56%;
+  height: 40%;
+}
+
+.motes > * {
+  width: calc(var(--size) * 3px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-paper);
+  opacity: 0;
+  animation: hang var(--pace) ease-in-out var(--late) infinite;
+}
+
+@media (width >= 600px) {
+  .flag {
+    top: 8%;
+    left: 0.3%;
+    width: 8.5%;
+    height: 30%;
+  }
+
+  .strip {
+    background-image: var(--wide);
+    background-position: var(--wide-at);
+    background-size: var(--wide-size);
+  }
+
+  .mask {
+    top: 17.4%;
+    left: 27%;
+    width: 9.6%;
+    height: 18.5%;
+  }
+
+  .petals {
+    top: 74%;
+    left: 8%;
+    width: 38%;
+    height: 17%;
+  }
+
+  .petals > * {
+    --drop: 24vw;
+    --drift: 4vw;
+    width: calc(var(--size) * 0.85vw);
+  }
+
+  .dust {
+    top: 74%;
+    left: 6%;
+    width: 60%;
+    height: 14%;
+  }
+
+  .dust > * {
+    width: calc(var(--size) * 17vw);
+  }
+
+  .motes {
+    top: 42%;
+    left: 14%;
+    width: 26%;
+    height: 46%;
+  }
+
+  .motes > * {
+    width: calc(var(--size) * 0.24vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flag,
+  .mask,
+  .petals,
+  .dust,
+  .motes {
+    display: none;
+  }
+}
+
+@keyframes sway {
+  from {
+    translate: 0 calc(var(--sway) * -1);
+  }
+
+  to {
+    translate: 0 var(--sway);
+  }
+}
+
+@keyframes lean {
+  from {
+    transform: skewY(calc(var(--lean) * -1));
+  }
+
+  to {
+    transform: skewY(var(--lean));
+  }
+}
+
+@keyframes cross {
+  0%,
+  12% {
+    transform: translateX(-140%) rotate(16deg);
+  }
+
+  40%,
+  100% {
+    transform: translateX(260%) rotate(16deg);
+  }
+}
+
+@keyframes fall {
+  0% {
+    opacity: 0;
+    transform: translate(
+        calc(var(--drift) * var(--side)),
+        calc(var(--drop) * -1)
+      )
+      rotate3d(1, 0.4, 0.6, 0deg);
+  }
+
+  12% {
+    opacity: 0.9;
+  }
+
+  25% {
+    transform: translate(
+        calc(var(--drift) * var(--side) * -0.4),
+        calc(var(--drop) * -0.68)
+      )
+      rotate3d(1, 0.4, 0.6, 170deg);
+  }
+
+  50% {
+    transform: translate(
+        calc(var(--drift) * var(--side) * 0.55),
+        calc(var(--drop) * -0.32)
+      )
+      rotate3d(1, 0.4, 0.6, 330deg);
+  }
+
+  72%,
+  100% {
+    transform: translate(0, 0) rotate3d(1, 0.2, 0.3, 415deg);
+  }
+
+  90% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes blow {
+  0% {
+    opacity: 0;
+    transform: translateX(-30%) scaleY(0.8);
+  }
+
+  35%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(110%) scaleY(1.25);
+  }
+}
+
+@keyframes hang {
+  0%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+
+  50% {
+    opacity: 0.6;
+    transform: translate(calc(var(--side) * 3vw), -4vw);
+  }
+}

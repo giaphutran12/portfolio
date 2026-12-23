@@ -1,7 +1,7 @@
 import { DRAGON, KOI } from './beast/growth'
 import { type Beast, fitOf, makeBeast, Scene } from './beast/scene'
 import { riddenAt } from './beast/story'
-import { Brushwork } from './brushwork'
+import { Brushwork, type Lure } from './brushwork'
 import { Dive, Lag, SLIP } from './dive'
 import { Feeding } from './feeding'
 import { type Course, DIVE_TURN, Flight } from './flight'
@@ -151,6 +151,8 @@ export class World {
   bites = 0
   /** Where the reader points, on the page, or null. */
   gaze: Point | null = null
+  /** The last words of the page. It flies hard round them, and over them. */
+  words: Lure | null = null
   /** The picture at the end of the page. It keeps above that. */
   floor = Number.POSITIVE_INFINITY
   most: number
@@ -834,7 +836,7 @@ export class World {
     if (food) return food
     const { gaze } = this
     const look = gaze ? { look: gaze } : {}
-    this.goal = this.brushwork.ahead(flight, view, TICK)
+    this.goal = this.brushwork.ahead(flight, view, TICK, this.words)
     this.goalAge = 0
     const wish = Math.atan2(this.goal.y - flight.y, this.goal.x - flight.x)
     const vx = Math.cos(wish)

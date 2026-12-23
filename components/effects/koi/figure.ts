@@ -116,6 +116,10 @@ const TUCKED = { thigh: [0.94, -0.26, 0.22], knee: 20 } as const satisfies {
 }
 /** A foot keeps this far from the skin, in half widths of the body. */
 const CLEAR = 0.22
+/** The second leg of a pair follows the first so closely, in radians. */
+const PAIR = 0.3
+/** Farthest a leg in the air is turned away from the body in one tick. */
+const DODGE = 0.03
 
 const mixed = (a: Vec, b: Vec, t: number): Vec => [
   mix(a[0], b[0], t),
@@ -440,7 +444,8 @@ export class Figure {
       foot: leg.ease,
     }
     const held = between(leg.drawn, air, loose, isHind ? 0.55 : 0.2)
-    const beat = this.stroke + (i % 2) * Math.PI + (i > 1 ? 1.3 : 0)
+    /** The two of a pair row together, like the feet of a landing bird. */
+    const beat = this.stroke + (i % 2) * PAIR + (i > 1 ? 1.3 : 0)
     const row = loose * mix(0.45, 1, pace) * mix(1, 0.4, tuck)
     const thigh = spin(
       held.thigh,
@@ -454,6 +459,9 @@ export class Figure {
       knee: held.knee + Math.sin(beat + 0.9) * (3 + 11 * row) * row,
     }
   }
+
+  /** How far each leg is turned away from the body right now. */
+  private readonly dodges: Vec3[] = []
 
   /** A foot that would touch the body, any part of it, is turned away. */
   private keepOff(
@@ -472,22 +480,36 @@ export class Figure {
   ) {
     const leg = this.legs[i] as Leg
     const seat = seatOf(hold, leg.plan.flank)
+    const put = (thigh: Vec3) =>
+      leg.place(
+        hold,
+        { ...stance, thigh, hinge: hingeFor(stance.hinge, thigh) },
+        held
+      )
     let { thigh } = stance
     for (let round = 0; round < 5; round++) {
       const { gap, way } = this.gapAt(leg.shape, share)
       const need = CLEAR * held.grown - gap / hold.half
-      if (need <= 0) return
+      if (need <= 0) break
       thigh = unitWay(add(thigh, from(seat, way), clamp(need * 0.7, 0, 0.6)))
-      leg.place(
-        hold,
-        {
-          ...stance,
-          thigh,
-          hinge: hingeFor(stance.hinge, thigh),
-        },
-        held
-      )
+      put(thigh)
     }
+    const wanted = add(thigh, stance.thigh, -1)
+    if (held.loose < 1) {
+      this.dodges[i] = wanted
+      return
+    }
+    /** The nearest skin can change from one tick to the next. The leg cannot. */
+    const last = this.dodges[i] ?? wanted
+    const change = add(wanted, last, -1)
+    const far = Math.hypot(...change)
+    if (far <= DODGE) {
+      this.dodges[i] = wanted
+      return
+    }
+    const now = add(last, change, DODGE / far)
+    this.dodges[i] = now
+    put(unitWay(add(stance.thigh, now)))
   }
 
   /**

@@ -15,3 +15,61 @@
   letter-spacing: -0.025em;
   line-height: 0.95;
 }
+
+.words {
+  display: inline-block;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.words:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--color-paper);
+  outline-offset: 4px;
+}
+
+/* Their room is kept while they are shut, so nothing on the page moves. */
+.links {
+  position: relative;
+  z-index: calc(var(--z-content) + 6);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 28px;
+  width: var(--page-width);
+  margin-top: 28px;
+  font-family: var(--next-font-display);
+  font-size: clamp(28px, 3.4vw, 56px);
+  font-weight: 300;
+  opacity: 0;
+  transform: translateY(-12px);
+  visibility: hidden;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease,
+    visibility 0.25s;
+}
+
+.links[data-open] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-paper);
+  text-decoration: underline var(--color-gold);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .links {
+    transition: none;
+  }
+}

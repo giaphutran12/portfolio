@@ -13,6 +13,13 @@ const HANG = 0.65
 const LEAD = 1.4
 /** The steepest it hurries along the line, in radians a second. */
 const HASTE = 3
+/** Round the last words it flies so much faster, and hardly slows in a loop. */
+const STORM = { sweep: 1.7, hang: 1.05 } as const
+/** Those words draw it in while they stand in this part of the window. */
+const NEAR_WORDS = [0.12, 0.88] as const
+
+/** The words it circles, by their middle. */
+export type Lure = Point
 
 interface Flyer extends Point {
   heading: number
@@ -27,6 +34,9 @@ interface Flyer extends Point {
 export class Brushwork {
   private along: number | null = null
   private clock = 0
+  /** 0 anywhere on the page, 1 round the last words, and where they are. */
+  private caught = 0
+  private lure: Point = { x: 0.5, y: FILLS.middle }
 
   /** The spot of the line at an angle of the whole figure. */
   private spotAt(angle: number, view: View): Point {
@@ -41,11 +51,13 @@ export class Brushwork {
     return {
       x:
         view.width *
-        (0.5 + FILLS.width * (across + (isTall ? 0 : lean * down * 0.4))),
+        (mix(0.5, this.lure.x, this.caught) +
+          FILLS.width * (across + (isTall ? 0 : lean * down * 0.4))),
       y:
         view.top +
         view.height *
-          (FILLS.middle + FILLS.height * (down + lean * across * 0.5)),
+          (mix(FILLS.middle, this.lure.y, this.caught) +
+            FILLS.height * (down + lean * across * 0.5)),
     }
   }
 
@@ -54,7 +66,12 @@ export class Brushwork {
    * sweeps through the middle in one stroke.
    */
   get tempo(): number {
-    return mix(SWEEP, HANG, Math.sin(this.along ?? 0) ** 2)
+    const loop = Math.sin(this.along ?? 0) ** 2
+    return mix(
+      mix(SWEEP, HANG, loop),
+      mix(STORM.sweep, STORM.hang, loop),
+      this.caught
+    )
   }
 
   /** Where it joins the line: near, and without turning back. */
@@ -79,9 +96,23 @@ export class Brushwork {
     return best
   }
 
+  /** Its line moves over to the words slowly, so the flight never breaks. */
+  private near(words: Lure | null, view: View, seconds: number) {
+    const y = words ? (words.y - view.top) / view.height : -1
+    const isNear = y > NEAR_WORDS[0] && y < NEAR_WORDS[1]
+    if (words && isNear) this.lure = { x: words.x / view.width, y }
+    this.caught += ((isNear ? 1 : 0) - this.caught) * Math.min(1, seconds * 1.6)
+  }
+
   /** The next spot to fly to. It keeps ahead of the flyer. */
-  ahead(flyer: Flyer, view: View, seconds: number): Point {
+  ahead(
+    flyer: Flyer,
+    view: View,
+    seconds: number,
+    words: Lure | null = null
+  ): Point {
     this.clock += seconds
+    this.near(words, view, seconds)
     const lead = flyer.radius * LEAD
     let along = this.along ?? this.join(flyer, view)
     let spot = this.spotAt(along, view)

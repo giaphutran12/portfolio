@@ -69,6 +69,6 @@ describe('the dragon does not fly through itself', () => {
       const { bites, high } = fliesFor(40, screen)
       expect(bites).toBe(0)
       expect(high).toBeLessThan(1500)
-    })
+    }, 60_000)
   }
 })

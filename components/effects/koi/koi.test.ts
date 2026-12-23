@@ -449,6 +449,50 @@ describe('the dragon stays with the reader', () => {
     }
   })
 
+  test.each([
+    [1440, 900],
+    [360, 780],
+  ])('at the last words, %d wide, he flies hard over them and never stops', (width, height) => {
+    const end = AFTER + 6000
+    const world = worldAt(end - 4000, 4, { width, height })
+    world.words = { x: width / 2, y: world.wet(end) + height / 2 }
+    beatsOf(world, 3, () => end - 4000)
+    beatsOf(world, 1.6, (time) => Math.min(end, end - 4000 + time * 2500))
+    let { x, y } = world.flight
+    let still = 0
+    let over = 0
+    let fast = 0
+    let ticks = 0
+    let feet: number[] = []
+    beatsOf(
+      world,
+      24,
+      () => end,
+      ({ flight, words, leader }) => {
+        const speed = Math.hypot(flight.x - x, flight.y - y) / TICK
+        ;({ x, y } = flight)
+        still = speed < 120 ? still + TICK : 0
+        expect(still).toBeLessThan(0.6)
+        ticks++
+        if (speed > (width < 800 ? 230 : 400)) fast++
+        const high = Math.abs(y - (words?.y ?? 0))
+        if (high < height * 0.1) over++
+        const { figure } = leader
+        const now = figure.shapes.map(({ palm }, i) => {
+          const { at } = figure.frameAt(figure.seatOf(i))
+          return Math.hypot(palm[0] - at[0], palm[1] - at[1], palm[2] - at[2])
+        })
+        for (const [i, far] of now.entries()) {
+          const step = Math.abs(far - (feet[i] ?? far)) / figure.unit
+          expect(step).toBeLessThan(0.12)
+        }
+        feet = now
+      }
+    )
+    expect(over / ticks).toBeGreaterThan(0.12)
+    expect(fast / ticks).toBeGreaterThan(0.6)
+  })
+
   test('back up he flies home onto his track, and the story runs back', () => {
     const world = worldAt(AFTER + 900)
     beatsOf(world, 3, () => AFTER + 900)

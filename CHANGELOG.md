@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- The dragon draws uneven eights instead of rings, and rolls over his own body instead of through it.
+- All four legs are one size, grow with him, and the two of a pair move together.
+- He flies fast round "Let's connect" and across it. A click on it opens the contact links right there.
+- Footer: black, then blue, then gold. The flag waves, light crosses the silver mask, petals fall, dust and motes drift.
+- Pictures further on load right after the first screen.
+
+### Fixed
+- The dragon stopped for almost a second at "Let's connect", and his head jumped.
+- A foot could jump when another part of the body came near.
+- The lamp flame had a grey box around it.
+
 ## [0.7.0.0] - 2026-12-23
 
 ### Changed

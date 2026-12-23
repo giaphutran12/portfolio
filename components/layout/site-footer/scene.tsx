@@ -1,6 +1,7 @@
 'use client'
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { Flag, Flecks, Glint } from './details'
 import s from './scene.module.css'
 
 const SCENES = [
@@ -158,8 +159,14 @@ export function Scene() {
                   '--tall': `url("${urlOf(scene, shade, '-tall')}")`,
                 } as CSSProperties
               }
-            />
+            >
+              {sceneAt(scene).file === 'baldwin' && <Flag />}
+            </div>
           ))}
+          {sceneAt(scene).file === 'baldwin' && <Glint />}
+          {sceneAt(scene).file === 'around' && <Flecks kind="petals" />}
+          {sceneAt(scene).file === 'parley' && <Flecks kind="dust" />}
+          {sceneAt(scene).file === 'upright' && <Flecks kind="motes" />}
           {sceneAt(scene).file === 'chess' && (
             <>
               <div className={s.glow} />

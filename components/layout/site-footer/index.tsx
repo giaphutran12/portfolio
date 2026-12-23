@@ -1,15 +1,7 @@
 import { Link } from '@/components/ui/link'
-import { person } from '@/lib/content/portfolio'
+import { contactLinks, person } from '@/lib/content/portfolio'
 import { Scene } from './scene'
 import s from './site-footer.module.css'
-
-const CONTACT_LINKS = [
-  { label: 'Email', href: `mailto:${person.email}` },
-  { label: 'GitHub', href: person.github },
-  { label: 'LinkedIn', href: person.linkedin },
-  { label: 'YouTube', href: person.youtube },
-  { label: 'X', href: person.x },
-] as const
 
 const PAGE_LINKS = [
   { label: person.name, href: '#hero' },
@@ -24,7 +16,7 @@ export function SiteFooter() {
     <footer className={s.footer}>
       <div className={s.sky}>
         <ul className={s.contact}>
-          {CONTACT_LINKS.map((link) => (
+          {contactLinks.map((link) => (
             <li key={link.label}>
               <Link href={link.href} className={s.contactLink}>
                 {link.label}
