@@ -3,73 +3,68 @@
    looks (data-seen), and none of it is there with reduced motion. */
 
 .flag,
-.mask,
+.sky,
+.sand,
 .petals,
-.dust,
 .motes {
   position: absolute;
 }
 
-.strip,
+.flag > canvas,
+.sand > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.halo,
+.shutter,
 .glint,
 .petals > *,
-.dust > *,
 .motes > * {
   position: absolute;
   animation-play-state: paused;
 }
 
-[data-seen] .strip,
-[data-seen] .glint,
-[data-seen] :is(.petals, .dust, .motes) > * {
+[data-seen] :is(.halo, .shutter, .glint),
+[data-seen] :is(.petals, .motes) > * {
   animation-play-state: running;
 }
 
-/* Baldwin: the flag of Jerusalem, and his silver mask */
+/* Baldwin: the flag of Jerusalem. Once it is painted, plain sky covers the one
+   in the drawing. */
 
-.flag {
-  top: 49.5%;
-  left: 14.2%;
-  width: 11.6%;
-  height: 13%;
+.flag,
+.sky {
+  top: 48.147%;
+  left: 9.848%;
+  width: 16.667%;
+  height: 13.634%;
 }
 
-.strip {
-  top: 0;
-  width: calc(100% / var(--strips) + 0.6px);
-  height: 100%;
+.sky {
   background-image: var(--tall);
-  background-position: var(--tall-at);
-  background-size: var(--tall-size);
-  animation:
-    sway calc(var(--wave) / 2) ease-in-out var(--late) infinite alternate,
-    lean calc(var(--wave) / 2) ease-in-out calc(var(--late) - var(--wave) / 4)
-    infinite alternate;
+  background-size: 100% 100%;
+  visibility: hidden;
 }
 
-.mask {
-  top: 53.7%;
-  left: 50%;
-  width: 13%;
-  height: 6.7%;
-  overflow: hidden;
-  border-radius: 50%;
-  mix-blend-mode: color-dodge;
+[data-painted] .sky {
+  visibility: visible;
 }
 
+/* A spark on the silver, no bigger than a star */
 .glint {
-  top: -30%;
-  left: 0;
-  width: 46%;
-  height: 160%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(255 255 255 / 0.5) 45%,
-    rgb(255 255 255 / 0.62) 55%,
-    transparent
-  );
-  animation: cross 8s ease-in-out infinite;
+  top: 56.4%;
+  left: 58.9%;
+  width: 4.4%;
+  aspect-ratio: 1;
+  background:
+    radial-gradient(closest-side, rgb(255 255 255 / 0.95) 8%, transparent 34%),
+    radial-gradient(50% 3.5% at center, rgb(255 255 255 / 0.9), transparent),
+    radial-gradient(3.5% 50% at center, rgb(255 255 255 / 0.9), transparent);
+  opacity: 0;
+  translate: -50% -50%;
+  animation: spark 7s ease-in-out 2s infinite;
 }
 
 /* Around the cross: petals land among those that lie there */
@@ -92,25 +87,42 @@
   animation: fall var(--pace) linear var(--late) infinite;
 }
 
-/* The parley: dust runs low over the sand */
+/* The parley: a candle behind the one lit window. The halo lights the drawn
+   stones around it, the shutter darkens the pane while the light is low. */
 
-.dust {
-  top: 78%;
-  left: -12%;
-  width: 96%;
-  height: 13%;
-}
-
-.dust > * {
-  width: calc(var(--size) * 34vw);
-  aspect-ratio: 7;
+.halo {
+  top: 63.4%;
+  left: 47.1%;
+  width: 21%;
+  aspect-ratio: 1;
   background: radial-gradient(
     closest-side,
-    rgb(236 224 200 / 0.17),
+    rgb(214 178 124 / 0.5),
+    rgb(200 160 108 / 0.24) 26%,
+    rgb(190 150 100 / 0.09) 58%,
     transparent
   );
-  opacity: 0;
-  animation: blow var(--pace) linear var(--late) infinite;
+  mix-blend-mode: screen;
+  translate: -50% -50%;
+  animation: candle 7s ease-in-out infinite;
+}
+
+.shutter {
+  top: 63.4%;
+  left: 47.1%;
+  width: 2%;
+  height: 1.8%;
+  background: radial-gradient(closest-side, rgb(40 22 8) 60%, transparent);
+  translate: -50% -50%;
+  animation: dim 7s ease-in-out infinite;
+}
+
+/* The same share of both drawings is open ground */
+.sand {
+  top: 72%;
+  left: 0;
+  width: 100%;
+  height: 20%;
 }
 
 /* The upright cross: motes hang in the light beside the curtain */
@@ -132,24 +144,22 @@
 }
 
 @media (width >= 600px) {
-  .flag {
-    top: 8%;
-    left: 0.3%;
-    width: 8.5%;
-    height: 30%;
+  .flag,
+  .sky {
+    top: 6.25%;
+    left: 0;
+    width: 9.766%;
+    height: 29.861%;
   }
 
-  .strip {
+  .sky {
     background-image: var(--wide);
-    background-position: var(--wide-at);
-    background-size: var(--wide-size);
   }
 
-  .mask {
-    top: 17.4%;
-    left: 27%;
-    width: 9.6%;
-    height: 18.5%;
+  .glint {
+    top: 24.7%;
+    left: 34.1%;
+    width: 1.7%;
   }
 
   .petals {
@@ -165,15 +175,17 @@
     width: calc(var(--size) * 0.85vw);
   }
 
-  .dust {
-    top: 74%;
-    left: 6%;
-    width: 60%;
-    height: 14%;
+  .halo {
+    top: 59.44%;
+    left: 27.81%;
+    width: 10%;
   }
 
-  .dust > * {
-    width: calc(var(--size) * 17vw);
+  .shutter {
+    top: 59.44%;
+    left: 27.81%;
+    width: 0.9%;
+    height: 2.6%;
   }
 
   .motes {
@@ -189,44 +201,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flag,
-  .mask,
+  .halo,
+  .shutter,
+  .glint,
   .petals,
-  .dust,
   .motes {
     display: none;
-  }
-}
-
-@keyframes sway {
-  from {
-    translate: 0 calc(var(--sway) * -1);
-  }
-
-  to {
-    translate: 0 var(--sway);
-  }
-}
-
-@keyframes lean {
-  from {
-    transform: skewY(calc(var(--lean) * -1));
-  }
-
-  to {
-    transform: skewY(var(--lean));
-  }
-}
-
-@keyframes cross {
-  0%,
-  12% {
-    transform: translateX(-140%) rotate(16deg);
-  }
-
-  40%,
-  100% {
-    transform: translateX(260%) rotate(16deg);
   }
 }
 
@@ -274,20 +254,75 @@
   }
 }
 
-@keyframes blow {
+@keyframes spark {
   0% {
     opacity: 0;
-    transform: translateX(-30%) scaleY(0.8);
+    transform: scale(0.3) rotate(-12deg);
   }
 
-  35%,
-  60% {
+  5% {
+    opacity: 0.85;
+    transform: none;
+  }
+
+  11%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(14deg);
+  }
+}
+
+@keyframes candle {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+
+  22% {
+    opacity: 0.7;
+  }
+
+  30% {
+    opacity: 0.55;
+  }
+
+  50% {
     opacity: 1;
   }
 
+  61% {
+    opacity: 0.72;
+  }
+
+  70% {
+    opacity: 0.88;
+  }
+}
+
+@keyframes dim {
+  0%,
   100% {
+    opacity: 0.72;
+  }
+
+  22% {
+    opacity: 0.24;
+  }
+
+  30% {
+    opacity: 0.36;
+  }
+
+  50% {
     opacity: 0;
-    transform: translateX(110%) scaleY(1.25);
+  }
+
+  61% {
+    opacity: 0.22;
+  }
+
+  70% {
+    opacity: 0.1;
   }
 }
 

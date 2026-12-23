@@ -44,7 +44,8 @@ export class Ride {
       const to = this.spots[i]
       if (!(from && to)) continue
       this.far.push(
-        (this.far[i - 1] ?? 0) + Math.hypot(to[0] - from[0], to[1] - from[1])
+        (this.far[i - 1] ?? 0) +
+          Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
       )
     }
   }

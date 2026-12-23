@@ -1,7 +1,7 @@
 'use client'
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
-import { Flag, Flecks, Glint } from './details'
+import { Flag, Flecks, Glint, Sand, Sky, WIDE, Window } from './details'
 import s from './scene.module.css'
 
 const SCENES = [
@@ -33,8 +33,6 @@ const SHADES = ['black', 'night', 'gold'] as const
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
 
-/** Below this width the drawings stand tall, as in scene.module.css. */
-const WIDE = '(width >= 600px)'
 const NEXT_VISIT_KEY = 'footer-scene'
 
 const after = (scene: number) => (scene + 1) % SCENES.length
@@ -160,12 +158,22 @@ export function Scene() {
                 } as CSSProperties
               }
             >
-              {sceneAt(scene).file === 'baldwin' && <Flag />}
+              {sceneAt(scene).file === 'baldwin' && <Sky shade={shade} />}
             </div>
           ))}
-          {sceneAt(scene).file === 'baldwin' && <Glint />}
+          {sceneAt(scene).file === 'baldwin' && (
+            <>
+              <Flag />
+              <Glint />
+            </>
+          )}
           {sceneAt(scene).file === 'around' && <Flecks kind="petals" />}
-          {sceneAt(scene).file === 'parley' && <Flecks kind="dust" />}
+          {sceneAt(scene).file === 'parley' && (
+            <>
+              <Window />
+              <Sand />
+            </>
+          )}
           {sceneAt(scene).file === 'upright' && <Flecks kind="motes" />}
           {sceneAt(scene).file === 'chess' && (
             <>
