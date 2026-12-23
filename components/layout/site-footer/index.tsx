@@ -8,6 +8,7 @@ const CONTACT_LINKS = [
   { label: 'GitHub', href: person.github },
   { label: 'LinkedIn', href: person.linkedin },
   { label: 'YouTube', href: person.youtube },
+  { label: 'X', href: person.x },
 ] as const
 
 const PAGE_LINKS = [

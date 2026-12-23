@@ -24,6 +24,7 @@ describe('SiteFooter', () => {
     expect(hrefOf('GitHub')).toBe(person.github)
     expect(hrefOf('LinkedIn')).toBe(person.linkedin)
     expect(hrefOf('YouTube')).toBe(person.youtube)
+    expect(hrefOf('X')).toBe(person.x)
   })
 
   test('describes the scene once', () => {

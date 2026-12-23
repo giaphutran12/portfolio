@@ -153,6 +153,7 @@ const contactNote: Note = {
     'linkedin',
     'github',
     'youtube',
+    'twitter',
     'channel',
     'vlogs',
     'available',
@@ -160,12 +161,13 @@ const contactNote: Note = {
     'salary',
     'phone',
   ],
-  text: `The best way to reach Edward is email. He is also on LinkedIn and GitHub, and makes vlogs on YouTube. LinkedIn: ${linkedInReach} The site does not say if he is open to new work, or what he charges.`,
+  text: `The best way to reach Edward is email. He is also on LinkedIn, GitHub and X, and makes vlogs on YouTube. LinkedIn: ${linkedInReach} The site does not say if he is open to new work, or what he charges.`,
   links: [
     { label: 'email Edward', href: `mailto:${person.email}` },
     { label: 'LinkedIn', href: person.linkedin },
     { label: 'GitHub', href: person.github },
     { label: 'YouTube', href: person.youtube },
+    { label: 'X', href: person.x },
   ],
 }
 
