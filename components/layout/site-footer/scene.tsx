@@ -10,43 +10,25 @@ import type { Walk } from './walk'
 const ALT =
   'An engraving: a king in a silver mask rides a white horse and carries a golden cross. On the hills stand, left to right, the Savior on Spilled Blood, the Church of the Holy Sepulchre, Holy Eucharist Cathedral in New Westminster, Notre-Dame Basilica and Saint Joseph’s Oratory in Montreal, and Saint Peter’s Basilica.'
 
-/** Back to front. */
-const LAYERS = [
-  { name: 'rays', place: layers.rays, motion: s.burst },
-  {
-    name: 'savior',
-    place: cn(churches.church, churches.savior),
-    motion: s.far,
-  },
-  { name: 'peter', place: cn(churches.church, churches.peter), motion: s.far },
-  {
-    name: 'sepulchre',
-    place: cn(churches.church, churches.sepulchre),
-    motion: s.far,
-  },
-  {
-    name: 'oratory',
-    place: cn(churches.church, churches.oratory),
-    motion: s.far,
-  },
-  { name: 'hills', place: layers.hills, motion: s.far },
-  {
-    name: 'eucharist',
-    place: cn(churches.church, churches.eucharist),
-    motion: s.far,
-  },
-  {
-    name: 'montreal',
-    place: cn(churches.church, churches.montreal),
-    motion: s.far,
-  },
-  { name: 'land', place: layers.land },
-  { name: 'streaks', place: layers.streaks, motion: s.burst },
-  { name: 'king', place: cn(layers.king, s.king) },
-] as const
+const church = (name: string) => cn(churches.church, churches[name])
+
+/** Back to front. The far ones move as one sheet, which costs one layer. */
+const FAR = [
+  church('savior'),
+  church('peter'),
+  church('sepulchre'),
+  church('oratory'),
+  layers.hills,
+  church('eucharist'),
+  church('montreal'),
+]
+const NEAR = [layers.land, cn(layers.streaks, s.burst), cn(layers.king, s.king)]
 
 /** The pictures load once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
+const LIT_FROM = 0.36
+/** The far sheet has arrived. An idle scroll animation still costs frames. */
+const SETTLED_FROM = 0.99
 const STILL = '(prefers-reduced-motion: reduce)'
 
 export function Scene() {
@@ -54,6 +36,7 @@ export function Scene() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isNear, setIsNear] = useState(false)
   const [isLit, setIsLit] = useState(false)
+  const [isSettled, setIsSettled] = useState(false)
   const [isWalking, setIsWalking] = useState(false)
 
   useEffect(() => {
@@ -67,19 +50,19 @@ export function Scene() {
       },
       { rootMargin: LOAD_AHEAD }
     )
-    const lighter = new IntersectionObserver(
+    const watcher = new IntersectionObserver(
       ([entry]) => {
-        if (!entry?.isIntersecting) return
-        setIsLit(true)
-        lighter.disconnect()
+        const share = entry?.intersectionRatio ?? 0
+        if (share >= LIT_FROM) setIsLit(true)
+        setIsSettled(share >= SETTLED_FROM)
       },
-      { threshold: 0.36 }
+      { threshold: [LIT_FROM, SETTLED_FROM] }
     )
     loader.observe(stage)
-    lighter.observe(stage)
+    watcher.observe(stage)
     return () => {
       loader.disconnect()
-      lighter.disconnect()
+      watcher.disconnect()
     }
   }, [])
 
@@ -123,15 +106,14 @@ export function Scene() {
       data-walks={isWalking || undefined}
       className={cn(layers.stage, s.stage, isLit && s.isLit)}
     >
-      {LAYERS.map((layer) => (
-        <div
-          key={layer.name}
-          className={cn(
-            layer.place,
-            s.layer,
-            'motion' in layer && layer.motion
-          )}
-        />
+      <div className={cn(layers.rays, s.layer, s.burst)} />
+      <div className={cn(s.far, isSettled && s.isSettled)}>
+        {FAR.map((place) => (
+          <div key={place} className={cn(place, s.layer)} />
+        ))}
+      </div>
+      {NEAR.map((place) => (
+        <div key={place} className={cn(place, s.layer)} />
       ))}
       <canvas ref={canvasRef} className={s.walk} />
     </div>

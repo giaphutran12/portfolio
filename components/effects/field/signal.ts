@@ -10,11 +10,13 @@ declare global {
 }
 
 let hasGraphics = false
+let isKnown = false
 const listeners = new Set<() => void>()
 
 /** The field says whether this device has real graphics. */
 export function announce(value: boolean) {
   hasGraphics = value
+  isKnown = true
   for (const listener of listeners) listener()
 }
 
@@ -25,4 +27,9 @@ export function onGraphics(listener: () => void) {
 
 export function getGraphics() {
   return hasGraphics
+}
+
+/** False until the field has looked. */
+export function knowsGraphics() {
+  return isKnown
 }

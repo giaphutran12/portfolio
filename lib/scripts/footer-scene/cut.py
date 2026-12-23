@@ -1,20 +1,18 @@
 """Cuts an engraved picture out of its black. Inside the outline it is solid; outside, the light itself is the transparency, so fine strands stay and nothing leaves a halo.
 
-The three source pictures are not in the repo. Put them in one folder and name it in FOOTER_PICTURES: king.png, left.png, right.png."""
+The source picture is not in the repo. Put king.png in a folder and name it in FOOTER_PICTURES."""
 import os
 import cv2
 import numpy as np
 from PIL import Image
 
 INK, CREAM, GOLD = (np.array(c, np.float32) for c in ((10, 10, 8), (239, 231, 216), (200, 169, 126)))
-CLOSE = dict(king=7, left=9, right=9)
+CLOSE = dict(king=7)
 # open sky that the figure closes round: the loop of the reins
-OPEN = dict(king=[(1668, 880)], left=[], right=[])
+OPEN = dict(king=[(1668, 880)])
 # the crosses: the sky shows between their arms
 AIRY = dict(
     king=[(620, 0, 880, 216)],
-    left=[(340, 350, 450, 500), (870, 50, 970, 190), (640, 610, 730, 740), (1100, 570, 1190, 700), (1350, 845, 1430, 960)],
-    right=[(880, 150, 970, 250), (470, 875, 520, 925), (1280, 860, 1330, 915)],
 )
 STAFF_CROSS = (slice(0, 218), slice(630, 866))
 

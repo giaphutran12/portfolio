@@ -30,23 +30,39 @@ ffmpeg -i in.mp4 -vf "scale=960:600:force_original_aspect_ratio=increase,crop=96
   -movflags +faststart public/films/<slug>.mp4
 ```
 
-## Smoke and wireframe
+## The opening
 
-`components/effects/field`, all in one worker, started after the first paint.
+`components/layout/opening`. The first visit in a session starts with a count to
+100 and one brush stroke that fills.
+
+- The count is real: the two fonts (20 %), the pictures of the first two and a
+  half screens (35 %) and the koi (45 %, `onKoiProgress` in
+  `components/effects/koi/progress.ts`). Without real graphics the koi count as
+  ready at once.
+- `climb.ts` turns that into the number on screen: only up, no jumps, at least
+  1.6 s, at most 8 s. A timer in the HTML opens the page after 9 s even if the
+  scripts never arrive.
+- The page underneath is complete and painted from the start, so search engines
+  and the largest-paint score see it. Not shown again in the same session, with
+  reduced motion or without scripts.
+- `hairs.ts` is the stroke, hair by hair.
+
+## The wireframe
+
+`components/effects/field`, in one worker, started after the first paint. There
+is no smoke in the header or the footer: Edward found it too busy.
 
 | File | What |
 |------|------|
 | `wireframe.ts` | The gold lines as cloth on springs. The pointer, scrolling and anything marked `data-pushes-field` shove them. |
-| `smoke.ts` | Fluid simulation in WebGL2, no library. |
-| `ribbons.ts` | Draws the lines, lit by the smoke. |
+| `ribbons.ts` | Draws the lines. |
 | `plain.ts` | Draws the lines without WebGL. |
-| `signal.ts` | Tells the koi whether this device has real graphics, and carries their positions back so the lines part around them. |
-| `speed-test.ts` | Times a small drawing job. Over 14 ms means no real graphics card, so no smoke. |
+| `signal.ts` | Tells the koi and the opening whether this device has real graphics, and carries the koi's positions back so the lines part around them. |
+| `speed-test.ts` | Times a small drawing job. Over 14 ms means no real graphics card, so no koi. |
 
-- It halves the smoke detail on a slow device, then switches smoke off.
-- It stops when the tab is hidden, and when the lines have settled in a calm part
-  of the page. Reduced motion gets one still drawing.
-- To see the smoke on a machine without a graphics card, run
+- It stops when the tab is hidden and below the top of the page. Reduced motion
+  gets one still drawing.
+- To see the page as on a real graphics card, run
   `localStorage.setItem('field-force', 'yes')` and reload. The console says which
   renderer runs.
 
@@ -139,6 +155,10 @@ real text stays in the page: it can be selected, read aloud, clicked and indexed
 Words always stay on top. A playing film near a body is drawn into the canvas from its own element,
 only where the surface moves, at most two at a time.
 
+The two photos near the end (`components/ui/water-photo`) bend the same way. The pond
+only knows playing films, so each photo has a hidden video that plays the photo
+itself: no second effect, no extra file.
+
 - `data-floats`: bodies pass below this element (photos, buttons, still films).
 - `data-tone="light"`: a cream section, so ink is black there.
 - `data-no-food`: clicks here do not feed. Links, buttons and fields never do.
@@ -157,8 +177,8 @@ the footer never feed.
 
 ### One background at a time
 
-Smoke and wireframe only run at the top. As the reader leaves, the lines fade and
-the smoke sinks, slows and turns into mist. Below that neither does any work.
+The wireframe only runs at the top. As the reader leaves, the lines fade. Below that
+it does no work.
 `?back=water` shows the page with water from the very top instead.
 
 ### Switches
@@ -182,30 +202,50 @@ the smoke sinks, slows and turns into mist. Below that neither does any work.
 ## The end of the page
 
 `components/layout/site-footer`. A black sky with the links in it, over an
-engraving: King Baldwin IV on a white horse with a golden cross, the Church of
-the Savior on Spilled Blood on the left hill, Saint Peter's Basilica on the
-right one.
+engraving: King Baldwin IV walks on a white horse with a golden cross, thin gold
+strands of light go round him, and the churches of Edward's life stand on the
+hills. From the king outwards, each pair further back, smaller and darker:
+
+| | Left | Right |
+|---|------|-------|
+| Near | Holy Eucharist, New Westminster (his parish) | Notre-Dame Basilica, Montreal |
+| Middle | Church of the Holy Sepulchre | Saint Joseph's Oratory, Montreal |
+| Far | Savior on Spilled Blood | Saint Peter's Basilica |
 
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | Seven plates on top of each other. Loads them 1200 px ahead and fires the rays once. |
+| `scene.tsx` | The plates on top of each other. Loads them 1200 px ahead, fires the rays once, starts and rests the king. |
 | `scene.module.css` | `--u` is one pixel of the drawing. It picks the size so that the picture fits under the header; a low, wide window sees more desert. |
 | `layers.module.css` | Where each plate goes. Written by the export script, not by hand. |
+| `churches.module.css` | Where the churches stand. Under 600 px only the near two. |
+| `walk.ts`, `walk-shaders.ts` | The king and the strands, on one WebGL canvas, 24 pictures a second. |
+| `strands.ts` | How far out, how long and how fast each strand is. |
 
-- Cream `#efe7d8` on `#0a0a08`. The gold `#c8a97e` is on the staff's cross only.
-- Under 600 px it is another composition: its own ground and rays, the same king
-  and churches.
-- While the last screen scrolls in, the hills rise a little behind the king.
-  Reduced motion: nothing moves.
+- Cream `#efe7d8` on `#0a0a08`. Gold is on the staff's cross and the strands only.
+  No glow, mist or haze.
+- The walk is one stride of 24 frames. `king-walk.mp4` holds two grey plates, light
+  above, body below, so one H.264 file is transparent in every browser. All frames
+  are kept on the graphics card, because a looping video stops for a moment at its
+  end in some browsers. Frames a browser skips are looked up afterwards.
+- It rests out of view. Reduced motion, no WebGL or a film that fails: the still
+  picture stays, and the console says why.
+- While the last screen scrolls in, the hills rise a little behind the king, as one
+  sheet. The effect is switched off when it has arrived: an idle scroll animation
+  makes every other movement on the screen slower.
 - It lies over the koi, so nothing swims across the picture.
 
 ### Making the plates again
 
-`lib/scripts/footer-scene`. The king and the two churches are pictures Edward
-chose; they are too large for the repo. Put `king.png`, `left.png` and
-`right.png` in one folder. `cut.py` takes them out of their black, `ground.py`
-and `rays.py` draw the desert and the light, `export.py` lays it all out.
+`lib/scripts/footer-scene`. The pictures Edward chose are too large for the repo.
+
+- `export.py`: king, desert and light. Needs `king.png`. `cut.py` takes him out of
+  his black, `ground.py` and `rays.py` draw the desert and the light.
+- `churches.py`: needs `eucharist.png`, `sepulchre.png`, `montreal.png` and
+  `oratory.png` on green, and `left.avif` and `right.avif` from
+  `git show 3e27717:public/footer/left.avif`.
+- `walk.py`: needs the clip on green and `public/footer/king.avif`, which gives the
+  walking king his gold cross. It prints the numbers at the top of `walk.ts`.
 
 ```bash
 cd lib/scripts/footer-scene
@@ -214,6 +254,8 @@ FOOTER_PICTURES=/path/to/the/pictures \
 FOOTER_OUT=../../../public/footer \
 FOOTER_CSS=../../../components/layout/site-footer/layers.module.css \
 python export.py
+FOOTER_PICTURES=/path/to/the/pictures FOOTER_OUT=../../../public/footer python churches.py
+FOOTER_CLIP=/path/to/king.mp4 FOOTER_OUT=../../../public/footer python walk.py
 ```
 
 ## Project scenes
@@ -232,7 +274,7 @@ the reason on them, the rest are ranked, nine stay.
 |------|------|
 | `feed-posts.ts` | The invented posts, their rank and how many lines their text takes. Every handle is longer than the 15 characters X allows, so none can belong to a person. |
 | `feed-places.ts` | Where each post stands after each step, as CSS sums. |
-| `feed.tsx`, `feed-art.tsx` | The markup, the drawn avatars and photos. |
+| `feed.tsx`, `feed-art.tsx` | The markup, the drawn avatars and the two photos (`public/feed`). |
 | `feed.module.css` | X's dark theme and the scroll animation. |
 
 When you change a text, count its lines again at 600 px and at 390 px. Name every

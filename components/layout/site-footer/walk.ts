@@ -200,15 +200,20 @@ async function keepFrames(
     gl.deleteFramebuffer(desk)
     gl.deleteProgram(copier.program)
     video.remove()
+    URL.revokeObjectURL(video.src)
     video.removeAttribute('src')
     video.load()
   }
 }
 
-function loadFilm(
+/** Fetches the whole film first, so every moment of it can be looked up. */
+async function loadFilm(
   source: string,
   stage: Element | null
 ): Promise<HTMLVideoElement> {
+  const answer = await fetch(source)
+  if (!answer.ok) throw new Error(`the film answered ${answer.status}`)
+  const address = URL.createObjectURL(await answer.blob())
   const video = document.createElement('video')
   video.muted = true
   video.loop = true
@@ -218,21 +223,23 @@ function loadFilm(
   video.style.cssText =
     'position:absolute;width:2px;height:2px;opacity:0;pointer-events:none'
   stage?.append(video)
-  return new Promise((resolve, reject) => {
-    video.addEventListener('canplay', () => resolve(video), {
-      once: true,
+  try {
+    await new Promise<void>((resolve, reject) => {
+      video.addEventListener('loadeddata', () => resolve(), { once: true })
+      video.addEventListener(
+        'error',
+        () => reject(new Error(`film error ${video.error?.code ?? 0}`)),
+        { once: true }
+      )
+      video.src = address
+      // Phones that save power only load a film when it is asked to play.
+      video.play().catch(() => undefined)
     })
-    video.addEventListener(
-      'error',
-      () => {
-        video.remove()
-        reject(new Error(`film error ${video.error?.code ?? 0}`))
-      },
-      { once: true }
-    )
-    video.src = source
-    video.load()
-  })
+  } catch (error) {
+    video.remove()
+    throw error
+  }
+  return video
 }
 
 /**
@@ -289,6 +296,7 @@ export async function openWalk(
   let request = 0
   let last = 0
   let clock = 0
+  let drawn = -1
 
   const draw = () => {
     gl.viewport(0, 0, canvas.width, canvas.height)
@@ -319,6 +327,10 @@ export async function openWalk(
     request = requestAnimationFrame(step)
     clock += Math.min(0.1, (now - last) / 1000)
     last = now
+    // Nothing moves between two steps of the walk, so the page rests there.
+    const beat = Math.floor(clock * FRAMES_A_SECOND)
+    if (beat === drawn) return
+    drawn = beat
     draw()
   }
 
