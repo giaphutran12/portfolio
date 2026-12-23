@@ -26,6 +26,11 @@ const SCENES = [
   },
 ] as const
 
+const SHADES = ['night', 'black', 'gold'] as const
+
+/** Scene and shade both move on every turn. Five and three share no factor, so every pair has its turn. */
+const LOOKS = SCENES.length * SHADES.length
+
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
 
@@ -33,23 +38,26 @@ const EACH_SCENE_MS = 60_000
 
 const NEXT_VISIT_KEY = 'footer-scene'
 
-const after = (index: number) => (index + 1) % SCENES.length
+const after = (look: number) => (look + 1) % LOOKS
 
-const urlOf = (index: number) => `/footer/${SCENES[index]?.file}.avif`
+const sceneOf = (look: number) => SCENES[look % SCENES.length] ?? SCENES[0]
 
-/** A first visit opens on the chess game, a later one on the scene after the last. */
-function firstScene(): number {
+const urlOf = (look: number) =>
+  `/footer/${sceneOf(look).file}-${SHADES[look % SHADES.length]}.avif`
+
+/** A first visit opens on the chess game, a later one on the look after the last. */
+function firstLook(): number {
   try {
     const saved = Number(localStorage.getItem(NEXT_VISIT_KEY))
-    return SCENES[saved] ? saved : 0
+    return Number.isInteger(saved) && saved >= 0 && saved < LOOKS ? saved : 0
   } catch {
     return 0
   }
 }
 
-function rememberNext(index: number) {
+function rememberNext(look: number) {
   try {
-    localStorage.setItem(NEXT_VISIT_KEY, String(after(index)))
+    localStorage.setItem(NEXT_VISIT_KEY, String(after(look)))
   } catch {
     console.info(
       'footer: storage is closed, every visit opens on the chess game'
@@ -70,7 +78,7 @@ export function Scene() {
     const loader = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return
-        const first = firstScene()
+        const first = firstLook()
         setCurrent(first)
         setLoaded([first])
         setIsNear(true)
@@ -109,7 +117,7 @@ export function Scene() {
         return
       }
       if (isOver) return
-      setLoaded((now) => [...new Set([...now, next])])
+      setLoaded([current, next])
       requestAnimationFrame(() => {
         requestAnimationFrame(() => setCurrent(next))
       })
@@ -124,18 +132,18 @@ export function Scene() {
     <div
       ref={stageRef}
       role="img"
-      aria-label={SCENES[current]?.alt}
+      aria-label={sceneOf(current).alt}
       data-loads-pictures={isNear || undefined}
       className={s.stage}
     >
-      {loaded.map((index) => (
+      {loaded.map((look) => (
         <div
-          key={SCENES[index]?.file}
+          key={look}
           className={s.picture}
-          data-shown={index === current || undefined}
-          style={{ backgroundImage: `url("${urlOf(index)}")` }}
+          data-shown={look === current || undefined}
+          style={{ backgroundImage: `url("${urlOf(look)}")` }}
         >
-          {index === 0 && (
+          {sceneOf(look).file === 'chess' && (
             <>
               <div className={s.glow} />
               <div className={s.flame} />

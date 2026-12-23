@@ -16,7 +16,7 @@ All notable changes to this project will be documented in this file.
 - New koi, sculpted and painted in ink by code: black on cream, white on black.
 - New movement. The koi really swim: muscles, weight and the push of the water. Scrolling no longer drags them.
 - Smoke and wireframe only at the top. The smoke sinks into mist and then only water is left.
-- The page ends with King Baldwin over a game of chess, by the light of a lamp that flickers. Four more scenes of Baldwin and Saladin take turns with it.
+- The page ends with King Baldwin over a game of chess, by the light of a lamp that flickers. Four more scenes of Baldwin and Saladin take turns with it, each in night blue, black and gold.
 
 ## [0.5.0.0] - 2026-12-23
 
