@@ -30,10 +30,13 @@ export type Color = readonly [number, number, number]
 export interface Tones {
   ink: Color
   paper: Color
+  /** How much of the picture is black, night and gold right now. */
+  shades: Color
 }
 
 /** Something drawn in code on top of a still drawing. */
 export interface Painter {
-  draw: (seconds: number, tones: Tones) => void
+  /** False while something it needs is still on its way. */
+  draw: (seconds: number, tones: Tones) => boolean
   end: () => void
 }

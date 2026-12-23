@@ -85,6 +85,7 @@ export function sandPainter(canvas: HTMLCanvasElement): Painter | null {
       gl.uniform1f(wideAt, canvas.width / canvas.height)
       gl.uniform3f(paperAt, ...paper)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
+      return true
     },
     end: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
   }
