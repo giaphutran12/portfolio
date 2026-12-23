@@ -23,5 +23,7 @@ for (const question of questions) {
   const startedAt = performance.now()
   const reply = await answer([{ role: 'user', content: question }])
   const seconds = ((performance.now() - startedAt) / 1000).toFixed(1)
-  console.log(`\n${question} (${seconds} s)\n${reply ?? 'The dragon is asleep.'}`)
+  console.log(
+    `\n${question} (${seconds} s)\n${reply ?? 'The dragon is asleep.'}`
+  )
 }
