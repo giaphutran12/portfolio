@@ -1,105 +1,24 @@
-/* --u is one pixel of the drawing. The whole picture always fits under the
-   header with the links above it: a low window sees more desert, not less king. */
+/* The king stands on the left. A narrow window keeps him and lets Jerusalem go. */
 .stage {
-  --u: calc(100cqw / 1170);
-  --size: 0.8214;
-  --feet: 1540;
-  position: relative;
-  overflow: hidden;
-  height: calc(var(--tall) * var(--u) - 1px);
-  view-timeline-name: --scene;
+  aspect-ratio: 4 / 5;
+  background-position: left bottom;
+  background-size: cover;
+  mask-image: linear-gradient(transparent, black 12%);
 }
 
-.layer {
-  position: absolute;
-  background-size: 100% 100%;
-}
-
-.stage[data-loads-pictures] .layer {
-  background-image: var(--picture);
-}
-
-.far {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-}
-
-/* The canvas has room round the king for the strands of light.
-   --size is the scale of his picture, --feet the line he stands on. */
-.walk {
-  position: absolute;
-  top: calc((var(--feet) - 1530 * var(--size)) * var(--u));
-  left: calc(50% - 800 * var(--size) * var(--u));
-  width: calc(1600 * var(--size) * var(--u));
-  height: calc(1560 * var(--size) * var(--u));
-  visibility: hidden;
-}
-
-.stage[data-walks] .walk {
-  visibility: visible;
-}
-
-.stage[data-walks] .king {
-  visibility: hidden;
+.stage[data-loads-pictures] {
+  background-image: url("/footer/baldwin.avif");
 }
 
 @media (width >= 600px) {
   .stage {
-    --u: calc(100cqw / 2700);
-    --size: 1;
-    --feet: 1562;
+    aspect-ratio: 16 / 9;
   }
 }
 
 @media (width >= 1000px) {
   .stage {
-    --u: max(
-      min(
-        100cqw /
-        2880,
-        (100svh - var(--bar-height) - var(--links-room)) /
-        var(--tall)
-      ),
-      100cqw /
-      4700
-    );
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* The light shoots out once, then holds still. */
-  .burst {
-    opacity: 0;
-    transform: scale(0.12);
-    transform-origin: var(--light);
-  }
-
-  .isLit .burst {
-    opacity: 1;
-    transform: none;
-    transition:
-      opacity 0.25s linear,
-      transform 1.5s cubic-bezier(0.12, 0.9, 0.2, 1);
-  }
-
-  /* While the last screen scrolls in, the hills and the churches on them rise
-     a little behind the king. */
-  @supports (animation-timeline: view()) {
-    .far:not(.isSettled) {
-      animation: settle linear both;
-      animation-timeline: --scene;
-      animation-range: entry 0% entry 100%;
-    }
-  }
-}
-
-@keyframes settle {
-  from {
-    transform: translate3d(0, calc(90 * var(--u)), 0);
-  }
-
-  to {
-    transform: none;
+    aspect-ratio: auto;
+    height: min(56.25cqw, max(100svh, 51cqw));
   }
 }

@@ -26,21 +26,13 @@ describe('SiteFooter', () => {
     expect(hrefOf('YouTube')).toBe(person.youtube)
   })
 
-  test('describes the scene once and names every church', () => {
+  test('describes the scene once', () => {
     const view = render(<SiteFooter />)
     const scene = view.getByRole('img')
     const text = scene.getAttribute('aria-label') ?? ''
     expect(text.length).toBeLessThan(340)
-    for (const church of [
-      'Savior on Spilled Blood',
-      'Holy Sepulchre',
-      'Holy Eucharist',
-      'Notre-Dame Basilica',
-      'Saint Joseph',
-      'Saint Peter',
-    ]) {
-      expect(text).toContain(church)
-    }
+    expect(text).toContain('Baldwin IV')
+    expect(text).toContain('Jerusalem')
     expect(scene.textContent).toBe('')
   })
 
