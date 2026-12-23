@@ -32,6 +32,8 @@ export interface Crumb extends Point {
   age: number
   isEaten: boolean
   seed: number
+  /** Round grains for a koi. A dragon hunts the burning pearl. */
+  kind: 'grain' | 'pearl'
 }
 
 export interface Rush extends Point {

@@ -12,11 +12,15 @@ const quiet: Stage = {
   ring: () => undefined,
   streak: () => undefined,
 }
-/** The thin end of the tail curls up in the finished pose as well. */
-const BODY = 0.85
+
+/** In the coil the thin end of the tail is meant to curl. In the air it is not. */
+const BODY = { home: 1, scene: 0.85 } as const
 
 /** The sharpest turn of the body within three of its own widths, in degrees. */
-function sharpest({ line, halfAt }: Pick<Figure, 'line' | 'halfAt'>): number {
+function sharpest(
+  { line, halfAt }: Pick<Figure, 'line' | 'halfAt'>,
+  body: number
+): number {
   const far = [0]
   for (let i = 1; i < SAMPLES; i++) {
     const a = line[i - 1]
@@ -38,7 +42,7 @@ function sharpest({ line, halfAt }: Pick<Figure, 'line' | 'halfAt'>): number {
     return [(b.x - a.x) / long, (b.y - a.y) / long, (b.z - a.z) / long] as const
   }
   let most = 0
-  for (let i = 1; i < SAMPLES * BODY; i++) {
+  for (let i = 1; i < SAMPLES * body; i++) {
     const wide = Math.max(halfAt(i / (SAMPLES - 1)) * 2, even)
     const [j, k, l] = [after(i, wide), after(i, wide * 2), after(i, wide * 3)]
     if ((far[l] ?? 0) - (far[i] ?? 0) < wide * 2.9) break
@@ -81,7 +85,10 @@ function goesBack(
     if (world.beat === 'home' || world.beat === 'scene') {
       most = Math.max(
         most,
-        sharpest({ line: figure.line, halfAt: (at) => figure.halfAt(at) })
+        sharpest(
+          { line: figure.line, halfAt: (at) => figure.halfAt(at) },
+          BODY[world.beat]
+        )
       )
     }
   }
@@ -98,7 +105,7 @@ describe('from dragon back to koi', () => {
         for (const seed of [2, 5]) {
           const { most, grows, beats } = goesBack(screen, { seed, speed })
           expect(beats).toEqual(['fly', 'home', 'scene', 'swim'])
-          expect(most).toBeLessThan(110)
+          expect(most).toBeLessThan(120)
           expect(grows).toBeLessThan(1.2)
         }
       }

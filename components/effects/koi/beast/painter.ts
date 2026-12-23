@@ -32,6 +32,7 @@ import {
 } from '@/components/effects/koi/figure'
 import { breathe, type Texture } from '@/components/effects/koi/graphics'
 import { chance, mix } from '@/components/effects/koi/numbers'
+import type { Morsel } from '@/components/effects/koi/world'
 import * as ink from './ink'
 import type { Shape } from './shapes'
 import { BONES } from './skeleton'
@@ -39,10 +40,12 @@ import { BONES } from './skeleton'
 const MOST_FIGURES = 5
 const ROPE_ROWS = 208
 const MOST_STROKES = 260
+const MOST_FOOD = 12
 /** Black around everything, so a coil stands clear of the one behind it. */
 const OUTLINE = 1.3
 const RIDGE = 260
 const EDGES = 760
+const LOCKS = 420
 
 /** What Three.js knows about a shader, and its types do not say. */
 interface Program {
@@ -149,6 +152,9 @@ export class Painter {
   private legShape: BufferGeometry
   private furShape: InstancedBufferGeometry
   private puppets = new Map<Figure, Puppet>()
+  private food: { mesh: Mesh; shape: InstancedBufferGeometry; look: Uniforms }
+  private meal: readonly Morsel[] = []
+  private mealBefore: readonly Morsel[] = []
 
   constructor(
     gl: WebGL2RenderingContext,
@@ -184,6 +190,30 @@ export class Painter {
       ['open', true],
     ])
     this.furShape = furOf()
+    this.food = this.foodOf()
+  }
+
+  private foodOf() {
+    const shape = morsels()
+    const look: Uniforms = {
+      size: { value: [1, 1] },
+      top: { value: 0 },
+      brush: { value: this.brush },
+      clock: { value: 0 },
+    }
+    const mesh = new Mesh(
+      shape,
+      this.material(
+        ink.FOOD_VERTEX,
+        ink.FOOD_FRAGMENT,
+        { ...look, swell: { value: 0 } },
+        { isSoft: true }
+      )
+    )
+    mesh.frustumCulled = false
+    mesh.matrixAutoUpdate = false
+    this.scene.add(mesh)
+    return { mesh, shape, look }
   }
 
   resize(width: number, height: number, samples: number) {
@@ -271,6 +301,7 @@ export class Painter {
       jaw: { value: [...HINGE, 0] },
       grow: { value: [0, 0, 0, 0] },
       late: { value: [0, 0, 0] },
+      stir: { value: [0, 0, 0] },
       bend: { value: [0, 0] },
       skull: { value: 0 },
       fire: { value: 0 },
@@ -329,6 +360,8 @@ export class Painter {
       before: null,
     }
     for (const mesh of puppet.meshes) mesh.visible = false
+    /** Food lies over all of them, so it is painted last. */
+    scene.add(this.food.mesh)
     this.puppets.set(figure, puppet)
     return puppet
   }
@@ -359,8 +392,14 @@ export class Painter {
   }
 
   /** Takes note of where everything is, once a tick. */
-  record(figures: readonly Figure[], hasJumped: boolean) {
+  record(
+    figures: readonly Figure[],
+    hasJumped: boolean,
+    food: readonly Morsel[] = []
+  ) {
     const { bones, ropes } = this
+    this.mealBefore = this.meal
+    this.meal = food
     bones.turn()
     ropes.turn()
     let rope = 0
@@ -415,6 +454,7 @@ export class Painter {
       this.listStrokes(puppet.strokes, figure, rope)
       rope += figure.strandCount
     }
+    this.serve(size, top, share, figures[0]?.clock ?? 0)
     if (this.only) {
       for (const { meshes } of puppets.values()) {
         for (const [i, mesh] of meshes.entries()) {
@@ -431,6 +471,32 @@ export class Painter {
     renderer.render(this.scene, this.camera)
     renderer.setRenderTarget(null)
     renderer.resetState()
+  }
+
+  private serve(size: View['size'], top: number, share: number, clock: number) {
+    const { meal, mealBefore, food } = this
+    const { mesh, shape, look } = food
+    mesh.visible = meal.length > 0
+    if (!mesh.visible) return
+    for (const [name, value] of Object.entries({ size, top, clock })) {
+      ;(look[name] as IUniform).value = value
+    }
+    const spots = shape.getAttribute('morsel') as InstancedBufferAttribute
+    const kinds = shape.getAttribute('kind') as InstancedBufferAttribute
+    const count = Math.min(meal.length, MOST_FOOD)
+    for (const [i, now] of meal.slice(0, count).entries()) {
+      const was = mealBefore.find(({ seed }) => seed === now.seed) ?? now
+      spots.setXYZ(
+        i,
+        mix(was.x, now.x, share),
+        mix(was.y, now.y, share),
+        mix(was.size, now.size, share)
+      )
+      kinds.setXY(i, now.kind === 'pearl' ? 1 : 0, now.seed)
+    }
+    spots.needsUpdate = true
+    kinds.needsUpdate = true
+    shape.instanceCount = count
   }
 
   private pose(puppet: Puppet, figure: Figure, share: number) {
@@ -454,6 +520,8 @@ export class Painter {
     set(head, 'unit', mixed[12])
     set(head, 'jaw', [...HINGE, (1 - (mixed[13] ?? 0)) * JAW_SHUTS])
     set(head, 'late', mixed.slice(14, 17))
+    const blows = Math.min(1.4, Math.hypot(figure.breeze.x, figure.breeze.y))
+    set(head, 'stir', [figure.clock, blows, 0])
     set(head, 'bend', [-(mixed[17] ?? 0) * 1.1, -(mixed[17] ?? 0) - 0.12])
     set(head, 'grow', [growth.skull, growth.antlers, growth.mane, 0])
     set(head, 'skull', growth.skull)
@@ -577,6 +645,7 @@ export class Painter {
     ]) {
       shape.dispose()
     }
+    this.food.shape.dispose()
     this.bones.texture.dispose()
     this.ropes.texture.dispose()
     this.target?.dispose()
@@ -641,9 +710,32 @@ function ribbon(steps: number): InstancedBufferGeometry {
   return shape
 }
 
+/** A square for each piece of food. */
+function morsels(): InstancedBufferGeometry {
+  const shape = new InstancedBufferGeometry()
+  shape.setAttribute(
+    'corner',
+    new BufferAttribute(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2)
+  )
+  shape.setIndex([0, 1, 2, 2, 1, 3])
+  for (const [name, wide] of [
+    ['morsel', 3],
+    ['kind', 2],
+  ] as const) {
+    const numbers = new InstancedBufferAttribute(
+      new Float32Array(MOST_FOOD * wide),
+      wide
+    )
+    numbers.setUsage(35_048)
+    shape.setAttribute(name, numbers)
+  }
+  shape.instanceCount = 0
+  return shape
+}
+
 /** Flames along the back, and torn strokes along both edges of the body. */
 function furOf(): InstancedBufferGeometry {
-  const shape = gridInto(new InstancedBufferGeometry(), 6, 1, -1)
+  const shape = gridInto(new InstancedBufferGeometry(), 9, 1, -1)
   const roots: number[] = []
   const mores: number[] = []
   const up = Math.PI / 2
@@ -654,10 +746,10 @@ function furOf(): InstancedBufferGeometry {
     wide: number,
     sweep: number,
     seed: number,
-    isEdge = 0
+    { isEdge = false, isSoft = false } = {}
   ) => {
     roots.push(share, turn, long, wide)
-    mores.push(sweep, seed, isEdge, 0)
+    mores.push(sweep, seed, isEdge ? 1 : 0, isSoft ? 1 : 0)
   }
   for (let i = 0; i < RIDGE; i++) {
     const wild = chance(i * 1.37)
@@ -681,7 +773,22 @@ function furOf(): InstancedBufferGeometry {
       mix(0.1, 0.2, chance(i * 9.1)) * (0.6 + 0.4 * big),
       mix(0.7, 0.86, wild),
       chance(i * 8.3),
-      1
+      { isEdge: true }
+    )
+  }
+  /** Long soft hair between the hard tufts. The wind plays with this. */
+  for (let i = 0; i < LOCKS; i++) {
+    const wild = chance(i * 2.7 + 0.9)
+    const isEdge = i % 3 > 0
+    const side = i % 3 === 1 ? 1 : -1
+    add(
+      0.015 + 0.93 * ((i + wild) / LOCKS),
+      isEdge ? side : up + (chance(i * 3.9) - 0.5) * 0.9,
+      mix(1.3, 2.3, chance(i * 6.7)) * (i % 3 === 2 ? 0.7 : 1),
+      mix(0.07, 0.13, wild),
+      mix(0.8, 0.94, chance(i * 4.3)),
+      chance(i * 9.7),
+      { isEdge, isSoft: true }
     )
   }
   shape.setAttribute(

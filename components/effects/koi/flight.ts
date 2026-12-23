@@ -41,6 +41,8 @@ export interface Course {
   drive?: number
   /** Where it looks, on the page. */
   look?: { x: number; y: number }
+  /** 1 when that is food within reach: then the whole face turns to it. */
+  hungry?: number
   /** The turn still to make, when it must go round on one side. */
   off?: number
   /** The circle it turns on, in pixels, if not the smallest. */
@@ -104,10 +106,29 @@ export function fly(
  * How the head is held in the air, so that the reader sees a face: turned
  * toward them, a little up, the jaw open. `roll` is a view from the side.
  */
-const FACE = { roll: 1.62, yaw: 0.5, nod: 0.3, lift: 0.62, jaw: 0.55 } as const
+const FACE = { roll: 1.62, yaw: 0.5, nod: 0.3, lift: 0.98, jaw: 0.3 } as const
+/** Seconds from the catch until the jaws are shut. */
+export const JAWS_CLOSE = 0.17
+/** Two bites follow, and then a lump runs down the throat. */
+const SNAPS = 0.07
+const CHEWS = { from: 0.36, each: 0.27, wide: 0.42 } as const
+const GULP = { from: 0.62, lasts: 1.1, start: 0.02, end: 0.26 } as const
+const MEAL = GULP.from + GULP.lasts
+
+/** How wide the jaws stand so long after the catch. */
+function chewing(time: number): number {
+  if (time < JAWS_CLOSE)
+    return rise(JAWS_CLOSE, JAWS_CLOSE - SNAPS, time) * 1.15
+  const bite = (time - CHEWS.from) / CHEWS.each
+  if (bite < 0 || bite > 2) return 0
+  return CHEWS.wide * Math.sin((bite % 1) * Math.PI) ** 2 * (bite < 1 ? 1 : 0.6)
+}
+
 /** The head rolls over faster than the body: nobody looks at its top for long. */
 export const FASTEST_FACE = 3.5
 const FACE_PULL = 60
+/** And it nods no faster than this, food or not. */
+const FASTEST_NOD = 2.1
 /** The neck takes up the difference between head and body over this share. */
 const NECK = 0.2
 /** Half the width of the head with its mouth open, in units of the body. */
@@ -155,6 +176,10 @@ export class Flight {
   private waver: Wander
   private dice: Dice
   private jaw = 0
+  /** 1 while the thin end of the tail is kept from folding. */
+  private eased = 0
+  /** Seconds since it caught something, or null. */
+  private meal: number | null = null
   private yaw = 0
   private nod = 0
   private lift = 0
@@ -224,6 +249,8 @@ export class Flight {
     this.airy = 0
     this.sized = 0
     this.jaw = this.figure.head.jaw
+    this.meal = null
+    this.figure.lump = null
   }
 
   /** A whole body laid out behind a spot, for an entrance from out of view. */
@@ -376,11 +403,17 @@ export class Flight {
   /** Rolls body and head, and turns the face to where it looks. */
   private settleFace(
     seconds: number,
-    { jaw = FACE.jaw, look }: Partial<Course>
+    { jaw = FACE.jaw, look, hungry = 0 }: Partial<Course>
   ) {
     this.bank(seconds)
-    this.jaw += (jaw - this.jaw) * Math.min(1, seconds * 6)
+    this.jaw +=
+      (jaw - this.jaw) * Math.min(1, seconds * (jaw > this.jaw ? 13 : 6))
+    this.swallow(seconds)
     this.airy = clamp(this.airy + (this.isHoming ? -seconds : seconds) / 2.6)
+    /** On the rail again the tail takes back the curl it has there. */
+    this.eased = clamp(
+      this.eased + (this.isOnRail ? -seconds / 0.7 : seconds / 1.5)
+    )
     this.sized = this.isHoming ? 0 : clamp(this.sized + seconds / 2.6)
     const held = this.isHoming ? AT_HOME : FACE
     let yaw: number = held.yaw
@@ -390,13 +423,36 @@ export class Flight {
         this.heading,
         Math.atan2(look.y - this.y, look.x - this.x)
       )
-      if (Math.abs(off) < 1.6) nod += clamp(off * this.flank, -0.5, 0.5) * 0.5
+      const most = 0.25 + 0.55 * hungry
+      const by = off * this.flank * mix(0.5, 0.9, hungry)
+      if (Math.abs(off) < 1.6) nod += clamp(by, -most, most)
       yaw *= 0.85
     }
     this.yaw += (yaw - this.yaw) * Math.min(1, seconds * 3)
-    this.nod += (nod - this.nod) * Math.min(1, seconds * 3)
+    const nods = (nod - this.nod) * Math.min(1, seconds * mix(3, 11, hungry))
+    this.nod += clamp(nods, -FASTEST_NOD * seconds, FASTEST_NOD * seconds)
     const lift = this.isHoming ? 0 : FACE.lift
     this.lift += (lift - this.lift) * Math.min(1, seconds * 3)
+  }
+
+  /** It has something between its jaws. They shut, chew and swallow. */
+  eat() {
+    this.meal = 0
+  }
+
+  private swallow(seconds: number) {
+    if (this.meal === null) return
+    this.meal += seconds
+    this.jaw = chewing(this.meal)
+    const down = (this.meal - GULP.from) / GULP.lasts
+    this.figure.lump =
+      down > 0 && down < 1
+        ? {
+            at: mix(GULP.start, GULP.end, down),
+            big: Math.min(1, down * 6, (1 - down) * 3),
+          }
+        : null
+    if (this.meal > MEAL) this.meal = null
   }
 
   private relax(seconds: number) {
@@ -608,6 +664,7 @@ export class Flight {
       wind: 1,
       look: this.gaze,
     }
+    figure.easeTip(this.eased)
     figure.follow(seconds, bearing)
   }
 
@@ -651,6 +708,16 @@ export class Flight {
     const [x, y] = this.figure.head.frame.at
     const { ahead, unit } = this.figure.head.frame
     return { x: x + ahead[0] * unit * 1.5, y: y + ahead[1] * unit * 1.5 }
+  }
+
+  /** Between the open jaws, where the teeth meet. */
+  get maw(): { x: number; y: number } {
+    const [x, y] = this.figure.head.frame.at
+    const { ahead, up, unit } = this.figure.head.frame
+    return {
+      x: x + (ahead[0] * 1.35 - up[0] * 1.32) * unit,
+      y: y + (ahead[1] * 1.35 - up[1] * 1.32) * unit,
+    }
   }
 
   get spot(): Vec3 {

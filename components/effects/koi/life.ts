@@ -180,7 +180,10 @@ export class PondLife {
   /** Draws one picture that nobody sees, so the card knows all of it. */
   rehearse() {
     const { pond, world } = this
-    pond.record([world.leader.figure], true)
+    const { x, y } = world.leader.nose
+    pond.record([world.leader.figure], true, [
+      { x, y, size: 9, seed: 0, kind: 'pearl' },
+    ])
     this.draw(this.canvasTop(), 1)
   }
 
@@ -395,7 +398,7 @@ export class PondLife {
       pond.water.step(TICK, this.waterView(waterTop), world.carried)
       const hasJumped = world.takeJump()
       if (hasJumped) this.moved = 0
-      pond.record(figures, hasJumped)
+      pond.record(figures, hasJumped, world.food)
       pond.stir(this.pushes(), this.takeDrips(swimmers), {
         top: waterTop,
         shift: i === 0 ? waterTop - this.top : 0,

@@ -523,6 +523,35 @@ describe('the dragon stays with the reader', () => {
     expect(over / ticks).toBeLessThan(0.1)
   })
 
+  test('on a phone nor does his body hang over them for long', () => {
+    const { width, height } = { width: 360, height: 780 }
+    const end = AFTER + 6000
+    for (const seed of [2, 4, 7]) {
+      const world = worldAt(end - 3000, seed, { width, height })
+      const top = world.wet(end) + height / 2
+      world.people = { left: 0, top, width, height: height / 2 }
+      beatsOf(world, 1.5, (time) => end - 3000 + time * 2000)
+      beatsOf(world, 3, () => end)
+      let over = 0
+      let ticks = 0
+      beatsOf(
+        world,
+        30,
+        () => end,
+        ({ leader }) => {
+          ticks++
+          const low = Math.max(
+            ...leader.figure.line.map(({ x, y }) =>
+              x > 0 && x < width && y < top + height / 2 ? y : 0
+            )
+          )
+          if (low > top + 50) over++
+        }
+      )
+      expect(over / ticks).toBeLessThan(0.05)
+    }
+  })
+
   test('back up he flies home onto his track, and the story runs back', () => {
     const world = worldAt(AFTER + 900)
     beatsOf(world, 3, () => AFTER + 900)

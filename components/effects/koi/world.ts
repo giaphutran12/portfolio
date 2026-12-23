@@ -4,7 +4,7 @@ import { riddenAt } from './beast/story'
 import { Brushwork } from './brushwork'
 import { Dive, Lag, SLIP } from './dive'
 import { Feeding } from './feeding'
-import { type Course, DIVE_TURN, Flight } from './flight'
+import { type Course, DIVE_TURN, Flight, JAWS_CLOSE } from './flight'
 import { roundWay } from './homeward'
 import { clamp, mix, type Point, rise, turnBetween } from './numbers'
 import { type Dice, makeDice } from './random'
@@ -28,6 +28,8 @@ const MOST_CRUMBS = 9
 /** Its size over the page, against its size in the finished pose. */
 const AFTERWARDS = 0.31
 const CRUISE = 330
+/** One unit of its body on a desktop, where its feeding was tuned. */
+const DESKTOP_UNIT = 38.5
 /** How quickly the picture follows the scroll, a second. */
 const FOLLOWING = 9
 /** And how much of the story may pass in a second, however fast one scrolls. */
@@ -81,6 +83,12 @@ const LEAST_DIVE = 330
 /** Seconds out of the window, after which it comes in from the edge again. */
 const MOST_UNSEEN = 0.1
 const GOALS = 36
+/** The jaws close on what is so near to the teeth, in units of the head. */
+const BITES = 0.42
+/** So far into the story he is a dragon, and wants what dragons eat. */
+const GROWN = 0.5
+/** Fastest he is lifted off the people of a picture, pixels a second. */
+const LIFTS = 260
 /** The bar of the page lies over the top of the window. */
 const HEADER = 60
 const UP = -Math.PI / 2
@@ -99,6 +107,13 @@ export interface Span {
 }
 
 /** What the world asks of the painter: thrown water, ink, rings. */
+/** A piece of food for the painter. */
+export interface Morsel extends Point {
+  size: number
+  seed: number
+  kind: Crumb['kind']
+}
+
 export interface Stage {
   splash: (
     x: number,
@@ -287,6 +302,10 @@ export class World {
       age: 0,
       isEaten: false,
       seed: this.dice(),
+      kind:
+        this.isAir || (this.beat === 'scene' && this.at > GROWN)
+          ? 'pearl'
+          : 'grain',
     })
     this.stage.splash(x, y, { count: 5, force: 130, wide: 3 })
     this.stage.ring(x, y, 1)
@@ -580,6 +599,23 @@ export class World {
     return step * share
   }
 
+  /** Food as it is drawn: what floats about, and what is between its jaws. */
+  get food(): Morsel[] {
+    const { crumbs, mouthful, leader, fit } = this
+    const pearl = Math.max(9, leader.figure.unit * 0.3)
+    const seen = crumbs.filter(({ isEaten }) => !isEaten)
+    if (mouthful) seen.push(mouthful)
+    return seen.map((crumb) => ({
+      x: crumb.x,
+      y: crumb.y,
+      seed: crumb.seed,
+      kind: crumb.kind,
+      size:
+        (crumb.kind === 'pearl' ? pearl : 5 * Math.max(0.8, fit)) *
+        (crumb === mouthful ? 1 : rise(0, 0.22, crumb.age)),
+    }))
+  }
+
   private eatHere({ x, y }: Point, reach: number): boolean {
     let hasEaten = false
     for (const crumb of this.crumbs) {
@@ -588,10 +624,26 @@ export class World {
       crumb.isEaten = true
       hasEaten = true
       this.bites += 1
-      this.stage.splash(crumb.x, crumb.y, { count: 12, force: 260, wide: 6 })
-      this.stage.ring(crumb.x, crumb.y, 1.6)
+      this.mouthful = { ...crumb, age: 0 }
     }
     return hasEaten
+  }
+
+  /** What lies between its jaws, until they have closed over it. */
+  mouthful: Crumb | null = null
+
+  private chew() {
+    const { mouthful, flight } = this
+    if (!mouthful) return
+    mouthful.age += TICK
+    const { x, y } = flight.maw
+    const share = clamp((mouthful.age / JAWS_CLOSE) * 1.8) ** 0.7
+    mouthful.x = mix(mouthful.x, x, share)
+    mouthful.y = mix(mouthful.y, y, share)
+    if (mouthful.age < JAWS_CLOSE) return
+    this.stage.splash(x, y, { count: 12, force: 260, wide: 6 })
+    this.stage.ring(x, y, 1.6)
+    this.mouthful = null
   }
 
   // ------------------------------------------------------------------- flight
@@ -705,7 +757,33 @@ export class World {
       : air.follow(moved, view.height * SLACK.air) * GRIP
     this.follow(along)
     flight.step(TICK, this.roam())
+    this.clearPeople()
+    this.chew()
   }
+
+  /**
+   * On a tall window the people stand right across it. His head keeps off them,
+   * but a body that has just come in can still hang there. It is lifted off.
+   */
+  private clearPeople() {
+    const { flight, leader, people, view } = this
+    let over = 0
+    if (people && people.width > view.width * 0.9) {
+      const low = Math.min(view.top + view.height, people.top + people.height)
+      for (const { x, y } of leader.figure.line) {
+        if (x > 0 && x < view.width && y > view.top && y < low) {
+          over = Math.max(over, y - people.top)
+        }
+      }
+    }
+    const room = flight.y - view.top - HEADER - MARGIN
+    const wanted = clamp(Math.min(over, room) * 2.4, 0, LIFTS)
+    this.lifting += (wanted - this.lifting) * TICK * 5
+    if (this.lifting > 0.5) this.follow(-this.lifting * TICK)
+  }
+
+  /** How fast he is lifted off the people right now, pixels a second. */
+  private lifting = 0
 
   /** It moves with the window, and so does the place it is on its way to. */
   private follow(along: number) {
@@ -908,11 +986,12 @@ export class World {
     const { mouth } = flight
     const { unit, line } = leader.figure
     const reach = unit * 1.3 + 14
-    if (this.eatHere(mouth, reach)) {
+    if (this.eatHere(flight.maw, unit * BITES + 6)) {
       this.goal = null
       feeding.bit()
+      flight.eat()
     }
-    this.drawIn(mouth, reach)
+    this.drawIn(flight.maw, reach)
     return feeding.course(TICK, {
       motion: flight,
       crumbs,
@@ -921,6 +1000,7 @@ export class World {
       neck: Math.hypot(mouth.x - flight.x, mouth.y - flight.y),
       reach,
       body: line,
+      size: Math.min(1, unit / DESKTOP_UNIT),
     })
   }
 
@@ -933,8 +1013,10 @@ export class World {
       const far = Math.hypot(dx, dy) || 1
       const ahead = Math.cos(turnBetween(flight.heading, Math.atan2(-dy, -dx)))
       const pull = rise(reach * 2.1, reach, far) * clamp(ahead * 2)
-      crumb.x += (dx / far) * pull * 240 * TICK
-      crumb.y += (dy / far) * pull * 240 * TICK
+      const close = rise(reach, reach * 0.5, far)
+      const step = Math.min(far, (240 * pull + 520 * close) * TICK)
+      crumb.x += (dx / far) * step
+      crumb.y += (dy / far) * step
     }
   }
 
