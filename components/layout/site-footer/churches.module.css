@@ -86,8 +86,9 @@
   }
 }
 
-/* Less room beside him here, so every church gives a little. */
-@media (600px <= width < 1000px) {
+/* Less room beside him here: every church gives a little, and the middle one
+   on the left keeps to the edge, with the onion domes over its roof. */
+@media (600px <= width < 1280px) {
   .eucharist {
     --high: 310;
   }
@@ -98,6 +99,8 @@
 
   .sepulchre {
     --high: 236;
+    right: auto;
+    left: calc(50% - var(--edge));
   }
 
   .oratory {
@@ -105,7 +108,8 @@
   }
 
   .savior {
-    --high: 390;
+    --high: 440;
+    left: calc(50% - var(--edge) + 30 * var(--u));
   }
 
   .peter {

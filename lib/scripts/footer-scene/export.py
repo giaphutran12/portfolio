@@ -15,8 +15,8 @@ OUT, CSS = os.environ.get("FOOTER_OUT", "web"), os.environ.get("FOOTER_CSS", "we
 os.makedirs(OUT, exist_ok=True)
 SHARP = 1.1          # picture pixels for every pixel of the drawing
 SHEETS = {
-    "wide": dict(size=(4800, 1640), horizon=1180, king=(1400, 1562), church=dict(left=(700, 0, 90), right=(660, 0, 90)), room=1560),
-    "phone": dict(size=(1170, 1600), horizon=1110, king=(1150, 1540), church=dict(left=(400, 0, 14), right=(372, 0, 18)), room=9999),
+    "wide": dict(size=(4800, 1640), horizon=1180, king=(1400, 1562)),
+    "phone": dict(size=(1170, 1600), horizon=1110, king=(1150, 1540)),
 }
 DUNES = {
     "wide": [(58, 3.45, 13, 40, -60, -8, 16, 6, 0.4), (60, 3.45, 13, 40, 8, 60, 16, 6, 2.1), (105, 5.0, 20, 50, -160, -10, 50, 12, 1.1), (112, 5.0, 20, 50, 6, 160, 50, -10, 3.3), (170, 5.4, 30, 60, -80, 100, 70, 14, 0.3)],
@@ -107,17 +107,15 @@ def trimmed(rgba):
 
 def main():
     rules, seen = {}, {}
-    pictures = {n: cut(n, round(h * SHARP)) for n, h in (("king", 1400), ("left", 700), ("right", 660))}
+    pictures = {n: cut(n, round(h * SHARP)) for n, h in (("king", 1400),)}
     for n, q in pictures.items():
-        seen[n] = save(n, q, dict(king=60, left=52, right=52)[n])
+        seen[n] = save(n, q, 60)
     for sheet, o in SHEETS.items():
         (W, H), horizon, rule, middle = o["size"], o["horizon"], [], o["size"][0] / 2
 
         def note(name, x, y, w, h, file, extra=()):
             u = lambda n: f"calc({n:.6g} * var(--u))"
             where = f"left: calc(50% + {x - middle:.6g} * var(--u));"
-            if name in ("left", "right"):          # a church keeps to its edge of the page, but never strays far from the king
-                where = f"left: max({u(x)}, calc(50% - {o['room']} * var(--u)));" if name == "left" else f"left: auto;\n  right: max({u(x)}, calc(50% - {o['room']} * var(--u)));"
             rule.append(f".{name} {{\n  top: {u(y)};\n  {where}\n  width: {u(w)};\n  height: {u(h)};\n" + "".join(f"  {e}\n" for e in extra) + f'  --picture: url("/footer/{file}.avif");\n}}')
 
         def add(name, rgba, extra=lambda x, y, w, h: ()):
@@ -140,15 +138,6 @@ def main():
         light = np.zeros((H, W), np.float32)
         light[: horizon + 30] = cv2.resize(sky, (W, horizon + 30), interpolation=cv2.INTER_AREA) / 255
         light *= ~around(man > 0.3, 9)
-        churches = {}
-        for name, (high, _, x) in o["church"].items():
-            p = pictures[name]
-            wide = round(high * p.shape[1] / p.shape[0])
-            inset = (W - 2880) // 2 if sheet == "wide" else 0          # the wide ones stand near the edges of a page 2880 wide
-            at = inset + x if name == "left" else W - inset - x - wide
-            base = round(np.percentile(np.argmax(there > 0.5, 0)[at : at + wide], 85)) + 4          # its lowest corner just touches the sand
-            churches[name] = (high, base, x)
-            light[max(0, base - high - 60) :, max(0, at - 18) : at + wide + 18] = 0          # no ray behind a church
         count, label, stats, _ = cv2.connectedComponentsWithStats((light > 0.2).astype(np.uint8))
         light *= ~np.isin(label, np.nonzero(stats[:, 3] < 26)[0])          # crumbs left by the clear space round him
         streak = rays.burst(W, H - horizon, W // 2, -4, 12, [(8, 0.7, 1.0, 8), (18, 0.4, 0.9, 4.5), (30, 0.15, 0.7, 2.6)], lambda t: 520 + 1000 * (t / 88) ** 1.5, False, spread=78)
@@ -159,9 +148,6 @@ def main():
         grow = lambda x, y, w, h: (f"--light: {(middle - x) / w * 100:.4g}% {(horizon - y) / h * 100:.4g}%;",)
         add("rays", np.dstack([light[..., None] * CREAM, light]), grow)
         add("hills", plate(hills, there))
-        for name, (high, base, x) in churches.items():
-            p = pictures[name]
-            note(name, x, base - high, high * p.shape[1] / p.shape[0], high, name)
         fade = np.clip((np.arange(H, dtype=np.float32) - (horizon + 40)) / 46, 0, 1)[:, None] if sheet == "wide" else np.clip((np.arange(H, dtype=np.float32) - (horizon + 60)) / 60, 0, 1)[:, None]
         add("land", plate(sand * (1 - dark), here * fade))
         add("streaks", np.dstack([streaks[..., None] * CREAM, streaks]), grow)

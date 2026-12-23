@@ -19,6 +19,12 @@
   background-image: var(--picture);
 }
 
+.far {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+}
+
 /* The canvas has room round the king for the strands of light.
    --size is the scale of his picture, --feet the line he stands on. */
 .walk {
@@ -80,7 +86,7 @@
   /* While the last screen scrolls in, the hills and the churches on them rise
      a little behind the king. */
   @supports (animation-timeline: view()) {
-    .far {
+    .far:not(.isSettled) {
       animation: settle linear both;
       animation-timeline: --scene;
       animation-range: entry 0% entry 100%;

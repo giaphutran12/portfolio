@@ -18,7 +18,7 @@ export interface Post {
   avatar: AvatarLook
   isVerified?: boolean
   isLiked?: boolean
-  picture?: 'loaf' | 'summit'
+  picture?: 'bread' | 'trail'
   /** Place in the final ranking. A post without one is filtered out. */
   rank?: number
   filtered?: { step: 1 | 2; why: string }
@@ -66,7 +66,7 @@ export const posts: readonly Post[] = [
     lines: [1, 2],
     counts: ['64', '91', '3.4K', '72K'],
     avatar: { shape: 'sun', back: '#b5502b', front: '#ffd58a' },
-    picture: 'loaf',
+    picture: 'bread',
     isLiked: true,
     rank: 4,
   },
@@ -171,7 +171,7 @@ export const posts: readonly Post[] = [
       front: '#c98f66',
       extra: '#e4572e',
     },
-    picture: 'summit',
+    picture: 'trail',
     rank: 2,
   },
   {
