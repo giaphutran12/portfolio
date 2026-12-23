@@ -342,6 +342,7 @@ export class World {
     this.moveCrumbs()
     this.stock(false)
     this.lead(scroll)
+    this.chew()
     const pool = this.pool()
     for (const fish of this.others) {
       fish.figure.scale = this.fit
@@ -568,7 +569,10 @@ export class World {
         size: 0.8,
       })
     }
-    this.eatHere({ x, y }, leader.figure.unit * 1.4)
+    if (this.eatHere({ x, y }, leader.figure.unit * 1.4)) {
+      stage.splash(x, y, { count: 9, force: 210, wide: 6 })
+      stage.ring(x, y, 1.6)
+    }
   }
 
   /** Where the story has the head at a moment, in pixels of the window. */
@@ -635,6 +639,10 @@ export class World {
   private chew() {
     const { mouthful, flight } = this
     if (!mouthful) return
+    if (!this.isAir) {
+      this.mouthful = null
+      return
+    }
     mouthful.age += TICK
     const { x, y } = flight.maw
     const share = clamp((mouthful.age / JAWS_CLOSE) * 1.8) ** 0.7
@@ -758,7 +766,6 @@ export class World {
     this.follow(along)
     flight.step(TICK, this.roam())
     this.clearPeople()
-    this.chew()
   }
 
   /**
