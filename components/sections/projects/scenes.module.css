@@ -52,7 +52,7 @@
   border-radius: 0;
 }
 
-/* Tower: four apps fly into one, and the one fills the screen */
+/* Tower: the film grows until it fills the screen */
 
 .tower {
   padding-top: clamp(96px, 13vw, 220px);
@@ -71,10 +71,6 @@
 
 .stage {
   position: relative;
-}
-
-.replaced {
-  display: none;
 }
 
 .tower .growing {
@@ -219,48 +215,6 @@
         animation-timeline: --tower;
         animation-range: contain 0% contain 78%;
       }
-
-      .replaced {
-        position: absolute;
-        inset: 0;
-        display: block;
-        font-family: var(--next-font-display);
-        font-size: clamp(56px, 7.2vw, 140px);
-        font-weight: 300;
-        letter-spacing: -0.02em;
-        line-height: 1;
-      }
-
-      .replaced span {
-        position: absolute;
-        animation: fly-in cubic-bezier(0.5, 0, 0.9, 0.6) both;
-        animation-timeline: --tower;
-        animation-range: contain 6% contain 58%;
-      }
-
-      .replaced span:nth-child(1) {
-        --to: 26vw, 22svh;
-        top: 16%;
-        left: 3.5vw;
-      }
-
-      .replaced span:nth-child(2) {
-        --to: -28vw, 20svh;
-        top: 20%;
-        right: 4vw;
-      }
-
-      .replaced span:nth-child(3) {
-        --to: 28vw, -22svh;
-        bottom: 17%;
-        left: 5vw;
-      }
-
-      .replaced span:nth-child(4) {
-        --to: -26vw, -20svh;
-        right: 2.5vw;
-        bottom: 13%;
-      }
     }
 
     .rizzcode {
@@ -325,15 +279,6 @@
   }
   to {
     transform: scale(1);
-  }
-}
-
-@keyframes fly-in {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translate(var(--to)) scale(0.25);
   }
 }
 
