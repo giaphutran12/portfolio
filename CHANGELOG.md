@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Removed
+- The loose words Linear, Slack, Email and Calendar that floated around the Tower film.
+
 ## [0.4.0.0] - 2026-12-22
 
 ### Added

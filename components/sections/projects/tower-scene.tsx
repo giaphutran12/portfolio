@@ -6,8 +6,6 @@ import { LeadText } from './lead-text'
 import s from './scenes.module.css'
 import { TowerDrawing } from './tower-drawing'
 
-const REPLACED = ['Linear', 'Slack', 'Email', 'Calendar'] as const
-
 export function TowerScene() {
   const project = leadProject('tower')
   const media = mediaFor(project)
@@ -18,11 +16,6 @@ export function TowerScene() {
       <LeadText project={project} media={media} />
       <div className={s.track}>
         <div className={s.stage}>
-          <div className={s.replaced} aria-hidden="true">
-            {REPLACED.map((app) => (
-              <span key={app}>{app}</span>
-            ))}
-          </div>
           <DemoClip
             className={s.growing}
             name={project.name}
