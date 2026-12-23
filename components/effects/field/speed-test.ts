@@ -2,6 +2,7 @@ import { makeTarget, Program } from './gl'
 
 const SIDE = 512
 const ROUNDS = 2
+const LOOK_AGAIN_MS = 8
 const SLOWEST_ALLOWED_MS = 14
 
 const VERTEX = `
@@ -20,13 +21,23 @@ void main() {
   color = vec4(p, 0.0, 1.0);
 }`
 
+/** Resolves once the programs are compiled. Rejects if one is broken. */
+export async function whenReady(programs: readonly Program[]): Promise<void> {
+  while (!programs.map((program) => program.isReady()).every(Boolean)) {
+    await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS))
+  }
+}
+
 /**
  * Milliseconds for a small fixed drawing job. Graphics card names lie, and a
  * pretend card would freeze the whole page, so the card has to prove itself.
  */
-export function timeGraphics(gl: WebGL2RenderingContext): number {
-  const target = makeTarget(gl, SIDE, SIDE)
+export async function timeGraphics(
+  gl: WebGL2RenderingContext
+): Promise<number> {
+  const target = makeTarget(gl, SIDE, SIDE, 'four')
   const program = new Program(gl, VERTEX, FRAGMENT)
+  await whenReady([program])
   const pixel = new Float32Array(4)
   const draw = (seed: number) => {
     program.use({ seed })

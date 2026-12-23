@@ -39,10 +39,12 @@ function leavingShare() {
 }
 
 function sizeOf(layer: HTMLElement): FieldSize {
+  const bar = getComputedStyle(layer).getPropertyValue('--bar-height')
   return {
     width: layer.clientWidth,
     height: layer.clientHeight,
     ratio: Math.min(window.devicePixelRatio, 1.5),
+    bar: Number.parseFloat(bar) || 0,
   }
 }
 
@@ -100,12 +102,13 @@ function runInWorker(layer: HTMLElement) {
 
   worker.addEventListener('message', ({ data }: MessageEvent<FieldReport>) => {
     layer.dataset.renderer = data.name
-    if (data.name === 'webgl') announce(true)
+    announce(data.name === 'webgl')
     console.info(`[field] drawing with ${data.name}`)
   })
   worker.addEventListener('error', () => {
     console.warn('[field] the drawing worker stopped')
     layer.dataset.renderer = 'stopped'
+    announce(false)
   })
 
   const offscreen = canvas.transferControlToOffscreen()
@@ -141,13 +144,26 @@ function runInWorker(layer: HTMLElement) {
     settle()
     if (by !== 0 && leavingShare() < 1) send({ type: 'scroll', by })
   }
-  const onPoint = ({ clientX: x, clientY: y }: PointerEvent) =>
-    send({ type: 'point', x, y })
+  const isAway = () => leavingShare() >= 1
+  /** A mouse moves more often than the screen draws. Nothing of it is lost. */
+  const onMove = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' || isAway()) return
+    const between = event.getCoalescedEvents?.() ?? []
+    const all = between.length > 0 ? between : [event]
+    send({
+      type: 'trace',
+      places: all.flatMap(({ clientX, clientY }) => [clientX, clientY]),
+    })
+  }
   const onTouch = ({ touches }: TouchEvent) => {
     const touch = touches[0]
-    if (touch) send({ type: 'point', x: touch.clientX, y: touch.clientY })
+    if (!touch || isAway()) return
+    send({ type: 'trace', places: [touch.clientX, touch.clientY] })
   }
   const onLeave = () => send({ type: 'leave' })
+  const onDown = ({ clientX: x, clientY: y, isPrimary }: PointerEvent) => {
+    if (isPrimary && !isAway()) send({ type: 'drop', x, y })
+  }
   const onSwimmers = ({ detail }: CustomEvent<readonly SwimmerSpot[]>) =>
     send({ type: 'swimmers', swimmers: detail })
 
@@ -159,9 +175,12 @@ function runInWorker(layer: HTMLElement) {
 
   const passive = { passive: true } as const
   window.addEventListener('scroll', onScroll, passive)
-  window.addEventListener('pointermove', onPoint, passive)
+  window.addEventListener('pointermove', onMove, passive)
+  window.addEventListener('pointerdown', onDown, passive)
+  window.addEventListener('touchstart', onTouch, passive)
   window.addEventListener('touchmove', onTouch, passive)
   window.addEventListener('touchend', onLeave, passive)
+  window.addEventListener('touchcancel', onLeave, passive)
   window.addEventListener(SWIMMERS_EVENT, onSwimmers)
   document.documentElement.addEventListener('pointerleave', onLeave)
   document.addEventListener('visibilitychange', settle)
@@ -169,9 +188,12 @@ function runInWorker(layer: HTMLElement) {
   return () => {
     observer.disconnect()
     window.removeEventListener('scroll', onScroll)
-    window.removeEventListener('pointermove', onPoint)
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerdown', onDown)
+    window.removeEventListener('touchstart', onTouch)
     window.removeEventListener('touchmove', onTouch)
     window.removeEventListener('touchend', onLeave)
+    window.removeEventListener('touchcancel', onLeave)
     window.removeEventListener(SWIMMERS_EVENT, onSwimmers)
     announce(false)
     document.documentElement.removeEventListener('pointerleave', onLeave)
@@ -216,7 +238,10 @@ export function Field() {
       const canUseWorker =
         typeof Worker !== 'undefined' &&
         'transferControlToOffscreen' in HTMLCanvasElement.prototype
-      end = isStill || !canUseWorker ? drawStill(layer) : runInWorker(layer)
+      if (isStill || !canUseWorker) {
+        announce(false)
+        end = drawStill(layer)
+      } else end = runInWorker(layer)
     })
     return () => {
       cancel()

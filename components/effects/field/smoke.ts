@@ -1,24 +1,21 @@
+import type { Brush, Mark } from './brush'
 import {
   type DoubleTarget,
+  dropDouble,
   dropTarget,
+  FULL_SCREEN,
+  fill,
   makeDouble,
   makeTarget,
   Program,
   type Target,
+  texelOf,
 } from './gl'
 
 /**
  * Stable fluids, after the simulation the old site used (Pavel Dobryakov's
- * WebGL-Fluid-Simulation, MIT). One texture carries smoke and heat.
+ * WebGL-Fluid-Simulation, MIT). One texture carries ink and warmth.
  */
-
-const FULL_SCREEN = `
-out vec2 uv;
-void main() {
-  vec2 corner = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
-  uv = corner * 0.5 + 0.5;
-  gl_Position = vec4(corner, 0.0, 1.0);
-}`
 
 const HEAD = `
 precision highp float;
@@ -28,31 +25,38 @@ out vec4 color;
 uniform vec2 texel;
 `
 
-const SPLAT = `${HEAD}
-uniform sampler2D source;
-uniform vec2 from;
-uniform vec2 to;
-uniform vec2 amount;
-uniform float radius;
-uniform float aspect;
-void main() {
-  vec2 stretch = vec2(aspect, 1.0);
-  vec2 p = (uv - from) * stretch;
-  vec2 path = (to - from) * stretch;
-  float along = clamp(dot(p, path) / max(dot(path, path), 1e-6), 0.0, 1.0);
-  vec2 away = p - path * along;
-  float share = exp(-dot(away, away) / radius);
-  color = vec4(texture(source, uv).xy + amount * share, 0.0, 1.0);
-}`
-
 const ADVECT = `${HEAD}
 uniform sampler2D velocity;
-uniform sampler2D source;
 uniform float dt;
-uniform vec2 keep;
+uniform float keep;
 void main() {
   vec2 back = uv - dt * texture(velocity, uv).xy * texel;
-  color = vec4(texture(source, back).xy * keep, 0.0, 1.0);
+  color = vec4(texture(velocity, back).xy * keep, 0.0, 1.0);
+}`
+
+/**
+ * Carries the ink. It never quite clears: a trace of it hangs in the water, and
+ * whatever was stirred settles back to that.
+ */
+const CARRY = `${HEAD}
+uniform sampler2D velocity;
+uniform sampler2D ink;
+uniform vec2 size;
+uniform vec2 keep;
+uniform float dt;
+uniform float clock;
+uniform float trace;
+float hanging(vec2 p) {
+  p += 90.0 * vec2(sin(p.y * 0.0043 + clock * 0.05), sin(p.x * 0.0037 - clock * 0.04));
+  p += 34.0 * vec2(sin(p.y * 0.0131 - clock * 0.07), sin(p.x * 0.0117 + clock * 0.06));
+  float cloud = sin(p.x * 0.0046 + clock * 0.03) * sin(p.y * 0.0063 - clock * 0.02);
+  cloud += 0.5 * sin(p.x * 0.0098 - p.y * 0.0071 + clock * 0.05);
+  return smoothstep(0.05, 1.3, cloud);
+}
+void main() {
+  vec2 back = uv - dt * texture(velocity, uv).xy * texel;
+  vec2 rest = vec2(trace * hanging(uv * size), 0.0);
+  color = vec4(mix(rest, texture(ink, back).xy, keep), 0.0, 1.0);
 }`
 
 const CURL = `${HEAD}
@@ -65,12 +69,14 @@ void main() {
   color = vec4(0.5 * (r - l - t + b), 0.0, 0.0, 1.0);
 }`
 
+/** Keeps curls turning, and lets the slope of the surface slide the ink. */
 const SWIRL = `${HEAD}
 uniform sampler2D velocity;
 uniform sampler2D curl;
-uniform sampler2D smoke;
+uniform sampler2D surface;
 uniform float strength;
-uniform float rise;
+uniform float slide;
+uniform float sink;
 uniform float dt;
 void main() {
   float l = texture(curl, uv - vec2(texel.x, 0.0)).x;
@@ -80,8 +86,9 @@ void main() {
   float c = texture(curl, uv).x;
   vec2 force = 0.5 * vec2(abs(t) - abs(b), abs(r) - abs(l));
   force = force / (length(force) + 1e-4) * strength * c * vec2(1.0, -1.0);
-  force.y += rise * min(texture(smoke, uv).x, 1.0);
-  color = vec4(clamp(texture(velocity, uv).xy + force * dt, -560.0, 560.0), 0.0, 1.0);
+  force -= slide * texture(surface, uv).xy;
+  force.y -= sink;
+  color = vec4(clamp(texture(velocity, uv).xy + force * dt, -320.0, 320.0), 0.0, 1.0);
 }`
 
 const DIVERGENCE = `${HEAD}
@@ -116,205 +123,157 @@ void main() {
   color = vec4(texture(velocity, uv).xy - vec2(r - l, t - b), 0.0, 1.0);
 }`
 
-const SHOW = `${HEAD}
-uniform sampler2D smoke;
-uniform float seed;
-uniform float mist;
-uniform float fade;
-float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + seed) * 43758.5453); }
-void main() {
-  vec2 here = texture(smoke, uv).xy;
-  vec2 step1 = texel * 2.5;
-  float left = texture(smoke, uv - vec2(step1.x, 0.0)).x;
-  float right = texture(smoke, uv + vec2(step1.x, 0.0)).x;
-  float up = texture(smoke, uv + vec2(0.0, step1.y)).x;
-  float down = texture(smoke, uv - vec2(0.0, step1.y)).x;
-  float soft = (here.x * 2.0 + left + right + up + down) / 6.0;
-  float body = 1.0 - exp(-soft * 0.85);
-  float light = clamp(0.78 + 0.5 * ((down - up) * 0.7 + (left - right) * 0.45), 0.45, 1.25);
-  float heat = clamp(here.y, 0.0, 1.0);
-  vec3 ash = vec3(0.235, 0.18, 0.125);
-  vec3 gold = vec3(0.60, 0.485, 0.335);
-  vec3 ember = vec3(0.80, 0.60, 0.37);
-  vec3 tone = mix(ash, gold, smoothstep(0.1, 1.0, body)) * light;
-  tone = mix(tone, ember, heat * heat * 0.55);
-  tone = mix(tone, vec3(0.56, 0.55, 0.52) * light * (0.55 + 0.45 * body), mist);
-  float alpha = clamp(body * (0.7 + 0.2 * heat), 0.0, 0.86) * mix(1.0, 0.5, mist) * fade;
-  alpha = max(alpha - grain(gl_FragCoord.xy) * 0.03, 0.0);
-  color = vec4(tone * alpha, alpha);
-}`
-
-export interface Puff {
-  fromX: number
-  fromY: number
-  toX: number
-  toY: number
-  vx: number
-  vy: number
-  smoke: number
-  heat: number
-  radius: number
-}
-
+/** Rows of the current. Its speeds are in cells a second. */
+export const CURRENT_ROWS = 144
 const PRESSURE_STEPS = 14
+/** How much ink hangs in water nobody touches. */
+const TRACE = 0.1
 
+/** Ink in the water, and the current that carries it. */
 export class Smoke {
   readonly gl: WebGL2RenderingContext
-  readonly pressures: DoubleTarget
-  readonly scratch: Target
-  private splat: Program
-  private advect: Program
-  private curl: Program
-  private swirl: Program
-  private divergence: Program
-  private pressure: Program
-  private project: Program
-  private show: Program
+  readonly programs: readonly Program[]
+  brush: Brush
+  shader: Record<
+    | 'advect'
+    | 'carry'
+    | 'curl'
+    | 'swirl'
+    | 'divergence'
+    | 'pressure'
+    | 'project',
+    Program
+  >
+  velocity: DoubleTarget | null = null
+  pressures: DoubleTarget | null = null
+  scratch: Target | null = null
+  ink_: DoubleTarget | null = null
+  size: [number, number] = [1, 1]
 
-  private velocity: DoubleTarget
-  dye: DoubleTarget
-  private aspect: number
-
-  constructor(
-    gl: WebGL2RenderingContext,
-    { aspect, detail }: { aspect: number; detail: number }
-  ) {
+  constructor(gl: WebGL2RenderingContext, brush: Brush) {
     this.gl = gl
-    this.aspect = aspect
-    this.splat = new Program(gl, FULL_SCREEN, SPLAT)
-    this.advect = new Program(gl, FULL_SCREEN, ADVECT)
-    this.curl = new Program(gl, FULL_SCREEN, CURL)
-    this.swirl = new Program(gl, FULL_SCREEN, SWIRL)
-    this.divergence = new Program(gl, FULL_SCREEN, DIVERGENCE)
-    this.pressure = new Program(gl, FULL_SCREEN, PRESSURE)
-    this.project = new Program(gl, FULL_SCREEN, PROJECT)
-    this.show = new Program(gl, FULL_SCREEN, SHOW)
-
-    const wide = (height: number) => Math.round(height * aspect)
-    this.velocity = makeDouble(gl, wide(144), 144)
-    this.pressures = makeDouble(gl, wide(144), 144)
-    this.scratch = makeTarget(gl, wide(144), 144)
-    this.dye = makeDouble(gl, wide(detail), detail)
+    this.brush = brush
+    const full = (fragment: string) => new Program(gl, FULL_SCREEN, fragment)
+    this.shader = {
+      advect: full(ADVECT),
+      carry: full(CARRY),
+      curl: full(CURL),
+      swirl: full(SWIRL),
+      divergence: full(DIVERGENCE),
+      pressure: full(PRESSURE),
+      project: full(PROJECT),
+    }
+    this.programs = Object.values(this.shader)
   }
 
-  private draw(target: Target | null) {
+  get current() {
+    return this.velocity?.read ?? null
+  }
+
+  get ink() {
+    return this.ink_?.read ?? null
+  }
+
+  resize(width: number, height: number, rows: number) {
+    this.drop()
     const { gl } = this
-    if (target) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame)
-      gl.viewport(0, 0, target.width, target.height)
-    }
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    const columns = (count: number) =>
+      Math.max(1, Math.round((count * width) / height))
+    const wide = columns(CURRENT_ROWS)
+    this.size = [width, height]
+    this.velocity = makeDouble(gl, wide, CURRENT_ROWS)
+    this.pressures = makeDouble(gl, wide, CURRENT_ROWS)
+    this.scratch = makeTarget(gl, wide, CURRENT_ROWS)
+    this.ink_ = makeDouble(gl, columns(rows), rows)
   }
 
-  private texel({ width, height }: Target) {
-    return [1 / width, 1 / height]
+  /** Drags the water along with whatever moves in it, and leaves some ink. */
+  stir(current: readonly Mark[], ink: readonly Mark[]) {
+    const { brush, velocity, ink_, size } = this
+    if (!(velocity && ink_)) return
+    brush.draw('stir', velocity.read, current, size)
+    brush.draw('ink', ink_.read, ink, size)
   }
 
-  add(puff: Puff) {
-    const shared = {
-      from: [puff.fromX, puff.fromY],
-      to: [puff.toX, puff.toY],
-      aspect: this.aspect,
-    }
-    this.splat.use({
-      source: this.velocity.read,
-      ...shared,
-      amount: [puff.vx, puff.vy],
-      radius: puff.radius * 1.6,
-    })
-    this.draw(this.velocity.write)
-    this.velocity.swap()
+  /** `leaving` 1 is the end of the page's top: the ink sinks and is gone. */
+  step(seconds: number, clock: number, surface: Target, leaving: number) {
+    const { gl, shader, velocity, pressures, scratch } = this
+    if (!(velocity && pressures && scratch)) return
+    const texel = texelOf(scratch)
 
-    this.splat.use({
-      source: this.dye.read,
-      ...shared,
-      amount: [puff.smoke, puff.heat],
-      radius: puff.radius,
-    })
-    this.draw(this.dye.write)
-    this.dye.swap()
-  }
-
-  /** `leaving` 0 is smoke that rises. Toward 1 it sinks, slows and thins. */
-  step(elapsed: number, leaving = 0) {
-    const dt = Math.min(elapsed, 34) / 1000
-    const pace = dt * 60
-    const { velocity, pressures, scratch, dye } = this
-    const texel = this.texel(scratch)
-
-    this.curl.use({ velocity: velocity.read, texel })
-    this.draw(scratch)
-    this.swirl.use({
+    shader.curl.use({ velocity: velocity.read, texel })
+    fill(gl, scratch)
+    shader.swirl.use({
       velocity: velocity.read,
       curl: scratch,
-      smoke: dye.read,
+      surface,
       texel,
-      strength: 26,
-      rise: 34 - 92 * leaving,
-      dt,
+      strength: 15,
+      slide: 70,
+      sink: 26 * leaving,
+      dt: seconds,
     })
-    this.draw(velocity.write)
+    fill(gl, velocity.write)
     velocity.swap()
 
-    this.divergence.use({ velocity: velocity.read, texel })
-    this.draw(scratch)
+    shader.divergence.use({ velocity: velocity.read, texel })
+    fill(gl, scratch)
     for (let step = 0; step < PRESSURE_STEPS; step++) {
-      this.pressure.use({
+      shader.pressure.use({
         pressure: pressures.read,
         divergence: scratch,
         texel,
       })
-      this.draw(pressures.write)
+      fill(gl, pressures.write)
       pressures.swap()
     }
-    this.project.use({
+    shader.project.use({
       pressure: pressures.read,
       velocity: velocity.read,
       texel,
     })
-    this.draw(velocity.write)
+    fill(gl, velocity.write)
     velocity.swap()
-
-    const slow = (0.988 - 0.05 * leaving) ** pace
-    this.advect.use({
-      velocity: velocity.read,
-      source: velocity.read,
-      texel,
-      dt,
-      keep: [slow, slow],
-    })
-    this.draw(velocity.write)
-    velocity.swap()
-
-    this.advect.use({
-      velocity: velocity.read,
-      source: dye.read,
-      texel,
-      dt,
-      keep: [0.9915 ** pace, 0.955 ** pace],
-    })
-    this.draw(dye.write)
-    dye.swap()
+    this.drift(seconds, clock, leaving)
   }
 
-  /** Draws on whatever framebuffer the caller bound. */
-  paint({ mist = 0, fade = 1 } = {}) {
-    this.show.use({
-      smoke: this.dye.read,
-      texel: this.texel(this.dye.read),
-      seed: Math.random(),
-      mist,
-      fade,
+  /** Only carries what already moves. Enough for water at rest. */
+  drift(seconds: number, clock: number, leaving: number) {
+    const { gl, shader, velocity, ink_, size } = this
+    if (!(velocity && ink_)) return
+    const texel = texelOf(velocity.read)
+    shader.advect.use({
+      velocity: velocity.read,
+      texel,
+      dt: seconds,
+      keep: Math.exp(-seconds * 1.05),
     })
-    this.draw(null)
+    fill(gl, velocity.write)
+    velocity.swap()
+
+    shader.carry.use({
+      velocity: velocity.read,
+      ink: ink_.read,
+      texel,
+      size,
+      keep: [Math.exp(-seconds * 0.62), Math.exp(-seconds * 1.6)],
+      dt: seconds,
+      clock,
+      trace: TRACE * (1 - leaving),
+    })
+    fill(gl, ink_.write)
+    ink_.swap()
   }
 
   drop() {
-    const { gl, velocity, pressures, scratch, dye } = this
-    for (const pair of [velocity, pressures, dye]) {
-      dropTarget(gl, pair.read)
-      dropTarget(gl, pair.write)
+    const { gl, velocity, pressures, scratch, ink_ } = this
+    for (const pair of [velocity, pressures, ink_]) {
+      if (pair) dropDouble(gl, pair)
     }
-    dropTarget(gl, scratch)
+    if (scratch) dropTarget(gl, scratch)
+    this.velocity = null
+    this.pressures = null
+    this.scratch = null
+    this.ink_ = null
   }
 }
