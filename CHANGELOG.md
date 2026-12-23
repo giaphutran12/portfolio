@@ -12,10 +12,12 @@ All notable changes to this project will be documented in this file.
 - The dragon draws uneven eights instead of rings, and rolls over his own body instead of through it.
 - All four legs are one size and the two of a pair move together. They grow as he grows, and are full size only when he is.
 - He flies fast round "Let's connect" and across it. A click on it opens the contact links right there.
-- Footer: black, then blue, then gold. The flag is the engraved one itself, moving as cloth in a hard wind, a spark shows on the silver mask, petals fall, sand blows between the armies, and a candle swells and sinks in the castle window. The same on phones.
+- Footer: black, then blue, then gold. The flag is the engraved one itself, moving as cloth in a hard wind, a spark shows on the silver mask, petals fall, gusts lift dust around the two horsemen, and a candle swells and sinks in the castle window. The same on phones.
 - Pictures further on load right after the first screen.
 
 ### Fixed
+- The lower corner of the flag at the pole hung stiff. It billows like the rest.
+- The flag took 110 ms at once to start. It is spread over about 25 pictures now.
 - Food he had just bitten stayed in the air when one flicked the page at that moment.
 - On a phone the dragon hunted with the turning circle of a desktop, and often never reached the food. His circle follows his size now.
 - A leg jumped by up to 26° when its place on the body passed from one piece of the spine to the next.

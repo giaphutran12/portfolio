@@ -31,4 +31,15 @@ describe('the flag', () => {
     }
     expect(before).toHaveLength(ACROSS * DOWN)
   })
+
+  test('billows at the lower end of the pole as well', () => {
+    const cloth = new Cloth()
+    const corner = ((DOWN - 1) * ACROSS + 5) * 3 + 2
+    const seen: number[] = []
+    for (let i = 0; i < 600; i++) {
+      cloth.move(1 / 60)
+      seen.push(cloth.points[corner] ?? 0)
+    }
+    expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(0.12)
+  })
 })

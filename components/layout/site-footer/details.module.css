@@ -4,14 +4,14 @@
 
 .flag,
 .sky,
-.sand,
+.dust,
 .petals,
 .motes {
   position: absolute;
 }
 
 .flag > canvas,
-.sand > canvas {
+.dust > canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -118,11 +118,12 @@
 }
 
 /* The same share of both drawings is open ground */
-.sand {
-  top: 72%;
+.dust {
+  /* BOX in dust.ts */
+  top: 66%;
   left: 0;
   width: 100%;
-  height: 20%;
+  height: 28%;
 }
 
 /* The upright cross: motes hang in the light beside the curtain */

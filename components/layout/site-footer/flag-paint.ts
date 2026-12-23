@@ -37,7 +37,8 @@ void main() {
   vec2 low = mix(vec2(237.0, 434.0), vec2(12.0, 508.0), place.x);
   vec2 spot = mix(high, low, place.y);
   drawn = (spot - CUT.xy) / CUT.zw;
-  vec2 moved = vec2(away.x * 0.6 + away.z * 0.28, away.y * 0.8 + away.z * 0.16);
+  float loose = place.y * (1.0 - place.x);
+  vec2 moved = vec2(away.x * 0.6 + away.z * 0.28, away.y * 0.8 + away.z * mix(0.16, 1.00, loose));
   vec2 pixel = hang.xy + ((spot - POLE) / TALL + moved) * hang.z;
   vec2 clip = pixel / size * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
@@ -192,8 +193,8 @@ export function flagPainter(
 
   return {
     draw: (seconds, { shades }) => {
-      const isReady = isDrawn()
-      cloth.move(seconds)
+      const isReady = cloth.isSettled() && isDrawn()
+      if (isReady) cloth.move(seconds)
       paint(isReady ? shades : UNSEEN)
       return isReady
     },

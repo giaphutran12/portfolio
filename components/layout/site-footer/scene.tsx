@@ -1,7 +1,7 @@
 'use client'
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
-import { Flag, Flecks, Glint, Sand, Sky, WIDE, Window } from './details'
+import { Dust, Flag, Flecks, Glint, Sky, WIDE, Window } from './details'
 import s from './scene.module.css'
 
 const SCENES = [
@@ -171,7 +171,7 @@ export function Scene() {
           {sceneAt(scene).file === 'parley' && (
             <>
               <Window />
-              <Sand />
+              <Dust />
             </>
           )}
           {sceneAt(scene).file === 'upright' && <Flecks kind="motes" />}
