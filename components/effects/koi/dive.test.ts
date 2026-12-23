@@ -113,6 +113,21 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
 const inside = ({ x, y }: Point, { width, height } = SCREEN) =>
   Math.min(x, width - x, y, height - y)
 
+/**
+ * The longest his head is out of the window, in seconds. He may swim out over
+ * the edge, but he is back within about a second.
+ */
+function goneFor(spots: readonly Point[], screen = SCREEN): number {
+  let gone = 0
+  let longest = 0
+  for (const spot of spots) {
+    gone = inside(spot, screen) < 0 ? gone + TICK : 0
+    longest = Math.max(longest, gone)
+  }
+  return longest
+}
+const LONGEST = 1.1
+
 const least = (values: readonly number[]) => Math.min(...values)
 const most = (values: readonly number[]) => Math.max(...values)
 
@@ -147,8 +162,7 @@ describe('the dragon at any speed of the wheel', () => {
 
     expect(seen.every(({ beat }) => beat === 'fly')).toBe(true)
     expect(seen.some(({ hasJumped }) => hasJumped)).toBe(false)
-    expect(least(seen.map(({ head }) => inside(head)))).toBeGreaterThan(40)
-    expect(least(seen.map(({ mouth }) => inside(mouth)))).toBeGreaterThan(0)
+    expect(goneFor(seen.map(({ head }) => head))).toBeLessThan(LONGEST)
     expect(most(seen.map(({ step }) => step))).toBeLessThan(90)
     const off = seen.map(({ length }) => Math.abs(length / before - 1))
     expect(most(off)).toBeLessThan(0.03)
@@ -172,8 +186,11 @@ describe('the dragon at any speed of the wheel', () => {
       const from = startOf(name)
       const world = worldAt(from, { screen })
       const seen = flick(world, from, partsOf(pixels), 1.2)
-      const deep = least(seen.map(({ head }) => inside(head, screen)))
-      expect(deep).toBeGreaterThan(40)
+      const gone = goneFor(
+        seen.map(({ head }) => head),
+        screen
+      )
+      expect(gone).toBeLessThan(LONGEST)
       expect(most(seen.map(({ step }) => step))).toBeLessThan(90)
     }
   })
@@ -339,22 +356,26 @@ describe('the dragon at any speed of the wheel', () => {
     const seen = flick(world, from, parts, 1.5)
     expect(seen.every(({ beat }) => beat === 'fly')).toBe(true)
     expect(seen.some(({ hasJumped }) => hasJumped)).toBe(false)
-    expect(least(seen.map(({ head }) => inside(head, screen)))).toBeGreaterThan(
-      40
+    const gone = goneFor(
+      seen.map(({ head }) => head),
+      screen
     )
+    expect(gone).toBeLessThan(LONGEST)
     expect(most(seen.map(({ step }) => step))).toBeLessThan(90)
   })
 
   test.each([
     -90, -300, -800, -1500, 90, 300, 800, 1500,
-  ])('read at %d px/s, it is in the window all the way', (pace) => {
+  ])('read at %d px/s, he is never gone for long', (pace) => {
     for (const screen of [SCREEN, PHONE]) {
       const from = pace > 0 ? FAR : FAR + 15_000
       const world = worldAt(from, { screen })
       const seen = flick(world, from, [[pace * 8, 8]], 0)
-      const settled = seen.filter(({ time }) => time > 0.5)
-      const deep = least(settled.map(({ head }) => inside(head, screen)))
-      expect(deep).toBeGreaterThan(40)
+      const gone = goneFor(
+        seen.map(({ head }) => head),
+        screen
+      )
+      expect(gone).toBeLessThan(LONGEST)
       expect(seen.some(({ hasJumped }) => hasJumped)).toBe(false)
     }
   })
@@ -371,7 +392,7 @@ describe('the dragon at any speed of the wheel', () => {
   test('a flick back over the fall takes it home inside the window', () => {
     const from = AFTER + 800
     const seen = flick(worldAt(from), from, [[-9000, 0.3]], 4)
-    expect(least(seen.map(({ head }) => inside(head)))).toBeGreaterThan(40)
+    expect(goneFor(seen.map(({ head }) => head))).toBeLessThan(LONGEST)
     expect(most(seen.map(({ step }) => step))).toBeLessThan(90)
     const beats = seen.map(({ beat }) => beat)
     expect([...new Set(beats)]).toEqual(['fly', 'home', 'scene', 'swim'])

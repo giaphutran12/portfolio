@@ -1,9 +1,14 @@
-import { clamp, mix, type Point, turnBetween } from './numbers'
+import { clamp, mix, type Point, rise, turnBetween } from './numbers'
 import type { View } from './room'
 import type { Box } from './words'
 
-/** How the flight fills the window: shares of its width and height. */
-const FILLS = { width: 0.38, height: 0.31, middle: 0.54 } as const
+/**
+ * How the flight fills the window: shares of its width and height. The loops
+ * reach over the edge, so his head swims out for a moment and comes round.
+ */
+const FILLS = { width: 0.525, height: 0.465, middle: 0.54 } as const
+/** Beside people, or in any smaller part, it stays well inside. */
+const CLOSE = { width: 0.38, height: 0.31 } as const
 /** The line changes its shape slowly and never comes round to the same. */
 const DRIFT = 0.24
 const BREATH = 0.41
@@ -65,6 +70,9 @@ export class Brushwork {
     const short = Math.sin(angle * 2 + 0.55 * Math.sin(clock * DRIFT * 2.7))
     const loop = 0.8 + 0.2 * Math.sin(angle + clock * BREATH)
     const lean = 0.3 * Math.sin(clock * DRIFT)
+    const free = rise(0.92, 1, field.wide * field.high)
+    const wide = mix(CLOSE.width, FILLS.width, free)
+    const high = mix(CLOSE.height, FILLS.height, free)
     const isTall = view.height * field.high > view.width * field.wide
     const across = isTall ? short : long * loop
     const down = isTall ? long * loop : short
@@ -72,13 +80,11 @@ export class Brushwork {
       x:
         view.width *
         (field.x +
-          FILLS.width *
-            field.wide *
-            (across + (isTall ? 0 : lean * down * 0.4))),
+          wide * field.wide * (across + (isTall ? 0 : lean * down * 0.4))),
       y:
         view.top +
         view.height *
-          (field.y + FILLS.height * field.high * (down + lean * across * 0.5)),
+          (field.y + high * field.high * (down + lean * across * 0.5)),
     }
   }
 

@@ -207,8 +207,10 @@ All sizes are in pixels of a sheet 2688 by 1520.
 - The flight does not care which way the page is read. The story does: the koi lives
   above the fall and the dragon below it (`sceneAt`, `wet` in `world.ts`). A page that is
   read from the bottom up has to turn that round.
-- While the reader scrolls and for 1.5 s after, neck and jaws stay 44 px inside the
-  window (`keepIn` in `world.ts`). At rest only the neck is held.
+- Outside a dive his curves are wider than the window (`FILLS` in `brushwork.ts`), so
+  his head swims out over the edge and comes round, about half a second each time.
+  Out too long or too far, the air carries him back (`callBack` in `pilot.ts`). In a
+  dive, and over the footer on a phone, he is held inside (`keepIn`).
 - The koi drifts and is taken along by the window the same way. In the story the head
   goes at most 86 px a tick (`STRIDE`), so a flick of 2000 px has caught up within half a
   second. A flick over the whole fall takes 1.4 s down, and about 2.7 s up: flying home,

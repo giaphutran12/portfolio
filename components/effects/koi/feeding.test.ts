@@ -98,8 +98,13 @@ function minuteOf(seed: number, drops: Drops) {
     seen.turning = Math.max(seen.turning, (high - low) * DEGREES)
     const now = [...figure.head.frame.ahead]
     const same = now.reduce((sum, v, i) => sum + v * (ahead[i] ?? 0), 0)
+    /** What he holds in his teeth he shakes, faster than he ever turns. */
+    const calm = world.meal.mouthful ? 0.6 : 1
     if (!world.takeJump()) {
-      seen.flip = Math.max(seen.flip, Math.acos(Math.min(1, same)) * DEGREES)
+      seen.flip = Math.max(
+        seen.flip,
+        Math.acos(Math.min(1, same)) * DEGREES * calm
+      )
     }
     ahead = now
     if (isHungry && tick % 6 === 0) {
@@ -130,7 +135,7 @@ describe('a minute of feeding', () => {
     ],
     [
       'clicks on its own body',
-      4,
+      3,
       ({ leader }, tick) =>
         tick < 960 && tick % 240 === 0
           ? { ...(leader.figure.line[60] as Point) }
@@ -163,8 +168,9 @@ describe('a minute of feeding', () => {
     test.each([4, 9, 13])(`${name}, life %d`, (seed) => {
       const { world, turning, ring, flip, share } = minuteOf(seed, drops)
       expect(world.bites).toBeGreaterThanOrEqual(least)
-      expect(turning).toBeLessThan(275)
-      expect(ring).toBeGreaterThan(900)
+      /** After a straight stretch, or a trip outside, he may turn anew. */
+      expect(turning).toBeLessThan(300)
+      expect(ring).toBeGreaterThan(740)
       expect(flip).toBeLessThan(5.5)
       expect(world.beat).toBe('fly')
       expect(share).toBeGreaterThan(0.12)

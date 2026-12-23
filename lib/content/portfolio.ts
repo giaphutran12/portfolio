@@ -61,8 +61,8 @@ export const person = {
   name: 'Edward Tran',
   role: 'AI Engineer',
   location: 'Vancouver',
-  now: 'Lead software engineer at Build Launch Iterate (BLI).',
-  before: 'Previously an intern at TinyFish.',
+  now: 'Head of Engineering at Build Launch Iterate (BLI).',
+  before: 'Ex SWE + growth at TinyFish.',
   email: 'giaphutran012@gmail.com',
   github: 'https://github.com/giaphutran12',
   linkedin: 'https://www.linkedin.com/in/edwardtran123/',
@@ -376,7 +376,7 @@ export const employers: readonly Employer[] = [
     companyNote: 'BLI',
     roles: [
       {
-        title: 'Lead Software Engineer',
+        title: 'Head of Engineering',
         dates: 'Apr 2026 to Present',
         location: 'Remote, Surrey, BC, Canada',
         client: { label: 'Blue Pearl Mortgage', href: 'https://bluepearl.ca' },

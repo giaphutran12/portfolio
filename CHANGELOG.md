@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- The dragon may swim out over the edge of the window. He goes out in a wide curve and is back within about a second; he no longer bounces off the edge.
+- The dragon eats like a crocodile: he lunges with his jaws wide open, leaps with the pearl between his teeth, shakes it, throws his head back, tosses it in and snaps shut. Nothing pulls the pearl to him any more.
+- Head of Engineering at BLI, ex SWE + growth at TinyFish.
 - The dragon in the chat knows Edward’s story: how he started, Costco, hackathons, League, why he made things. Every fact comes from a public post and links to it.
 - Food is food. A koi gets small round grains. The dragon gets a burning pearl: he turns his face to it, opens wide, shuts his teeth on it, chews, and a lump runs down his throat.
 - Long soft hair grows between the hard tufts on his body. Gusts run through it from head to tail.
