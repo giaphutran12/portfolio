@@ -41,10 +41,16 @@ function leavingShare() {
 /** Past this share of a screen the water lies over the page, not under it. */
 const OVER_AFTER = 0.7
 
-/** The footer has a picture of its own. */
-function isFooterFull() {
-  const footer = document.querySelector('footer')
-  return footer !== null && footer.getBoundingClientRect().top <= 0
+/** The waterfall is water already, and the footer has a picture of its own. */
+function isElsewhere() {
+  const isFull = (part: Element | null) => {
+    if (!part) return false
+    const { top, bottom } = part.getBoundingClientRect()
+    return top <= window.innerHeight * 0.4 && bottom >= window.innerHeight * 0.6
+  }
+  return ['footer', '[data-falls]'].some((name) =>
+    isFull(document.querySelector(name))
+  )
 }
 
 function sizeOf(layer: HTMLElement): FieldSize {
@@ -136,9 +142,9 @@ function runInWorker(layer: HTMLElement) {
   const settle = () => {
     const leaving = leavingShare()
     const isPlain = layer.dataset.renderer === 'plain'
-    layer.style.opacity = isPlain ? plainOpacity() : '1'
-    isAway = isFooterFull() || (isPlain && leaving >= 1)
-    layer.style.visibility = isAway ? 'hidden' : 'visible'
+    const shown = isPlain ? plainOpacity() : '1'
+    isAway = isElsewhere() || (isPlain && leaving >= 1)
+    layer.style.opacity = isAway ? '0' : shown
     const isOver = window.scrollY > window.innerHeight * OVER_AFTER
     layer.dataset.over = isOver && !isPlain ? 'yes' : 'no'
     send({ type: 'mood', leaving, isVisible: !(document.hidden || isAway) })

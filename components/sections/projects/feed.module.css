@@ -25,6 +25,7 @@
   height: 100%;
   margin-inline: auto;
   background: #000;
+  mask-image: linear-gradient(#000 72%, transparent 97%);
   color: #e7e9ea;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: calc(15 * var(--p));

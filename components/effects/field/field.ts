@@ -27,6 +27,8 @@ const OPENING_MS = 350
 /** A jump this far without a report between is a new touch, not a stroke. */
 const JUMP_PIXELS = 420
 const JUMP_MS = 140
+/** The water alone is soft, so it needs few pixels. */
+const BODY_RATIO = 0.75
 /** How strong the water is behind the rest of the page. */
 const BODY_WATER = 0.6
 /** Koi send where they swam times this. */
@@ -258,6 +260,7 @@ export class Field {
   setMood(leaving: number, isVisible: boolean) {
     this.leaving = leaving
     this.isVisible = isVisible
+    this.setSharpness(false)
     if (isVisible) this.start()
     else this.stop()
   }
@@ -279,11 +282,14 @@ export class Field {
     this.swum = []
   }
 
-  private setSharpness() {
+  private setSharpness(isForced = true) {
     const { renderer, size } = this
     if (renderer.name !== 'webgl') return
-    const ratio = Math.min(size.ratio, LEVELS[this.level]?.ratio ?? 1)
-    renderer.gl.canvas.width = Math.round(size.width * ratio)
+    const most = LEVELS[this.level]?.ratio ?? 1
+    const ratio = Math.min(size.ratio, most, this.leaving < 1 ? 2 : BODY_RATIO)
+    const width = Math.round(size.width * ratio)
+    if (renderer.gl.canvas.width === width && !isForced) return
+    renderer.gl.canvas.width = width
     renderer.gl.canvas.height = Math.round(size.height * ratio)
   }
 
