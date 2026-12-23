@@ -28,7 +28,7 @@ export const DIVE_TURN = 13
 /** The track of a dive is laid in pieces of so many pixels. */
 const FINE = 12
 /** The tightest bend of a dive, in half widths of its body. */
-const DIVE_BEND = 3.4
+const DIVE_BEND = 5
 /** The tail swings so far in the fastest dive, in units of the body. */
 const WHIP = 1.2
 
@@ -62,6 +62,8 @@ export interface Plunge {
   keen: number
   /** How fast it reaches its speed, a second. */
   eager: number
+  /** Pixels a second squared, in either direction. */
+  acceleration: number
   /** 0 as in usual flight, 1 stretched out, legs back, tail whipping. */
   stretch: number
   /** The side to turn to when the way leads right back: -1 or 1. */
@@ -156,6 +158,8 @@ export class Flight {
   private flankAge = 0
   /** Which way it turns when the goal is right behind it. */
   private turning = 0
+  /** How far the face looks into the bend, in radians. */
+  private lead = 0
   private clock = 0
   private waver: Wander
   private dice: Dice
@@ -225,6 +229,7 @@ export class Flight {
     this.nod = this.figure.head.nod
     this.lift = 0
     this.spin = 0
+    this.lead = 0
     this.since = 0
     this.turning = 0
     this.flank = this.roll >= 0 ? 1 : -1
@@ -300,10 +305,22 @@ export class Flight {
    */
   plunge(
     seconds: number,
-    { heading, speed, nimble, keen, eager, stretch, side, jaw }: Plunge
+    {
+      heading,
+      speed,
+      nimble,
+      keen,
+      eager,
+      acceleration,
+      stretch,
+      side,
+      jaw,
+    }: Plunge
   ) {
     this.clock += seconds
-    this.speed += (speed - this.speed) * Math.min(1, seconds * eager)
+    const change = (speed - this.speed) * Math.min(1, seconds * eager)
+    const limit = seconds * acceleration
+    this.speed += clamp(change, -limit, limit)
     this.z += (0 - this.z) * Math.min(1, seconds * 6)
     this.stretch += (stretch - this.stretch) * Math.min(1, seconds * 14)
     this.whip += (stretch - this.whip) * Math.min(1, seconds * 3.5)
@@ -316,6 +333,10 @@ export class Flight {
       this.y += Math.sin(this.heading) * this.speed * part
       this.remember(this.speed * part)
     }
+    /** Look straight ahead in a dive. Ease the lead out rather than
+     * amplifying a quick reversal with a second turn of the head. */
+    const lead = stretch ? 0 : clamp(this.spin * 0.08, -0.2, 0.2)
+    this.lead += (lead - this.lead) * Math.min(1, seconds * 10)
     this.settleFace(seconds, { jaw })
     this.leap(seconds)
   }
@@ -337,17 +358,18 @@ export class Flight {
     } else this.turning = 0
     const fastest = Math.min(nimble, this.speed / this.tightest)
     const wanted = clamp(off * keen, -fastest, fastest)
-    const slew = nimble * seconds * 14
+    const slew = nimble * seconds * 11
     this.spin += clamp(wanted - this.spin, -slew, slew)
     this.heading += this.spin * seconds
   }
 
   /** The tightest bend of a dive, in pixels. */
   get tightest() {
-    return Math.max(56, this.figure.halfAt(0.1) * DIVE_BEND)
+    return Math.max(85, this.figure.halfAt(0.1) * DIVE_BEND)
   }
 
   private ending(seconds: number, course: Partial<Course>) {
+    this.lead = clamp(this.spin * 0.08, -0.2, 0.2)
     this.settleFace(seconds, course)
     this.rollOver(seconds)
     const leapt = this.leap(seconds)
@@ -644,7 +666,7 @@ export class Flight {
       last = here
     }
     const bearing: Bearing = {
-      heading: this.heading + clamp(this.spin * 0.08, -0.2, 0.2),
+      heading: this.heading + this.lead,
       lift: 0,
       jaw: this.jaw,
       spread: 0.4,

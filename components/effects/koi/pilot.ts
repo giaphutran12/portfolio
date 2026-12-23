@@ -3,7 +3,7 @@ import { type Dive, Lag } from './dive'
 import { Feeding } from './feeding'
 import { type Course, DIVE_TURN, type Flight } from './flight'
 import type { Meal } from './meal'
-import { clamp, mix, type Point, rise, turnBetween } from './numbers'
+import { clamp, mix, type Point, rise } from './numbers'
 import type { Dice } from './random'
 import type { Room, View } from './room'
 import { type Stage, TICK } from './stage'
@@ -27,7 +27,6 @@ export const RESTS = 1.5
 export const PUSH = 60
 /** It dives as fast as the reader goes, but never slower than this. */
 const LEAST_DIVE = 330
-const GOALS = 36
 /** Seconds a dive may take to bring him in from outside. */
 const SETTLED = 1.2
 /** How much faster he flies when all of him is out of the window. */
@@ -57,7 +56,6 @@ export interface Sky {
   readonly gaze: Point | null
   readonly words: Point | null
   readonly people: Box | null
-  readonly floor: number
   /** How fast the reader moves down the page. */
   pace: number
   /** Seconds since the reader last scrolled. */
@@ -75,10 +73,13 @@ export class Pilot {
   private readonly feeding = new Feeding()
   private readonly brushwork = new Brushwork()
   private readonly air = new Lag()
-  private goal: Point | null = null
-  private goalAge = 0
+  /** One inward stroke after the dive, before joining the eight again. */
+  private exit: (Point & { left: number }) | null = null
   /** How fast the head moves through the window in a dive, pixels a second. */
   private glide = 0
+  /** Seconds in this dive and the fastest the page has run during it. */
+  private diving = 0
+  private peak = 0
   private wasDiving = false
   /** How fast he is lifted off the people right now, pixels a second. */
   private lifting = 0
@@ -98,12 +99,13 @@ export class Pilot {
 
   /** A new flight begins right where he is. */
   takeOff() {
-    this.goal = null
+    this.exit = null
   }
 
   /** He is not over the page any more. */
   land() {
     this.wasDiving = false
+    this.diving = 0
   }
 
   /** He comes in over the edge, where the page is empty. */
@@ -125,7 +127,7 @@ export class Pilot {
     const lean = x < view.width / 2 ? 0.35 : -0.35
     const heading = isUp ? UP + lean : DOWN - lean
     flight.enter(x, y, heading, Math.max(620, CRUISE))
-    this.goal = null
+    this.exit = null
     /** It needs a moment to come in from the edge. */
     this.isEntering = true
   }
@@ -182,7 +184,7 @@ export class Pilot {
   follow(along: number) {
     if (along === 0) return
     this.flight.shift(0, along)
-    if (this.goal) this.goal.y += along
+    if (this.exit) this.exit.y += along
   }
 
   /**
@@ -200,18 +202,32 @@ export class Pilot {
       this.wasDiving = true
       this.glide = Math.sin(flight.heading) * way * flight.speed
     }
+    this.exit = null
+    if (!this.diving) this.peak = 0
+    this.peak = Math.max(this.peak, dive.speed)
+    this.diving += TICK
+    /** Let the old bend stream out behind him before he turns back across it.
+     * Even a short dive should pull most of a body length through the turn. */
+    const stream =
+      sky.leader.figure.length * 1.15 * (1 - rise(0.53, 0.8, this.diving))
     const ahead = clamp(Math.sin(flight.heading) * way)
     const inward = flight.x < view.width / 2 ? 1 : -1
+    const wanted = mix(
+      flight.tightest * DIVE_TURN,
+      Math.max(dive.speed, LEAST_DIVE, stream),
+      ahead ** 12
+    )
     flight.plunge(TICK, {
       heading: way * DOWN,
-      speed: mix(
-        flight.tightest * DIVE_TURN,
-        Math.max(dive.speed, LEAST_DIVE),
-        ahead ** 12
-      ),
+      speed: wanted,
       nimble: DIVE_TURN,
       keen: 14,
       eager: 28,
+      /** On reversal he must shed the old speed before turning across the window. */
+      acceleration:
+        ahead === 0 && flight.speed > wanted
+          ? Number.POSITIVE_INFINITY
+          : this.acceleration,
       stretch: mix(0.45, 1, power),
       side: Math.sin(flight.heading) > 0 ? -inward : inward,
       jaw: 0.25,
@@ -231,24 +247,35 @@ export class Pilot {
     }
   }
 
+  /** Only a fast flick needs a sharper change of speed, both in and out. */
+  private get acceleration() {
+    return Math.max(7500, this.peak * 7)
+  }
+
   /** The page stops: one easy curve, out of the dive and into its usual way. */
   private brake() {
+    this.diving = 0
     const { flight, sky } = this
     const { dive, moved } = sky
-    if (this.wasDiving && this.goalAge >= 0) {
-      this.goal = this.nextGoal(0.7)
-      this.goalAge = -1
+    if (!this.exit) {
+      const { view } = sky
+      this.exit = {
+        left: 3.5,
+        x: view.width * (flight.x < view.width / 2 ? 0.95 : 0.05),
+        y: view.top + view.height * (0.5 - dive.way * 0.22),
+      }
+      this.brushwork.rejoin()
     }
     this.follow(moved)
     const cruise = CRUISE * Math.max(0.7, sky.fit)
-    const { x, y } = this.goal ?? flight
-    const left = dive.braking
+    const { x, y } = this.exit
     flight.plunge(TICK, {
       heading: Math.atan2(y - flight.y, x - flight.x),
       speed: cruise,
-      nimble: mix(2.4, 5, rise(0, 0.3, left)),
-      keen: 9,
+      nimble: 1.85,
+      keen: 4,
       eager: 9,
+      acceleration: this.acceleration,
       stretch: 0,
       side: Math.sign(flight.spin) || 1,
       jaw: 0.4,
@@ -279,12 +306,23 @@ export class Pilot {
     this.holding = 0
   }
 
+  /** The footer has a box even when it is pages away. */
+  private get overPicture() {
+    const { people, view } = this.sky
+    return (
+      people &&
+      people.top < view.top + view.height &&
+      people.top + people.height > view.top
+    )
+  }
+
   /** The last word in a dive: the head is inside the window, with a margin. */
   private keepIn() {
     const { flight, sky } = this
     const { view, leader, dive } = sky
     /** Where the picture fills a phone, there is no room for wide turns. */
-    const isCrowded = !!sky.people && sky.people.width > view.width * 0.9
+    const isCrowded =
+      this.overPicture && sky.people && sky.people.width > view.width * 0.9
     if (!(dive.isOn || this.isEntering || isCrowded)) {
       this.watch()
       return
@@ -336,17 +374,40 @@ export class Pilot {
     const { flight, sky } = this
     const { view, pace, gaze } = sky
     const food = this.snap()
-    if (food) return food
+    if (food) {
+      this.exit = null
+      return food
+    }
     const cruise = CRUISE * Math.max(0.7, sky.fit)
     if (this.gone > 0) {
+      this.exit = null
       const x = view.width / 2 - flight.x
       const y = view.top + view.height / 2 - flight.y
       return { heading: Math.atan2(y, x), steady: 0.6, speed: cruise * HURRY }
     }
+    if (this.exit) {
+      this.exit.left -= TICK
+      /** Leave the stroke before the target falls inside the turning circle. */
+      const radius = Math.min(cruise * 0.6, view.width * 0.28)
+      const dx = this.exit.x - flight.x
+      const dy = this.exit.y - flight.y
+      if (this.exit.left > 0 && Math.hypot(dx, dy) > radius * 0.8) {
+        return {
+          heading: sky.room.steer(
+            flight,
+            Math.atan2(dy, dx),
+            flight.speed / radius
+          ),
+          speed: cruise,
+          radius,
+          steady: 0.85,
+        }
+      }
+      this.exit = null
+    }
     const look = gaze ? { look: gaze } : {}
-    this.goal = this.brushwork.ahead(flight, view, TICK, sky)
-    this.goalAge = 0
-    const wish = Math.atan2(this.goal.y - flight.y, this.goal.x - flight.x)
+    const goal = this.brushwork.ahead(flight, view, TICK, sky)
+    const wish = Math.atan2(goal.y - flight.y, goal.x - flight.x)
     const vx = Math.cos(wish)
     const vy = Math.sin(wish) + clamp(pace / 2400, -0.35, 0.35)
     return {
@@ -359,40 +420,6 @@ export class Pilot {
       speed: cruise * this.brushwork.tempo + Math.min(90, Math.abs(pace) * 0.1),
       ...look,
     }
-  }
-
-  /** Of many places in the window, one over empty paper and well ahead. */
-  private nextGoal(dear = 0.22): Point {
-    const { flight, sky } = this
-    const { view, room, dice } = sky
-    const low =
-      view.top +
-      clamp(
-        sky.floor - view.top + view.height * 0.4,
-        view.height * 0.55,
-        view.height * 0.84
-      )
-    let best = { x: view.width / 2, y: view.top + view.height / 2 }
-    let least = Number.POSITIVE_INFINITY
-    for (let i = 0; i < GOALS; i++) {
-      const spot = {
-        x: view.width * mix(0.1, 0.9, dice()),
-        y: mix(view.top + view.height * 0.27, low, dice()),
-      }
-      const far = Math.hypot(spot.x - flight.x, spot.y - flight.y)
-      const way = Math.atan2(spot.y - flight.y, spot.x - flight.x)
-      const turn = Math.abs(turnBetween(flight.heading, way))
-      const cost =
-        room.at(spot.x, spot.y) +
-        room.along([flight, spot]) * 1.6 +
-        turn * dear +
-        rise(view.width * 0.45, view.width * 0.15, far) * 1.4
-      if (cost < least) {
-        least = cost
-        best = spot
-      }
-    }
-    return best
   }
 
   /** How fast the neck reaches aside for food right before the jaws. */
@@ -425,7 +452,7 @@ export class Pilot {
     const { unit, line } = leader.figure
     const reach = unit * 1.3 + 14
     if (meal.eatAt(flight.maw, unit * BITES + 6)) {
-      this.goal = null
+      this.exit = null
       feeding.bit()
       flight.bite.start(meal.crumbs.some(({ isEaten }) => !isEaten))
     }

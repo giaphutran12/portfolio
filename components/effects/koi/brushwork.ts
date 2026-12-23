@@ -101,6 +101,10 @@ export class Brushwork {
     )
   }
 
+  rejoin() {
+    this.along = null
+  }
+
   /** Where it joins the line: near, and without turning back. */
   private join(flyer: Flyer, view: View): number {
     let best = 0
