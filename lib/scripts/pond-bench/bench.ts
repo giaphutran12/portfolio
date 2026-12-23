@@ -8,8 +8,6 @@ import { type Stage, TICK, World } from '@/components/effects/koi/world'
  */
 const quiet: Stage = {
   splash: () => undefined,
-  puff: () => undefined,
-  ink: () => undefined,
   ring: () => undefined,
   streak: () => undefined,
 }
@@ -42,14 +40,15 @@ const tail: { t: number; aside: number }[] = []
 function makeWorld(isDragon: boolean) {
   const view = { width: innerWidth, height: innerHeight, top: START }
   const next = new World(view, quiet, { seed: 4, most: 0 })
-  const fall = { top: 90_000, bottom: 90_700, left: 0, right: view.width }
+  const start = isDragon ? 1000 : 90_000
   next.river.lay({
     width: view.width,
     height: 100_000,
-    fall: isDragon ? null : fall,
+    fall: { top: start, bottom: start + 700 },
   })
-  next.start()
-  if (isDragon) next.showDragon()
+  next.scene.lay(view.width, view.height)
+  next.span = { start, travel: 2000 }
+  next.start(START)
   return next
 }
 

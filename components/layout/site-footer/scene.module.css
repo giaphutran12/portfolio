@@ -1,5 +1,6 @@
 /* Every scene stands on the left. A narrow window keeps it and lets the dark go. */
 .stage {
+  --stay: 32s;
   position: relative;
   aspect-ratio: 4 / 5;
   overflow: hidden;
@@ -12,13 +13,37 @@
   left: 0;
   height: 100%;
   aspect-ratio: 16 / 9;
-  background-size: cover;
   opacity: 0;
+  transform-origin: 24% 74%;
   transition: opacity 2.5s ease-in-out;
+  animation: closer var(--stay) linear both paused;
 }
 
 .picture[data-shown] {
   opacity: 1;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+}
+
+/* The night goes out first, then the gold of the lamp comes in. */
+.shade[data-shade="black"] {
+  animation: warm calc(var(--stay) * 0.35) ease-in-out calc(var(--stay) * 0.12)
+    both paused;
+}
+
+.shade[data-shade="gold"] {
+  animation: warm calc(var(--stay) * 0.42) ease-in-out calc(var(--stay) * 0.44)
+    both paused;
+}
+
+/* All of it waits while nobody looks. */
+.stage[data-seen] .picture,
+.stage[data-seen] .shade {
+  animation-play-state: running;
 }
 
 .flame,
@@ -51,6 +76,22 @@
   mix-blend-mode: screen;
   translate: -50% -50%;
   animation: glow 5.3s ease-in-out infinite;
+}
+
+@keyframes closer {
+  to {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes warm {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes flicker {
@@ -118,8 +159,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .picture,
   .flame,
   .glow {
     animation: none;
+  }
+
+  .shade:not([data-shade="night"]) {
+    display: none;
   }
 }

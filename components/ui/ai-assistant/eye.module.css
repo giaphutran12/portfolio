@@ -1,0 +1,125 @@
+.eye {
+  --mark: 76px;
+  position: absolute;
+  top: calc(100svh - 104px);
+  right: 20px;
+  z-index: calc(var(--z-header) + 1);
+  width: var(--mark);
+  height: var(--mark);
+  cursor: pointer;
+}
+
+.isArriving {
+  animation: arrive 0.9s ease-out both;
+}
+
+.mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ink {
+  fill: #f6f1e6;
+}
+
+.red {
+  fill: #db2114;
+}
+
+.slit {
+  fill: #0a0a08;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.25s ease;
+}
+
+.lid {
+  transform-origin: 50px 48px;
+  animation: blink 7s linear infinite;
+}
+
+.eye:hover .slit,
+.eye:focus-visible .slit,
+.eye[aria-expanded="true"] .slit {
+  transform: scaleX(0.45);
+}
+
+.words {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  padding-right: 14px;
+  color: #f6f1e6;
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  transition: opacity 0.2s ease;
+}
+
+.eye[data-spot="edge"] {
+  --mark: 48px;
+  position: fixed;
+  top: 12px;
+  right: 72px;
+}
+
+.eye[data-spot="edge"] .words {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (width >= 600px) {
+  .eye[data-spot="edge"] {
+    right: 104px;
+  }
+}
+
+@media (width >= 800px) {
+  .eye,
+  .eye[data-spot="edge"] {
+    right: 48px;
+  }
+
+  .eye[data-spot="edge"]:hover .words,
+  .eye[data-spot="edge"]:focus-visible .words {
+    opacity: 1;
+  }
+}
+
+@media (width >= 1180px) {
+  .eye,
+  .eye[data-spot="edge"] {
+    right: 56px;
+  }
+}
+
+@media (--reduced-motion) {
+  .eye,
+  .lid {
+    animation: none;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes blink {
+  0%,
+  95.5%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  97.5% {
+    transform: scaleY(0.04);
+  }
+}

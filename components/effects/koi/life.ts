@@ -1,20 +1,22 @@
 import type { SwimmerSpot } from '@/components/effects/field/messages'
 import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
+import type { Beast } from './beast/scene'
 import type { Figure } from './figure'
 import { Judge } from './judge'
 import { clamp, mix, rise } from './numbers'
 import {
+  type Band,
   type Calm,
   type Drip,
   type Film,
   type Float,
-  type Look,
+  type Line,
   Pond,
   type Push,
 } from './pond'
-import type { HeadFile } from './sculpt/file'
+import { findRules, putUnder, type Rule, ruleBox } from './rules'
 import type { Swimmer } from './swimmer'
-import type { Wader } from './water'
+import type { FallView } from './water'
 import {
   type Box,
   boxOf,
@@ -26,23 +28,32 @@ import {
 import { type Stage, TICK, World } from './world'
 
 const SMALL_SCREEN = 800
+/** Pixels of the canvas for one of the page, at most. */
+const SHARPEST = 2
 const MARGIN = 0.14
 const MOST_TICKS = 4
-/** Longest step of the scene in one picture, in seconds. */
-const SLOWEST_STEP = 0.05
-const WATER_SETTLES = 2.2
+/**
+ * Crests off the flanks of a body: page pixels between two places that push,
+ * how far a push reaches past the skin, how strong it is, how many times a
+ * second it swells, and how long one swell is on the skin.
+ */
+const CREST = {
+  gap: 24,
+  reach: 18,
+  force: 7.5,
+  beat: 1.8,
+  length: 118,
+} as const
+const WATER_SETTLES = 1.4
 const MOST_FILMS = 2
-const LARGE_LETTERS = 40
-/** Behind words a flying body keeps a fifth of its ink. */
-const BEHIND_WORDS = 0.8
-/** Pictures lower than this are buttons, and count as words. */
+const MOST_PHOTOS = 8
+/** Page pixels beside a body in which words may still be bent. */
+const LENS_REACH = 64
+/** Share of the loose ink that stays off the words over the page. */
+const TIDY = 0.85
+/** Things lower than this are buttons, and count as words. */
 const LEAST_PICTURE = 90
-/** The footer lies over the end of the last section and hides it slowly. */
-const FOOTER_FADE = 90
 const TRACE_GAP_MS = 180
-/** Where the water tips over and where it lands, in shares of the window. */
-const LIP = 0.25
-const FOOT = 0.92
 
 interface Trace {
   box: Box
@@ -56,6 +67,19 @@ interface Ring {
   age: number
 }
 
+const sharpnessNow = () => Math.min(window.devicePixelRatio, SHARPEST)
+
+const tallFor = (height: number) => Math.round(height * (1 + MARGIN * 2))
+
+/** Gives the canvas its size before anything is drawn on it. */
+export function sizeCanvas(canvas: HTMLCanvasElement) {
+  const tall = tallFor(window.innerHeight)
+  const sharpness = sharpnessNow()
+  canvas.style.height = `${tall}px`
+  canvas.width = Math.round(canvas.clientWidth * sharpness)
+  canvas.height = Math.round(tall * sharpness)
+}
+
 const touches = (a: Box, b: Box) =>
   a.left < b.left + b.width &&
   a.left + a.width > b.left &&
@@ -66,9 +90,11 @@ const touches = (a: Box, b: Box) =>
 export class PondLife {
   readonly world: World
   private canvas: HTMLCanvasElement
-  private pond: Pond
+  readonly pond: Pond
   private pictures: WordPictures
   private words: Words[] = []
+  private rules: Rule[] = []
+  private sections: { element: Element; ground: Band['ground'] }[] = []
   private seen = new Set<Element>()
   private seer: IntersectionObserver
   private screen = { width: 1, height: 1 }
@@ -80,14 +106,13 @@ export class PondLife {
   private isSmall: boolean
   private sharpness: number
   private judge: Judge
-  private style: number
   private traces: Trace[] = []
   private lastTrace = 0
   private rings: Ring[] = []
-  private drips: Drip[] = []
+  /** Ink that falls into the water in the next tick. */
+  drips: Drip[] = []
   pointer: { x: number; y: number; at: number } | null = null
-  private bands: [number, number][] = []
-  private isResting = false
+  private bands: Band[] = []
   private found: readonly HTMLElement[] = []
   private foundAt = Number.NEGATIVE_INFINITY
   /** With water from the very top there is a little river there already. */
@@ -96,14 +121,12 @@ export class PondLife {
   constructor(
     canvas: HTMLCanvasElement,
     gl: WebGL2RenderingContext,
-    head: HeadFile,
-    { onGiveUp, style }: { onGiveUp: () => void; style: number }
+    { beast, onGiveUp }: { beast: Beast; onGiveUp: () => void }
   ) {
     this.canvas = canvas
-    this.style = style
     this.leastRiver = isOnlyWater() ? 0.24 : 0
     this.isSmall = window.innerWidth < SMALL_SCREEN
-    this.sharpness = Math.min(window.devicePixelRatio, this.isSmall ? 1.5 : 2)
+    this.sharpness = sharpnessNow()
     this.world = new World(
       {
         width: canvas.clientWidth,
@@ -111,10 +134,9 @@ export class PondLife {
         top: window.scrollY,
       },
       this.stage(),
-      { seed: 4, most: this.isSmall ? 1 : 3 }
+      { seed: 4, most: this.isSmall ? 1 : 3, beast }
     )
-    openFalls(true)
-    this.pond = new Pond(gl, this.world.river, head)
+    this.pond = new Pond(gl, this.world.river)
     this.pictures = new WordPictures(gl)
     this.judge = new Judge((step, mean) => this.ease(step, mean, onGiveUp))
     this.seer = new IntersectionObserver(
@@ -130,118 +152,147 @@ export class PondLife {
       },
       { rootMargin: '15% 0px' }
     )
-    this.resize()
-    this.world.start()
+  }
+
+  /**
+   * Lays everything on the page, one thing after the other with time for the
+   * page in between. The first picture may be drawn after it.
+   */
+  async open(breathe: () => Promise<void>) {
+    openFalls(true)
+    await breathe()
+    for (const _ of this.lay()) await breathe()
+    this.world.start(window.scrollY)
+    this.lastTop = window.scrollY
+  }
+
+  /** Draws one picture that nobody sees, so the card knows all of it. */
+  rehearse() {
+    const { pond, world } = this
+    pond.record([world.leader.figure], true)
+    this.draw(this.canvasTop(), 1)
   }
 
   private stage(): Stage {
     return {
       splash: (x, y, plan) => this.pond.water.splash(x, y, plan),
-      puff: (x, y, plan) => this.pond.water.puff(x, y, plan),
-      ink: (x, y, size, amount) => this.drips.push([x, y, size, amount]),
       ring: (x, y, force) => this.rings.push({ x, y, force, age: 0 }),
       streak: (x, y, way, reach) => this.pond.water.streak(x, y, way, reach),
     }
   }
 
   resize() {
+    for (const _ of this.lay());
+  }
+
+  private *lay(): Generator<void> {
     const width = this.canvas.clientWidth
     const height = window.innerHeight
     this.screen = { width, height }
     this.world.view.width = width
     this.world.view.height = height
-    const tall = Math.round(height * (1 + MARGIN * 2))
+    const tall = tallFor(height)
     this.pond.resize({ width, height: tall, ratio: this.sharpness })
     this.canvas.style.height = `${tall}px`
-    this.layRiver(width)
+    yield
+    this.layRiver(width, height)
+    yield
 
     for (const words of this.words) this.pictures.forget(words)
     this.seer.disconnect()
     this.seen.clear()
     const main = document.getElementById('main-content')
-    this.words = main ? findWords(main) : []
+    const footer = document.querySelector('footer')
+    const parts = [...(main?.children ?? []), footer].filter(
+      (part) => part instanceof HTMLElement
+    )
+    this.words = []
+    for (const rule of this.rules) putUnder(rule, false)
+    this.rules = []
+    for (const part of parts) {
+      this.words.push(...findWords(part))
+      yield
+      if (part === footer) continue
+      this.rules.push(...findRules(part))
+      yield
+    }
+    this.sections = Array.from(
+      document.querySelectorAll('[data-tone="light"]'),
+      (element) => ({ element, ground: groundOf(element) })
+    )
     for (const { element } of this.words) this.seer.observe(element)
-    this.layRoom(width)
+    yield
+    yield* this.layRoom(width)
+    this.laidFor = `${width}x${height}x${document.documentElement.scrollHeight}`
+  }
+
+  private laidFor = ''
+
+  /** The page may have changed. Lays it again only if it really did. */
+  refit() {
+    const { innerHeight } = window
+    const { scrollHeight } = document.documentElement
+    const now = `${this.canvas.clientWidth}x${innerHeight}x${scrollHeight}`
+    if (now !== this.laidFor) this.resize()
   }
 
   /** Tells the world where the page is empty. */
-  private layRoom(width: number) {
+  private *layRoom(width: number): Generator<void> {
     const { scrollY } = window
+    const { world } = this
     const words = this.words.flatMap(({ element, lines }) => {
       const home = element.getBoundingClientRect()
       return lines.map((line) => ({
         ...line,
         left: home.left + line.left,
-        top: home.top + scrollY + line.top,
+        top: world.wet(home.top + scrollY + line.top),
         isPicture: false,
       }))
     })
-    const pictures = Array.from(
-      document.querySelectorAll('[data-floats]'),
-      (element) => {
-        const {
-          left,
-          top,
-          width: wide,
-          height,
-        } = element.getBoundingClientRect()
-        return {
-          left,
-          top: top + scrollY,
-          width: wide,
-          height,
-          isPicture: height >= LEAST_PICTURE,
-        }
+    const floating = [...document.querySelectorAll('[data-floats]')]
+    const rest = floating.map((element) => {
+      const box = element.getBoundingClientRect()
+      return {
+        left: box.left,
+        top: world.wet(box.top + scrollY),
+        width: box.width,
+        height: box.height,
+        isPicture: box.height >= LEAST_PICTURE,
       }
-    )
+    })
+    const people = peopleIn(document.querySelector('footer [role="img"]'))
+    const crowd = people
+      ? [{ ...people, top: world.wet(people.top + scrollY), isPicture: false }]
+      : []
     const { scrollHeight } = document.documentElement
-    this.world.room.lay(width, scrollHeight, [...words, ...pictures])
+    yield
+    yield* world.room.lay(width, scrollHeight, [...words, ...rest, ...crowd])
   }
 
-  private layRiver(width: number) {
-    const place = document.querySelector('[data-falls]')
-    const rect = place?.getBoundingClientRect()
-    const { height } = this.screen
-    const start = (rect?.top ?? 0) + window.scrollY
+  private layRiver(width: number, height: number) {
+    const { world } = this
+    const { scrollY } = window
+    const rect = document.querySelector('[data-falls]')?.getBoundingClientRect()
+    const start = (rect?.top ?? 0) + scrollY
     const travel = (rect?.height ?? 0) - height
-    this.world.span = travel > height ? { start, travel } : null
-    const half =
-      width < SMALL_SCREEN ? width * 0.47 : clamp(width * 0.28, 300, 500)
-    this.world.river.lay({
+    world.span = travel > height ? { start, travel } : null
+    world.river.lay({
       width,
       height: document.documentElement.scrollHeight,
-      fall: rect?.height
-        ? {
-            top: start + height * LIP,
-            bottom: start + height * FOOT,
-            left: width / 2 - half,
-            right: width / 2 + half,
-          }
-        : null,
+      fall: world.span ? { top: start, bottom: start + height } : null,
     })
-    this.pond.water.lay()
-    this.world.scene.lay({
-      width,
-      height,
-      lip: height * LIP,
-      foot: height * FOOT,
-      climbX: (y) => this.world.river.climbX(start + y),
-    })
-    const end = document.querySelector('#contact')?.getBoundingClientRect()
+    world.scene.lay(width, height)
     const picture = document
       .querySelector('footer [role="img"]')
       ?.getBoundingClientRect()
-    this.world.floor = end?.height
-      ? end.bottom + window.scrollY - FOOTER_FADE
-      : Number.POSITIVE_INFINITY
-    this.world.picture = picture?.height
-      ? picture.top + window.scrollY + picture.height * 0.2
+    world.floor = picture?.height
+      ? world.wet(picture.top + scrollY)
       : Number.POSITIVE_INFINITY
     const words = document.querySelector('#contact h2')?.getBoundingClientRect()
-    this.world.ending = words?.width
+    world.ending = words?.width
       ? {
           x: words.left + words.width / 2,
-          y: words.top + window.scrollY + words.height / 2,
+          y: world.wet(words.top + scrollY + words.height / 2),
           width: words.width,
           height: words.height,
         }
@@ -259,10 +310,6 @@ export class PondLife {
     this.frame = 0
   }
 
-  setStyle(style: number) {
-    this.style = style
-  }
-
   point(x: number, y: number) {
     const now = performance.now()
     const { pointer } = this
@@ -276,17 +323,13 @@ export class PondLife {
       }
     }
     this.pointer = { x, y, at: now }
-    const { width, height } = this.screen
-    this.world.gaze = {
-      x: clamp((x / width) * 2 - 1, -1, 1),
-      y: clamp(1 - (y / height) * 2, -1, 1),
-    }
+    this.world.gaze = { x, y: y + window.scrollY - this.held }
   }
 
   leave() {
     this.pointer = null
     this.world.rush = null
-    this.world.gaze = { x: 0, y: 0 }
+    this.world.gaze = null
   }
 
   feed(x: number, y: number) {
@@ -297,6 +340,8 @@ export class PondLife {
     this.stop()
     this.seer.disconnect()
     for (const words of this.words) this.pictures.forget(words)
+    this.pictures.drop()
+    for (const rule of this.rules) putUnder(rule, false)
     this.pond.drop()
     openFalls(false)
   }
@@ -312,38 +357,26 @@ export class PondLife {
     const top = window.scrollY
     const ticks = Math.floor(this.owed / TICK + 1e-6)
     for (let i = 0; i < ticks; i++) {
-      const share = (i + 1) / ticks
-      world.tick(mix(this.lastTop, top, share))
-      if (world.isCovered) continue
+      const scroll = mix(this.lastTop, top, (i + 1) / ticks)
+      world.tick(scroll)
       const waterTop = this.canvasTop() - this.held
       const { swimmers, figures } = this.cast()
-      const waders = this.waders(swimmers)
-      pond.water.step(TICK * world.tempo, this.waterView(waterTop), waders)
-      const hasJumped = world.takeJump()
-      pond.record(figures, hasJumped || this.isResting)
-      this.isResting = false
-      pond.stir(this.pushes(swimmers), this.takeDrips(swimmers), {
+      pond.water.step(TICK, this.waterView(waterTop), world.carried)
+      pond.record(figures, world.takeJump())
+      pond.stir(this.pushes(), this.takeDrips(swimmers), {
         top: waterTop,
         shift: i === 0 ? waterTop - this.top : 0,
-        current: world.isAir ? 0 : world.river.speedAt(world.view.top) * 0.5,
+        current:
+          world.beat === 'swim' ? world.river.speedAt(waterTop) * 0.5 : 0,
       })
       if (i === 0) this.top = waterTop
       this.age()
     }
     if (ticks > 0) this.lastTop = top
     this.owed -= ticks * TICK
-    world.showScene(top, Math.min(elapsed / 1000, SLOWEST_STEP))
-    if (world.isCovered) this.rest()
-    else this.draw(this.canvasTop(), clamp(this.owed / TICK))
+    this.draw(this.canvasTop(), clamp(this.owed / TICK))
     this.tellTheLines(elapsed / 1000)
     this.judge.note(elapsed, performance.now() - began, world)
-  }
-
-  /** The footer covers the water: give the words back and draw nothing. */
-  private rest() {
-    if (this.isResting) return
-    this.isResting = true
-    for (const words of this.words) this.pictures.surface(words)
   }
 
   private canvasTop() {
@@ -359,85 +392,29 @@ export class PondLife {
     return window.scrollY - this.world.view.top
   }
 
-  /** Everything the falling water has to go round. */
-  private waders(swimmers: readonly Swimmer[]): Wader[] {
-    const { world } = this
-    if (world.beat !== 'scene' || world.at > 0.21) return [...swimmers]
-    const { scene } = world
-    const { top } = world.view
-    const spot = (share: number) => {
-      const { x, y } = scene.wetAt(share)
-      return { x, y: y + top }
-    }
-    const length = scene.small
-    return [
-      {
-        nose: spot(0),
-        heading: -Math.PI / 2,
-        length,
-        body: { through: { x: 0, y: -520 }, at: (far) => spot(far / length) },
-      },
-      ...swimmers,
-    ]
-  }
-
   private waterView(top: number) {
     const { width, height } = this.pond.size
     return { size: [width, height] as const, top }
   }
 
   private cast(): { swimmers: Swimmer[]; figures: Figure[] } {
-    const { world } = this
-    const { leader, others, isRope, beat } = world
-    const swimmers = isRope || beat === 'gone' ? others : [leader, ...others]
-    return { swimmers, figures: swimmers.map(({ figure }) => figure) }
+    const { leader, others, beat } = this.world
+    const swimmers = beat === 'swim' ? [leader, ...others] : others
+    return {
+      swimmers,
+      figures: [leader.figure, ...others.map(({ figure }) => figure)],
+    }
   }
 
-  /** Bodies shove the surface. In the air only a breath of it arrives. */
-  private pushes(swimmers: readonly Swimmer[]): Push[] {
-    const found: Push[] = []
-    for (const { body, length } of swimmers) {
-      for (const share of [0.04, 0.2, 0.38, 0.56, 0.74, 0.92]) {
-        const link = body.links[Math.round(share * (body.links.length - 1))]
-        if (!link) continue
-        const fx = (link.vx - link.flow.x) * 0.0052
-        const fy = (link.vy - link.flow.y) * 0.0052
-        found.push([
-          link.x,
-          link.y,
-          length * mix(0.3, 0.2, share),
-          clamp(fx, -4, 4),
-          clamp(fy, -4, 4),
-          mix(3.4, 1.4, share),
-        ])
-      }
-    }
+  /**
+   * What stirs the surface. A click sends out one ring; a body sends out fine
+   * crests from both its flanks, pulse after pulse along its skin.
+   */
+  private pushes(): Push[] {
     const { world } = this
-    if (world.isAir && world.beat !== 'away') {
-      const { line, unit, eaten } = world.flight.figure
-      const strong = clamp(world.flight.speed / 900, 0.3, 1.8)
-      for (let i = 0; i < 12; i++) {
-        if (i / 12 < eaten) continue
-        const spot = line[i * 5]
-        const next = line[i * 5 + 2]
-        if (!(spot && next)) continue
-        const far = Math.hypot(spot.x - next.x, spot.y - next.y) || 1
-        found.push([
-          spot.x,
-          spot.y,
-          unit * 1.5,
-          ((spot.x - next.x) / far) * 2.1 * strong,
-          ((spot.y - next.y) / far) * 2.1 * strong,
-          1.7 * strong,
-        ])
-      }
-    }
-    if (world.beat === 'scene' && world.at < 0.21) {
-      for (const share of [0.02, 0.25, 0.5, 0.75, 1]) {
-        const { x, y } = world.scene.wetAt(share)
-        found.push([x, y + world.view.top, 34, 0, 2.6, 2.4])
-      }
-    }
+    const { leader, others, beat } = world
+    const bodies = beat === 'scene' ? others : [leader, ...others]
+    const found = bodies.flatMap(({ figure }) => flanksOf(figure, world.clock))
     for (const { x, y, force, age } of this.rings) {
       const near = rise(0.22, 0, age)
       if (near > 0) found.push([x, y, 60 + age * 700, 0, 0, force * 4.4 * near])
@@ -460,10 +437,10 @@ export class PondLife {
       const ink = clamp((beat / length - 1.1) * 0.045, 0, 0.11)
       if (ink > 0.004) drips.push([tail.x, tail.y, length * 0.045, ink])
     }
-    if (world.isAir && world.beat !== 'away' && world.eaten === 0) {
-      const tail = world.flight.figure.line.at(-1)
+    if (world.isAir) {
+      const tail = world.leader.figure.line.at(-1)
       const fast = clamp(world.flight.speed / 1100 - 0.2, 0, 1)
-      if (tail && fast > 0) drips.push([tail.x, tail.y, 13, 0.14 * fast])
+      if (tail && fast > 0) drips.push([tail.x, tail.y, 11, 0.12 * fast])
     }
     return drips
   }
@@ -482,9 +459,7 @@ export class PondLife {
     const boxes = swimmers.map(({ body, length }) =>
       around(body.links, length * 0.42)
     )
-    if (world.isAir && world.beat !== 'away') {
-      boxes.push(around(world.flight.figure.line, 210))
-    }
+    if (world.isAir) boxes.push(...alongBody(world.leader.figure))
     for (const { x, y } of this.rings) {
       boxes.push({ left: x - 260, top: y - 260, width: 520, height: 520 })
     }
@@ -496,7 +471,7 @@ export class PondLife {
   }
 
   private draw(canvasTop: number, share: number) {
-    const { pond, canvas, screen, world } = this
+    const { pond, canvas, world } = this
     const offset = window.scrollY - canvasTop
     const top = canvasTop - this.held
     const wet = this.wetBoxes().map((box) => ({ ...box, top: box.top - top }))
@@ -505,6 +480,13 @@ export class PondLife {
       const box = this.seen.has(words.element) ? boxOf(words) : null
       if (box) box.top += offset
       return { words, box }
+    })
+    const lines = this.rules.map((rule) => {
+      const box = ruleBox(rule)
+      return {
+        rule,
+        line: { ...box, top: box.top + offset, paint: rule.paint },
+      }
     })
     const { floats, films } = this.floats(offset, wet)
     this.bands = this.findBands(top)
@@ -515,41 +497,32 @@ export class PondLife {
     let waiting: Words | null = null
     this.pictures.turn()
     for (const { words, box } of places) {
-      if (box) quiet.push(...calmFor(words, box))
+      if (box) quiet.push(calmFor(box))
       const isWet = box && wet.some((spot) => touches(spot, box))
       if (isWet && this.pictures.sink(words)) near.push({ words, box })
       else this.pictures.surface(words)
       if (box && !words.texture) waiting ??= words
     }
     if (waiting) this.pictures.prepare(waiting)
-    const { swimmers, figures } = this.cast()
+    const rules = this.linesUnder(lines, wet)
+    const { figures } = this.cast()
     pond.draw(
       figures,
-      swimmers,
       {
         top,
-        shift: 0,
-        eye: [screen.width / 2, top + offset + screen.height / 2],
-        style: this.style,
-        beast: this.beast(top, offset),
-        lens: this.lens(),
-        middle: offset + screen.height / 2,
-        height: world.isAir ? world.flight.z : 0,
+        fall: this.fallView(),
+        height: world.isAir ? 60 : 0,
         river: this.riverStrength(),
         share,
-        loud:
-          world.beat === 'dive' || (world.beat === 'gone' && world.age < 2)
-            ? 1
-            : 0,
         floats,
         bands: this.bands,
         quiet: [
           ...quiet,
-          ...floats.map((box) => ({ ...box, soft: 54, water: 1, ink: 0 })),
-          ...films.map((box) => ({ ...box, soft: 8, water: 1, ink: 1 })),
+          ...[...floats, ...films].map((box) => ({ ...box, soft: 54 })),
         ],
-        shy: world.shy,
+        tidy: world.isAir || world.isLate ? TIDY : 0,
         films,
+        rules,
       },
       near.map(({ words }) => words),
       near.map(({ box }) => box)
@@ -557,36 +530,34 @@ export class PondLife {
     canvas.style.transform = `translateY(${canvasTop}px)`
   }
 
-  /** The great creature: in the scene, or over the page. */
-  private beast(top: number, offset: number): Look['beast'] {
+  /** The fall, as the camera of the scene sees it. */
+  private fallView(): FallView | null {
     const { world, screen } = this
-    const { height } = this.pond.size
-    if (world.beat === 'scene') {
-      const { camera, flash } = world.scene
-      const aside = offset + screen.height / 2 - height / 2
-      return {
-        drawn: world.scene.drawn(),
-        camera: { ...camera, y: camera.y - aside / camera.zoom },
-        flash,
-      }
-    }
-    if (!world.isAir || world.beat === 'away') return null
-    const { scale } = world.flight.figure
+    const { span, view, scene, beat, at } = world
+    if (!span || world.isAir) return null
+    if (span.start - view.top > screen.height * 1.25) return null
+    const middle = Math.max(span.start, view.top) + screen.height / 2
+    const near = rise(0.55, 0, (span.start - view.top) / screen.height)
     return {
-      drawn: world.dragon.drawn(),
-      camera: {
-        x: screen.width / 2 / scale,
-        y: (top + height / 2) / scale,
-        zoom: scale,
-      },
-      flash: 0,
+      shot: scene.shotAt(beat === 'scene' ? at : 0),
+      origin: [screen.width / 2, middle],
+      roof: span.start + mix(30, -420, near),
+      dry: beat === 'scene' ? rise(0.35, 0.5, at) : 0,
     }
   }
 
-  private lens(): Look['lens'] {
-    const { world } = this
-    if (world.beat === 'scene') return world.scene.water
-    return { scale: 1, x: 0, y: 0, dry: 0 }
+  /** Thin lines a body touches. The pond draws those itself, bent. */
+  private linesUnder(
+    places: readonly { rule: Rule; line: Line }[],
+    wet: readonly Box[]
+  ): Line[] {
+    const lines: Line[] = []
+    for (const { rule, line } of places) {
+      const isNear = wet.some((spot) => touches(spot, line))
+      putUnder(rule, isNear)
+      if (isNear) lines.push(line)
+    }
+    return lines
   }
 
   /** The river grows from nothing at the top to the lip of the fall. */
@@ -596,7 +567,9 @@ export class PondLife {
     if (!fall || top > fall.bottom) return 0
     const { height } = this.screen
     const way = clamp((top - height * 0.5) / (fall.top - height))
-    return Math.max(way ** 0.8, this.leastRiver)
+    const { beat, at } = this.world
+    const left = beat === 'scene' ? rise(0.42, 0.28, at) : 1
+    return Math.max(way ** 0.8, this.leastRiver) * left
   }
 
   /** The page is only searched twice a second, it rarely changes. */
@@ -608,7 +581,10 @@ export class PondLife {
     return this.found
   }
 
-  /** Photos and buttons stay dry. Films that play are bent instead. */
+  /**
+   * Films and photos under a body are bent with the surface, the films while
+   * they play. Everything else that floats, such as buttons, stays dry.
+   */
   private floats(
     offset: number,
     wet: readonly Box[]
@@ -616,43 +592,51 @@ export class PondLife {
     const floats: Float[] = []
     const films: Film[] = []
     const most = this.pond.size.height
+    let playing = 0
+    let photos = 0
     for (const element of this.floating()) {
       const box = floatOf(element, offset, most)
       if (!box) continue
-      const video = element.querySelector('video')
-      const canBend =
-        video !== null &&
-        !video.paused &&
-        video.readyState >= 2 &&
-        films.length < MOST_FILMS &&
-        wet.some((spot) => touches(spot, box))
-      if (!canBend) {
+      const media = mediaOf(element)
+      if (!media) {
         floats.push(box)
         continue
       }
-      films.push({ ...box, video })
+      if (!wet.some((spot) => touches(spot, box))) continue
+      const isFilm = media instanceof HTMLVideoElement
+      if (isFilm ? playing >= MOST_FILMS : photos >= MOST_PHOTOS) continue
+      const frame = floatOf(media, offset, most)
+      if (!frame) continue
+      if (isFilm) playing += 1
+      else photos += 1
+      films.push({
+        ...frame,
+        corner: Math.max(frame.corner, box.corner),
+        media,
+        lean: leanOf(media),
+      })
       for (const button of element.querySelectorAll('button')) {
         const hole = floatOf(button, offset, most)
         if (hole) floats.push(hole)
       }
     }
-    this.pond.forgetFilms(new Set(films.map(({ video }) => video)))
+    this.pond.forgetFilms(new Set(films.map(({ media }) => media)))
     return { floats, films }
   }
 
-  private findBands(top: number): [number, number][] {
+  private findBands(top: number): Band[] {
     const low = top + this.pond.size.height
-    return Array.from(
-      document.querySelectorAll('[data-tone="light"]'),
-      (section): [number, number] => {
-        const rect = section.getBoundingClientRect()
-        const { held } = this
-        return [
-          rect.top + window.scrollY - held,
-          rect.bottom + window.scrollY - held,
-        ]
-      }
-    ).filter(([start, end]) => end > top && start < low)
+    const { held } = this
+    return this.sections
+      .map(({ element, ground }) => {
+        const rect = element.getBoundingClientRect()
+        return {
+          start: rect.top + window.scrollY - held,
+          end: rect.bottom + window.scrollY - held,
+          ground,
+        }
+      })
+      .filter(({ start, end }) => end > top && start < low)
   }
 
   /** Lets the gold lines at the top feel the fish. */
@@ -713,35 +697,93 @@ function openFalls(isOpen: boolean) {
 const isOnlyWater = () =>
   new URLSearchParams(window.location.search).get('back') === 'water'
 
-/** Water stays away from a block, a flying body fades behind its letters. */
-function calmFor({ lines, fontSize }: Words, box: Box): Calm[] {
-  const left = box.left + PADDING
-  const top = box.top + PADDING
-  const isLarge = fontSize >= LARGE_LETTERS
-  const calm: Calm[] = [
-    {
-      left: left - 10,
-      top: top - 10,
-      width: Math.max(0, box.width - PADDING * 2 + 20),
-      height: Math.max(0, box.height - PADDING * 2 + 20),
-      soft: 54,
-      water: 1,
-      ink: 0,
-    },
-  ]
-  for (const line of lines) {
-    const inset = isLarge ? line.height * 0.14 : 0
-    calm.push({
-      left: left + line.left - 4,
-      top: top + line.top + inset,
-      width: line.width + 8,
-      height: line.height - inset * 2,
-      soft: isLarge ? 34 : 18,
-      water: 0,
-      ink: BEHIND_WORDS,
-    })
+/** Strokes of water stay away from a block. */
+const calmFor = (box: Box): Calm => ({
+  left: box.left + PADDING - 10,
+  top: box.top + PADDING - 10,
+  width: Math.max(0, box.width - PADDING * 2 + 20),
+  height: Math.max(0, box.height - PADDING * 2 + 20),
+  soft: 54,
+})
+
+/** The colour a section really has. Cream, if it cannot be read. */
+function groundOf(element: Element): Band['ground'] {
+  const { backgroundColor } = getComputedStyle(element)
+  const [r, g, b] = backgroundColor.match(/[\d.]+/g)?.map(Number) ?? []
+  if (r === undefined || g === undefined || b === undefined) {
+    console.warn(
+      `[koi] a light section has no plain colour: ${backgroundColor}`
+    )
+    return [0.937, 0.906, 0.847]
   }
-  return calm
+  return [r / 255, g / 255, b / 255]
+}
+
+/** Narrow pushes along a body, stronger and weaker as its skin runs by. */
+function flanksOf(figure: Figure, clock: number): Push[] {
+  const { line } = figure
+  const found: Push[] = []
+  let far: number = CREST.gap
+  let run = 0
+  for (let i = 1; i < line.length; i++) {
+    const spot = line[i]
+    const last = line[i - 1]
+    if (!(spot && last)) continue
+    const step = Math.hypot(spot.x - last.x, spot.y - last.y)
+    far += step
+    run += step
+    if (far < CREST.gap) continue
+    far = 0
+    const half = figure.halfAt(i / (line.length - 1))
+    const swell = Math.sin(
+      (clock * CREST.beat + run / CREST.length) * Math.PI * 2
+    )
+    const force = CREST.force * rise(3, 16, half) * (0.5 + 0.5 * swell)
+    if (force < 0.05) continue
+    found.push([spot.x, spot.y, half + CREST.reach, 0, 0, force])
+  }
+  return found
+}
+
+/** Where a long body bends the page: a chain of small boxes, not one large. */
+function alongBody({ line, unit, head }: Figure): Box[] {
+  const step = 10
+  const room = unit + LENS_REACH
+  const [x, y] = head.frame.at
+  const boxes = [around([{ x, y }], unit * 2.6 + LENS_REACH)]
+  for (let i = 0; i < line.length - 1; i += step) {
+    boxes.push(around(line.slice(i, i + step + 1), room))
+  }
+  return boxes
+}
+
+/** The last pictures as they are drawn, and the share the people take. */
+const PICTURE = { width: 2560, height: 1440 } as const
+const PEOPLE = { right: 0.5, top: 0.42, tallTop: 0.1 } as const
+/** The one scene that fills its height. */
+const TALL_SCENE = '/baldwin-'
+
+/**
+ * The people on the left of the last picture. The dragon flies beside them.
+ * The picture fills its box from the lower left corner.
+ */
+function peopleIn(picture: Element | null): Box | null {
+  const box = picture?.getBoundingClientRect()
+  if (!(picture && box && box.height > 0)) return null
+  const scale = Math.max(box.width / PICTURE.width, box.height / PICTURE.height)
+  const shown = picture.querySelector<HTMLElement>('[data-shown]')
+  const isTall = shown?.style.backgroundImage.includes(TALL_SCENE)
+  const free = isTall ? PEOPLE.tallTop : PEOPLE.top
+  const top = Math.max(
+    box.top,
+    box.bottom - PICTURE.height * scale * (1 - free)
+  )
+  return {
+    left: box.left,
+    top,
+    width: Math.min(box.width, PICTURE.width * scale * PEOPLE.right),
+    height: box.bottom - top,
+  }
 }
 
 function around(spots: Iterable<{ x: number; y: number }>, room: number): Box {
@@ -761,6 +803,30 @@ function around(spots: Iterable<{ x: number; y: number }>, room: number): Box {
     width: right - left + room * 2,
     height: low - high + room * 2,
   }
+}
+
+/** The film that plays in there, or else its picture. */
+function mediaOf(
+  element: HTMLElement
+): HTMLVideoElement | HTMLImageElement | null {
+  const video = element.querySelector('video')
+  if (video && video.readyState >= 2 && video.currentTime > 0) return video
+  const image = element.querySelector('img')
+  const isReady = image?.complete && image.naturalWidth > 0
+  return isReady && element.childElementCount < 4 ? image : null
+}
+
+const LEANS = new WeakMap<Element, readonly [number, number]>()
+
+/** Which part of a picture shows when it is cut off to fit its frame. */
+function leanOf(media: HTMLElement): readonly [number, number] {
+  const known = LEANS.get(media)
+  if (known) return known
+  const parts = getComputedStyle(media).objectPosition.split(' ')
+  const [x = 50, y = 50] = parts.map((part) => Number.parseFloat(part))
+  const lean = [x / 100, y / 100] as const
+  LEANS.set(media, lean)
+  return lean
 }
 
 /** Null for anything that is not on the canvas, which is `most` tall. */

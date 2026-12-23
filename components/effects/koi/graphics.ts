@@ -28,20 +28,54 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   return shader
 }
 
+/** Shaders that were started on a context and not looked at yet. */
+const started = new WeakMap<WebGL2RenderingContext, Set<Shader>>()
+
+interface Parallel {
+  readonly COMPLETION_STATUS_KHR: number
+}
+
+const parallelOf = (gl: WebGL2RenderingContext): Parallel | null =>
+  gl.getExtension('KHR_parallel_shader_compile')
+
+/**
+ * A program on the graphics card. Making one only starts the work: asking how
+ * it went makes the page wait for the card, so that comes later, from
+ * `shadersReady`, or at the first use.
+ */
 export class Shader {
   readonly gl: WebGL2RenderingContext
   readonly program: WebGLProgram
-  private slots = new Map<string, Slot>()
+  private slots: Map<string, Slot> | null = null
+  parts: WebGLShader[]
 
   constructor(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
     this.gl = gl
     const program = gl.createProgram()
-    const parts = [
+    this.parts = [
       compile(gl, gl.VERTEX_SHADER, vertex),
       compile(gl, gl.FRAGMENT_SHADER, fragment),
     ]
-    for (const part of parts) gl.attachShader(program, part)
+    for (const part of this.parts) gl.attachShader(program, part)
     gl.linkProgram(program)
+    this.program = program
+    const waiting = started.get(gl) ?? new Set()
+    waiting.add(this)
+    started.set(gl, waiting)
+  }
+
+  /** True once the card is done. Never waits, where the browser can tell. */
+  isDone(parallel: Parallel | null): boolean {
+    if (this.slots || !parallel) return true
+    const { gl, program } = this
+    return gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+  }
+
+  /** Reads the names of its values. Waits if the card is not done. */
+  open(): Map<string, Slot> {
+    if (this.slots) return this.slots
+    const { gl, program, parts } = this
+    started.get(gl)?.delete(this)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       const reasons = parts.map((part) => gl.getShaderInfoLog(part) ?? '')
       throw new Error(
@@ -49,25 +83,27 @@ export class Shader {
       )
     }
     for (const part of parts) gl.deleteShader(part)
-    this.program = program
+    const slots = new Map<string, Slot>()
     const count: number = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS)
     for (let i = 0; i < count; i++) {
       const info = gl.getActiveUniform(program, i)
       if (!info) continue
-      const name = info.name.replace('[0]', '')
-      this.slots.set(name, {
+      slots.set(info.name.replace('[0]', ''), {
         place: gl.getUniformLocation(program, info.name),
         type: info.type,
       })
     }
+    this.slots = slots
+    return slots
   }
 
   use(values: Record<string, Value>) {
     const { gl } = this
+    const slots = this.open()
     gl.useProgram(this.program)
     let unit = 0
     for (const [name, value] of Object.entries(values)) {
-      const slot = this.slots.get(name)
+      const slot = slots.get(name)
       if (!slot) continue
       const { place, type } = slot
       if (typeof value === 'number') {
@@ -86,6 +122,71 @@ export class Shader {
         gl.uniformMatrix3fv(place, false, value as number[])
     }
   }
+}
+
+/** Gives the page back to the browser for a moment. */
+export const breathe = () =>
+  new Promise<void>((done) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      done()
+    }
+    requestAnimationFrame(() => port2.postMessage(null))
+  })
+
+/**
+ * Waits for all shaders that were started, without holding up the page, and
+ * opens them one by one. `tell` hears how many are done, 0 to 1.
+ */
+export async function shadersReady(
+  gl: WebGL2RenderingContext,
+  tell: (share: number) => void = () => undefined
+) {
+  const parallel = parallelOf(gl)
+  const waiting = started.get(gl) ?? new Set<Shader>()
+  const total = Math.max(1, waiting.size)
+  while (waiting.size > 0) {
+    if (gl.isContextLost()) throw new Error('the graphics card let go')
+    for (const shader of [...waiting]) {
+      if (!shader.isDone(parallel)) continue
+      shader.open()
+      if (!parallel) break
+    }
+    tell(1 - waiting.size / total)
+    await breathe()
+  }
+}
+
+const CARD_PATIENCE_MS = 2000
+
+/** Waits, off the page, until the graphics card has time for somebody new. */
+export const cardAnswers = () =>
+  new Promise<void>((done) => {
+    const worker = new Worker(new URL('./card-worker.ts', import.meta.url), {
+      type: 'module',
+    })
+    const finish = () => {
+      window.clearTimeout(timer)
+      worker.terminate()
+      done()
+    }
+    const timer = window.setTimeout(finish, CARD_PATIENCE_MS)
+    worker.addEventListener('message', finish)
+    worker.addEventListener('error', finish)
+  })
+
+/** Waits until the card has done what it was asked so far. */
+export async function cardIsIdle(gl: WebGL2RenderingContext) {
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (!mark) return
+  gl.flush()
+  for (let i = 0; i < 600; i++) {
+    await breathe()
+    const state = gl.getSyncParameter(mark, gl.SYNC_STATUS)
+    if (state === gl.SIGNALED || gl.isContextLost()) break
+  }
+  gl.deleteSync(mark)
 }
 
 type Kind = 'bytes' | 'halves' | 'pair'
@@ -123,9 +224,6 @@ export function makeSurface(
     texture,
     0
   )
-  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-    throw new Error(`this device cannot draw into a ${kind} picture`)
-  }
   gl.clearColor(0, 0, 0, 0)
   gl.clear(gl.COLOR_BUFFER_BIT)
   return { texture, frame, width, height }
@@ -242,31 +340,6 @@ export function sendCopies(
 ) {
   gl.bindBuffer(gl.ARRAY_BUFFER, copies)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW)
-}
-
-/** Like a strip, but also cut across, so it can bend round things. */
-export function makeSheet(
-  gl: WebGL2RenderingContext,
-  steps: number,
-  across: number
-): Mesh {
-  const spots: number[] = []
-  const at = (step: number, i: number) => [step / steps, (i / across) * 2 - 1]
-  for (let i = 0; i < across; i++) {
-    const isFirst = i === 0
-    for (let step = 0; step <= steps; step++) {
-      if (step === 0 && !isFirst) spots.push(...at(0, i))
-      spots.push(...at(step, i), ...at(step, i + 1))
-      if (step === steps && i < across - 1) spots.push(...at(steps, i + 1))
-    }
-  }
-  const mesh = makeStrip(gl, 1)
-  gl.bindVertexArray(mesh.array)
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(spots), gl.STATIC_DRAW)
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-  gl.bindVertexArray(null)
-  return { ...mesh, corners: spots.length / 2 }
 }
 
 /** A smooth-edged picture with depth, copied into a plain one when done. */

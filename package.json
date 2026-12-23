@@ -1,7 +1,7 @@
 {
   "name": "@darkroom.engineering/satus",
   "description": "Next.js 16 starter by darkroom.engineering — React 19, TypeScript strict, Tailwind v4, Zod validation, and production-ready integrations",
-  "version": "0.6.0.0",
+  "version": "0.7.0.0",
   "license": "MIT",
   "type": "module",
   "sideEffects": [
@@ -28,7 +28,7 @@
     "setup:project": "bun ./lib/scripts/setup-project.ts",
     "test": "bun test",
     "test:setup": "bun test lib/scripts/setup-project.test.ts",
-    "ask:dog": "bun ./lib/scripts/ask-dog.ts",
+    "ask:dragon": "bun ./lib/scripts/ask-dragon.ts",
     "doctor": "bun ./lib/scripts/doctor.ts",
     "docs:check": "bun ./lib/scripts/check-docs.ts",
     "setup:styles": "bun ./lib/styles/scripts/setup-styles.ts",

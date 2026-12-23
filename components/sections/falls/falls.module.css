@@ -5,5 +5,5 @@
 
 /* While the pond is open the fall holds still, and the scroll tells its story. */
 :global([data-pond="open"]) .falls {
-  height: 760svh;
+  height: 900svh;
 }

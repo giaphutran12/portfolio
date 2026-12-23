@@ -1,5 +1,11 @@
 export const PADDING = 44
 const SHARPEST = 2
+/** Letters are drawn finer than the screen, as the lens makes them larger. */
+const FINER = 2
+/** So many pixels a picture may have. Very large headings get the plain size. */
+const MOST_PIXELS = 7.5e6
+/** Samples along the squeezed side of a letter. */
+const ALONG = 8
 const UNDER_WATER = 'data-under-water'
 
 export interface Box {
@@ -16,7 +22,8 @@ export interface Words {
   texture: WebGLTexture | null
   /** Changes when the text does, so the picture is taken again. */
   signature: string
-  blur: number
+  /** Pixels of the picture for one of the page. */
+  density: number
   isUnder: boolean
   /** Each line of letters, from the top left corner of the block. */
   lines: Box[]
@@ -54,7 +61,7 @@ export function findWords(root: HTMLElement): Words[] {
       fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
       texture: null,
       signature: '',
-      blur: 3,
+      density: 1,
       isUnder: false,
       size: null,
       lines: linesOf(element),
@@ -92,6 +99,19 @@ function signatureOf(element: HTMLElement): string {
 
 const sharpness = () => Math.min(window.devicePixelRatio, SHARPEST)
 
+/** Pixels of the picture for one of the page: twice the screen, if it fits. */
+function densityFor(
+  { offsetWidth, offsetHeight }: HTMLElement,
+  gl: WebGL2RenderingContext
+): number {
+  const plain = sharpness()
+  const wide = (offsetWidth + PADDING * 2) * plain * FINER
+  const high = (offsetHeight + PADDING * 2) * plain * FINER
+  const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
+  const fits = wide * high <= MOST_PIXELS && Math.max(wide, high) <= most
+  return fits ? plain * FINER : plain
+}
+
 /** Lands on whole pixels, as the browser does with letters. */
 function snap(value: number): number {
   const ratio = sharpness()
@@ -118,6 +138,41 @@ interface Pen {
   left: number
   top: number
   scale: number
+  /** Lines of text stand on whole steps of this. */
+  grid: number
+}
+
+const REACHES = new Map<string, { up: number; down: number }>()
+
+/**
+ * How many whole steps the browser lays text out in for one page pixel: as many
+ * as the screen has, or one, when it only zooms the finished page. A border of
+ * half a pixel tells which: it can only be drawn that thin on the finer grid.
+ */
+function layoutGrid(): number {
+  const probe = document.createElement('i')
+  probe.style.cssText =
+    'position:absolute;visibility:hidden;border-top:0.5px solid'
+  document.body.append(probe)
+  const thin = Number.parseFloat(getComputedStyle(probe).borderTopWidth)
+  probe.remove()
+  return thin > 0 && thin < 1 ? window.devicePixelRatio : 1
+}
+
+/** How far a font reaches over and under its line, rounded as in the page. */
+function reachOf({ context, grid: ratio }: Pen, style: CSSStyleDeclaration) {
+  const size = Number.parseFloat(style.fontSize) * ratio
+  const font = `${style.fontStyle} ${style.fontWeight} ${size}px ${style.fontFamily}`
+  const known = REACHES.get(`${font} ${ratio}`)
+  if (known) return known
+  const before = context.font
+  context.font = font
+  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } =
+    context.measureText('x')
+  context.font = before
+  const reach = { up: Math.round(up) / ratio, down: Math.round(down) / ratio }
+  REACHES.set(`${font} ${ratio}`, reach)
+  return reach
 }
 
 function setFont({ context }: Pen, style: CSSStyleDeclaration) {
@@ -129,27 +184,31 @@ function setFont({ context }: Pen, style: CSSStyleDeclaration) {
   }
 }
 
-function writePiece(pen: Pen, node: Text, start: number, end: number) {
+function writePiece(
+  pen: Pen,
+  node: Text,
+  [start, end]: readonly [number, number],
+  reach: ReturnType<typeof reachOf>
+) {
   const range = document.createRange()
   range.setStart(node, start)
   range.setEnd(node, end)
   const rects = range.getClientRects()
   if (rects.length > 1 && end - start > 1) {
-    for (let i = start; i < end; i++) writePiece(pen, node, i, i + 1)
+    for (let i = start; i < end; i++) writePiece(pen, node, [i, i + 1], reach)
     return
   }
   const rect = rects[0]
   if (!rect?.width) return
-  const { context, scale } = pen
+  const { context, scale, grid } = pen
   const text = node.data.slice(start, end)
-  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } =
-    context.measureText(text)
-  const extra = rect.height / scale - Math.round(up) - Math.round(down)
-  const base = rect.top + (Math.round(up) + extra / 2) * scale
+  const { up, down } = reach
+  const extra = rect.height / scale - up - down
+  const base = rect.top + (up + extra / 2) * scale
   context.fillText(
     text,
     (rect.left - pen.left) / scale,
-    (snap(base) - pen.top) / scale
+    (Math.round(base * grid) / grid - pen.top) / scale
   )
 }
 
@@ -163,9 +222,10 @@ function writeNode(pen: Pen, node: Text) {
     return
   }
   setFont(pen, style)
+  const reach = reachOf(pen, style)
   const pieces = 'letterSpacing' in pen.context ? /\S+/g : /\S/g
   for (const { index, 0: piece } of node.data.matchAll(pieces)) {
-    writePiece(pen, node, index, index + piece.length)
+    writePiece(pen, node, [index, index + piece.length], reach)
   }
   const linked = parent.closest('a')
   if (linked) underline(pen, linked)
@@ -217,9 +277,15 @@ export class WordPictures {
   context: CanvasRenderingContext2D | null
 
   private canTake = true
+  private grid: number | null = null
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
+    /** Only a canvas inside the page draws letters as thin as the page does. */
+    this.canvas.style.cssText =
+      'position:absolute;width:0;height:0;visibility:hidden;pointer-events:none'
+    this.canvas.setAttribute('aria-hidden', 'true')
+    document.body.append(this.canvas)
     this.context = this.canvas.getContext('2d')
   }
 
@@ -266,25 +332,36 @@ export class WordPictures {
     words.texture = null
   }
 
+  drop() {
+    this.canvas.remove()
+  }
+
   private take(words: Words): boolean {
     const { gl, canvas, context } = this
     const { element } = words
     const box = element.getBoundingClientRect()
     if (!(context && box.width && element.offsetWidth)) return false
 
-    const ratio = sharpness()
+    const ratio = densityFor(element, gl)
     canvas.width = Math.ceil((element.offsetWidth + PADDING * 2) * ratio)
     canvas.height = Math.ceil((element.offsetHeight + PADDING * 2) * ratio)
     words.size = { width: canvas.width / ratio, height: canvas.height / ratio }
     const scale = box.width / element.offsetWidth
     context.setTransform(ratio, 0, 0, ratio, PADDING * ratio, PADDING * ratio)
     context.textBaseline = 'alphabetic'
-    const pen = { context, left: snap(box.left), top: snap(box.top), scale }
+    this.grid ??= layoutGrid()
+    const pen: Pen = {
+      context,
+      left: snap(box.left),
+      top: snap(box.top),
+      scale,
+      grid: this.grid,
+    }
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
     while (walker.nextNode()) writeNode(pen, walker.currentNode as Text)
 
     words.texture ??= gl.createTexture()
-    words.blur = Math.log2(Math.max(4, words.fontSize * 0.16 * ratio))
+    words.density = ratio / scale
     gl.bindTexture(gl.TEXTURE_2D, words.texture)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
@@ -297,6 +374,10 @@ export class WordPictures {
     )
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    const slanted = gl.getExtension('EXT_texture_filter_anisotropic')
+    if (slanted) {
+      gl.texParameteri(gl.TEXTURE_2D, slanted.TEXTURE_MAX_ANISOTROPY_EXT, ALONG)
+    }
     return true
   }
 }

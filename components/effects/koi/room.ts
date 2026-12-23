@@ -22,18 +22,51 @@ const OFFSETS = [
   0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2,
 ] as const
 
+/** The part of the page the reader sees. */
+export interface View {
+  width: number
+  height: number
+  top: number
+}
+
+/** The bar of the page lies over the top of the window. */
+const HEADER = 60
+const EDGE = 90
+const EDGE_COST = 6
+/** The face is so far before the neck, which is the place that flies. */
+const FACE = 56
+
+/** 0 well inside the window, more and more the farther out of it. */
+function beyond({ width, height, top }: View, x: number, y: number): number {
+  const out = Math.max(
+    EDGE - x,
+    x - width + EDGE,
+    top + EDGE + HEADER - y,
+    y - top - height + EDGE
+  )
+  return clamp(out / (EDGE * 2)) * EDGE_COST
+}
+
 /** Knows which parts of the page are empty, and how to stay in them. */
 export class Room {
   private cells = new Float32Array(0)
   private wide = 0
   private high = 0
-  private last = 0
+  private last = 0;
 
-  lay(width: number, height: number, taken: readonly Taken[]) {
+  /** Takes note of everything on the page, a few things at a time. */
+  *lay(
+    width: number,
+    height: number,
+    taken: readonly Taken[]
+  ): Generator<void> {
     this.wide = Math.ceil(width / CELL)
     this.high = Math.ceil(height / CELL)
     this.cells = new Float32Array(this.wide * this.high)
-    for (const box of taken) this.mark(box)
+    for (const [i, box] of taken.entries()) {
+      this.mark(box)
+      if (i % 24 === 23) yield
+    }
   }
 
   private mark({ left, top, width, height, isPicture }: Taken) {
@@ -95,7 +128,8 @@ export class Room {
   steer(
     from: Point & { heading: number; speed: number },
     wish: number,
-    turn: number
+    turn: number,
+    view?: View
   ): number {
     let best = wish
     let least = Number.POSITIVE_INFINITY
@@ -110,7 +144,17 @@ export class Room {
         heading += clamp(turnBetween(heading, aim), -most, most)
         x += Math.cos(heading) * step
         y += Math.sin(heading) * step
-        cost += this.at(x, y) * (0.62 - 0.03 * i)
+        const worst = Math.max(
+          this.at(x, y),
+          view
+            ? beyond(
+                view,
+                x + Math.cos(heading) * FACE,
+                y + Math.sin(heading) * FACE
+              )
+            : 0
+        )
+        cost += worst * (0.62 - 0.03 * i)
       }
       if (cost < least) {
         least = cost

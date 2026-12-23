@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
-import { Dog, type DogSpot } from './dog'
+import { Eye, type EyeSpot } from './eye'
 
 const loadChat = () => import('./chat').then((mod) => mod.Chat)
 const Chat = dynamic(loadChat, { ssr: false })
@@ -11,11 +11,11 @@ const LEAVES_HERO_AT = 0.6
 
 export function AiAssistant() {
   const [isReady, setIsReady] = useState(false)
-  const [isWalking, setIsWalking] = useState(false)
-  const [spot, setSpot] = useState<DogSpot>('hero')
+  const [isArriving, setIsArriving] = useState(false)
+  const [spot, setSpot] = useState<EyeSpot>('hero')
   const [isOpen, setIsOpen] = useState(false)
   const [wasOpened, setWasOpened] = useState(false)
-  const dogRef = useRef<HTMLButtonElement>(null)
+  const eyeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const isStill = window.matchMedia(
@@ -30,7 +30,7 @@ export function AiAssistant() {
 
     const appear = () => {
       updateSpot()
-      setIsWalking(!isStill && window.scrollY === 0)
+      setIsArriving(!isStill && window.scrollY === 0)
       setIsReady(true)
     }
 
@@ -49,20 +49,19 @@ export function AiAssistant() {
 
   const close = () => {
     setIsOpen(false)
-    dogRef.current?.focus({ preventScroll: true })
+    eyeRef.current?.focus({ preventScroll: true })
   }
 
   if (!isReady) return null
 
   return (
     <>
-      <Dog
-        ref={dogRef}
+      <Eye
+        ref={eyeRef}
         spot={spot}
-        isWalking={isWalking}
+        isArriving={isArriving}
         isChatOpen={isOpen}
         onClick={isOpen ? close : open}
-        onArrive={() => setIsWalking(false)}
         onApproach={() => {
           loadChat().catch(() => {
             console.warn('[chat] could not preload the chat panel')

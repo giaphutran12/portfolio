@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const { messages } = parsed.data
   if ((messages.at(-1)?.content.length ?? 0) > LONGEST_QUESTION) {
     return new Response(
-      `That is too long for a dog. Keep it under ${LONGEST_QUESTION} characters.`,
+      `That is too long for a dragon. Keep it under ${LONGEST_QUESTION} characters.`,
       { status: 413, headers: TEXT }
     )
   }
