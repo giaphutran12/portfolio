@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0.0] - 2026-12-22
+
+### Added
+- A waterfall halfway down the page. The leading koi climbs it, is thrown back once, leaps the lip and becomes a dragon in one shot.
+- The dragon flies down the page with the reader, and ends in a burst of ink round "Let's connect". Scrolling back up brings it out of the ink again.
+- Clicks and taps drop food. The fish race for it, and twelve bites bring the change at the top of the page.
+- Films that play bend with the water when something passes over them.
+- A still picture of the fall for visitors without motion or graphics.
+
+### Changed
+- New creatures, sculpted and painted in ink by code: black on cream, white on black.
+- New movement. The koi really swim: muscles, weight and the push of the water. Scrolling no longer drags them.
+- Smoke and wireframe only at the top. The smoke sinks into mist and then only water is left.
+
 ## [0.4.0.0] - 2026-12-22
 
 ### Added

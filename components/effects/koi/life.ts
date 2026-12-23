@@ -1,109 +1,151 @@
 import type { SwimmerSpot } from '@/components/effects/field/messages'
 import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
-import type { Coat } from './anatomy'
-import { clamp, mix, type Point } from './numbers'
-import { type Float, Pond } from './pond'
-import { type Scare, Swimmer, type Water } from './swimmer'
-import { type Box, boxOf, findWords, WordPictures, type Words } from './words'
-
-const LEADER: Coat = { light: 0.86, warm: 0.06, patches: 1, seed: 1.3 }
-const COMPANIONS: readonly { coat: Coat; size: number }[] = [
-  { coat: { light: 0.66, warm: 0.5, patches: 0, seed: 4.1 }, size: 0.72 },
-  { coat: { light: 0.5, warm: 0.08, patches: 0.55, seed: 7.7 }, size: 0.6 },
-  { coat: { light: 0.86, warm: 0.02, patches: 0.8, seed: 2.6 }, size: 0.52 },
-]
+import type { Figure } from './figure'
+import { Judge } from './judge'
+import { clamp, mix, rise } from './numbers'
+import {
+  type Calm,
+  type Drip,
+  type Film,
+  type Float,
+  Pond,
+  type Push,
+} from './pond'
+import type { HeadFile } from './sculpt/file'
+import type { Swimmer } from './swimmer'
+import {
+  type Box,
+  boxOf,
+  findWords,
+  PADDING,
+  WordPictures,
+  type Words,
+} from './words'
+import { type Stage, TICK, World } from './world'
 
 const SMALL_SCREEN = 800
 const MARGIN = 0.14
-const SLOWEST_STEP = 1 / 24
-const BIG_LETTERS = 26
-const GOAL_TRIES = 14
-const WATER_SETTLES = 1.6
-const RING_SPEED = 330
-const RING_LIFE = 1.9
-const FRAMES_TO_JUDGE = 80
-const SLOW_FRAME = 24
-const HOPELESS_FRAME = 40
-const LEADER_DRIFT = 0.03
-
-interface Ring extends Point {
-  age: number
-}
+const MOST_TICKS = 4
+const WATER_SETTLES = 2.2
+const MOST_FILMS = 2
+const LARGE_LETTERS = 40
+/** Behind words a flying body keeps a fifth of its ink. */
+const BEHIND_WORDS = 0.8
+/** Pictures lower than this are buttons, and count as words. */
+const LEAST_PICTURE = 90
+/** The footer lies over the end of the last section and hides it slowly. */
+const FOOTER_FADE = 90
+const TRACE_GAP_MS = 180
 
 interface Trace {
   box: Box
   age: number
 }
 
-const byChance = () => Math.random() - 0.5
-
-function touches(a: Box, b: Box): boolean {
-  return (
-    a.left < b.left + b.width &&
-    a.left + a.width > b.left &&
-    a.top < b.top + b.height &&
-    a.top + a.height > b.top
-  )
+interface Ring {
+  x: number
+  y: number
+  force: number
+  age: number
 }
 
-/** Runs the pond: who swims where, and which words are under water. */
+const touches = (a: Box, b: Box) =>
+  a.left < b.left + b.width &&
+  a.left + a.width > b.left &&
+  a.top < b.top + b.height &&
+  a.top + a.height > b.top
+
+/** Joins the world to the page: where things are, what is wet, what is seen. */
 export class PondLife {
+  readonly world: World
   private canvas: HTMLCanvasElement
   private pond: Pond
   private pictures: WordPictures
-  private swimmers: Swimmer[] = []
   private words: Words[] = []
   private seen = new Set<Element>()
   private seer: IntersectionObserver
-  private water: Water = { width: 1, height: 1 }
+  private screen = { width: 1, height: 1 }
   private top = 0
-  private scrollY = window.scrollY
+  private lastTop = 0
   private frame = 0
   private last = 0
-  pointer: Scare | null = null
-  private splash: (Point & { force: number }) | null = null
-  private rings: Ring[] = []
-  private traces: Trace[] = []
-  private goalAge = 0
-  private goalScroll = 0
-  private lastGoal: Element | null = null
+  private owed = 0
   private isSmall: boolean
   private sharpness: number
-  judged = { frames: 0, ms: 0 }
-  private onGiveUp: () => void
+  private judge: Judge
+  private style: number
+  private traces: Trace[] = []
+  private lastTrace = 0
+  private rings: Ring[] = []
+  private drips: Drip[] = []
+  pointer: { x: number; y: number; at: number } | null = null
+  private bands: [number, number][] = []
+  private isResting = false
+  private found: readonly HTMLElement[] = []
+  private foundAt = Number.NEGATIVE_INFINITY
+  /** With water from the very top there is a little river there already. */
+  private leastRiver: number
 
   constructor(
     canvas: HTMLCanvasElement,
     gl: WebGL2RenderingContext,
-    onGiveUp: () => void
+    head: HeadFile,
+    { onGiveUp, style }: { onGiveUp: () => void; style: number }
   ) {
     this.canvas = canvas
-    this.onGiveUp = onGiveUp
-    this.pond = new Pond(gl)
-    this.pictures = new WordPictures(gl)
+    this.style = style
+    this.leastRiver = isOnlyWater() ? 0.24 : 0
     this.isSmall = window.innerWidth < SMALL_SCREEN
     this.sharpness = Math.min(window.devicePixelRatio, this.isSmall ? 1.5 : 2)
+    this.world = new World(
+      {
+        width: canvas.clientWidth,
+        height: window.innerHeight,
+        top: window.scrollY,
+      },
+      this.stage(),
+      { seed: 4, most: this.isSmall ? 1 : 3 }
+    )
+    this.pond = new Pond(gl, this.world.river, head)
+    this.pictures = new WordPictures(gl)
+    this.judge = new Judge((step, mean) => this.ease(step, mean, onGiveUp))
     this.seer = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
           if (isIntersecting) this.seen.add(target)
-          else this.seen.delete(target)
+          else {
+            this.seen.delete(target)
+            const words = this.words.find(({ element }) => element === target)
+            if (words) this.pictures.forget(words)
+          }
         }
       },
       { rootMargin: '15% 0px' }
     )
     this.resize()
-    this.stock()
+    this.world.start()
+  }
+
+  private stage(): Stage {
+    return {
+      splash: (x, y, plan) => this.pond.water.splash(x, y, plan),
+      puff: (x, y, plan) => this.pond.water.puff(x, y, plan),
+      ink: (x, y, size, amount) => this.drips.push([x, y, size, amount]),
+      ring: (x, y, force) => this.rings.push({ x, y, force, age: 0 }),
+      streak: (x, y, way, reach) => this.pond.water.streak(x, y, way, reach),
+    }
   }
 
   resize() {
     const width = this.canvas.clientWidth
     const height = window.innerHeight
-    this.water = { width, height }
+    this.screen = { width, height }
+    this.world.view.width = width
+    this.world.view.height = height
     const tall = Math.round(height * (1 + MARGIN * 2))
     this.pond.resize({ width, height: tall, ratio: this.sharpness })
     this.canvas.style.height = `${tall}px`
-    for (const swimmer of this.swimmers) swimmer.resize(this.water)
+    this.layRiver(width)
 
     for (const words of this.words) this.pictures.forget(words)
     this.seer.disconnect()
@@ -111,35 +153,85 @@ export class PondLife {
     const main = document.getElementById('main-content')
     this.words = main ? findWords(main) : []
     for (const { element } of this.words) this.seer.observe(element)
+    this.layRoom(width)
   }
 
-  private stock() {
-    const { width, height } = this.water
-    const share = this.dragonShare()
-    const leader = new Swimmer(
-      { x: -width * 0.02, y: height * 0.52 },
-      LEADER,
-      this.water
-    )
-    leader.dragon = share
-    this.swimmers = [leader]
-    for (const [i, { coat, size }] of COMPANIONS.entries()) {
-      if (this.isSmall && i > 0) break
-      const start = {
-        x: width * (i % 2 ? 1.12 : -0.2),
-        y: height * (0.2 + 0.3 * i),
+  /** Tells the world where the page is empty. */
+  private layRoom(width: number) {
+    const { scrollY } = window
+    const words = this.words.flatMap(({ element, lines }) => {
+      const home = element.getBoundingClientRect()
+      return lines.map((line) => ({
+        ...line,
+        left: home.left + line.left,
+        top: home.top + scrollY + line.top,
+        isPicture: false,
+      }))
+    })
+    const pictures = Array.from(
+      document.querySelectorAll('[data-floats]'),
+      (element) => {
+        const {
+          left,
+          top,
+          width: wide,
+          height,
+        } = element.getBoundingClientRect()
+        return {
+          left,
+          top: top + scrollY,
+          width: wide,
+          height,
+          isPicture: height >= LEAST_PICTURE,
+        }
       }
-      const fish = new Swimmer(start, coat, this.water, size)
-      fish.goal = this.wander()
-      this.swimmers.push(fish)
-    }
-    leader.goal = this.nextGoal()
+    )
+    const { scrollHeight } = document.documentElement
+    this.world.room.lay(width, scrollHeight, [...words, ...pictures])
+  }
+
+  private layRiver(width: number) {
+    const place = document.querySelector('[data-falls]')
+    const rect = place?.getBoundingClientRect()
+    const half =
+      width < SMALL_SCREEN ? width * 0.47 : clamp(width * 0.28, 300, 500)
+    this.world.river.lay({
+      width,
+      height: document.documentElement.scrollHeight,
+      fall: rect?.height
+        ? {
+            top: rect.top + window.scrollY + rect.height * 0.25,
+            bottom: rect.top + window.scrollY + rect.height * 0.92,
+            left: width / 2 - half,
+            right: width / 2 + half,
+          }
+        : null,
+    })
+    this.pond.water.lay()
+    const end = document.querySelector('#contact')?.getBoundingClientRect()
+    const picture = document
+      .querySelector('footer [role="img"]')
+      ?.getBoundingClientRect()
+    this.world.floor = end?.height
+      ? end.bottom + window.scrollY - FOOTER_FADE
+      : Number.POSITIVE_INFINITY
+    this.world.picture = picture?.height
+      ? picture.top + window.scrollY + picture.height * 0.2
+      : Number.POSITIVE_INFINITY
+    const words = document.querySelector('#contact h2')?.getBoundingClientRect()
+    this.world.ending = words?.width
+      ? {
+          x: words.left + words.width / 2,
+          y: words.top + window.scrollY + words.height / 2,
+          width: words.width,
+          height: words.height,
+        }
+      : null
   }
 
   start() {
     if (this.frame) return
     this.last = performance.now()
-    this.scrollY = window.scrollY
     this.frame = requestAnimationFrame(this.tick)
   }
 
@@ -148,18 +240,32 @@ export class PondLife {
     this.frame = 0
   }
 
-  point(x: number, y: number, rush: number) {
-    this.pointer = { x, y, strength: clamp(0.35 + rush / 40, 0.35, 1.3) }
+  setStyle(style: number) {
+    this.style = style
+  }
+
+  point(x: number, y: number) {
+    const now = performance.now()
+    const { pointer } = this
+    if (pointer) {
+      const seconds = Math.max(8, now - pointer.at) / 1000
+      const speed = Math.hypot(x - pointer.x, y - pointer.y) / seconds
+      this.world.rush = {
+        x,
+        y: y + window.scrollY,
+        speed: Math.min(speed, 4000),
+      }
+    }
+    this.pointer = { x, y, at: now }
   }
 
   leave() {
     this.pointer = null
+    this.world.rush = null
   }
 
-  tap(x: number, y: number) {
-    this.splash = { x, y, force: 1.7 }
-    this.rings.push({ x, y, age: 0 })
-    this.pointer = { x, y, strength: 2 }
+  feed(x: number, y: number) {
+    this.world.feed(x, y + window.scrollY)
   }
 
   drop() {
@@ -169,308 +275,398 @@ export class PondLife {
     this.pond.drop()
   }
 
-  private dragonShare(): number {
-    const room = document.documentElement.scrollHeight - window.innerHeight
-    if (room <= 0) return 0
-    return clamp((window.scrollY / room - 0.03) / 0.92)
-  }
-
   private tick = (now: number) => {
     this.frame = requestAnimationFrame(this.tick)
-    const elapsed = now - this.last
+    const elapsed = Math.max(0, now - this.last)
     this.last = now
-    const seconds = Math.min(elapsed / 1000, SLOWEST_STEP)
+    const began = performance.now()
+    const { world, pond } = this
 
-    const scrolled = window.scrollY - this.scrollY
-    this.scrollY = window.scrollY
-    this.move(seconds, scrolled)
-    this.draw(seconds)
-    this.tellTheLines(seconds)
-    this.judge(elapsed)
-  }
-
-  private move(seconds: number, scrolled: number) {
-    const { water, swimmers, pointer } = this
-    const [leader] = swimmers
-    if (!leader) return
-
-    leader.dragon +=
-      (this.dragonShare() - leader.dragon) * Math.min(1, seconds * 1.8)
-    this.goalAge += seconds
-    this.goalScroll += Math.abs(scrolled)
-    const { goal, position } = leader
-    const isThere =
-      Math.hypot(goal.x - position.x, goal.y - position.y) < leader.girth * 3
-    const isStale = this.goalScroll > water.height * 0.3
-    const { y } = position
-    const isOut = y < water.height * 0.2 || y > water.height * 0.9
-    leader.hurry += ((isOut ? 1 : 0) - leader.hurry) * Math.min(1, seconds * 3)
-    if (isThere || this.goalAge > 8 || isStale) {
-      leader.goal = this.nextGoal(isStale ? 0.42 : 0.16)
-      this.goalAge = 0
-      this.goalScroll = 0
-    }
-
-    for (const [index, swimmer] of swimmers.entries()) {
-      const isLeader = index === 0
-      swimmer.drift(-scrolled * (isLeader ? LEADER_DRIFT : 0.55 + index * 0.1))
-      this.keepNear(swimmer, isLeader)
-      if (!isLeader) {
-        const { goal: spot, position: at } = swimmer
-        if (Math.hypot(spot.x - at.x, spot.y - at.y) < 120) {
-          swimmer.goal = this.wander()
-        }
-        swimmer.giveWay(leader)
-      }
-      swimmer.swim(seconds, pointer)
-    }
-    if (pointer) pointer.strength *= Math.exp(-seconds * 1.4)
-    if (pointer && pointer.strength < 0.2) pointer.strength = 0.2
-
-    for (const ring of this.rings) ring.age += seconds
-    this.rings = this.rings.filter(({ age }) => age < RING_LIFE)
-    for (const trace of this.traces) {
-      trace.age += seconds
-      trace.box.top -= scrolled
-    }
-    this.traces = this.traces.filter(({ age }) => age < WATER_SETTLES)
-    for (const ring of this.rings) ring.y -= scrolled
-    if (Math.abs(scrolled) > water.height) this.traces = []
-  }
-
-  /** A long jump down the page must not leave the fish behind. */
-  private keepNear(swimmer: Swimmer, isLeader: boolean) {
-    const { height } = this.water
-    const room = isLeader ? 30 : swimmer.length * 0.7 + 60
-    const { y } = swimmer.position
-    if (y < -room) {
-      swimmer.drift(isLeader ? -room - y : height + room * 1.9 - y)
-    } else if (y > height + room) {
-      swimmer.drift(isLeader ? height + room - y : -room * 0.95 - y)
-    }
-  }
-
-  private wander(): Point {
-    const { width, height } = this.water
-    return {
-      x: width * (-0.05 + 1.1 * Math.random()),
-      y: height * (0.05 + 0.9 * Math.random()),
-    }
-  }
-
-  /** The leader likes big letters: it swims in one end and out the other. */
-  private nextGoal(highest = 0.16): Point {
-    const { width, height } = this.water
-    const leader = this.swimmers[0]
-    const choices = this.words
-      .toSorted(byChance)
-      .filter(
-        ({ element, fontSize }) =>
-          fontSize >= BIG_LETTERS &&
-          this.seen.has(element) &&
-          element !== this.lastGoal
-      )
-    for (const { element } of choices) {
-      const box = element.getBoundingClientRect()
-      const y = box.top + box.height * (0.35 + 0.3 * Math.random())
-      if (y < height * highest || y > height * 0.92) continue
-      this.lastGoal = element
-      const isLeft = (leader?.position.x ?? 0) < box.left + box.width / 2
-      return {
-        x: clamp(isLeft ? box.right : box.left, width * 0.06, width * 0.94),
-        y,
-      }
-    }
-    this.lastGoal = null
-    return this.openWater(highest)
-  }
-
-  /** A spot that no film or photo covers, when there is one. */
-  private openWater(highest: number): Point {
-    const { width, height } = this.water
-    const covers = this.floats(0)
-    const from = this.swimmers[0]?.position ?? { x: 0, y: 0 }
-    let best: Point = { x: width / 2, y: height / 2 }
-    let most = Number.NEGATIVE_INFINITY
-    for (let i = 0; i < GOAL_TRIES; i++) {
-      const x = width * (0.06 + 0.88 * Math.random())
-      const y = height * mix(highest, 0.9, Math.random())
-      const isCovered = covers.some(
-        (box) =>
-          x > box.left - 40 &&
-          x < box.left + box.width + 40 &&
-          y > box.top - 40 &&
-          y < box.top + box.height + 40
-      )
-      const far = Math.min(Math.hypot(x - from.x, y - from.y), width * 0.6)
-      const score = far - (isCovered ? width : 0)
-      if (score > most) {
-        most = score
-        best = { x, y }
-      }
-    }
-    return best
-  }
-
-  /** Where the water moves: round each body, behind it, and in rings. */
-  private ripplingBoxes(): Box[] {
-    const boxes: Box[] = []
-    for (const { spine, girth } of this.swimmers) {
-      let left = Number.POSITIVE_INFINITY
-      let right = Number.NEGATIVE_INFINITY
-      let top = Number.POSITIVE_INFINITY
-      let bottom = Number.NEGATIVE_INFINITY
-      for (let i = 0; i <= 6; i++) {
-        const { x, y } = spine.place((i / 6) * spine.length, 0)
-        left = Math.min(left, x)
-        right = Math.max(right, x)
-        top = Math.min(top, y)
-        bottom = Math.max(bottom, y)
-      }
-      const room = girth * 3 + 50
-      boxes.push({
-        left: left - room,
-        top: top - room,
-        width: right - left + room * 2,
-        height: bottom - top + room * 2,
+    this.owed = Math.min(this.owed + elapsed / 1000, TICK * MOST_TICKS)
+    const top = window.scrollY
+    const canvasTop = this.canvasTop()
+    const ticks = Math.floor(this.owed / TICK + 1e-6)
+    for (let i = 0; i < ticks; i++) {
+      const share = (i + 1) / ticks
+      world.tick(mix(this.lastTop, top, share))
+      if (world.isCovered) continue
+      const { swimmers, figures } = this.cast()
+      pond.water.step(TICK * world.tempo, this.waterView(canvasTop), swimmers)
+      pond.water.crown = world.crown
+      const hasJumped = world.takeJump()
+      pond.record(figures, hasJumped || this.isResting)
+      this.isResting = false
+      pond.stir(this.pushes(swimmers), this.takeDrips(swimmers), {
+        top: canvasTop,
+        shift: i === 0 ? canvasTop - this.top : 0,
+        current: world.isAir ? 0 : world.river.speedAt(top) * 0.5,
       })
+      if (i === 0) this.top = canvasTop
+      this.age()
     }
-    return boxes
+    if (ticks > 0) this.lastTop = top
+    this.owed -= ticks * TICK
+    if (world.isCovered) this.rest()
+    else this.draw(canvasTop, clamp(this.owed / TICK))
+    this.tellTheLines(elapsed / 1000)
+    this.judge.note(elapsed, performance.now() - began, world)
   }
 
-  private ringBoxes(): Box[] {
-    return this.rings.map(({ x, y, age }) => {
-      const reach = 60 + age * RING_SPEED
-      return {
-        left: x - reach,
-        top: y - reach,
-        width: reach * 2,
-        height: reach * 2,
-      }
-    })
+  /** The footer covers the water: give the words back and draw nothing. */
+  private rest() {
+    if (this.isResting) return
+    this.isResting = true
+    for (const words of this.words) this.pictures.surface(words)
   }
 
-  private draw(seconds: number) {
-    const { pond, canvas, water } = this
-    const tall = pond.size.height
-    const most = document.documentElement.scrollHeight - tall
-    const top = Math.round(
-      clamp(this.scrollY - water.height * MARGIN, 0, Math.max(0, most))
+  private canvasTop() {
+    const { height } = this.screen
+    const most = document.documentElement.scrollHeight - this.pond.size.height
+    return Math.round(
+      clamp(window.scrollY - height * MARGIN, 0, Math.max(0, most))
     )
-    const shift = top - this.top
-    this.top = top
-    const offset = this.scrollY - top
+  }
 
-    const rippling = this.ripplingBoxes()
-    if (
-      Math.floor(this.last / 200) !==
-      Math.floor((this.last - seconds * 1000) / 200)
-    ) {
-      for (const box of rippling) this.traces.push({ box: { ...box }, age: 0 })
+  private waterView(top: number) {
+    const { width, height } = this.pond.size
+    return { size: [width, height] as const, top }
+  }
+
+  private cast(): { swimmers: Swimmer[]; figures: Figure[] } {
+    const { world } = this
+    const { leader, others, isDragon, beat } = world
+    const swimmers = isDragon ? others : [leader, ...others]
+    const isShown = beat !== 'gone' && beat !== 'away'
+    const figures = others.map(({ figure }) => figure)
+    if (isShown) figures.unshift(leader.figure)
+    return { swimmers, figures }
+  }
+
+  /** Bodies shove the surface. In the air only a breath of it arrives. */
+  private pushes(swimmers: readonly Swimmer[]): Push[] {
+    const found: Push[] = []
+    for (const { body, length } of swimmers) {
+      for (const share of [0.04, 0.2, 0.38, 0.56, 0.74, 0.92]) {
+        const link = body.links[Math.round(share * (body.links.length - 1))]
+        if (!link) continue
+        const fx = (link.vx - link.flow.x) * 0.0052
+        const fy = (link.vy - link.flow.y) * 0.0052
+        found.push([
+          link.x,
+          link.y,
+          length * mix(0.3, 0.2, share),
+          clamp(fx, -4, 4),
+          clamp(fy, -4, 4),
+          mix(3.4, 1.4, share),
+        ])
+      }
     }
-    const wet = [
-      ...rippling,
-      ...this.ringBoxes(),
-      ...this.traces.map(({ box }) => box),
-    ]
+    const { world } = this
+    if (world.isAir && world.beat !== 'away') {
+      const { line, unit, eaten } = world.flight.figure
+      const strong = clamp(world.flight.speed / 900, 0.3, 1.8)
+      for (let i = 0; i < 12; i++) {
+        if (i / 12 < eaten) continue
+        const spot = line[i * 5]
+        const next = line[i * 5 + 2]
+        if (!(spot && next)) continue
+        const far = Math.hypot(spot.x - next.x, spot.y - next.y) || 1
+        found.push([
+          spot.x,
+          spot.y,
+          unit * 1.5,
+          ((spot.x - next.x) / far) * 2.1 * strong,
+          ((spot.y - next.y) / far) * 2.1 * strong,
+          1.7 * strong,
+        ])
+      }
+    }
+    for (const { x, y, force, age } of this.rings) {
+      const near = rise(0.22, 0, age)
+      if (near > 0) found.push([x, y, 60 + age * 700, 0, 0, force * 4.4 * near])
+    }
+    return found
+  }
 
-    const near: { words: Words; box: Box }[] = []
-    for (const words of this.words) {
+  private takeDrips(swimmers: readonly Swimmer[]): Drip[] {
+    const { drips, world } = this
+    this.drips = []
+    for (const crumb of world.crumbs) {
+      if (!crumb.isEaten) drips.push([crumb.x, crumb.y, 7, 0.42])
+    }
+    for (const { body, length } of swimmers) {
+      const tail = body.links.at(-1)
+      if (!tail) continue
+      const beat = Math.abs(
+        (tail.vx - tail.flow.x) * -tail.ty + (tail.vy - tail.flow.y) * tail.tx
+      )
+      const ink = clamp((beat / length - 1.1) * 0.045, 0, 0.11)
+      if (ink > 0.004) drips.push([tail.x, tail.y, length * 0.045, ink])
+    }
+    if (world.isAir && world.beat !== 'away' && world.eaten === 0) {
+      const tail = world.flight.figure.line.at(-1)
+      const fast = clamp(world.flight.speed / 1100 - 0.2, 0, 1)
+      if (tail && fast > 0) drips.push([tail.x, tail.y, 13, 0.14 * fast])
+    }
+    return drips
+  }
+
+  private age() {
+    for (const ring of this.rings) ring.age += TICK
+    this.rings = this.rings.filter(({ age }) => age < 0.24)
+    for (const trace of this.traces) trace.age += TICK
+    this.traces = this.traces.filter(({ age }) => age < WATER_SETTLES)
+  }
+
+  /** Where the surface moves, in page pixels. */
+  private wetBoxes(): Box[] {
+    const { swimmers } = this.cast()
+    const { world } = this
+    const boxes = swimmers.map(({ body, length }) =>
+      around(body.links, length * 0.42)
+    )
+    if (world.isAir && world.beat !== 'away') {
+      boxes.push(around(world.flight.figure.line, 210))
+    }
+    for (const { x, y } of this.rings) {
+      boxes.push({ left: x - 260, top: y - 260, width: 520, height: 520 })
+    }
+    if (this.last - this.lastTrace > TRACE_GAP_MS) {
+      this.lastTrace = this.last
+      for (const box of boxes) this.traces.push({ box, age: 0 })
+    }
+    return [...boxes, ...this.traces.map(({ box }) => box)]
+  }
+
+  private draw(top: number, share: number) {
+    const { pond, canvas, screen, world } = this
+    const offset = window.scrollY - top
+    const wet = this.wetBoxes().map((box) => ({ ...box, top: box.top - top }))
+
+    const places = this.words.map((words) => {
       const box = this.seen.has(words.element) ? boxOf(words) : null
+      if (box) box.top += offset
+      return { words, box }
+    })
+    const { floats, films } = this.floats(offset, wet)
+    this.bands = this.findBands(top)
+
+    // Everything is read by now. From here on the page is only written to.
+    const near: { words: Words; box: Box }[] = []
+    const quiet: Calm[] = []
+    let waiting: Words | null = null
+    this.pictures.turn()
+    for (const { words, box } of places) {
+      if (box) quiet.push(...calmFor(words, box))
       const isWet = box && wet.some((spot) => touches(spot, box))
       if (isWet && this.pictures.sink(words)) near.push({ words, box })
       else this.pictures.surface(words)
+      if (box && !words.texture) waiting ??= words
     }
-
-    const splash = this.splash && {
-      ...this.splash,
-      y: this.splash.y + offset,
-    }
-    this.splash = null
+    if (waiting) this.pictures.prepare(waiting)
+    const { swimmers, figures } = this.cast()
     pond.draw(
-      this.swimmers,
-      near.map(({ words }) => words),
+      figures,
+      swimmers,
       {
-        offset,
-        shift,
-        splash,
-        floats: this.floats(offset),
-        bands: this.bands(offset),
+        top,
+        shift: 0,
+        eye: [screen.width / 2, window.scrollY + screen.height / 2],
+        style: this.style,
+        fire: world.fire,
+        height: world.isAir ? world.flight.z : 0,
+        river: this.riverStrength(),
+        share,
+        pour: world.pouring,
+        loud:
+          world.beat === 'dive' || (world.beat === 'gone' && world.age < 2)
+            ? 1
+            : 0,
+        floats,
+        bands: this.bands,
+        quiet: [
+          ...quiet,
+          ...floats.map((box) => ({ ...box, soft: 54, water: 1, ink: 0 })),
+          ...films.map((box) => ({ ...box, soft: 8, water: 1, ink: 1 })),
+        ],
+        shy: world.shy,
+        films,
       },
+      near.map(({ words }) => words),
       near.map(({ box }) => box)
     )
     canvas.style.transform = `translateY(${top}px)`
   }
 
-  private floats(offset: number): Float[] {
-    const found: Float[] = []
-    for (const element of document.querySelectorAll<HTMLElement>(
-      '[data-floats]'
-    )) {
-      const { left, top, width, height } = element.getBoundingClientRect()
-      if (top > this.water.height * 1.2 || top + height < -80 || !width)
-        continue
-      const scale = element.offsetWidth ? width / element.offsetWidth : 1
-      const corner = Number.parseFloat(getComputedStyle(element).borderRadius)
-      found.push({
-        left,
-        top: top + offset,
-        width,
-        height,
-        corner: Math.min((corner || 0) * scale, height / 2, width / 2),
-      })
-    }
-    return found
+  /** The river grows from nothing at the top to the lip of the fall. */
+  private riverStrength(): number {
+    const { fall } = this.world.river.bed
+    if (!fall || window.scrollY > fall.bottom) return 0
+    const { height } = this.screen
+    const way = clamp((window.scrollY - height * 0.5) / (fall.top - height))
+    return Math.max(way ** 0.8, this.leastRiver)
   }
 
-  private bands(offset: number): [number, number][] {
+  /** The page is only searched twice a second, it rarely changes. */
+  private floating(): readonly HTMLElement[] {
+    if (this.last - this.foundAt > 500) {
+      this.foundAt = this.last
+      this.found = Array.from(document.querySelectorAll('[data-floats]'))
+    }
+    return this.found
+  }
+
+  /** Photos and buttons stay dry. Films that play are bent instead. */
+  private floats(
+    offset: number,
+    wet: readonly Box[]
+  ): { floats: Float[]; films: Film[] } {
+    const floats: Float[] = []
+    const films: Film[] = []
+    const most = this.pond.size.height
+    for (const element of this.floating()) {
+      const box = floatOf(element, offset, most)
+      if (!box) continue
+      const video = element.querySelector('video')
+      const canBend =
+        video !== null &&
+        !video.paused &&
+        video.readyState >= 2 &&
+        films.length < MOST_FILMS &&
+        wet.some((spot) => touches(spot, box))
+      if (!canBend) {
+        floats.push(box)
+        continue
+      }
+      films.push({ ...box, video })
+      for (const button of element.querySelectorAll('button')) {
+        const hole = floatOf(button, offset, most)
+        if (hole) floats.push(hole)
+      }
+    }
+    this.pond.forgetFilms(new Set(films.map(({ video }) => video)))
+    return { floats, films }
+  }
+
+  private findBands(top: number): [number, number][] {
+    const low = top + this.pond.size.height
     return Array.from(
       document.querySelectorAll('[data-tone="light"]'),
       (section): [number, number] => {
-        const { top, bottom } = section.getBoundingClientRect()
-        return [top + offset, bottom + offset]
+        const rect = section.getBoundingClientRect()
+        return [rect.top + window.scrollY, rect.bottom + window.scrollY]
       }
-    ).filter(([top, bottom]) => bottom > 0 && top < this.pond.size.height)
+    ).filter(([start, end]) => end > top && start < low)
   }
 
-  /** Lets the gold lines feel the fish, on screens that can afford it. */
+  /** Lets the gold lines at the top feel the fish. */
   private tellTheLines(seconds: number) {
     if (this.isSmall || seconds === 0) return
-    const spots = this.swimmers.map(
-      ({ position, heading, speed }): SwimmerSpot => {
-        const pace = speed * seconds * 3.2
-        return {
-          x: position.x,
-          y: position.y,
-          vx: Math.cos(heading) * pace,
-          vy: Math.sin(heading) * pace,
-        }
+    const top = this.lastTop
+    if (top > this.screen.height * 1.2) return
+    const { swimmers } = this.cast()
+    const spots = swimmers.map(({ body, nose }): SwimmerSpot => {
+      const { x, y } = body.velocity
+      return {
+        x: nose.x,
+        y: nose.y - top,
+        vx: x * seconds * 2.6,
+        vy: y * seconds * 2.6,
       }
-    )
+    })
     window.dispatchEvent(new CustomEvent(SWIMMERS_EVENT, { detail: spots }))
   }
 
-  /** Gives up sharpness first, then company, then the pond itself. */
-  private judge(elapsed: number) {
-    const { judged } = this
-    if (elapsed > 250) return
-    judged.frames += 1
-    judged.ms += elapsed
-    if (judged.frames < FRAMES_TO_JUDGE) return
-    const mean = judged.ms / judged.frames
-    this.judged = { frames: 0, ms: 0 }
-    if (mean < SLOW_FRAME) return
-
+  /** Gives up sharpness first, then detail, then company, then the pond. */
+  private ease(step: number, mean: number, onGiveUp: () => void) {
+    const say = (what: string) =>
+      console.info(`[koi] ${mean.toFixed(0)} ms a frame, ${what}`)
     if (this.sharpness > 1) {
-      this.sharpness = Math.max(1, this.sharpness * 0.7)
+      this.sharpness = Math.max(1, this.sharpness * 0.75)
       this.resize()
-      console.info(`[koi] ${mean.toFixed(0)} ms a frame, less sharp now`)
-    } else if (this.swimmers.length > 1) {
-      this.swimmers.length = 1
-      console.info(`[koi] ${mean.toFixed(0)} ms a frame, one fish left`)
-    } else if (mean > HOPELESS_FRAME) {
-      console.info(`[koi] ${mean.toFixed(0)} ms a frame, pond closed`)
-      this.onGiveUp()
+      say('less sharp now')
+    } else if (this.pond.water.detail > 0.5) {
+      this.pond.water.detail = 0.5
+      say('less water now')
+    } else if (this.world.most > 0) {
+      this.world.most = 0
+      say('one fish left')
+    } else if (step > 6) {
+      say('pond closed')
+      onGiveUp()
     }
+  }
+}
+
+const isOnlyWater = () =>
+  new URLSearchParams(window.location.search).get('back') === 'water'
+
+/** Water stays away from a block, a flying body fades behind its letters. */
+function calmFor({ lines, fontSize }: Words, box: Box): Calm[] {
+  const left = box.left + PADDING
+  const top = box.top + PADDING
+  const isLarge = fontSize >= LARGE_LETTERS
+  const calm: Calm[] = [
+    {
+      left: left - 10,
+      top: top - 10,
+      width: Math.max(0, box.width - PADDING * 2 + 20),
+      height: Math.max(0, box.height - PADDING * 2 + 20),
+      soft: 54,
+      water: 1,
+      ink: 0,
+    },
+  ]
+  for (const line of lines) {
+    const inset = isLarge ? line.height * 0.14 : 0
+    calm.push({
+      left: left + line.left - 4,
+      top: top + line.top + inset,
+      width: line.width + 8,
+      height: line.height - inset * 2,
+      soft: isLarge ? 34 : 18,
+      water: 0,
+      ink: BEHIND_WORDS,
+    })
+  }
+  return calm
+}
+
+function around(spots: Iterable<{ x: number; y: number }>, room: number): Box {
+  let left = Number.POSITIVE_INFINITY
+  let right = Number.NEGATIVE_INFINITY
+  let high = Number.POSITIVE_INFINITY
+  let low = Number.NEGATIVE_INFINITY
+  for (const { x, y } of spots) {
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    high = Math.min(high, y)
+    low = Math.max(low, y)
+  }
+  return {
+    left: left - room,
+    top: high - room,
+    width: right - left + room * 2,
+    height: low - high + room * 2,
+  }
+}
+
+/** Null for anything that is not on the canvas, which is `most` tall. */
+function floatOf(
+  element: HTMLElement,
+  offset: number,
+  most: number
+): Float | null {
+  const { left, top, width, height } = element.getBoundingClientRect()
+  const isAway = top + offset > most || top + offset + height < 0
+  if (!width || isAway) return null
+  const scale = element.offsetWidth ? width / element.offsetWidth : 1
+  const corner = Number.parseFloat(getComputedStyle(element).borderRadius)
+  return {
+    left,
+    top: top + offset,
+    width,
+    height,
+    corner: Math.min((corner || 0) * scale, height / 2, width / 2),
   }
 }

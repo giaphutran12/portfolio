@@ -1,0 +1,9 @@
+.falls {
+  position: relative;
+  height: clamp(620px, 100svh, 1100px);
+}
+
+.still {
+  object-fit: cover;
+  object-position: center;
+}

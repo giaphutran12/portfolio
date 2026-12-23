@@ -50,37 +50,112 @@ ffmpeg -i in.mp4 -vf "scale=960:600:force_original_aspect_ratio=increase,crop=96
   `localStorage.setItem('field-force', 'yes')` and reload. The console says which
   renderer runs.
 
-## Koi
+## Koi, the fall and the dragon
 
 `components/effects/koi`. Koi swim over the page and bend the words they pass.
-One of them turns into a dragon between the top of the page and the end, and back
-again on the way up.
+The water grows into a waterfall halfway down (`components/sections/falls`, one
+open screen between "X's algorithm" and "More projects"). There the leading koi
+climbs, is thrown back once, leaps the lip and becomes a dragon. The dragon
+flies down the page with the reader and ends in ink round "Let's connect".
+
+### The files
 
 | File | What |
 |------|------|
-| `index.tsx`, `run.ts` | Start and stop. The code is only downloaded after the gold lines report real graphics (`field/signal.ts`). |
-| `life.ts` | Who swims where, which words are under water, when to use less power. |
-| `swimmer.ts`, `spine.ts` | Steering and the body wave. |
-| `anatomy.ts`, `head.ts` | The koi and the dragon, one drawing with a `dragon` number from 0 to 1. |
-| `words.ts` | Pictures of the words near a fish. |
-| `pond.ts`, `shaders.ts`, `mesh.ts` | WebGL2 drawing, no library, no image files. |
+| `index.tsx`, `run.ts` | Start and stop, food by click or tap. The code is only downloaded after the gold lines report real graphics (`field/signal.ts`). |
+| `life.ts` | Joins the world to the page: words, films, sections, what is wet, how much detail. |
+| `world.ts` | The whole story, with no page in it, so tests can run it. A `beat` says what the leader is doing. |
+| `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | A koi: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
+| `flight.ts`, `ride.ts` | The dragon in the air, and designed paths for the change and the ending. |
+| `room.ts` | Where the page is empty, and how to stay there. |
+| `river.ts`, `gorge.ts` | How fast the water runs, and the shape of the fall, drawn in shares of its box. |
+| `figure.ts`, `anatomy.ts`, `limbs.ts`, `strands.ts` | Everything on a creature that is not its line: growth, legs, mane, whiskers, fins. |
+| `sculpt/` | The head, modelled in code at five stages of growth. |
+| `easel.ts`, `shaders.ts`, `brush.ts` | Drawing creatures in ink. |
+| `water.ts`, `water-shaders.ts` | Drawing the water, the cliffs, foam, drops and mist. |
+| `pond.ts`, `pond-shaders.ts` | Puts it all on one canvas: the surface that bends things, loose ink, words, films. |
+| `judge.ts` | Watches frame times, asks for less detail, prints numbers. |
 
-How the words bend: near a fish, a block of text gets `data-under-water`, which
-makes its letters transparent, and the canvas draws the same letters in the same
-place, seen through the water. The real text stays in the page: it can be
-selected, read aloud, clicked and indexed. When the water settles the attribute
-goes away. No HTML-in-canvas or SVG filter is used, so every browser draws it the
-same way.
+No library, no image of a creature, no code from other projects.
 
-- `data-floats`: fish pass below this element (films, photos, buttons).
-- `data-tone="light"`: a light section, so the fish use darker ink.
+### How it moves
+
+- A koi is a chain of 20 joints. A travelling wave of muscle bends it, the water
+  resists each joint far more sideways than lengthways, and the way it goes comes
+  out of that. Nothing moves a body directly. The numbers in `TUNE` (`body.ts`)
+  were found by search: tail sweep about 0.2 of the length, Strouhal number about
+  0.23, body wave 1.05 body lengths.
+- The current is a force on every joint. A fish holds its place on screen by
+  swimming hard enough against it.
+- The dragon does not swim. Its head has weight, builds speed in a dive, spends it
+  in a climb and swings wide. The body runs through the same track.
+- `room.ts` maps where words and pictures stand. After the change the dragon is half
+  its size and steers through the empty parts. Behind words its ink drops to a fifth,
+  behind pictures it is gone (`Calm` in `pond.ts`). The page's words always win.
+- The climb starts when the reader can see the foot of the fall. A reader who scrolls
+  on makes the leader leap at once, and the shot travels with the screen.
+- The world is the page. Scrolling moves the window, never a body. A body that is
+  outrun is put down outside the window and comes in at real speed.
+- The same seed gives the same life. Steps are fixed at 60 a second, and frames
+  are drawn between two steps, so 60 and 120 Hz both look smooth.
+
+### Ink
+
+- `paperAt` tells every pixel if it lies on a cream or a black section. Cream gets
+  black ink, black gets white paint with its own light, never a negative.
+- The brush (`brush.ts`) is worked out once at the start: bristles, wet wash,
+  paper and scales in one texture.
+- The rock face is painted once into a picture. The water is painted live.
+- `public/pond/head.bin` is the baked head. After a change in `sculpt/` run
+  `bun lib/scripts/sculpt-koi.ts` (about a minute).
+
+### How the words and films bend
+
+Near a body, a block of text gets `data-under-water`, which makes its letters
+transparent, and the canvas draws the same letters in the same place, bent. The
+real text stays in the page: it can be selected, read aloud, clicked and indexed.
+Words always stay on top. A playing film near a body is drawn into the canvas from its own element,
+only where the surface moves, at most two at a time.
+
+- `data-floats`: bodies pass below this element (photos, buttons, still films).
+- `data-tone="light"`: a cream section, so ink is black there.
+- `data-no-food`: clicks here do not feed. Links, buttons and fields never do.
 - The digits in both font files are the lining ones, because a canvas cannot ask
   for them.
-- Reduced motion, forced colours or no real graphics: no koi, nothing downloaded.
-- A slow device first gets a less sharp pond, then one fish, then no pond.
-- Phones get one companion instead of three.
 
-To see it on a machine without a graphics card use `field-force`, as above.
+### The end
+
+"Let's connect" is the last water. The footer lies over the pond and fades it out.
+`life.ts` measures two lines: `floor`, where the water ends, and `picture`, where
+the king comes into view. Fish stay above the floor. The dragon does its last
+flight (about six seconds) when the words are on screen. When the picture comes
+in first, it takes the short way: straight into the words and gone within about a
+second. When the footer covers the whole screen the pond draws nothing. Clicks in
+the footer never feed.
+
+### One background at a time
+
+Smoke and wireframe only run at the top. As the reader leaves, the lines fade and
+the smoke sinks, slows and turns into mist. Below that neither does any work.
+`?back=water` shows the page with water from the very top instead.
+
+### Switches
+
+| Switch | What |
+|--------|------|
+| `?pond=a`, `b`, `c` | Ink wash (default), shadow, woodblock. |
+| `NEXT_PUBLIC_POND_COMPARE=yes` | A small a/b/c switcher in the corner. |
+| `localStorage 'pond-log' = 'yes'` | Prints frame times, script times and motion numbers every 240 frames. |
+| `localStorage 'field-force' = 'yes'` | Runs without a graphics card. |
+| `bun lib/scripts/pond-bench/build.ts bench.html` | One page with one swimmer, sliders, the forces of the water and scroll traces. |
+
+### Who gets what
+
+- Reduced motion, forced colours or no real graphics: no koi, nothing downloaded,
+  and a still picture of the fall.
+- A slow device first gets a less sharp pond, then less water, then one fish, then
+  no pond.
+- Phones get one companion instead of three, smaller creatures and a narrower fall.
 
 ## The end of the page
 
