@@ -201,62 +201,24 @@ it does no work.
 
 ## The end of the page
 
-`components/layout/site-footer`. A black sky with the links in it, over an
-engraving: King Baldwin IV walks on a white horse with a golden cross, thin gold
-strands of light go round him, and the churches of Edward's life stand on the
-hills. From the king outwards, each pair further back, smaller and darker:
-
-| | Left | Right |
-|---|------|-------|
-| Near | Holy Eucharist, New Westminster (his parish) | Notre-Dame Basilica, Montreal |
-| Middle | Church of the Holy Sepulchre | Saint Joseph's Oratory, Montreal |
-| Far | Savior on Spilled Blood | Saint Peter's Basilica |
+`components/layout/site-footer`. A black sky with the links in it, over one
+engraving: King Baldwin IV, masked, thinks over a game of chess by an oil lamp.
+The chair across from him is empty.
 
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | The plates on top of each other. Loads them 1200 px ahead, fires the rays once, starts and rests the king. |
-| `scene.module.css` | `--u` is one pixel of the drawing. It picks the size so that the picture fits under the header; a low, wide window sees more desert. |
-| `layers.module.css` | Where each plate goes. Written by the export script, not by hand. |
-| `churches.module.css` | Where the churches stand. Under 600 px only the near two. |
-| `walk.ts`, `walk-shaders.ts` | The king and the strands, on one WebGL canvas, 24 pictures a second. |
-| `strands.ts` | How far out, how long and how fast each strand is. |
+| `scene.tsx` | Loads the drawing 1200 px ahead. |
+| `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
+| `public/footer/chess.avif` | The drawing, 2560 x 1440, without the flame. |
+| `public/footer/flame.webp` | The flame alone, so that it can move. |
 
-- Cream `#efe7d8` on `#0a0a08`. Gold is on the staff's cross and the strands only.
-  No glow, mist or haze.
-- The walk is one stride of 24 frames. `king-walk.mp4` holds two grey plates, light
-  above, body below, so one H.264 file is transparent in every browser. All frames
-  are kept on the graphics card, because a looping video stops for a moment at its
-  end in some browsers. Frames a browser skips are looked up afterwards.
-- It rests out of view. Reduced motion, no WebGL or a film that fails: the still
-  picture stays, and the console says why.
-- While the last screen scrolls in, the hills rise a little behind the king, as one
-  sheet. The effect is switched off when it has arrived: an idle scroll animation
-  makes every other movement on the screen slower.
+- One scene, one or two things in it. Busy pictures show their mistakes.
+- One colour when you squint: night blue out of `#0a0a08`, ivory lines, and gold
+  on the lamp only. The top 42% of the drawing rises slowly out of the black of
+  the page, so there is no edge.
+- Only opacity and transform move. Reduced motion: the flame stands still.
 - It lies over the koi, so nothing swims across the picture.
-
-### Making the plates again
-
-`lib/scripts/footer-scene`. The pictures Edward chose are too large for the repo.
-
-- `export.py`: king, desert and light. Needs `king.png`. `cut.py` takes him out of
-  his black, `ground.py` and `rays.py` draw the desert and the light.
-- `churches.py`: needs `eucharist.png`, `sepulchre.png`, `montreal.png` and
-  `oratory.png` on green, and `left.avif` and `right.avif` from
-  `git show 3e27717:public/footer/left.avif`.
-- `walk.py`: needs the clip on green and `public/footer/king.avif`, which gives the
-  walking king his gold cross. It prints the numbers at the top of `walk.ts`.
-
-```bash
-cd lib/scripts/footer-scene
-uv venv --python 3.11 && uv pip install numpy numba pillow opencv-python-headless
-FOOTER_PICTURES=/path/to/the/pictures \
-FOOTER_OUT=../../../public/footer \
-FOOTER_CSS=../../../components/layout/site-footer/layers.module.css \
-python export.py
-FOOTER_PICTURES=/path/to/the/pictures FOOTER_OUT=../../../public/footer python churches.py
-FOOTER_CLIP=/path/to/king.mp4 FOOTER_OUT=../../../public/footer python walk.py
-```
 
 ## Project scenes
 
