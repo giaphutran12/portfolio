@@ -208,6 +208,22 @@ describe('the legs, at 200 steps', () => {
     expect(growthAt(makeBeast().rail, 0.4).legs[0]?.grown).toBeLessThan(0.6)
   })
 
+  test('the back legs never run backwards along the way while he grows', () => {
+    const { rail } = makeBeast()
+    const { figure, scene } = animal()
+    for (const leg of [2, 3]) {
+      let before = Number.NEGATIVE_INFINITY
+      for (let step = 60; step <= 300; step++) {
+        const at = step / 300
+        scene.pose(at, 1 / 60, { top: 0 })
+        const long = lengthAt(rail, at) * unitAt(at)
+        const hip = riddenAt(rail, at) - figure.seatOf(leg) * long
+        expect(hip).toBeGreaterThan(before - 1)
+        before = hip
+      }
+    }
+  })
+
   test('they bend one way, stay on their place, and stay out of the body', () => {
     const { figure, scene } = animal()
     const last = new Map<number, Vec3>()

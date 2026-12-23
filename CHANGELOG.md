@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - Pictures further on load right after the first screen.
 
 ### Fixed
+- The back legs ran to and fro along his body while one scrolled, and snapped round at the end. They keep one place now, and the body grows between the pairs.
 - Going back from dragon to koi he folded over himself, up to 176°. Now he flies home in round turns.
 - The loops of the coil no longer cut into each other while the koi changes.
 - The dragon stopped for almost a second at "Let's connect", and his head jumped.
