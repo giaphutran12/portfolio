@@ -89,7 +89,7 @@ is no smoke in the header or the footer: Edward found it too busy.
 | `ribbons.ts` | Draws the lines. |
 | `plain.ts` | Draws the lines without WebGL. |
 | `signal.ts` | Tells the koi and the opening whether this device has real graphics, and carries the koi's positions back so the lines part around them. |
-| `speed-test.ts` | Times a small drawing job. Over 14 ms means no real graphics card, so no koi. |
+| `speed-test.ts` | Times a small drawing job. Over 14 ms, five times in a row, means no real graphics card, so no koi. Past 120 ms it does not ask twice. |
 
 - It stops when the tab is hidden and once the reader has left the hero. Reduced motion
   gets one still drawing.

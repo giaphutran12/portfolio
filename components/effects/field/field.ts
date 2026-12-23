@@ -5,7 +5,7 @@ import type { FieldSize, SwimmerSpot } from './messages'
 import { paintPlain, SOFTWARE_DRAWING } from './plain'
 import { Ribbons } from './ribbons'
 import { Smoke } from './smoke'
-import { isFastEnough, timeGraphics, whenReady } from './speed-test'
+import { bestOf, isFastEnough, timeGraphics, whenReady } from './speed-test'
 import { Finger, type Piece, type Point, shareOut } from './stroke'
 import { STEP, Surface } from './surface'
 import { type Body, POND, Wireframe } from './wireframe'
@@ -89,7 +89,7 @@ async function getHardwareGl(canvas: OffscreenCanvas, canForce: boolean) {
   if (!canForce) {
     const probe = new OffscreenCanvas(1, 1).getContext('webgl2', options)
     if (!probe?.getExtension('EXT_color_buffer_float')) return null
-    const milliseconds = await timeGraphics(probe)
+    const milliseconds = await bestOf(() => timeGraphics(probe))
     probe.getExtension('WEBGL_lose_context')?.loseContext()
     console.info(`[field] graphics test took ${milliseconds.toFixed(1)} ms`)
     if (!isFastEnough(milliseconds)) return null
