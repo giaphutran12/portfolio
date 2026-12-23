@@ -27,6 +27,8 @@ const OPENING_MS = 350
 /** A jump this far without a report between is a new touch, not a stroke. */
 const JUMP_PIXELS = 420
 const JUMP_MS = 140
+/** Share of the way down at which the last gold line has faded. */
+const LINES_GONE = 0.42
 /** The water alone is soft, so it needs few pixels. */
 const BODY_RATIO = 0.75
 /** How strong the water is behind the rest of the page. */
@@ -286,7 +288,7 @@ export class Field {
     const { renderer, size } = this
     if (renderer.name !== 'webgl') return
     const most = LEVELS[this.level]?.ratio ?? 1
-    const ratio = Math.min(size.ratio, most, this.leaving < 1 ? 2 : BODY_RATIO)
+    const ratio = Math.min(size.ratio, most, this.leaving < LINES_GONE ? 2 : BODY_RATIO)
     const width = Math.round(size.width * ratio)
     if (renderer.gl.canvas.width === width && !isForced) return
     renderer.gl.canvas.width = width
@@ -314,12 +316,14 @@ export class Field {
     this.last = now
     this.clock += Math.min(elapsed, 100) / 1000
 
-    this.wireframe.step(
-      Math.min(elapsed, 50),
-      isPlain ? this.plainPushers() : [],
-      this.bodies,
-      Math.max(-90, Math.min(90, this.scrolled)) * (isPlain ? 1 : 0.3)
-    )
+    if (this.leaving < LINES_GONE) {
+      this.wireframe.step(
+        Math.min(elapsed, 50),
+        isPlain ? this.plainPushers() : [],
+        this.bodies,
+        Math.max(-90, Math.min(90, this.scrolled)) * (isPlain ? 1 : 0.3)
+      )
+    }
     this.scrolled = 0
     if (this.renderer.name === 'webgl') {
       this.ring(now)
@@ -445,7 +449,7 @@ export class Field {
       water: 1 - (1 - BODY_WATER) * between(0.35, 1, leaving),
       smoke: 1 - between(0.2, 0.8, leaving),
     })
-    const strength = 1 - between(0.02, 0.42, leaving)
+    const strength = 1 - between(0.02, LINES_GONE, leaving)
     if (strength <= 0) return
     const ratio = gl.canvas.width / size.width
     ribbons.paint(wireframe, { surface, ink, size: view, ratio, bar, strength })
