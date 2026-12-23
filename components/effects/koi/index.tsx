@@ -3,6 +3,10 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { getGraphics, onGraphics } from '@/components/effects/field/signal'
 import s from './koi.module.css'
+import { Switcher } from './switcher'
+
+/** Set NEXT_PUBLIC_POND_COMPARE=yes to compare the three finishes. */
+const CAN_COMPARE = process.env.NEXT_PUBLIC_POND_COMPARE === 'yes'
 
 const STILL = '(prefers-reduced-motion: reduce), (forced-colors: active)'
 
@@ -21,8 +25,11 @@ export function Koi() {
     let isGone = false
 
     Promise.all([import('./run'), document.fonts.ready])
-      .then(([{ openPond }]) => {
-        if (!isGone) close = openPond(canvas)
+      .then(async ([{ openPond }]) => {
+        if (isGone) return
+        const closePond = await openPond(canvas)
+        if (isGone) closePond()
+        else close = closePond
       })
       .catch((error: unknown) => {
         const reason = error instanceof Error ? error.message : 'unknown'
@@ -35,8 +42,11 @@ export function Koi() {
   }, [hasGraphics])
 
   return hasGraphics ? (
-    <div aria-hidden="true">
-      <canvas ref={canvasRef} className={s.pond} />
-    </div>
+    <>
+      <div aria-hidden="true">
+        <canvas ref={canvasRef} className={s.pond} />
+      </div>
+      {CAN_COMPARE && <Switcher />}
+    </>
   ) : null
 }

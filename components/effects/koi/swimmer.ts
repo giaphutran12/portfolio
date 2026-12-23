@@ -1,151 +1,585 @@
-import type { Coat, Pose } from './anatomy'
-import { clamp, mix, type Point, turnBetween } from './numbers'
-import { Spine } from './spine'
+import { Body, type Drive } from './body'
+import { type Bearing, Figure, SAMPLES } from './figure'
+import { chance, clamp, mix, type Point, rise, turnBetween } from './numbers'
+import { type Dice, makeDice, Wander } from './random'
+import type { Flow, River } from './river'
 
-export interface Water {
-  width: number
-  height: number
+/** Head of a koi, in its own units. */
+const KOI_HEAD = 1.05
+const CORE = 0.36
+const MOUTH = 15
+
+export interface Character {
+  seed: number
+  size: number
+  /** 0 shy, 1 fearless. */
+  bold: number
+  /** 0 busy, 1 mostly coasting. */
+  lazy: number
+  /** Which way it likes to turn, -1 to 1. */
+  leaning: number
+  /** Its own beat, about 1. */
+  tempo: number
+  isLoner: boolean
+  /** Below the page is negative. */
+  depth: number
 }
 
-export interface Scare extends Point {
-  /** 1 for a pointer that rests, more for one that rushes or clicks. */
-  strength: number
+export interface Crumb extends Point {
+  vx: number
+  vy: number
+  age: number
+  isEaten: boolean
+  seed: number
 }
 
-const SCARE_REACH = 190
-
-/** Lengths and widths for the size of the screen. */
-export function buildFor({ width }: Water) {
-  const scale = clamp(width / 1440, 0.46, 1.25)
-  return {
-    koi: { length: 318 * scale, girth: 39 * scale },
-    dragon: { length: 1520 * scale, girth: 33 * scale },
-    scale,
-  }
+export interface Rush extends Point {
+  /** Pointer speed in pixels a second. */
+  speed: number
 }
 
-export class Swimmer {
-  dragon = 0
+export interface Pool {
+  river: River
+  /** The part of the page on screen. */
+  view: { width: number; height: number; top: number }
+  /** How fast the screen travels down the page, smoothed. */
+  pace: number
+  fish: readonly Swimmer[]
+  crumbs: readonly Crumb[]
+  rush: Rush | null
+  /** Something large overhead. */
+  shadow: Point | null
+  /** Quiet water around a leap: keep away from here. */
+  clearing: (Point & { size: number }) | null
+}
+
+/** An order that replaces the fish's own wishes for a moment. */
+export interface Order {
   heading: number
-  speed = 60
-  /** 0 at ease, 1 when it has to catch up with the visitor. */
-  hurry = 0
-  goal: Point
-  coat: Coat
-  position: Point
-  spine: Spine
-  private beat = Math.random() * 6
-  shy: Scare | null = null
-  private fear = 0
-  private age = 0
-  private build: ReturnType<typeof buildFor>
-  private size: number
+  /** Speed through the water, pixels a second. */
+  speed: number
+  power?: number
+  jaw?: number
+  /** Extra strength for a great effort, 1 is usual. */
+  might?: number
+}
 
-  constructor(start: Point, coat: Coat, water: Water, size = 1) {
-    this.position = { ...start }
-    this.goal = { x: water.width / 2, y: water.height / 2 }
-    this.heading = Math.atan2(this.goal.y - start.y, this.goal.x - start.x)
-    this.coat = coat
-    this.size = size
-    this.build = buildFor(water)
-    this.spine = new Spine(start, this.heading, this.length)
+type Mood = 'beat' | 'glide'
+
+export function characterOf(seed: number, index: number): Character {
+  const dice = makeDice(seed * 97 + index * 13.7 + 1)
+  return {
+    seed: seed + index * 3.1,
+    size: mix(0.56, 0.86, dice()),
+    bold: dice(),
+    lazy: dice(),
+    leaning: dice() * 2 - 1,
+    tempo: mix(0.85, 1.2, dice()),
+    isLoner: index % 3 === 2,
+    depth: -8 - 42 * dice(),
   }
+}
 
-  get length(): number {
-    const { koi, dragon } = this.build
-    return mix(koi.length, dragon.length, this.dragon ** 1.15) * this.size
-  }
+/** One koi: a body that swims, and a mind that decides why. */
+export class Swimmer {
+  readonly character: Character
+  readonly figure: Figure
+  readonly body: Body
+  private dice: Dice
+  private turning: Wander
+  private drift: Wander
+  private rise_: Wander
+  private mood: Mood = 'beat'
+  private moodLeft = 0.5
+  private aim = -Math.PI / 2
+  private goalHeading = -Math.PI / 2
+  heading = -Math.PI / 2
+  private spin = 0
+  private bend = 0
+  private rate = 0.8
+  private power = 0.6
+  private jaw = 0
+  private startle = 0
+  private startleSide = 1
+  private calmLeft = 0
+  /** Where it holds itself on screen, as shares of the screen. */
+  station: Point
+  noticed = 0
+  private burst = 0
+  private wish: Order = { heading: -Math.PI / 2, speed: 100 }
+  private hasTurned = false
+  order: Order | null = null
+  /** Set for the frame in which it takes a crumb. */
+  ate: Crumb | null = null
+  /** Tired fish let go and are carried off. */
+  isTired = false
+  private hidden = 0
+  /** Grows a little with food and distance, long before it changes. */
+  dragon = 0
 
-  get girth(): number {
-    const { koi, dragon } = this.build
-    return mix(koi.girth, dragon.girth, this.dragon) * this.size
-  }
-
-  resize(water: Water) {
-    this.build = buildFor(water)
-  }
-
-  /** The page scrolled below the water. */
-  drift(dy: number) {
-    this.position.y += dy
-    this.spine.shift(0, dy)
-  }
-
-  /** Leans away from a bigger swimmer, all along its back. */
-  giveWay(other: Swimmer) {
-    const reach = (this.length + other.girth * 4) * 0.62
-    this.shy = null
-    let nearest = reach
-    for (let i = 0; i <= 8; i++) {
-      const spot = other.spine.place((i / 8) * other.spine.length, 0)
-      const far = Math.hypot(this.position.x - spot.x, this.position.y - spot.y)
-      if (far >= nearest) continue
-      nearest = far
-      this.shy = { x: spot.x, y: spot.y, strength: 1 - far / reach }
-    }
-  }
-
-  swim(seconds: number, scare: Scare | null) {
-    const { position, build } = this
-    this.age += seconds
-    let wanted = Math.atan2(this.goal.y - position.y, this.goal.x - position.x)
-    wanted += Math.sin(this.age * 0.7 + this.coat.seed) * 0.32
-
-    if (scare) {
-      const dx = position.x - scare.x
-      const dy = position.y - scare.y
-      const reach = SCARE_REACH * build.scale * (0.7 + 0.5 * scare.strength)
-      const near = 1 - Math.hypot(dx, dy) / reach
-      if (near > 0) {
-        wanted +=
-          turnBetween(wanted, Math.atan2(dy, dx)) * Math.min(1, near * 2)
-        this.fear = Math.max(this.fear, near * scare.strength)
-      }
-    }
-    if (this.shy) {
-      const away = Math.atan2(position.y - this.shy.y, position.x - this.shy.x)
-      wanted += turnBetween(wanted, away) * Math.min(1, this.shy.strength * 1.6)
-    }
-    this.fear *= Math.exp(-seconds * 1.1)
-
-    const agile =
-      mix(1.35, 0.95, this.dragon) + this.fear * 1.6 + this.hurry * 1.4
-    const turn = turnBetween(this.heading, wanted)
-    this.heading += clamp(turn * 1.7, -agile, agile) * seconds
-
-    const cruise = mix(104, 150, this.dragon) * mix(0.75, 1, build.scale)
-    const surge = 1 + 0.2 * Math.sin(this.beat * 0.5)
-    const target = cruise * surge * (1 + this.fear * 2.2 + this.hurry * 1.3)
-    this.speed += (target - this.speed) * Math.min(1, seconds * 2.4)
-    this.beat += seconds * (2.6 + (this.speed / (104 * build.scale)) * 2.1)
-
-    position.x += Math.cos(this.heading) * this.speed * seconds
-    position.y += Math.sin(this.heading) * this.speed * seconds
-    this.spine.follow(position, this.length, (distance) => this.sway(distance))
-  }
-
-  private sway(distance: number): number {
-    const share = distance / this.length
-    const { girth, dragon, beat } = this
-    const effort = 0.8 + Math.min(0.7, this.fear)
-    const koi = this.length * 0.085 * (0.1 + 1.15 * share ** 1.8) * effort
-    const serpent = girth * 1.15 * Math.min(1, share * 5 + 0.08)
-    const koiTurn = beat - share * 5.6
-    const serpentTurn = beat * 0.42 - distance / (girth * 3.6)
-    return (
-      koi * (1 - dragon) * Math.sin(koiTurn) +
-      serpent * dragon * Math.sin(serpentTurn)
+  constructor(character: Character, station: Point) {
+    this.character = character
+    this.station = station
+    this.dice = makeDice(character.seed)
+    this.turning = new Wander(this.dice, 0.75, 1.7)
+    this.drift = new Wander(this.dice, 0.16, 5)
+    this.rise_ = new Wander(this.dice, 0.12, 4)
+    this.figure = new Figure(
+      character.seed,
+      character.size,
+      character.size >= 1
+    )
+    this.body = new Body(
+      20,
+      { length: this.length, skull: this.skull, dragon: 0 },
+      character.seed
     )
   }
 
-  pose(): Pose {
-    return {
-      spine: this.spine,
-      dragon: this.dragon,
-      girth: this.girth,
-      time: this.age,
-      beat: this.beat,
-      coat: this.coat,
+  get length() {
+    const { growth } = this.figure
+    return (KOI_HEAD + growth.length) * this.figure.unit
+  }
+
+  get skull() {
+    return KOI_HEAD / (KOI_HEAD + this.figure.growth.length)
+  }
+
+  get nose(): Point {
+    return this.body.at(0)
+  }
+
+  /** Where the skull points right now, wag and all. */
+  get bearing(): number {
+    const nose = this.body.at(0)
+    const neck = this.body.at(this.skull * this.length)
+    return Math.atan2(nose.y - neck.y, nose.x - neck.x)
+  }
+
+  get beatNow() {
+    return { rate: this.rate, power: this.power }
+  }
+
+  get middle(): Point {
+    return this.body.at(this.length * 0.4)
+  }
+
+  /** Puts it down swimming. Only ever used where nobody can see it. */
+  place(x: number, y: number, heading: number, speed: number, flow: Flow) {
+    const { body, figure, character } = this
+    body.reshape({ length: this.length, skull: this.skull, dragon: 0 })
+    body.place(x, y, heading, speed, {
+      bend: 0,
+      roll: 0,
+      depth: character.depth,
+    })
+    for (const link of body.links) {
+      link.vx += flow.x
+      link.vy += flow.y
     }
+    this.heading = heading
+    this.aim = heading
+    this.goalHeading = heading
+    this.bend = 0
+    this.spin = 0
+    this.rate = clamp(speed / (this.length * 0.85), 0.6, 4)
+    this.power = 0.8
+    body.rhythm.settle(0.95, this.power)
+    for (const [i, spot] of figure.line.entries()) {
+      const far = this.length * mix(this.skull, 1, i / (SAMPLES - 1))
+      Object.assign(spot, body.at(far))
+    }
+    figure.settle()
+    this.hidden = 0
+  }
+
+  grow(dragon: number) {
+    this.dragon = dragon
+    this.figure.grow(dragon)
+    this.body.reshape({ length: this.length, skull: this.skull, dragon: 0 })
+  }
+
+  step(seconds: number, pool: Pool) {
+    this.feel(seconds)
+    this.wish = this.order ?? this.decide(seconds, pool)
+    this.swim(seconds, this.wish, pool)
+  }
+
+  /** Where the front of the body points, without the wag of the beat. */
+  private feel(seconds: number) {
+    const { body, length } = this
+    const nose = body.at(0)
+    const core = body.at(length * CORE)
+    const now = Math.atan2(nose.y - core.y, nose.x - core.x)
+    const step = turnBetween(this.heading, now) * Math.min(1, seconds * 11)
+    this.heading += step
+    const rate = step / seconds
+    this.spin += (rate - this.spin) * Math.min(1, seconds * 14)
+  }
+
+  private decide(seconds: number, pool: Pool): Order {
+    const { character } = this
+    this.noticeRush(seconds, pool)
+    if (this.startle > 0) return this.kick(seconds)
+
+    const food = this.hunt(seconds, pool)
+    if (food) return food
+    this.jaw += (0 - this.jaw) * Math.min(1, seconds * 6)
+
+    const flow = { x: 0, y: 0 }
+    const { x, y } = this.middle
+    pool.river.flowAt(x, y, flow)
+    const pull = Math.hypot(flow.x, flow.y)
+    const against = clamp((pull - 24) / 90)
+    const free = this.roam(seconds, pool)
+    const held = this.hold(seconds, pool, flow)
+    const vx = mix(
+      Math.cos(free.heading) * free.speed,
+      Math.cos(held.heading) * held.speed,
+      against
+    )
+    const vy = mix(
+      Math.sin(free.heading) * free.speed,
+      Math.sin(held.heading) * held.speed,
+      against
+    )
+    const near = this.company(pool)
+    const speed = mix(free.speed, held.speed, against)
+    const shy = 70 * (1.2 - character.bold * 0.5)
+    return {
+      heading: Math.atan2(vy + near.y * shy, vx + near.x * shy),
+      speed,
+      ...(held.power === undefined || against < 0.5
+        ? { power: free.power ?? 1 }
+        : { power: held.power }),
+    }
+  }
+
+  /** Quiet water: curved, unhurried, a few beats and a long coast. */
+  private roam(seconds: number, pool: Pool): Order {
+    const { character, dice, length } = this
+    this.moodLeft -= seconds
+    if (this.moodLeft < 0) {
+      this.mood = this.mood === 'beat' ? 'glide' : 'beat'
+      this.moodLeft =
+        this.mood === 'beat'
+          ? mix(0.9, 2.6, dice()) * mix(1.2, 0.7, character.lazy)
+          : mix(0.5, 1.9, dice() ** 1.3) * mix(0.6, 1.5, character.lazy)
+      if (this.mood === 'beat') this.burst = mix(0.7, 1.35, dice())
+    }
+    const wander = this.turning.step(seconds) + character.leaning * 0.16
+    this.aim += wander * seconds
+    if (this.isTired) return this.leave(pool)
+    const inward = this.inward(pool)
+    const strong = Math.hypot(inward.x, inward.y)
+    if (strong > 0.02) {
+      const home = Math.atan2(inward.y, inward.x)
+      const turn = turnBetween(this.aim, home)
+      this.aim += turn * Math.min(1, seconds * 1.5 * Math.min(1.6, strong))
+    }
+    const lag = turnBetween(this.heading, this.aim)
+    if (Math.abs(lag) > 1.3) this.aim = this.heading + Math.sign(lag) * 1.3
+    const cruise = length * 0.62 * character.tempo * this.burst
+    const hurry = Math.max(0, strong - 0.6) * length * 0.9
+    const along = pool.pace * mix(0.8, 1.05, character.bold)
+    const isTravelling = Math.abs(pool.pace) > 90
+    const vx = Math.cos(this.aim) * (cruise + hurry)
+    const vy = Math.sin(this.aim) * (cruise + hurry) + along
+    return {
+      heading: isTravelling ? Math.atan2(vy, vx) : this.aim,
+      speed: isTravelling ? Math.hypot(vx, vy) : cruise + hurry,
+      power: this.mood === 'beat' || hurry > 20 || isTravelling ? 1 : 0.05,
+    }
+  }
+
+  /** It stays behind when the others go on, and slips out at the side. */
+  private leave({ view }: Pool): Order {
+    const isLeft = this.nose.x < view.width / 2
+    const heading = isLeft ? Math.PI - 0.2 : 0.2
+    this.aim += turnBetween(this.aim, heading) * 0.02
+    return { heading: this.aim, speed: this.length * 0.8, power: 1 }
+  }
+
+  /** How badly it wants to come back into view, and which way that is. */
+  private inward({ view, pace, clearing, shadow }: Pool): Point {
+    const { x, y } = this.nose
+    const { velocity } = this.body
+    const { bold } = this.character
+    const ahead = 0.9
+    const px = x + velocity.x * ahead
+    const py = y + (velocity.y - pace) * ahead - view.top
+    const edgeX = view.width * 0.06
+    const top = view.height * mix(0.2, 0.14, bold)
+    const low = view.height * 0.9
+    let ix = 0
+    let iy = 0
+    if (px < edgeX) ix += (edgeX - px) / (view.width * 0.14)
+    if (px > view.width - edgeX) {
+      ix -= (px - view.width + edgeX) / (view.width * 0.14)
+    }
+    if (py < top) iy += (top - py) / (view.height * 0.16)
+    if (py > low) iy -= (py - low) / (view.height * 0.16)
+    for (const threat of [clearing, shadow && { ...shadow, size: 330 }]) {
+      if (!threat) continue
+      const dx = x - threat.x
+      const dy = y - threat.y
+      const far = Math.hypot(dx, dy) || 1
+      if (far < threat.size) {
+        const push = (1.8 * (threat.size - far)) / threat.size
+        ix += (dx / far) * push
+        iy += (dy / far) * push
+      }
+    }
+    return { x: ix, y: iy }
+  }
+
+  /**
+   * Strong water: face it, and swim just hard enough to keep a place on
+   * screen. A fish that needs to go down lets itself be carried, tail first.
+   */
+  private hold(seconds: number, { view, pace }: Pool, flow: Flow): Order {
+    const { station, length, character } = this
+    const { x, y } = this.middle
+    const sx = clamp(station.x + this.drift.step(seconds), 0.05, 0.95)
+    const sy = clamp(station.y + this.rise_.step(seconds), 0.16, 0.88)
+    const tired = this.isTired ? 420 : 0
+    const wantX = clamp((sx * view.width - x) * 0.7, -190, 190)
+    const wantY =
+      pace + clamp((view.top + sy * view.height - y) * 0.8, -230, 320) + tired
+    const throughX = wantX - flow.x
+    const throughY = wantY - flow.y
+    const down = throughY > length * mix(0.7, 0.45, this.hasTurned ? 1 : 0)
+    this.hasTurned = down
+    if (down) {
+      return {
+        heading: Math.atan2(throughY, throughX),
+        speed: Math.hypot(throughX, throughY),
+        power: 1,
+      }
+    }
+    const effort = Math.max(length * 0.12, -throughY)
+    this.moodLeft -= seconds
+    if (this.moodLeft < 0) {
+      this.burst = mix(0.72, 1.34, this.dice())
+      this.moodLeft = mix(0.5, 1.7, this.dice())
+    }
+    const speed = Math.hypot(throughX * 0.7, effort) * this.burst
+    return {
+      heading: Math.atan2(-effort, throughX * 0.7),
+      speed,
+      power: speed < length * 0.2 ? 0.12 : mix(0.9, 1.05, character.bold),
+    }
+  }
+
+  /** Keeps apart, lines up, comes together. Loosely. */
+  private company({ fish }: Pool): Point {
+    const { character, length } = this
+    const { x, y } = this.middle
+    const sum = { x: 0, y: 0 }
+    const care = character.isLoner ? 0.25 : 1
+    for (const other of fish) {
+      if (other === this) continue
+      const spot = other.middle
+      const dx = spot.x - x
+      const dy = spot.y - y
+      const far = Math.hypot(dx, dy) || 1
+      const close = (length + other.length) * 0.36
+      if (far < close) {
+        const push = (2.4 * (close - far)) / close
+        sum.x -= (dx / far) * push
+        sum.y -= (dy / far) * push
+      } else if (far < length * 1.7) {
+        sum.x += Math.cos(other.heading) * 0.35 * care
+        sum.y += Math.sin(other.heading) * 0.35 * care
+      } else if (far < length * 4.5) {
+        sum.x += (dx / far) * 0.16 * care
+        sum.y += (dy / far) * 0.16 * care
+      }
+    }
+    return sum
+  }
+
+  /** Sees food ahead sooner than behind, and swims to where it will be. */
+  private hunt(seconds: number, { crumbs, river, view }: Pool): Order | null {
+    const { character, length } = this
+    const nose = this.nose
+    let best: Crumb | null = null
+    let least = Number.POSITIVE_INFINITY
+    for (const crumb of crumbs) {
+      if (crumb.isEaten) continue
+      const dx = crumb.x - nose.x
+      const dy = crumb.y - nose.y
+      const far = Math.hypot(dx, dy)
+      const off = Math.abs(turnBetween(this.heading, Math.atan2(dy, dx)))
+      const wait =
+        0.1 +
+        0.4 * chance(character.seed + crumb.seed) +
+        off * 0.14 +
+        far / 2600
+      if (crumb.age < wait || crumb.y > view.top + view.height * 1.05) continue
+      const cost = far * (1 + off * 0.35) * mix(0.8, 1.3, character.lazy)
+      if (cost < least) {
+        least = cost
+        best = crumb
+      }
+    }
+    if (!best) {
+      this.noticed = 0
+      return null
+    }
+    this.noticed += seconds
+    const far = Math.hypot(best.x - nose.x, best.y - nose.y)
+    const flow = { x: 0, y: 0 }
+    river.flowAt(nose.x, nose.y, flow)
+    const fast = length * mix(1.7, 2.3, character.bold)
+    const time = Math.min(1.2, far / fast)
+    const tx = best.x + (best.vx - flow.x) * time - nose.x
+    const ty = best.y + (best.vy - flow.y) * time - nose.y
+    const closing = rise(length * 0.62, length * 0.12, far)
+    this.jaw += (closing - this.jaw) * Math.min(1, seconds * 14)
+    if (far < MOUTH + length * 0.05) {
+      best.isEaten = true
+      this.ate = best
+      this.aim = this.heading + (this.dice() < 0.5 ? -1 : 1) * 1.1
+      this.mood = 'beat'
+      this.moodLeft = 0.7
+      this.burst = 2.4
+    }
+    const heading = Math.atan2(ty, tx)
+    const off = Math.abs(turnBetween(this.heading, heading))
+    return {
+      heading,
+      speed: fast * mix(1, 0.42, closing) * mix(1, 0.5, clamp(off - 0.5)),
+      power: closing > 0.6 ? 0.4 : 1.1,
+    }
+  }
+
+  private noticeRush(seconds: number, { rush }: Pool) {
+    this.calmLeft -= seconds
+    if (!rush || this.startle > 0 || this.calmLeft > 0) return
+    const { x, y } = this.nose
+    const dx = x - rush.x
+    const dy = y - rush.y
+    const reach = mix(230, 120, this.character.bold)
+    if (rush.speed < 1100 || Math.hypot(dx, dy) > reach) return
+    this.startle = 0.52
+    this.calmLeft = 2.5
+    const away = turnBetween(this.heading, Math.atan2(dy, dx))
+    this.startleSide = Math.sign(away || this.character.leaning || 1)
+  }
+
+  /** Curl, kick, glide. */
+  private kick(seconds: number): Order {
+    this.startle -= seconds
+    const isCurling = this.startle > 0.38
+    if (this.startle <= 0) {
+      this.aim = this.heading
+      this.mood = 'glide'
+      this.moodLeft = 1.1
+    }
+    return {
+      heading: this.heading + this.startleSide * (isCurling ? 2.4 : 0.35),
+      speed: this.length * (isCurling ? 1.6 : 3.4),
+      power: 1.2,
+    }
+  }
+
+  private swim(seconds: number, wish: Order, { river }: Pool) {
+    const { length, body, character } = this
+    if (Math.abs(length - body.build.length) > 0.4) {
+      body.reshape({ length, skull: this.skull, dragon: 0 })
+    }
+    const isCurling = this.startle > 0.38
+    const turn = turnBetween(this.goalHeading, wish.heading)
+    const quick = this.startle > 0 ? 26 : 5.5
+    this.goalHeading += turn * Math.min(1, seconds * quick)
+    const off = turnBetween(this.heading, this.goalHeading)
+    const sharp = clamp((Math.abs(off) - 0.7) / 0.9)
+    const tightest = (isCurling ? 3.6 : mix(2, 3.4, sharp)) / length
+    const wanted = clamp(
+      (-off * 4.4 + this.spin * 0.42) / length,
+      -tightest,
+      tightest
+    )
+    const slew =
+      (tightest / (isCurling ? 0.05 : mix(0.2, 0.13, sharp))) * seconds
+    this.bend += clamp(wanted - this.bend, -slew, slew)
+
+    const through =
+      body.through.x * Math.cos(this.heading) +
+      body.through.y * Math.sin(this.heading)
+    const need = clamp((wish.speed - through) / length, -1.2, 1.6)
+    const wave = length * 1.05
+    const rate = clamp(
+      (wish.speed / (wave * 0.82) + need * 0.85) * character.tempo ** 0.5,
+      0.45,
+      wish.might ? 5.6 * mix(1, 1.4, clamp((wish.might - 2) / 1.4)) : 5.6
+    )
+    this.rate += (rate - this.rate) * Math.min(1, seconds * 5)
+    const power =
+      (wish.power ?? 1) *
+      mix(0.72, 1, rise(0.5, 1.6, rate)) *
+      mix(1, 0.62, rise(1.6, 4.4, rate))
+    this.power += (power - this.power) * Math.min(1, seconds * 7)
+
+    const drive: Drive = {
+      beat: { rate: this.rate, power: this.power, waves: 0.95 },
+      bend: this.bend,
+      roll: clamp(-this.bend * length * 0.3, -0.5, 0.5),
+      depth: character.depth,
+      legs: 0,
+      fins:
+        clamp(off * 1.7 - this.spin * 0.4, -1, 1) *
+        Math.max(length, 240) *
+        (isCurling ? 5 : 3 * (wish.might ?? 1)),
+      might: wish.might ?? 1,
+      brake: clamp((through - wish.speed) / length - 0.35) * 0.5,
+      flowAt: (x, y, flow) => river.flowAt(x, y, flow),
+    }
+    body.step(seconds, drive)
+  }
+
+  /** Hands the swimming line to the figure, for the skin and the fins. */
+  pose(seconds: number) {
+    const { body, figure, length, skull, wish } = this
+    const { line } = figure
+    const from = skull * length
+    for (const [i, spot] of line.entries()) {
+      const far = from + ((length - from) * i) / (SAMPLES - 1)
+      const { x, y } = body.at(far)
+      const mark = body.trail.read(far)
+      spot.x = x
+      spot.y = y
+      spot.roll = mark.roll
+      spot.z = mark.depth
+      spot.lost = 0
+    }
+    const nose = body.at(0)
+    const neck = body.at(from)
+    const speed = Math.hypot(body.through.x, body.through.y) / length
+    const bearing: Bearing = {
+      heading: Math.atan2(nose.y - neck.y, nose.x - neck.x),
+      lift: 0,
+      jaw: Math.max(this.jaw, wish.jaw ?? 0) * 0.5,
+      spread: clamp(1 - rise(0.5, 1.9, speed) - this.power * 0.25),
+      steer: clamp(this.bend * length * 0.9, -1, 1),
+      pace: 0,
+      tuck: 0,
+      rush: clamp(speed / 2),
+    }
+    figure.follow(seconds, bearing)
+  }
+
+  /** Seconds since any of it was on screen. */
+  outOfView(seconds: number, { view }: Pool): number {
+    const { x, y } = this.middle
+    const room = this.length * 0.75
+    const isOut =
+      x < -room ||
+      x > view.width + room ||
+      y < view.top - room ||
+      y > view.top + view.height + room
+    this.hidden = isOut ? this.hidden + seconds : 0
+    return this.hidden
   }
 }

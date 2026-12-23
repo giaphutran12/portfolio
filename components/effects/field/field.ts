@@ -6,7 +6,6 @@ import { isFastEnough, timeGraphics } from './speed-test'
 import { type Body, type Pusher, Wireframe } from './wireframe'
 
 const OPENING_MS = 2400
-const RESTLESS_MS = 3500
 const PLAIN_FRAME_GAP = 28
 const SLOW_FRAME_MS = 26
 const FRAMES_TO_JUDGE = 90
@@ -23,6 +22,11 @@ const PLUMES = [
 interface Point {
   x: number
   y: number
+}
+
+const between = (from: number, to: number, value: number) => {
+  const share = Math.max(0, Math.min(1, (value - from) / (to - from)))
+  return share * share * (3 - 2 * share)
 }
 
 type Renderer =
@@ -81,7 +85,8 @@ export class Field {
   private swimmers: readonly SwimmerSpot[] = []
   private hasSmoke = true
   private scrolled = 0
-  private lively = 1
+  /** 0 at the top of the page, 1 where only water is left. */
+  private leaving = 0
   private frame = 0
   private last = 0
   private age = 0
@@ -139,18 +144,19 @@ export class Field {
   /** Fish part the lines as they pass. */
   setSwimmers(swimmers: readonly SwimmerSpot[]) {
     this.swimmers = swimmers
-    this.start()
+    this.wake()
   }
 
-  setMood(lively: number, isVisible: boolean) {
-    this.lively = lively
-    if (!isVisible) this.stop()
-    else if (lively > 0.05) this.start()
+  /** Below the top there is no smoke and no wireframe, and no work for them. */
+  setMood(leaving: number, isVisible: boolean) {
+    this.leaving = leaving
+    if (!isVisible || leaving >= 1) this.stop()
+    else this.start()
   }
 
   private wake() {
     this.touchedAt = performance.now()
-    this.start()
+    if (this.leaving < 1) this.start()
   }
 
   private start() {
@@ -190,15 +196,10 @@ export class Field {
     )
     this.scrolled = 0
     if (this.renderer.name === 'webgl' && this.hasSmoke) {
-      this.renderer.smoke?.step(elapsed)
+      this.renderer.smoke?.step(elapsed, this.leaving)
     }
     this.paint()
     this.judge(elapsed)
-
-    const isRestless = now - this.touchedAt < RESTLESS_MS
-    if (this.lively <= 0.05 && !isRestless && !this.wireframe.isMoving()) {
-      this.stop()
-    }
   }
 
   /** The visitor's pointer, plus an unseen one that opens the show. */
@@ -236,7 +237,7 @@ export class Field {
         strength: 0.8,
       })
       this.puff(from, to, 1.15)
-    } else if (this.lively > 0.05) {
+    } else {
       this.breathe(now)
     }
     return pushers
@@ -248,16 +249,17 @@ export class Field {
     for (const [seed, speed] of PLUMES) {
       const turn = now * speed + seed
       const x = 0.5 + 0.48 * Math.sin(turn * 1.7 + seed)
-      const y = 0.2 + 0.16 * Math.cos(turn * 2.3)
+      const low = 1 - 0.75 * this.leaving
+      const y = (0.2 + 0.16 * Math.cos(turn * 2.3)) * low
       this.renderer.smoke?.add({
         fromX: x,
         fromY: y,
         toX: x,
         toY: y,
-        vx: 5 * Math.cos(turn * 5.1),
-        vy: 5 + 3 * Math.sin(turn * 3.7),
-        smoke: 0.05 * this.lively,
-        heat: 0.01 * this.lively,
+        vx: (5 + 9 * this.leaving) * Math.cos(turn * 5.1),
+        vy: (5 + 3 * Math.sin(turn * 3.7)) * (1 - this.leaving),
+        smoke: 0.05 + 0.05 * this.leaving,
+        heat: 0.01 * (1 - this.leaving),
         radius: 0.011,
       })
     }
@@ -305,8 +307,13 @@ export class Field {
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    smoke.paint()
-    ribbons.paint(wireframe, smoke.dye.read, size)
+    const { leaving } = this
+    smoke.paint({
+      mist: between(0.05, 0.6, leaving),
+      fade: 1 - between(0.6, 1, leaving),
+    })
+    const lines = 1 - between(0.02, 0.42, leaving)
+    if (lines > 0) ribbons.paint(wireframe, smoke.dye.read, size, lines)
     gl.disable(gl.BLEND)
   }
 

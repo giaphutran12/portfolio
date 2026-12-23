@@ -12,8 +12,8 @@ import { paintPlain, SOFTWARE_DRAWING } from './plain'
 import { announce, SWIMMERS_EVENT } from './signal'
 import { Wireframe } from './wireframe'
 
-const LIVELY_SECTIONS = ['hero', 'contact'] as const
-const CALM_OPACITY = 0.28
+/** Smoke and lines are gone after this share of a screen. */
+const GONE_AFTER = 1.05
 const SMALL_SCREEN = 800
 const FORCE_KEY = 'field-force'
 
@@ -26,17 +26,16 @@ function isForced() {
   }
 }
 
-/** How much of the screen the hero or the contact section fills, 0 to 1. */
-function livelyShare() {
-  let share = 0
-  for (const id of LIVELY_SECTIONS) {
-    const rect = document.getElementById(id)?.getBoundingClientRect()
-    if (!rect) continue
-    const visible =
-      Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
-    share = Math.max(share, visible / Math.min(rect.height, window.innerHeight))
-  }
-  return Math.min(1, share)
+/** The page can also be shown with water from the very top: `?back=water`. */
+function isOnlyWater() {
+  return new URLSearchParams(window.location.search).get('back') === 'water'
+}
+
+/** 0 at the top of the page, 1 where the smoke has become mist and gone. */
+function leavingShare() {
+  if (isOnlyWater()) return 1
+  const { scrollY, innerHeight } = window
+  return Math.max(0, Math.min(1, (scrollY / innerHeight - 0.05) / GONE_AFTER))
 }
 
 function sizeOf(layer: HTMLElement): FieldSize {
@@ -54,9 +53,8 @@ function addCanvas(layer: HTMLElement) {
   return canvas
 }
 
-function opacityFor(share: number) {
-  return String(CALM_OPACITY + (1 - CALM_OPACITY) * share ** 1.5)
-}
+/** Without real graphics the lines fade as a whole. */
+const plainOpacity = () => String(Math.max(0, 1 - leavingShare() * 1.6))
 
 /** One drawing of the lines, for reduced motion and old browsers. */
 function drawStill(layer: HTMLElement) {
@@ -79,7 +77,7 @@ function drawStill(layer: HTMLElement) {
     paintPlain(context, wireframe)
   }
   const settle = () => {
-    layer.style.opacity = opacityFor(livelyShare())
+    layer.style.opacity = plainOpacity()
   }
   const observer = new ResizeObserver(draw)
   observer.observe(layer)
@@ -123,9 +121,12 @@ function runInWorker(layer: HTMLElement) {
 
   let scrollY = window.scrollY
   const settle = () => {
-    const share = livelyShare()
-    layer.style.opacity = opacityFor(share)
-    send({ type: 'mood', lively: share, isVisible: !document.hidden })
+    const leaving = leavingShare()
+    const isPlain = layer.dataset.renderer === 'plain'
+    layer.style.opacity = isPlain ? plainOpacity() : '1'
+    layer.style.visibility = leaving >= 1 ? 'hidden' : 'visible'
+    send({ type: 'mood', leaving, isVisible: !document.hidden })
+    if (leaving >= 1) return
     const bodies = Array.from(
       document.querySelectorAll('[data-pushes-field]'),
       (element) => element.getBoundingClientRect()
@@ -138,7 +139,7 @@ function runInWorker(layer: HTMLElement) {
     const by = window.scrollY - scrollY
     scrollY = window.scrollY
     settle()
-    if (by !== 0) send({ type: 'scroll', by })
+    if (by !== 0 && leavingShare() < 1) send({ type: 'scroll', by })
   }
   const onPoint = ({ clientX: x, clientY: y }: PointerEvent) =>
     send({ type: 'point', x, y })

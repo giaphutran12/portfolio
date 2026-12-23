@@ -42,7 +42,7 @@ export class Wireframe {
   shift = new Float32Array(0)
   time = 0
   noise = new Noise(Math.random())
-  private speed = new Float32Array(0)
+  speed = new Float32Array(0)
 
   resize(width: number, height: number) {
     this.lines = Math.ceil((width + OVERSCAN * 2) / LINE_GAP) + 1
@@ -131,13 +131,5 @@ export class Wireframe {
         vertices[vertex + 3] = line
       }
     }
-  }
-
-  /** True while the cloth is still swinging. */
-  isMoving(): boolean {
-    for (let i = 0; i < this.speed.length; i += 14) {
-      if (Math.abs(this.speed[i] ?? 0) > 0.15) return true
-    }
-    return false
   }
 }

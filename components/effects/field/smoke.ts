@@ -119,6 +119,8 @@ void main() {
 const SHOW = `${HEAD}
 uniform sampler2D smoke;
 uniform float seed;
+uniform float mist;
+uniform float fade;
 float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + seed) * 43758.5453); }
 void main() {
   vec2 here = texture(smoke, uv).xy;
@@ -136,7 +138,8 @@ void main() {
   vec3 ember = vec3(0.80, 0.60, 0.37);
   vec3 tone = mix(ash, gold, smoothstep(0.1, 1.0, body)) * light;
   tone = mix(tone, ember, heat * heat * 0.55);
-  float alpha = clamp(body * (0.7 + 0.2 * heat), 0.0, 0.86);
+  tone = mix(tone, vec3(0.56, 0.55, 0.52) * light * (0.55 + 0.45 * body), mist);
+  float alpha = clamp(body * (0.7 + 0.2 * heat), 0.0, 0.86) * mix(1.0, 0.5, mist) * fade;
   alpha = max(alpha - grain(gl_FragCoord.xy) * 0.03, 0.0);
   color = vec4(tone * alpha, alpha);
 }`
@@ -232,7 +235,8 @@ export class Smoke {
     this.dye.swap()
   }
 
-  step(elapsed: number) {
+  /** `leaving` 0 is smoke that rises. Toward 1 it sinks, slows and thins. */
+  step(elapsed: number, leaving = 0) {
     const dt = Math.min(elapsed, 34) / 1000
     const pace = dt * 60
     const { velocity, pressures, scratch, dye } = this
@@ -246,7 +250,7 @@ export class Smoke {
       smoke: dye.read,
       texel,
       strength: 26,
-      rise: 34,
+      rise: 34 - 92 * leaving,
       dt,
     })
     this.draw(velocity.write)
@@ -271,7 +275,7 @@ export class Smoke {
     this.draw(velocity.write)
     velocity.swap()
 
-    const slow = 0.988 ** pace
+    const slow = (0.988 - 0.05 * leaving) ** pace
     this.advect.use({
       velocity: velocity.read,
       source: velocity.read,
@@ -294,11 +298,13 @@ export class Smoke {
   }
 
   /** Draws on whatever framebuffer the caller bound. */
-  paint() {
+  paint({ mist = 0, fade = 1 } = {}) {
     this.show.use({
       smoke: this.dye.read,
       texel: this.texel(this.dye.read),
       seed: Math.random(),
+      mist,
+      fade,
     })
     this.draw(null)
   }
