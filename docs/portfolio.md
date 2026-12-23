@@ -209,8 +209,8 @@ All sizes are in pixels of a sheet 2688 by 1520.
   read from the bottom up has to turn that round.
 - Outside a dive his curves are wider than the window (`FILLS` in `brushwork.ts`), so
   his head swims out over the edge and comes round, about half a second each time.
-  Out too long or too far, the air carries him back (`callBack` in `pilot.ts`). In a
-  dive, and over the footer on a phone, he is held inside (`keepIn`).
+  Nothing pushes him back. If all of him is gone he turns for the middle and hurries
+  (`watch` and `roam` in `pilot.ts`). In a dive, and over the footer on a phone, he is held inside (`keepIn`).
 - The koi drifts and is taken along by the window the same way. In the story the head
   goes at most 86 px a tick (`STRIDE`), so a flick of 2000 px has caught up within half a
   second. A flick over the whole fall takes 1.4 s down, and about 2.7 s up: flying home,

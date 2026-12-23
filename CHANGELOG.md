@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- Nothing pushes the dragon back at the edge of the window any more: he swims round by himself.
 - The dragon may swim out over the edge of the window. He goes out in a wide curve and is back within about a second; he no longer bounces off the edge.
 - The dragon eats like a crocodile: he lunges with his jaws wide open, leaps with the pearl between his teeth, shakes it, throws his head back, tosses it in and snaps shut. Nothing pulls the pearl to him any more.
 - Head of Engineering at BLI, ex SWE + growth at TinyFish.

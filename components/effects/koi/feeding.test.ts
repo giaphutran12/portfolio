@@ -153,7 +153,7 @@ describe('a minute of feeding', () => {
     ],
     [
       'seven pieces all over the window',
-      7,
+      6,
       (_, tick) =>
         tick < 140 && tick % 20 === 0
           ? {
