@@ -67,6 +67,7 @@ export const person = {
   github: 'https://github.com/giaphutran12',
   linkedin: 'https://www.linkedin.com/in/edwardtran123/',
   youtube: 'https://www.youtube.com/@edwardtran137',
+  x: 'https://x.com/yappyeddy123',
   website: 'https://www.edwardtran.ca',
 } as const
 
