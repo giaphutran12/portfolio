@@ -32,16 +32,16 @@ ffmpeg -i in.mp4 -vf "scale=960:600:force_original_aspect_ratio=increase,crop=96
 
 ## The page climbs
 
-With a mouse or a trackpad the hero stands at the bottom of the page and the
-reader climbs. Wheel down is still "go on", but the view travels up, so the koi
-swims the way we go. With a finger, with reduced motion or without scripts the
-page runs down as before.
+The hero stands at the bottom of the page and the reader climbs, on a computer and
+on a phone. Wheel down, or a finger that goes up, is still "go on", but the view
+travels up, so the koi swims the way we go. With reduced motion or without scripts
+the page runs down as before.
 
 | File | What |
 |------|------|
 | `lib/climb-start.ts` | A small script at the top of the shell, run before the first paint. It decides once, sets `data-climb="yes"` on `<html>`, and holds the window at the hero (or at the section in the address, or where the reader was before a reload) while the page arrives. |
 | `lib/climb.ts` | Owns the direction. `isClimbing()`, `journey()` (pixels from the hero, whichever way the page goes), `goTo(section)`, `holdPlace(change)`. |
-| `components/layout/climb` | The one place where input is turned over: Lenis for the wheel (`mover.ts`), and the keys (`keys.ts`). It also keeps the reader at the same words when the page grows, and handles links, the address and the way back. |
+| `components/layout/climb` | The one place where input is turned over: Lenis for the wheel and the finger (`mover.ts`, `finger.ts`), and the keys (`keys.ts`). It also keeps the reader at the same words when the page grows, and handles links, the address and the way back. |
 
 - Ask `journey()` for "how far along are we", never `window.scrollY`. Places on
   the page stay real page pixels.
@@ -59,8 +59,7 @@ page runs down as before.
 - Next.js writes the history entry again while it starts. That is why the place
   for a reload is kept in the session storage, and why the section in the address
   is taken out and given back after the page has loaded.
-- To see the page the usual way round on a computer, turn on reduced motion, or
-  choose a phone in the developer tools.
+- To see the page the usual way round on a computer, turn on reduced motion.
 
 ## The opening
 

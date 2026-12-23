@@ -1,8 +1,7 @@
 /**
- * Which way the page goes. With a mouse or a trackpad the hero stands at the
- * bottom of the page and the reader climbs. With a finger, with reduced motion
- * or without scripts the page runs down, as pages do. `climb-start.ts` decides
- * once, before anything is painted.
+ * Which way the page goes. The hero stands at the bottom of the page and the
+ * reader climbs. With reduced motion or without scripts the page runs down, as
+ * pages do. `climb-start.ts` decides once, before anything is painted.
  *
  * "How far along are we" is asked here and nowhere else.
  */

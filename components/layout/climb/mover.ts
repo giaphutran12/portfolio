@@ -8,6 +8,7 @@ import {
   topFor,
 } from '@/lib/climb'
 import { LEFT_AT } from '@/lib/climb-start'
+import { Finger, GLIDE } from './finger'
 import { belongsTo, strideOf } from './keys'
 
 /** How much of the way that is left goes by in one sixtieth of a second. */
@@ -49,11 +50,13 @@ export class PageMover implements Mover {
   private laidFor = ''
   private observer: ResizeObserver
   private closing = new AbortController()
+  private finger = new Finger()
 
   constructor() {
     this.lenis = new Lenis({
       autoRaf: true,
       lerp: SOFTNESS,
+      syncTouch: true,
       virtualScroll: (data) => this.turn(data),
     })
     this.observer = new ResizeObserver(() => this.keep())
@@ -72,7 +75,8 @@ export class PageMover implements Mover {
   /** Wheel down is on along the story, and that is up the page. */
   private turn(data: { deltaY: number; event: WheelEvent | TouchEvent }) {
     const { event, deltaY } = data
-    if (!event.type.includes('wheel') || event.ctrlKey) return false
+    if ('touches' in event) return this.drag(data, event)
+    if (event.ctrlKey) return false
     if (rollsInside(event, deltaY)) return false
     if (isInDialog(event.target) || isLocked()) {
       event.preventDefault()
@@ -80,6 +84,38 @@ export class PageMover implements Mover {
     }
     this.aim = null
     data.deltaY = -deltaY
+    return true
+  }
+
+  /** A finger that goes up is on along the story, just as the wheel down. */
+  private drag(data: { deltaY: number }, event: TouchEvent): boolean {
+    const { finger, lenis } = this
+    const { type, touches, target, timeStamp } = event
+    if (type === 'touchend') {
+      const glide = finger.end(timeStamp)
+      finger.isDragging = false
+      if (glide !== 0) {
+        lenis.scrollTo(lenis.targetScroll - glide, {
+          programmatic: false,
+          lerp: GLIDE,
+        })
+      }
+      return false
+    }
+    const [touch] = touches
+    if (!touch || touches.length > 1 || isInDialog(target) || isLocked()) {
+      finger.begin(touch?.clientY ?? 0, timeStamp)
+      return false
+    }
+    if (type === 'touchstart') {
+      finger.begin(touch.clientY, timeStamp)
+      /** Lenis stops the page under a finger that comes down. */
+      return true
+    }
+    finger.move(touch.clientY, timeStamp)
+    if (!finger.isDragging || rollsInside(event, data.deltaY)) return false
+    this.aim = null
+    data.deltaY = -data.deltaY
     return true
   }
 

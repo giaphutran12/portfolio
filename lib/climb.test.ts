@@ -15,13 +15,7 @@ import {
   topFor,
   wayTo,
 } from './climb'
-import {
-  CAN_CLIMB,
-  CLIMB_START,
-  CLIMB_TAKEN,
-  KEEPS_STILL,
-  LEFT_AT,
-} from './climb-start'
+import { CLIMB_START, CLIMB_TAKEN, KEEPS_STILL, LEFT_AT } from './climb-start'
 
 afterAll(async () => {
   await GlobalRegistrator.unregister()
@@ -87,20 +81,18 @@ beforeEach(() => {
 })
 
 describe('the switch', () => {
-  test('a mouse or a trackpad climbs, from the hero at the bottom', () => {
-    visitWith([CAN_CLIMB])
+  test('the page climbs, from the hero at the bottom', () => {
+    visitWith([])
     expect(isClimbing()).toBe(true)
     expect(window.scrollY).toBe(pageHeight() - WINDOW)
     expect(journey()).toBe(0)
   })
 
-  test('a finger, or reduced motion, runs down as ever', () => {
-    for (const visitor of [[], [CAN_CLIMB, KEEPS_STILL]]) {
-      visitWith(visitor)
-      expect(isClimbing()).toBe(false)
-      expect(window.scrollY).toBe(0)
-      expect(journey()).toBe(0)
-    }
+  test('with reduced motion it runs down as ever', () => {
+    visitWith([KEEPS_STILL])
+    expect(isClimbing()).toBe(false)
+    expect(window.scrollY).toBe(0)
+    expect(journey()).toBe(0)
   })
 
   test('opens at the section in the address, where the menu goes too', () => {
@@ -108,13 +100,13 @@ describe('the switch', () => {
       const section = document.getElementById(name)
       if (section) section.style.paddingBottom = '100px'
       history.replaceState(null, '', `/#${name}`)
-      visitWith([CAN_CLIMB])
+      visitWith([])
       expect(section && beginningOf(section)).toBeCloseTo(window.scrollY)
     }
   })
 
   test('a quick page is in its place when it is taken over', () => {
-    visitWith([CAN_CLIMB])
+    visitWith([])
     window.scrollTo({ top: 0 })
     document.dispatchEvent(new Event(CLIMB_TAKEN))
     expect(journey()).toBe(0)
@@ -122,7 +114,7 @@ describe('the switch', () => {
   })
 
   test('a reader who has moved already is left alone', () => {
-    visitWith([CAN_CLIMB])
+    visitWith([])
     root.dataset.climbStart = 'free'
     window.scrollTo({ top: 1500 })
     document.dispatchEvent(new Event(CLIMB_TAKEN))
@@ -132,13 +124,13 @@ describe('the switch', () => {
   test('opens where the reader was before a reload', () => {
     const place = { part: 3, share: 0.25 }
     sessionStorage.setItem(LEFT_AT, JSON.stringify(place))
-    visitWith([CAN_CLIMB], 'reload')
+    visitWith([], 'reload')
     expect(readPlace()).toEqual(place)
   })
 
   test('a new visit opens on the hero, wherever the last one ended', () => {
     sessionStorage.setItem(LEFT_AT, JSON.stringify({ part: 3, share: 0.25 }))
-    visitWith([CAN_CLIMB], 'navigate')
+    visitWith([], 'navigate')
     expect(journey()).toBe(0)
   })
 })
@@ -197,7 +189,7 @@ describe('where a section begins', () => {
 
 describe('a page that grows', () => {
   test('keeps the hero in the window when the fall opens far above it', () => {
-    visitWith([CAN_CLIMB])
+    visitWith([])
     const place = readPlace()
     heights.fall = 8100
     window.scrollTo({ top: (place && topFor(place)) ?? 0 })
@@ -205,7 +197,7 @@ describe('a page that grows', () => {
   })
 
   test('keeps the same words when something below them grows', () => {
-    visitWith([CAN_CLIMB])
+    visitWith([])
     window.scrollTo({ top: 1500 })
     const jobs = () =>
       document.getElementById('jobs')?.getBoundingClientRect().top
