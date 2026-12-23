@@ -4,6 +4,10 @@ const SIDE = 512
 const ROUNDS = 2
 const LOOK_AGAIN_MS = 8
 const SLOWEST_ALLOWED_MS = 14
+const TRIES = 5
+const TRY_AGAIN_MS = 150
+/** Past this it is no card at all, but a program that pretends to be one. */
+const HOPELESS_MS = 120
 
 const VERTEX = `
 void main() {
@@ -55,4 +59,23 @@ export async function timeGraphics(
 
 export function isFastEnough(milliseconds: number): boolean {
   return milliseconds <= SLOWEST_ALLOWED_MS
+}
+
+/**
+ * The best of a few tries. A quick card can be busy with something else while
+ * the page loads, and one bad moment must not decide for the whole visit. One
+ * that is far too slow is not asked again: that would hold up the page.
+ */
+export async function bestOf(
+  time: () => Promise<number>,
+  wait: (ms: number) => Promise<unknown> = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms))
+): Promise<number> {
+  let best = await time()
+  for (let i = 1; i < TRIES; i++) {
+    if (isFastEnough(best) || best > HOPELESS_MS) return best
+    await wait(TRY_AGAIN_MS * i)
+    best = Math.min(best, await time())
+  }
+  return best
 }
