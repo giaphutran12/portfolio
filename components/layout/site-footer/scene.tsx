@@ -26,8 +26,8 @@ const SCENES = [
   },
 ] as const
 
-/** Every picture begins in the first shade and warms into the last one. */
-const SHADES = ['night', 'black', 'gold'] as const
+/** As a day breaks: the dark, the blue hour, the gold. */
+const SHADES = ['black', 'night', 'gold'] as const
 
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
@@ -113,7 +113,7 @@ export function Scene() {
     const next = after(current)
     const picture = new Image()
     const isWide = window.matchMedia(WIDE).matches
-    picture.src = urlOf(next, 'night', isWide ? '' : '-tall')
+    picture.src = urlOf(next, SHADES[0], isWide ? '' : '-tall')
     try {
       await picture.decode()
     } catch {

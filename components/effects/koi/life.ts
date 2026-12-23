@@ -272,7 +272,14 @@ export class PondLife {
     })
     const people = peopleIn(document.querySelector('footer [role="img"]'))
     const crowd = people
-      ? [{ ...people, top: world.wet(people.top + scrollY), isPicture: false }]
+      ? [
+          {
+            ...people,
+            top: world.wet(people.top + scrollY),
+            isPicture: false,
+            isPeople: true,
+          },
+        ]
       : []
     const { scrollHeight } = document.documentElement
     yield
@@ -303,15 +310,6 @@ export class PondLife {
     world.floor = hasFloor
       ? world.wet(picture.top + scrollY)
       : Number.POSITIVE_INFINITY
-    const words = document.querySelector('#contact h2')?.getBoundingClientRect()
-    world.ending = words?.width
-      ? {
-          x: words.left + words.width / 2,
-          y: world.wet(words.top + scrollY + words.height / 2),
-          width: words.width,
-          height: words.height,
-        }
-      : null
   }
 
   start() {
@@ -801,11 +799,9 @@ function alongBody({ line, unit, head }: Figure): Box[] {
   return boxes
 }
 
-/** The last pictures as they are drawn, and the share the people take. */
+/** The last pictures as they are drawn, and the most the people take of any. */
 const PICTURE = { width: 2560, height: 1440 } as const
-const PEOPLE = { right: 0.5, top: 0.42, tallTop: 0.1, phoneTop: 0.5 } as const
-/** The one scene that fills its height. */
-const TALL_SCENE = 'baldwin'
+const PEOPLE = { right: 0.5, top: 0.1, phoneTop: 0.5 } as const
 
 /**
  * The people on the left of the last picture. The dragon flies beside them.
@@ -824,12 +820,9 @@ function peopleIn(picture: Element | null): Box | null {
     }
   }
   const scale = Math.max(box.width / PICTURE.width, box.height / PICTURE.height)
-  const shown = picture.querySelector<HTMLElement>('[data-shown]')
-  const isTall = shown?.dataset.scene === TALL_SCENE
-  const free = isTall ? PEOPLE.tallTop : PEOPLE.top
   const top = Math.max(
     box.top,
-    box.bottom - PICTURE.height * scale * (1 - free)
+    box.bottom - PICTURE.height * scale * (1 - PEOPLE.top)
   )
   return {
     left: box.left,

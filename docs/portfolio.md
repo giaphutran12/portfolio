@@ -298,7 +298,7 @@ the fallen cross upright, and Baldwin raising his hand.
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `night` through `black` to `gold`, then the next one fades in. It waits while nobody looks. A later visit opens on the next scene. |
+| `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `black` through `night`, which is blue, to `gold`, then the next one fades in. It waits while nobody looks. A later visit opens on the next scene. |
 | `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
 | `public/footer/*.avif` | The drawings, 2560 x 1440. Each scene in `night`, `black` and `gold`. `chess` is without the flame. `-tall` is the same scene, 1320 x 2347, for windows under 600 px, where it lies behind the links. Only the scene on screen is loaded, and the next one as it comes. |
 | `public/footer/flame.webp` | The flame alone, so that it can move. |

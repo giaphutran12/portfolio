@@ -30,8 +30,8 @@
   background-size: cover;
 }
 
-/* The night goes out first, then the gold of the lamp comes in. */
-.shade[data-shade="black"] {
+/* The dark turns blue first, then the gold of the lamp comes in. */
+.shade[data-shade="night"] {
   animation: warm calc(var(--stay) * 0.35) ease-in-out calc(var(--stay) * 0.12)
     both paused;
 }
@@ -184,6 +184,10 @@
   .picture,
   .flame,
   .glow {
+    animation: none;
+  }
+
+  .shade[data-shade="night"] {
     animation: none;
   }
 

@@ -189,6 +189,25 @@ describe('the legs, at 200 steps', () => {
     for (const { toes } of figure.shapes) expect(toes).toHaveLength(4)
   })
 
+  test('in the air all four are of one size, and they grow with the dragon', () => {
+    const { figure, scene } = animal()
+    let before = 0
+    for (let step = 40; step <= 142; step++) {
+      scene.pose(step / STEPS, 1 / 60, { top: 0 })
+      const long = figure.shapes.map(
+        ({ hip, knee, ankle }) =>
+          size(take(knee, hip)) + size(take(ankle, knee))
+      )
+      if (long.length === 0) continue
+      expect(long).toHaveLength(4)
+      expect(Math.max(...long) / Math.min(...long)).toBeLessThan(1.15)
+      const { grown } = figure.growth.legs[0] ?? { grown: 0 }
+      expect(grown).toBeGreaterThanOrEqual(before)
+      before = grown
+    }
+    expect(growthAt(makeBeast().rail, 0.4).legs[0]?.grown).toBeLessThan(0.6)
+  })
+
   test('they bend one way, stay on their place, and stay out of the body', () => {
     const { figure, scene } = animal()
     const last = new Map<number, Vec3>()

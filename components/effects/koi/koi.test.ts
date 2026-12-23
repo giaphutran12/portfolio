@@ -16,7 +16,6 @@ const SPAN = { start: 9940, travel: 7200 }
 const AFTER = SPAN.start + SPAN.travel
 const BOTTOM = 29_500
 /** In water heights, which leave out the travel. */
-const WORDS = { x: 720, y: 27_620 - 7200, width: 760, height: 170 }
 const PICTURE = 28_450 - 7200
 const inScene = (at: number) => SPAN.start + at * SPAN.travel
 
@@ -35,7 +34,6 @@ function worldAt(top: number, seed = 4, screen = SCREEN) {
   })
   world.scene.lay(screen.width, screen.height)
   world.span = SPAN
-  world.ending = WORDS
   world.floor = PICTURE
   world.start(top)
   return world
@@ -421,14 +419,34 @@ describe('the dragon stays with the reader', () => {
     expect(seenOf(world)).toBeGreaterThan(0)
   })
 
-  test('he goes round the last words once, and stays', () => {
-    const world = worldAt(25_660)
-    const stop = 27_620 - SCREEN.height / 2
-    const beats = beatsOf(world, 24, (time) =>
-      Math.min(stop, 25_660 + time * 500)
-    )
-    expect(beats).toEqual(['fly', 'rush', 'fly'])
-    expect(seenOf(world)).toBeGreaterThan(0.1)
+  test('left alone he draws long bends to both sides, never a ring', () => {
+    for (const [width, height] of [
+      [1440, 900],
+      [360, 780],
+    ] as const) {
+      const world = worldAt(AFTER + 900, 4, { width, height })
+      const turns: number[] = []
+      let last = world.flight.heading
+      beatsOf(
+        world,
+        40,
+        () => AFTER + 900,
+        ({ flight }) => {
+          turns.push(turnBetween(last, flight.heading))
+          last = flight.heading
+        }
+      )
+      const spell = Math.round(5 / TICK)
+      let sum = 0
+      let most = 0
+      for (const [i, turn] of turns.entries()) {
+        sum += turn - (turns[i - spell] ?? 0)
+        if (i > spell) most = Math.max(most, Math.abs(sum))
+      }
+      expect(most).toBeLessThan(Math.PI * 2)
+      expect(turns.some((turn) => turn > 0.01)).toBe(true)
+      expect(turns.some((turn) => turn < -0.01)).toBe(true)
+    }
   })
 
   test('back up he flies home onto his track, and the story runs back', () => {
@@ -474,8 +492,8 @@ describe('the face on the way down', () => {
         roll = now
       }
     )
-    /** On a phone it turns more often. This holds for every seed, 0.8 did not. */
-    expect(shown / ticks).toBeGreaterThan(width < 800 ? 0.75 : 0.8)
+    /** On a phone it flies an upright eight, and turns over in every loop. */
+    expect(shown / ticks).toBeGreaterThan(width < 800 ? 0.72 : 0.8)
   })
 })
 
@@ -541,7 +559,8 @@ describe('feeding', () => {
     const mostTurn = degrees(FASTEST_TURN) * TICK
     expect(turn).toBeLessThanOrEqual(mostTurn + 0.01)
     expect(roll).toBeLessThanOrEqual(degrees(FASTEST_FACE) * TICK + 0.01)
-    expect(flip).toBeLessThan(5.5)
+    /** In degrees a picture, with the sway of the hang and the sweep. */
+    expect(flip).toBeLessThan(6)
     expect(world.bites).toBe(1)
   })
 

@@ -7,6 +7,8 @@ export interface Taken {
   width: number
   height: number
   isPicture: boolean
+  /** People in a picture: nothing flies over them if it can help it. */
+  isPeople?: boolean
 }
 
 const CELL = 20
@@ -17,6 +19,7 @@ const LOOK_STEPS = 13
 const LOOK_SECONDS = 0.1
 /** It flies behind pictures, so those are only a small detour's worth. */
 const PICTURE_COST = 0.2
+const PEOPLE_COST = 5
 const OUTSIDE_COST = 0.3
 const OFFSETS = [
   0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2,
@@ -69,7 +72,7 @@ export class Room {
     }
   }
 
-  private mark({ left, top, width, height, isPicture }: Taken) {
+  private mark({ left, top, width, height, isPicture, isPeople }: Taken) {
     const reach = isPicture ? 0 : SHY
     const from = (value: number) => Math.max(0, Math.floor(value / CELL))
     const right = Math.min(this.wide - 1, from(left + width + reach))
@@ -83,7 +86,8 @@ export class Room {
         const far = Math.hypot(dx, dy)
         const cost = isPicture
           ? PICTURE_COST
-          : clamp(1 - (far - BODY) / (SHY - BODY))
+          : clamp(1 - (far - BODY) / (SHY - BODY)) *
+            (isPeople ? PEOPLE_COST : 1)
         const at = j * this.wide + i
         this.cells[at] = Math.max(this.cells[at] ?? 0, cost)
       }

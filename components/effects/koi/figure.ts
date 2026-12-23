@@ -10,7 +10,7 @@ import {
   WHISKER_WAYS,
   whiskersOf,
 } from './anatomy'
-import { type Growth, girthAt, KOI, seatAt } from './beast/growth'
+import { FREE_SEATS, type Growth, girthAt, KOI, seatAt } from './beast/growth'
 import {
   between,
   flattened,
@@ -281,7 +281,10 @@ export class Figure {
 
   /** A share of the body: a fin of the koi, a leg of the dragon. */
   seatOf(leg: number): number {
-    return seatAt(leg, this.seats[leg] ?? 0.05, this.growth.girth)
+    const { girth, legs } = this.growth
+    const posed = this.seats[leg] ?? 0.05
+    const free = FREE_SEATS[leg] ?? posed
+    return seatAt(leg, mix(posed, free, legs[leg]?.loose ?? 1), girth)
   }
 
   /** Follows the line it was given: head, legs, fins and hair, in that order. */
@@ -385,9 +388,18 @@ export class Figure {
     }
   }
 
+  /**
+   * All four legs are of one size, whatever the body is where they grow: it is
+   * thinner and farther from the eye behind. Half a body's width, in pixels.
+   */
+  private get legWidth(): number {
+    return Math.sqrt(this.halfAt(this.seatOf(0)) * this.halfAt(this.seatOf(2)))
+  }
+
   private moveLegs(pace: number, tuck: number) {
     const { legs, growth } = this
     this.shapes = []
+    const common = this.legWidth
     for (const [i, leg] of legs.entries()) {
       const { grown, claws, loose } = growth.legs[i] ?? KOI_LEG
       if (grown <= 0.001) continue
@@ -400,7 +412,7 @@ export class Figure {
         claws,
         loose,
         grip: loose * (0.3 + 0.3 * Math.sin(this.stroke + i * 1.9)),
-        scale: hold.half / leg.home,
+        scale: mix(hold.half, common, clamp(loose)) / leg.home,
       }
       const shape = leg.place(hold, stance, held)
       if (loose > 0) this.keepOff(i, { hold, stance, held, share })

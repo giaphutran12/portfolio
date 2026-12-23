@@ -17,16 +17,14 @@ export const SLICES = {
   skull: [0.34, 0.47],
   /** From seen from above to seen from the side. */
   side: [0.35, 0.47],
-  frontFar: [0.17, 0.41],
-  frontNear: [0.19, 0.43],
-  frontClaws: [0.22, 0.42],
+  /** All four at once, and only as fast as the dragon itself gets longer. */
+  legs: [0.18, 0.62],
+  claws: [0.22, 0.62],
+  fins: [0.2, 0.46],
   antlers: [0.06, 0.54],
   mark: [0.37, 0.45],
   mane: [0.32, 0.52],
   tail: [0.36, 0.66],
-  hindFar: [0.19, 0.45],
-  hindNear: [0.21, 0.47],
-  hindClaws: [0.24, 0.46],
   eyes: [0.8, 0.88],
   jaw: [0.76, 0.88],
   /** The legs take the stance of the finished pose. */
@@ -156,18 +154,15 @@ export function lengthAt(rail: Rail, at: number): number {
   return (head - tail) / unitAt(at)
 }
 
-const leg = (
-  at: number,
-  grown: Slice,
-  claws: 'frontClaws' | 'hindClaws'
-): LegGrowth => ({
-  grown: partOf(at, grown),
-  claws: partOf(at, claws),
+const legAt = (at: number): LegGrowth => ({
+  grown: partOf(at, 'legs'),
+  claws: partOf(at, 'claws'),
   loose: 1 - partOf(at, 'settle') + partOf(at, 'leave'),
 })
 
 /** Everything about the animal but its line, at a place in the story. */
 export function growthAt(rail: Rail, at: number): Growth {
+  const leg = legAt(at)
   return {
     unit: 60,
     length: lengthAt(rail, at),
@@ -177,20 +172,13 @@ export function growthAt(rail: Rail, at: number): Growth {
     antlers: partOf(at, 'antlers'),
     mane: partOf(at, 'mane'),
     whiskers: partOf(at, 'whiskers'),
-    fins:
-      (1 + 0.45 * rise(0.01, 0.1, at)) *
-      (1 - partOf(at, 'frontNear') * 0.5 - partOf(at, 'hindNear') * 0.5),
+    fins: (1 + 0.45 * rise(0.01, 0.1, at)) * (1 - partOf(at, 'fins')),
     tail: (1 + 0.75 * rise(0.02, 0.24, at)) * (1 - partOf(at, 'tail')),
     ridge: partOf(at, 'ridge'),
     mark: 1 - partOf(at, 'mark'),
     eyes: partOf(at, 'eyes'),
     side: partOf(at, 'side'),
-    legs: [
-      leg(at, 'frontNear', 'frontClaws'),
-      leg(at, 'frontFar', 'frontClaws'),
-      leg(at, 'hindFar', 'hindClaws'),
-      leg(at, 'hindNear', 'hindClaws'),
-    ],
+    legs: [leg, leg, leg, leg],
   }
 }
 
