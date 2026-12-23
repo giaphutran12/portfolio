@@ -1,20 +1,20 @@
-/* Every scene stands on the left. A narrow window keeps it and lets the dark go. */
+/* On a phone a tall drawing fills the whole end of the page, behind the links. */
 .stage {
   --stay: 32s;
-  position: relative;
-  aspect-ratio: 4 / 5;
+  position: absolute;
+  inset: var(--fade) 0 0;
   overflow: hidden;
 }
 
-/* The whole drawing, 2560 by 1440, whatever part of it the window shows. */
+/* The whole drawing, 1320 by 2347, or 2560 by 1440 on a wide window. */
 .picture {
   position: absolute;
   bottom: 0;
-  left: 0;
-  height: 100%;
-  aspect-ratio: 16 / 9;
+  left: -4%;
+  width: 108%;
+  aspect-ratio: 1320 / 2347;
   opacity: 0;
-  transform-origin: 24% 74%;
+  transform-origin: 50% 80%;
   transition: opacity 2.5s ease-in-out;
   animation: closer var(--stay) linear both paused;
 }
@@ -26,6 +26,7 @@
 .shade {
   position: absolute;
   inset: 0;
+  background-image: var(--tall);
   background-size: cover;
 }
 
@@ -52,10 +53,10 @@
 }
 
 .flame {
-  top: 69.86%;
-  left: 28.83%;
-  width: 1.953%;
-  height: 4.236%;
+  top: 75.1%;
+  left: 56.06%;
+  width: 2.12%;
+  height: 1.83%;
   background-image: url("/footer/flame.webp");
   background-size: 100% 100%;
   transform-origin: 48% 96%;
@@ -63,9 +64,9 @@
 }
 
 .glow {
-  top: 72.6%;
-  left: 29.8%;
-  width: 26%;
+  top: 75.9%;
+  left: 57.1%;
+  width: 60%;
   aspect-ratio: 1;
   background: radial-gradient(
     closest-side,
@@ -142,12 +143,33 @@
 
 @media (width >= 600px) {
   .stage {
+    position: relative;
+    inset: auto;
     aspect-ratio: 16 / 9;
   }
 
   .picture {
+    left: 0;
     width: 100%;
-    height: auto;
+    aspect-ratio: 16 / 9;
+    transform-origin: 24% 74%;
+  }
+
+  .shade {
+    background-image: var(--wide);
+  }
+
+  .flame {
+    top: 69.86%;
+    left: 28.83%;
+    width: 1.953%;
+    height: 4.236%;
+  }
+
+  .glow {
+    top: 72.6%;
+    left: 29.8%;
+    width: 26%;
   }
 }
 

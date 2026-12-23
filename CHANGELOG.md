@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 ## [0.7.0.0] - 2026-12-23
 
 ### Changed
+- A fast scroll takes the dragon straight up or straight down, head first, at the speed of the reader.
+- Footer: each drawing warms from night to gold while the view moves closer, then the next one comes. Phones get tall drawings that lie behind the links.
+- The chat opens from a dragon's eye in an ink speech bubble.
 - One animal from top to bottom. The koi of the first screen climbs the fall itself and grows into the dragon: longer whiskers, antler buds, a longer body, legs out of the fins, a mane, red eyes. Nothing is swapped in or faded over, and scrolling back undoes every step.
 - One brush for both: flat cream paint, torn dry edges, a few broken black marks. No grey shading and no drawn scales.
 - The dragon has real depth. Head and leg are meshes, the body is one tube on one spine, and it coils like a train on a track, so each loop passes in front of or behind the last.

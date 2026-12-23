@@ -128,7 +128,7 @@
   position: relative;
   width: var(--page-width);
   margin-inline: auto;
-  font-size: clamp(58px, 12vw, 236px);
+  font-size: clamp(44px, max(12vw, min(14.2vw, 58px)), 236px);
   line-height: 0.86;
   text-wrap: balance;
 }

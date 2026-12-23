@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import s from './scene.module.css'
 
 const SCENES = [
@@ -32,14 +32,19 @@ const SHADES = ['night', 'black', 'gold'] as const
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
 
+/** Below this width the drawings stand tall, as in scene.module.css. */
+const WIDE = '(width >= 600px)'
 const NEXT_VISIT_KEY = 'footer-scene'
 
 const after = (scene: number) => (scene + 1) % SCENES.length
 
 const sceneAt = (scene: number) => SCENES[scene] ?? SCENES[0]
 
-const urlOf = (scene: number, shade: (typeof SHADES)[number]) =>
-  `/footer/${sceneAt(scene).file}-${shade}.avif`
+const urlOf = (
+  scene: number,
+  shade: (typeof SHADES)[number],
+  shape: '' | '-tall' = ''
+) => `/footer/${sceneAt(scene).file}-${shade}${shape}.avif`
 
 /** A first visit opens on the chess game, a later one on the scene after the last. */
 function firstScene(): number {
@@ -107,7 +112,8 @@ export function Scene() {
   const turn = async () => {
     const next = after(current)
     const picture = new Image()
-    picture.src = urlOf(next, 'night')
+    const isWide = window.matchMedia(WIDE).matches
+    picture.src = urlOf(next, 'night', isWide ? '' : '-tall')
     try {
       await picture.decode()
     } catch {
@@ -133,6 +139,7 @@ export function Scene() {
         <div
           key={scene}
           className={s.picture}
+          data-scene={sceneAt(scene).file}
           data-shown={scene === current || undefined}
           onAnimationEnd={(event) => {
             if (event.target === event.currentTarget && scene === current) {
@@ -145,7 +152,12 @@ export function Scene() {
               key={shade}
               className={s.shade}
               data-shade={shade}
-              style={{ backgroundImage: `url("${urlOf(scene, shade)}")` }}
+              style={
+                {
+                  '--wide': `url("${urlOf(scene, shade)}")`,
+                  '--tall': `url("${urlOf(scene, shade, '-tall')}")`,
+                } as CSSProperties
+              }
             />
           ))}
           {sceneAt(scene).file === 'chess' && (

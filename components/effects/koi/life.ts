@@ -100,6 +100,8 @@ export class PondLife {
   private screen = { width: 1, height: 1 }
   private top = 0
   private lastTop = 0
+  /** How far the window moved through the water in the last tick. */
+  private moved = 0
   private frame = 0
   private last = 0
   private owed = 0
@@ -358,11 +360,15 @@ export class PondLife {
     const ticks = Math.floor(this.owed / TICK + 1e-6)
     for (let i = 0; i < ticks; i++) {
       const scroll = mix(this.lastTop, top, (i + 1) / ticks)
+      const before = world.view.top
       world.tick(scroll)
+      this.moved = world.view.top - before
       const waterTop = this.canvasTop() - this.held
       const { swimmers, figures } = this.cast()
       pond.water.step(TICK, this.waterView(waterTop), world.carried)
-      pond.record(figures, world.takeJump())
+      const hasJumped = world.takeJump()
+      if (hasJumped) this.moved = 0
+      pond.record(figures, hasJumped)
       pond.stir(this.pushes(), this.takeDrips(swimmers), {
         top: waterTop,
         shift: i === 0 ? waterTop - this.top : 0,
@@ -474,6 +480,8 @@ export class PondLife {
     const { pond, canvas, world } = this
     const offset = window.scrollY - canvasTop
     const top = canvasTop - this.held
+    /** Bodies are drawn between two ticks, but the window is at the last. */
+    const ahead = this.moved * (1 - share)
     const wet = this.wetBoxes().map((box) => ({ ...box, top: box.top - top }))
 
     const places = this.words.map((words) => {
@@ -514,6 +522,7 @@ export class PondLife {
         height: world.isAir ? 60 : 0,
         river: this.riverStrength(),
         share,
+        ahead,
         floats,
         bands: this.bands,
         quiet: [
@@ -759,9 +768,9 @@ function alongBody({ line, unit, head }: Figure): Box[] {
 
 /** The last pictures as they are drawn, and the share the people take. */
 const PICTURE = { width: 2560, height: 1440 } as const
-const PEOPLE = { right: 0.5, top: 0.42, tallTop: 0.1 } as const
+const PEOPLE = { right: 0.5, top: 0.42, tallTop: 0.1, phoneTop: 0.5 } as const
 /** The one scene that fills its height. */
-const TALL_SCENE = '/baldwin-'
+const TALL_SCENE = 'baldwin'
 
 /**
  * The people on the left of the last picture. The dragon flies beside them.
@@ -770,9 +779,18 @@ const TALL_SCENE = '/baldwin-'
 function peopleIn(picture: Element | null): Box | null {
   const box = picture?.getBoundingClientRect()
   if (!(picture && box && box.height > 0)) return null
+  if (box.height > box.width) {
+    const height = box.height * (1 - PEOPLE.phoneTop)
+    return {
+      left: box.left,
+      top: box.bottom - height,
+      width: box.width,
+      height,
+    }
+  }
   const scale = Math.max(box.width / PICTURE.width, box.height / PICTURE.height)
   const shown = picture.querySelector<HTMLElement>('[data-shown]')
-  const isTall = shown?.style.backgroundImage.includes(TALL_SCENE)
+  const isTall = shown?.dataset.scene === TALL_SCENE
   const free = isTall ? PEOPLE.tallTop : PEOPLE.top
   const top = Math.max(
     box.top,
