@@ -11,6 +11,7 @@ import {
   read,
   type StrandGroup,
   tailOf,
+  whiskerRoot,
   whiskersOf,
 } from './anatomy'
 import type { Sheet } from './graphics'
@@ -343,6 +344,7 @@ export class Figure {
     const side = Math.sign(plan.root[2])
     const roll = this.line[0]?.roll ?? 0
     const near = clamp(roll * side * 1.4, -1, 1) * this.growth.side
+    plan.root = whiskerRoot(this.growth.skull, side)
     plan.way = unit([0.62, 0.3 - 0.62 * near, side * 0.85])
     plan.tip = unit([-1, 0.34 - 0.2 * near, side * 0.3])
   }

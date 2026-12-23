@@ -7,6 +7,12 @@
   transition: opacity 0.5s ease;
 }
 
+/* Bright on the dark parts, dark on the cream ones, from one picture. */
+.layer[data-over="yes"] {
+  z-index: calc(var(--z-content) + 4);
+  mix-blend-mode: exclusion;
+}
+
 .canvas {
   display: block;
   width: 100%;

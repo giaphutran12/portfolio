@@ -133,6 +133,11 @@
   text-wrap: balance;
 }
 
+/* The film gets room after the feed. */
+.algorithm .wide {
+  margin-top: clamp(96px, 14vw, 240px);
+}
+
 .algorithm .text {
   margin-top: clamp(40px, 5vw, 84px);
 }

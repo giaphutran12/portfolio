@@ -27,6 +27,12 @@ const OPENING_MS = 350
 /** A jump this far without a report between is a new touch, not a stroke. */
 const JUMP_PIXELS = 420
 const JUMP_MS = 140
+/** Share of the way down at which the last gold line has faded. */
+const LINES_GONE = 0.42
+/** The water alone is soft, so it needs few pixels. */
+const BODY_RATIO = 0.75
+/** How strong the water is behind the rest of the page. */
+const BODY_WATER = 0.6
 /** Koi send where they swam times this. */
 const SWIMMER_STRETCH = 2.6
 
@@ -152,6 +158,7 @@ export class Field {
   private hasOpened = false
   private level = 0
   private isLost = false
+  private isVisible = true
 
   private constructor(renderer: Renderer, small: boolean, canForce: boolean) {
     this.renderer = renderer
@@ -239,7 +246,6 @@ export class Field {
 
   /** Koi make the same wakes as a finger, only smaller. */
   setSwimmers(swimmers: readonly SwimmerSpot[]) {
-    if (this.leaving >= 1) return
     for (const { x, y, vx, vy } of swimmers) {
       if (y < -60 || y > this.size.height + 60) continue
       const from: Point = {
@@ -252,16 +258,18 @@ export class Field {
     if (swimmers.length > 0) this.wake()
   }
 
-  /** Below the top there is no work to do. */
+  /** Below the top only the water is left, without smoke or lines. */
   setMood(leaving: number, isVisible: boolean) {
     this.leaving = leaving
-    if (!isVisible || leaving >= 1) this.stop()
-    else this.start()
+    this.isVisible = isVisible
+    this.setSharpness(false)
+    if (isVisible) this.start()
+    else this.stop()
   }
 
   private wake() {
     this.touchedAt = performance.now()
-    if (this.leaving < 1) this.start()
+    if (this.isVisible) this.start()
   }
 
   private start() {
@@ -276,11 +284,15 @@ export class Field {
     this.swum = []
   }
 
-  private setSharpness() {
+  private setSharpness(isForced = true) {
     const { renderer, size } = this
     if (renderer.name !== 'webgl') return
-    const ratio = Math.min(size.ratio, LEVELS[this.level]?.ratio ?? 1)
-    renderer.gl.canvas.width = Math.round(size.width * ratio)
+    const most = LEVELS[this.level]?.ratio ?? 1
+    const sharpest = this.leaving < LINES_GONE ? 2 : BODY_RATIO
+    const ratio = Math.min(size.ratio, most, sharpest)
+    const width = Math.round(size.width * ratio)
+    if (renderer.gl.canvas.width === width && !isForced) return
+    renderer.gl.canvas.width = width
     renderer.gl.canvas.height = Math.round(size.height * ratio)
   }
 
@@ -305,12 +317,14 @@ export class Field {
     this.last = now
     this.clock += Math.min(elapsed, 100) / 1000
 
-    this.wireframe.step(
-      Math.min(elapsed, 50),
-      isPlain ? this.plainPushers() : [],
-      this.bodies,
-      Math.max(-90, Math.min(90, this.scrolled)) * (isPlain ? 1 : 0.3)
-    )
+    if (isPlain || this.leaving < LINES_GONE) {
+      this.wireframe.step(
+        Math.min(elapsed, 50),
+        isPlain ? this.plainPushers() : [],
+        this.bodies,
+        Math.max(-90, Math.min(90, this.scrolled)) * (isPlain ? 1 : 0.3)
+      )
+    }
     this.scrolled = 0
     if (this.renderer.name === 'webgl') {
       this.ring(now)
@@ -433,10 +447,10 @@ export class Field {
       ink,
       size: view,
       bar,
-      water: 1 - between(0.35, 1, leaving),
+      water: 1 - (1 - BODY_WATER) * between(0.35, 1, leaving),
       smoke: 1 - between(0.2, 0.8, leaving),
     })
-    const strength = 1 - between(0.02, 0.42, leaving)
+    const strength = 1 - between(0.02, LINES_GONE, leaving)
     if (strength <= 0) return
     const ratio = gl.canvas.width / size.width
     ribbons.paint(wireframe, { surface, ink, size: view, ratio, bar, strength })
