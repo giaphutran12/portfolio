@@ -1,0 +1,28 @@
+.track {
+  position: relative;
+  z-index: calc(var(--z-content) + 6);
+  height: 780svh;
+  background: #0a0a08;
+  pointer-events: none;
+}
+.stage {
+  position: sticky;
+  top: var(--bar-height);
+  display: block;
+  width: 100%;
+  height: calc(100svh - var(--bar-height));
+}
+@media (width < 750px) {
+  .track {
+    height: 620svh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    height: auto;
+  }
+  .stage {
+    position: relative;
+    top: 0;
+  }
+}
