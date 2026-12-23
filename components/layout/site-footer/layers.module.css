@@ -22,23 +22,6 @@
   --picture: url("/footer/phone-hills.avif");
 }
 
-.left {
-  top: calc(274 * var(--u));
-  left: max(calc(14 * var(--u)), calc(50% - 9999 * var(--u)));
-  width: calc(294.026 * var(--u));
-  height: calc(400 * var(--u));
-  --picture: url("/footer/left.avif");
-}
-
-.right {
-  top: calc(278 * var(--u));
-  left: auto;
-  right: max(calc(18 * var(--u)), calc(50% - 9999 * var(--u)));
-  width: calc(314.612 * var(--u));
-  height: calc(372 * var(--u));
-  --picture: url("/footer/right.avif");
-}
-
 .land {
   top: calc(1208 * var(--u));
   left: calc(50% + -585 * var(--u));
@@ -84,23 +67,6 @@
     width: calc(4800 * var(--u));
     height: calc(564 * var(--u));
     --picture: url("/footer/wide-hills.avif");
-  }
-
-  .left {
-    top: calc(402 * var(--u));
-    left: max(calc(90 * var(--u)), calc(50% - 1560 * var(--u)));
-    width: calc(514.545 * var(--u));
-    height: calc(700 * var(--u));
-    --picture: url("/footer/left.avif");
-  }
-
-  .right {
-    top: calc(444 * var(--u));
-    left: auto;
-    right: max(calc(90 * var(--u)), calc(50% - 1560 * var(--u)));
-    width: calc(558.182 * var(--u));
-    height: calc(660 * var(--u));
-    --picture: url("/footer/right.avif");
   }
 
   .land {
