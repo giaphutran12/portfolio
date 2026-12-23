@@ -1,5 +1,5 @@
-import { Image } from '@/components/ui/image'
 import { Link } from '@/components/ui/link'
+import { WaterPhoto } from '@/components/ui/water-photo'
 import { activities, lifePhotos } from '@/lib/content/portfolio'
 import s from './activities.module.css'
 
@@ -31,14 +31,12 @@ export function Activities() {
       <div className={s.photos}>
         {lifePhotos.map((photo) => (
           <figure key={photo.src}>
-            <div className={s.photoFrame} data-floats="">
-              <Image
-                src={photo.src}
-                alt={photo.alt}
-                fill
-                sizes="(max-width: 799px) 100vw, 45vw"
-              />
-            </div>
+            <WaterPhoto
+              src={photo.src}
+              alt={photo.alt}
+              sizes="(max-width: 799px) 100vw, 45vw"
+              className={s.photoFrame}
+            />
             <figcaption>{photo.caption}</figcaption>
           </figure>
         ))}

@@ -1,3 +1,4 @@
+import { Image } from '@/components/ui/image'
 import type { AvatarLook, Post } from './feed-posts'
 
 const ICONS = {
@@ -110,47 +111,21 @@ export function Avatar({ look }: { look: AvatarLook }) {
   )
 }
 
-/** Two drawn photos: a loaf on a board, and a summit at dawn. */
+const PHOTOS = {
+  bread: '/feed/bread.avif',
+  trail: '/feed/trail.avif',
+} as const
+
+/** Loads early but last in line: a post may slide in from outside the column. */
 export function Picture({ of }: { of: NonNullable<Post['picture']> }) {
   return (
-    <svg
-      viewBox="0 0 516 260"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      {of === 'loaf' ? (
-        <>
-          <rect width="516" height="260" fill="#33251c" />
-          <circle cx="430" cy="40" r="190" fill="#4a3526" />
-          <rect y="188" width="516" height="72" fill="#7b5233" />
-          <rect x="70" y="186" width="376" height="20" rx="10" fill="#a9744a" />
-          <path
-            d="M104 188c-14-84 60-128 154-128s168 44 154 128Z"
-            fill="#c77f3d"
-          />
-          <path
-            d="M126 176c-4-66 58-98 132-98 60 0 112 20 128 60-34-36-78-46-128-46-66 0-120 26-132 84Z"
-            fill="#e3a65e"
-          />
-          <g fill="none" stroke="#f6dcae" strokeWidth="9" strokeLinecap="round">
-            <path d="M178 92c14 20 20 44 20 70M244 78c14 22 20 50 20 82M312 84c12 20 18 46 18 74" />
-          </g>
-        </>
-      ) : (
-        <>
-          <rect width="516" height="260" fill="#f2b880" />
-          <rect width="516" height="96" fill="#e98a6d" />
-          <circle cx="352" cy="118" r="34" fill="#ffe9c9" />
-          <path
-            d="m0 186 92-74 62 44 98-104 88 96 60-40 116 82v80H0Z"
-            fill="#8d6a7f"
-          />
-          <path d="m252 52 34 38-22-6-14 16-18-12-14 4Z" fill="#fff4e6" />
-          <path d="m0 222 120-52 96 34 118-48 182 62v42H0Z" fill="#4e4a67" />
-          <path d="M0 244c120-34 300-30 516-10v26H0Z" fill="#26263b" />
-          <path d="m150 226 12-30 12 30Zm26 4 10-24 10 24Z" fill="#26263b" />
-        </>
-      )}
-    </svg>
+    <Image
+      src={PHOTOS[of]}
+      fill
+      sizes="(max-width: 599px) 80vw, 516px"
+      loading="eager"
+      fetchPriority="low"
+      placeholder="empty"
+    />
   )
 }

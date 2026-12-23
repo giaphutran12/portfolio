@@ -1,0 +1,118 @@
+/* The churches, in pixels of the drawing. Three depths: the nearest stand on
+   the slope beside the king, the others behind the crest of the hills. The outer
+   ones follow the edge of the page, the middle ones keep half way. */
+.church {
+  --edge: min(50cqw - 24 * var(--u), 1690 * var(--u));
+  top: calc((var(--base) - var(--high)) * var(--u));
+  width: calc(var(--high) * var(--shape) * var(--u));
+  height: calc(var(--high) * var(--u));
+}
+
+.eucharist {
+  --shape: 1.3554;
+  --high: 268;
+  --base: 690;
+  --picture: url("/footer/eucharist.avif");
+  left: calc(12 * var(--u));
+}
+
+.montreal {
+  --shape: 0.6875;
+  --high: 480;
+  --base: 660;
+  --picture: url("/footer/montreal.avif");
+  right: calc(16 * var(--u));
+}
+
+.sepulchre,
+.oratory,
+.savior,
+.peter {
+  display: none;
+}
+
+@media (width >= 600px) {
+  .sepulchre,
+  .oratory,
+  .savior,
+  .peter {
+    display: block;
+  }
+
+  .eucharist {
+    --high: 392;
+    --base: 1148;
+    right: calc(50% + 668 * var(--u));
+    left: auto;
+  }
+
+  .montreal {
+    --high: 590;
+    --base: 1138;
+    right: auto;
+    left: calc(50% + 682 * var(--u));
+  }
+
+  .sepulchre {
+    --shape: 1.3667;
+    --high: 268;
+    --base: 1102;
+    --picture: url("/footer/sepulchre.avif");
+    right: calc(50% + (var(--edge) + 668 * var(--u)) / 2 + 24 * var(--u));
+  }
+
+  .oratory {
+    --shape: 0.7484;
+    --high: 450;
+    --base: 1112;
+    --picture: url("/footer/oratory.avif");
+    left: calc(50% + (var(--edge) + 682 * var(--u)) / 2 - 50 * var(--u));
+  }
+
+  .savior {
+    --shape: 0.735;
+    --high: 440;
+    --base: 1094;
+    --picture: url("/footer/savior.avif");
+    left: calc(50% - var(--edge));
+  }
+
+  .peter {
+    --shape: 0.8462;
+    --high: 372;
+    --base: 1094;
+    --picture: url("/footer/peter.avif");
+    right: calc(50% - var(--edge));
+  }
+}
+
+/* Less room beside him here: every church gives a little, and the middle one
+   on the left keeps to the edge, with the onion domes over its roof. */
+@media (600px <= width < 1280px) {
+  .eucharist {
+    --high: 310;
+  }
+
+  .montreal {
+    --high: 480;
+  }
+
+  .sepulchre {
+    --high: 236;
+    right: auto;
+    left: calc(50% - var(--edge));
+  }
+
+  .oratory {
+    --high: 380;
+  }
+
+  .savior {
+    --high: 440;
+    left: calc(50% - var(--edge) + 30 * var(--u));
+  }
+
+  .peter {
+    --high: 310;
+  }
+}
