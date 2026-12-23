@@ -225,6 +225,11 @@ export class World {
     return span ? (scroll - span.start) / span.travel : Number.NEGATIVE_INFINITY
   }
 
+  /** The reader comes to the fall from below, up the page. */
+  private get climbs(): boolean {
+    return (this.span?.travel ?? 0) < 0
+  }
+
   /** Called once the river is laid and the screen is known. */
   start(scroll = this.view.top) {
     const { view, leader, river } = this
@@ -386,7 +391,7 @@ export class World {
   private get nearness(): number {
     const { span, view } = this
     if (!span) return 0
-    const left = (span.start - view.top) / view.height
+    const left = Math.abs(span.start - view.top) / view.height
     return rise(APPROACH, 0.12, left)
   }
 
@@ -609,7 +614,7 @@ export class World {
     const { figure } = leader
     figure.growth = { ...DRAGON, length: this.fullLength }
     figure.scale = this.airScale
-    const isUp = pace < -60
+    const isUp = pace < (this.climbs ? 60 : -60)
     const y = isUp ? view.top + view.height + 40 : view.top - 40
     const inside = isUp ? -1 : 1
     const spots = Array.from({ length: 9 }, (_, i) => {
@@ -1044,7 +1049,10 @@ export class World {
   private wanted(): number {
     const { view, most } = this
     if (this.beat !== 'swim' || this.nearness > 0) return 0
-    if (view.top < view.height * 0.7) return Math.min(1, most)
+    const gone = this.climbs
+      ? this.river.bed.height - view.height - view.top
+      : view.top
+    if (gone < view.height * 0.7) return Math.min(1, most)
     return most
   }
 

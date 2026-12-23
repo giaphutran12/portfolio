@@ -99,3 +99,34 @@
 .experience :focus-visible {
   outline-color: var(--color-primary);
 }
+
+/* The page climbs: the newest job is met first, so it stands lowest. */
+:global(html[data-climb="yes"]) .experience {
+  --ground: var(--color-paper);
+}
+
+:global(html[data-climb="yes"]) .inner,
+:global(html[data-climb="yes"]) .employer {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+/* The company waits right under the headline while its jobs come down. */
+:global(html[data-climb="yes"]) .company {
+  position: sticky;
+  top: calc(var(--bar-height) + var(--pinned) * 0.9 + 34px);
+  z-index: 1;
+  order: 1;
+  padding-top: 14px;
+  background: var(--ground);
+}
+
+/* The company lies over what comes down, so links stop lower. */
+:global(html[data-climb="yes"]) .link {
+  scroll-margin-top: 130px;
+}
+
+:global(html[data-climb="yes"]) .role + .role {
+  border-top: 0;
+  border-bottom: 1px solid rgb(10 10 8 / 0.25);
+}

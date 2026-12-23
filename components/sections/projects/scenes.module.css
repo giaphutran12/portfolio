@@ -197,6 +197,80 @@
   }
 }
 
+/* The page climbs. The name is met first and waits under the bar while its text
+   comes down from behind it. The film stands on top of both. */
+
+:global(html[data-climb="yes"]) .scene {
+  --ground: var(--color-primary);
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+:global(html[data-climb="yes"]) .rizzcode {
+  --ground: var(--color-paper);
+}
+
+:global(html[data-climb="yes"]) .scene .name {
+  position: sticky;
+  top: calc(var(--bar-height) - 1px);
+  z-index: 2;
+  order: 1;
+  padding-block: 28px 20px;
+  margin-bottom: 0;
+  background: var(--ground);
+}
+
+/* The space between a name and its text belongs to the text here, or its last
+   lines would look out from under the name. */
+:global(html[data-climb="yes"]) .scene > .text {
+  padding-top: clamp(28px, 3.4vw, 56px);
+  margin-top: 0;
+}
+
+:global(html[data-climb="yes"]) .scene > .wide {
+  margin-block: 0 clamp(40px, 5vw, 84px);
+}
+
+:global(html[data-climb="yes"]) .tower {
+  padding-block: clamp(40px, 5vw, 80px) clamp(64px, 7vw, 110px);
+}
+
+:global(html[data-climb="yes"]) .tower .name {
+  font-size: clamp(120px, min(34vw, 56svh), 640px);
+}
+
+/* Room for the tail of the g. */
+:global(html[data-climb="yes"]) .algorithm .name {
+  padding-bottom: 0.2em;
+}
+
+:global(html[data-climb="yes"]) .algorithm {
+  padding-block: clamp(56px, 7vw, 110px) clamp(72px, 9vw, 150px);
+}
+
+/* The film gets room after the feed, and that is above it here. */
+:global(html[data-climb="yes"]) .algorithm > .wide {
+  margin-bottom: clamp(72px, 9vw, 150px);
+}
+
+:global(html[data-climb="yes"]) .scene > :not(.name, .text) {
+  order: 2;
+}
+
+@supports (animation-timeline: view()) {
+  @media (width >= 900px) {
+    :global(html[data-climb="yes"]) .growing {
+      animation-direction: reverse;
+      animation-range: contain 22% contain 100%;
+    }
+  }
+
+  :global(html[data-climb="yes"]) .rizzcode .name span {
+    animation-direction: reverse;
+    animation-range: exit 5% exit 100%;
+  }
+}
+
 @keyframes grow {
   from {
     transform: scale(0.44);

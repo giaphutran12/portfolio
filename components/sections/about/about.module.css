@@ -70,4 +70,30 @@
     grid-column: 1;
     max-width: 34em;
   }
+
+  /* The page climbs: all of it fits in one window, so nothing is met too late. */
+  :global(html[data-climb="yes"]) .about {
+    align-content: center;
+    gap: clamp(28px, 5svh, 56px) 80px;
+    min-height: calc(100svh - var(--bar-height));
+    padding-block: 40px;
+  }
+
+  :global(html[data-climb="yes"]) .about h2 {
+    position: static;
+    padding-block: 0;
+  }
+
+  :global(html[data-climb="yes"]) .about h2::after {
+    content: none;
+  }
+
+  :global(html[data-climb="yes"]) .facts {
+    grid-template-columns: 1fr 1fr;
+    max-width: none;
+  }
+
+  :global(html[data-climb="yes"]) .photoFrame {
+    max-height: 64svh;
+  }
 }

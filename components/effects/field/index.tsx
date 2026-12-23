@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { journey } from '@/lib/climb'
 import s from './field.module.css'
 import type {
   FieldMessage,
@@ -31,11 +32,11 @@ function isOnlyWater() {
   return new URLSearchParams(window.location.search).get('back') === 'water'
 }
 
-/** 0 at the top of the page, 1 where the smoke has become mist and gone. */
+/** 0 at the hero, 1 where the smoke has become mist and gone. */
 function leavingShare() {
   if (isOnlyWater()) return 1
-  const { scrollY, innerHeight } = window
-  return Math.max(0, Math.min(1, (scrollY / innerHeight - 0.05) / GONE_AFTER))
+  const screens = journey() / window.innerHeight
+  return Math.max(0, Math.min(1, (screens - 0.05) / GONE_AFTER))
 }
 
 /** Past this share of a screen the water lies over the page, not under it. */
@@ -119,6 +120,7 @@ function runInWorker(layer: HTMLElement) {
     layer.dataset.renderer = data.name
     announce(data.name === 'webgl')
     console.info(`[field] drawing with ${data.name}`)
+    settle()
   })
   worker.addEventListener('error', () => {
     console.warn('[field] the drawing worker stopped')
@@ -145,7 +147,7 @@ function runInWorker(layer: HTMLElement) {
     const shown = isPlain ? plainOpacity() : '1'
     isAway = isElsewhere() || (isPlain && leaving >= 1)
     layer.style.opacity = isAway ? '0' : shown
-    const isOver = window.scrollY > window.innerHeight * OVER_AFTER
+    const isOver = journey() > window.innerHeight * OVER_AFTER
     layer.dataset.over = isOver && !isPlain ? 'yes' : 'no'
     send({ type: 'mood', leaving, isVisible: !(document.hidden || isAway) })
     if (isAway || leaving >= 1) return

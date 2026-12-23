@@ -8,7 +8,7 @@ import { TowerScene } from './tower-scene'
 
 export function Projects() {
   return (
-    <section id="projects" aria-label="Projects">
+    <section id="projects" className={s.projects} aria-label="Projects">
       <TowerScene />
       <RizzCodeScene />
       <AlgorithmScene />

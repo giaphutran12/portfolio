@@ -85,3 +85,26 @@
     gap: 56px;
   }
 }
+
+/* The page climbs: the first row is met first, so it stands lowest. */
+:global(html[data-climb="yes"]) .activities {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+:global(html[data-climb="yes"]) .grid {
+  --in-row: 1;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+}
+
+:global(html[data-climb="yes"]) .activity {
+  width: calc((100% - (var(--in-row) - 1) * 56px) / var(--in-row));
+}
+
+@media (width >= 800px) {
+  :global(html[data-climb="yes"]) .grid {
+    --in-row: 2;
+  }
+}

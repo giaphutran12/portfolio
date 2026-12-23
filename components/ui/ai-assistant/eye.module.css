@@ -123,3 +123,9 @@
     transform: scaleY(0.04);
   }
 }
+
+/* The hero is the last screen of the page when the page climbs. */
+:global(html[data-climb="yes"]) .eye[data-spot="hero"] {
+  top: auto;
+  bottom: 28px;
+}

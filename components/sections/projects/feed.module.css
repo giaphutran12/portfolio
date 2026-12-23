@@ -330,6 +330,32 @@
   }
 }
 
+/* The page climbs: the reader comes from below, so the story runs the other way
+   along the same track. */
+:global(html[data-climb="yes"]) .track {
+  margin-block: 0 clamp(48px, 6vw, 96px);
+}
+
+@supports (animation-timeline: view()) {
+  :global(html[data-climb="yes"]) .place,
+  :global(html[data-climb="yes"]) .isBelowTheCut .post,
+  :global(html[data-climb="yes"]) .stages::after {
+    animation-direction: reverse;
+    animation-range: contain 4% contain 100%;
+  }
+
+  :global(html[data-climb="yes"]) .isFiltered .post,
+  :global(html[data-climb="yes"]) .isFiltered .why {
+    animation-direction: reverse;
+    animation-range: contain 62% contain 74%;
+  }
+
+  :global(html[data-climb="yes"]) .isFiltered[data-step="2"] .post,
+  :global(html[data-climb="yes"]) .isFiltered[data-step="2"] .why {
+    animation-range: contain 46% contain 58%;
+  }
+}
+
 /* Runs past, closes up twice, then puts itself in order. */
 @keyframes rank {
   0% {

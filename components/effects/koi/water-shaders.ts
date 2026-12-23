@@ -14,13 +14,13 @@ uniform vec3 shot;
 uniform vec2 origin;
 vec2 seen(vec2 spot) { return origin + (spot - shot.xy) * shot.z; }`
 
-/** Strands of the river above the fall. They run down both sides. */
+/** Strands of the river before the fall. They run down both sides. */
 export const STRAND_VERTEX = `
 layout(location = 0) in vec2 grid;
 layout(location = 1) in vec4 who;
 layout(location = 2) in vec4 how;
 uniform float run;
-uniform vec2 fall;
+uniform vec2 mouth;
 uniform float strength;
 out vec2 place;
 out float cover;
@@ -42,7 +42,7 @@ void main() {
   spot += vec2(-way.y, way.x) * grid.y * how.z * mix(0.35, 1.0, full);
   float side = abs(who.x * 2.0 - 1.0);
   cover = how.w * smoothstep(0.0, 0.35, strength - (1.0 - side) * 0.6)
-    * smoothstep(fall.x + 260.0, fall.x - 120.0, spot.y);
+    * smoothstep(mouth.x, mouth.y, spot.y);
   place = vec2(t, grid.y);
   seed = who.w;
   wide = how.z;
