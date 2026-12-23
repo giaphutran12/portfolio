@@ -1,0 +1,438 @@
+/* X's own dark theme, so that it reads as a timeline at a glance.
+   --p is one pixel of the column. On a phone it follows the width of the
+   screen, so every post keeps the lines it was counted with (feed-posts.ts). */
+.track {
+  --p: calc(100vw / 390);
+  --is-wide: 0;
+  --line: calc(20 * var(--p));
+  --row: calc(76 * var(--p) + 1px);
+  --picture: calc(172 * var(--p));
+  margin-top: clamp(48px, 6vw, 96px);
+}
+
+.stage {
+  position: relative;
+  overflow: clip;
+  height: 100svh;
+  padding-top: var(--bar-height);
+}
+
+.column {
+  --edge: rgb(47 51 54);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  margin-inline: auto;
+  background: #000;
+  color: #e7e9ea;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: calc(15 * var(--p));
+  font-variant-numeric: normal;
+  line-height: var(--line);
+}
+
+.tabs {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: none;
+  height: calc(53 * var(--p));
+  border-bottom: 1px solid var(--edge);
+  background: #000;
+  color: #71767b;
+  font-weight: 500;
+}
+
+.tabs span {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.tabs .isOpen {
+  color: #e7e9ea;
+  font-weight: 700;
+}
+
+.isOpen::after {
+  position: absolute;
+  bottom: 0;
+  width: calc(56 * var(--p));
+  height: calc(4 * var(--p));
+  border-radius: 999px;
+  background: #1d9bf0;
+  content: "";
+}
+
+.posts {
+  position: relative;
+  flex: 1;
+  overflow: clip;
+}
+
+.place {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: var(--front);
+  transform: translateY(var(--ranked));
+}
+
+.isFiltered,
+.isBelowTheCut {
+  visibility: hidden;
+}
+
+.post {
+  position: relative;
+  display: flex;
+  gap: calc(12 * var(--p));
+  padding: calc(12 * var(--p)) calc(16 * var(--p));
+  border-bottom: 1px solid var(--edge);
+  background: #000;
+}
+
+.avatar {
+  flex: none;
+  overflow: hidden;
+  width: calc(40 * var(--p));
+  height: calc(40 * var(--p));
+  border-radius: 50%;
+}
+
+.avatar svg {
+  display: block;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.author {
+  display: flex;
+  gap: calc(4 * var(--p));
+  height: var(--line);
+  color: #71767b;
+  white-space: nowrap;
+}
+
+.author b {
+  flex: none;
+  color: #e7e9ea;
+  font-weight: 700;
+}
+
+.badge {
+  flex: none;
+  align-self: center;
+  width: calc(17 * var(--p));
+  height: calc(17 * var(--p));
+  fill: #1d9bf0;
+}
+
+.badge path + path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+}
+
+.handle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.time {
+  flex: none;
+}
+
+.words {
+  overflow: hidden;
+  height: calc(
+    (
+      var(--wide-lines) *
+      var(--is-wide) +
+      var(--narrow-lines) *
+      (1 - var(--is-wide))
+    ) *
+    var(--line)
+  );
+}
+
+.picture {
+  overflow: hidden;
+  height: calc(var(--picture) - 12 * var(--p));
+  margin-top: calc(12 * var(--p));
+  border: 1px solid var(--edge);
+  border-radius: calc(16 * var(--p));
+}
+
+.picture svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  height: var(--line);
+  margin-top: calc(12 * var(--p));
+  color: #71767b;
+  font-size: calc(13 * var(--p));
+}
+
+.actions span {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--p));
+}
+
+.actions span:not(.last) {
+  min-width: calc(54 * var(--p));
+}
+
+.actions .last {
+  gap: calc(12 * var(--p));
+}
+
+.actions svg {
+  width: calc(18 * var(--p));
+  height: calc(18 * var(--p));
+  fill: none;
+  stroke: currentcolor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.isLiked {
+  color: #f91880;
+}
+
+.isLiked svg {
+  fill: currentcolor;
+}
+
+/* Why a filter takes a post out */
+.why {
+  position: absolute;
+  top: calc(7 * var(--p));
+  right: calc(16 * var(--p));
+  padding: calc(1 * var(--p)) calc(12 * var(--p));
+  border-radius: 999px;
+  background: #e7e9ea;
+  color: #0f1419;
+  font-size: calc(13 * var(--p));
+  font-weight: 700;
+}
+
+.stages {
+  display: none;
+}
+
+@media (width >= 600px) {
+  .track {
+    --p: 1px;
+    --is-wide: 1;
+    --picture: 272px;
+  }
+
+  .column {
+    width: 600px;
+    border: solid var(--edge);
+    border-width: 1px 1px 0;
+  }
+}
+
+/* The five stages, beside the column, with a mark at the one that runs */
+@media (width >= 1180px) {
+  .stages {
+    --step: 44px;
+    position: absolute;
+    top: 50%;
+    right: calc(50% + 300px + 56px);
+    display: block;
+    color: var(--color-soft);
+    font-size: 18px;
+    line-height: var(--step);
+    text-align: right;
+    transform: translateY(-50%);
+  }
+
+  .stages li:first-child,
+  .stages li:last-child {
+    color: var(--color-paper);
+    font-weight: 600;
+  }
+
+  .stages::after {
+    position: absolute;
+    top: calc((var(--step) - 8px) / 2);
+    right: -24px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-contrast);
+    transform: translateY(calc(6 * var(--step)));
+    content: "";
+  }
+}
+
+/* The scroll moment. Without it, or with reduced motion, the feed is finished. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .track {
+      height: 420svh;
+      view-timeline: --feed block;
+    }
+
+    .stage {
+      position: sticky;
+      top: 0;
+    }
+
+    .place {
+      visibility: visible;
+      animation: rank linear both;
+    }
+
+    .isBelowTheCut .post {
+      animation: miss-the-cut linear both;
+    }
+
+    .stages::after {
+      animation: mark-stage linear both;
+    }
+
+    .place,
+    .isBelowTheCut .post,
+    .stages::after {
+      animation-timeline: --feed;
+      animation-range: contain 0% contain 96%;
+    }
+
+    .isFiltered .post {
+      animation: leave linear both;
+    }
+
+    .isFiltered .why {
+      animation: say-why linear both;
+    }
+
+    .isFiltered .post,
+    .isFiltered .why {
+      animation-timeline: --feed;
+      animation-range: contain 26% contain 38%;
+    }
+
+    .isFiltered[data-step="2"] .post,
+    .isFiltered[data-step="2"] .why {
+      animation-range: contain 42% contain 54%;
+    }
+  }
+}
+
+/* Runs past, closes up twice, then puts itself in order. */
+@keyframes rank {
+  0% {
+    transform: translateY(var(--arrives));
+  }
+
+  25%,
+  36% {
+    transform: translateY(var(--passed));
+    animation-timing-function: ease-in-out;
+  }
+
+  41%,
+  53% {
+    transform: translateY(var(--thinned));
+    animation-timing-function: ease-in-out;
+  }
+
+  58%,
+  62% {
+    transform: translateY(var(--filtered));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1);
+  }
+
+  84%,
+  100% {
+    transform: translateY(var(--ranked));
+  }
+}
+
+@keyframes leave {
+  0%,
+  55% {
+    transform: none;
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateX(70%);
+    opacity: 0;
+  }
+}
+
+@keyframes say-why {
+  0% {
+    opacity: 0;
+  }
+
+  18%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes miss-the-cut {
+  0%,
+  88% {
+    opacity: 1;
+  }
+
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mark-stage {
+  0%,
+  2% {
+    transform: none;
+  }
+
+  4%,
+  12% {
+    transform: translateY(var(--step));
+  }
+
+  14%,
+  24% {
+    transform: translateY(calc(2 * var(--step)));
+  }
+
+  27%,
+  58% {
+    transform: translateY(calc(3 * var(--step)));
+  }
+
+  61%,
+  82% {
+    transform: translateY(calc(4 * var(--step)));
+  }
+
+  85%,
+  94% {
+    transform: translateY(calc(5 * var(--step)));
+  }
+
+  98%,
+  100% {
+    transform: translateY(calc(6 * var(--step)));
+  }
+}

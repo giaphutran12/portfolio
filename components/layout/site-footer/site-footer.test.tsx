@@ -29,11 +29,11 @@ describe('SiteFooter', () => {
   test('describes the scene once, in one short text', () => {
     const view = render(<SiteFooter />)
     const scene = view.getByRole('img')
-    expect(scene.getAttribute('aria-label')?.length).toBeLessThan(130)
+    expect(scene.getAttribute('aria-label')?.length).toBeLessThan(180)
     expect(scene.textContent).toBe('')
   })
 
-  test('walks while the scene is in view, and rests when it is not', async () => {
+  test('asks for the pictures only when the scene comes near', () => {
     const reports: IntersectionObserverCallback[] = []
     const RealObserver = globalThis.IntersectionObserver
     const observer = { observe: mock(), disconnect: mock() }
@@ -43,27 +43,19 @@ describe('SiteFooter', () => {
       reports.push(report)
       return observer
     } as unknown as typeof IntersectionObserver
-    const show = (isIntersecting: boolean) =>
-      act(() => {
-        const entry = { isIntersecting, intersectionRatio: 1 }
-        for (const report of reports) {
-          report(
-            [entry as IntersectionObserverEntry],
-            observer as unknown as IntersectionObserver
-          )
-        }
-      })
 
     const view = render(<SiteFooter />)
-    const king = view.container.querySelector<HTMLElement>('[data-walks]')
-    expect(king?.style.backgroundPosition).toBe('')
-    show(true)
-    await Bun.sleep(300)
-    const midStride = king?.style.backgroundPosition
-    expect(midStride).toMatch(/% 0%$/)
-    show(false)
-    await Bun.sleep(300)
-    expect(king?.style.backgroundPosition).toBe(midStride ?? 'missing')
+    const scene = view.getByRole('img')
+    expect(scene.dataset.loadsPictures).toBeUndefined()
+    const loader = reports[0]
+    act(() =>
+      loader?.(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        observer as unknown as IntersectionObserver
+      )
+    )
+    expect(scene.dataset.loadsPictures).toBe('true')
+    expect(observer.disconnect).toHaveBeenCalledTimes(1)
     globalThis.IntersectionObserver = RealObserver
   })
 })

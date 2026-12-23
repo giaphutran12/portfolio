@@ -2,7 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.5.0.0] - 2026-12-23
+
+### Added
+- X's algorithm is shown as a real timeline. Posts run past, the filters take four out and say why, the rest are ranked, and the finished feed stays.
+
+### Changed
+- New pictures at the end of the page: King Baldwin on a white horse, the Church of the Savior on Spilled Blood and Saint Peter's Basilica, on a dark desert.
+
+### Removed
+- The old king, his walk, the knights and both old churches, with the scripts that drew them.
 
 ### Removed
 - The loose words Linear, Slack, Email and Calendar that floated around the Tower film.

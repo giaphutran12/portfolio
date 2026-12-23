@@ -10,16 +10,16 @@
 
 .layer {
   position: absolute;
-  overflow: clip;
+  background-size: 100% 100%;
 }
 
-.far {
-  display: none;
+.stage[data-loads-pictures] .layer {
+  background-image: var(--picture);
 }
 
 @media (width >= 600px) {
   .stage {
-    --u: calc(100cqw / 2300);
+    --u: calc(100cqw / 2700);
   }
 }
 
@@ -36,41 +36,17 @@
       4700
     );
   }
-
-  .far {
-    display: block;
-  }
-}
-
-.picture {
-  width: 100%;
-  height: 100%;
-  background-size: 100% 100%;
-}
-
-.isNear .picture {
-  background-image: var(--picture);
-}
-
-/* Five frames across, two down. The window stays, the sheet moves behind it. */
-.walks {
-  background-size: 500% 200%;
-  will-change: transform;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   /* The light shoots out once, then holds still. */
   .burst {
-    overflow: visible;
-  }
-
-  .burst .picture {
     opacity: 0;
     transform: scale(0.12);
     transform-origin: var(--light);
   }
 
-  .isLit .burst .picture {
+  .isLit .burst {
     opacity: 1;
     transform: none;
     transition:
@@ -78,9 +54,10 @@
       transform 1.5s cubic-bezier(0.12, 0.9, 0.2, 1);
   }
 
-  /* While the last screen scrolls in, the churches rise from behind the dunes. */
+  /* While the last screen scrolls in, the hills and the churches on them rise
+     a little behind the king. */
   @supports (animation-timeline: view()) {
-    .rises {
+    .far {
       animation: settle linear both;
       animation-timeline: --scene;
       animation-range: entry 0% entry 100%;
@@ -90,7 +67,7 @@
 
 @keyframes settle {
   from {
-    transform: translate3d(0, 9%, 0);
+    transform: translate3d(0, calc(90 * var(--u)), 0);
   }
 
   to {
