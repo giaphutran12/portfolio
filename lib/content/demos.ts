@@ -13,7 +13,8 @@ export interface ProjectMedia {
 const CLIPS = process.env.PUBLIC_CLIPS?.split(',')
 
 function isInPublic(path: string): boolean {
-  return CLIPS?.includes(path) ?? existsSync(join(process.cwd(), 'public', path))
+  if (CLIPS) return CLIPS.includes(path)
+  return existsSync(join(process.cwd(), 'public', path))
 }
 
 /** A new demo clip wins, then Edward's own film, then a still picture. */
