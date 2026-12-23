@@ -3,7 +3,7 @@
 ## Change the words
 
 Everything the page says about Edward lives in `lib/content/portfolio.ts`: jobs,
-projects, links, dates, skills, other experience. The page and the chat dog both
+projects, links, dates, skills, other experience. The page and the chat both
 read that file, so one edit updates both. Sanity is not read by the page.
 
 `**bold**` and `[label](url)` work inside summaries, details and job points.
