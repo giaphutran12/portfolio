@@ -64,6 +64,8 @@ section[id] {
 html[data-climb="yes"] {
   --pinned: clamp(56px, min(9.5vw, 15svh), 176px);
   overflow-anchor: none;
+  /* `components/layout/climb` moves the page under a finger, not the browser. */
+  touch-action: pinch-zoom;
   scroll-behavior: auto;
   scroll-padding-block: calc(var(--bar-height) + var(--pinned) + 48px) 48px;
 }

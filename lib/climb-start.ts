@@ -1,7 +1,5 @@
 import { LEFT_BELOW, PARTS } from './climb'
 
-/** A mouse or a trackpad moves the page. A finger holds it, so there it stays. */
-export const CAN_CLIMB = '(hover: hover) and (pointer: fine)'
 export const KEEPS_STILL = '(prefers-reduced-motion: reduce)'
 /** Where the place of the reader waits for a reload or the way back. */
 export const LEFT_AT = 'climb-left-at'
@@ -16,13 +14,13 @@ const PATIENCE_MS = 20_000
  * if the address names one, or where the reader was before a reload. It lets go
  * A browser goes to the section in the address by itself, and late, so the name
  * is taken out of the address until the page has loaded. The script lets go
- * at the first touch of the wheel, or when `components/layout/climb` takes over.
+ * at the first touch of the wheel or the screen, or when `components/layout/climb` takes over.
  * A quick page may be taken over before its first frame, so the window is put in
  * its place once more right then.
  */
 export const CLIMB_START = `(function(){try{
 var d=document,r=d.documentElement,w=window;
-if(!matchMedia('${CAN_CLIMB}').matches||matchMedia('${KEEPS_STILL}').matches)return;
+if(matchMedia('${KEEPS_STILL}').matches)return;
 r.dataset.climb='yes';r.dataset.climbStart='yes';
 history.scrollRestoration='manual';
 var visit=performance.getEntriesByType('navigation')[0],place=null;
@@ -54,4 +52,13 @@ e.preventDefault();
 if(r.dataset.opening==='yes')return;
 r.dataset.climbStart='free';
 w.scrollBy({top:-e.deltaY,behavior:'instant'})},{passive:false});
+var finger=null;
+w.addEventListener('touchstart',function(e){finger=e.touches.length===1?e.touches[0].clientY:null},{passive:true});
+w.addEventListener('touchmove',function drag(e){
+if(r.dataset.climb!=='yes'||r.dataset.climbStart==='taken'){w.removeEventListener('touchmove',drag);return}
+if(finger===null||e.touches.length!==1)return;
+var y=e.touches[0].clientY,by=y-finger;finger=y;
+if(r.dataset.opening==='yes')return;
+r.dataset.climbStart='free';
+w.scrollBy({top:by,behavior:'instant'})},{passive:true});
 }catch(e){}})()`
