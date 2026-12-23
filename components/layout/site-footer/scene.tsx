@@ -1,6 +1,7 @@
 'use client'
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { crossOver, type Shot } from './crossing'
 import { Dust, Flag, Flecks, Glint, Sky, WIDE, Window } from './details'
 import s from './scene.module.css'
 
@@ -37,6 +38,8 @@ const NEXT_VISIT_KEY = 'footer-scene'
 
 const after = (scene: number) => (scene + 1) % SCENES.length
 
+const before = (scene: number) => (scene + SCENES.length - 1) % SCENES.length
+
 const sceneAt = (scene: number) => SCENES[scene] ?? SCENES[0]
 
 const urlOf = (
@@ -72,6 +75,8 @@ export function Scene() {
   const [isNear, setIsNear] = useState(false)
   const [isSeen, setIsSeen] = useState(false)
   const [current, setCurrent] = useState(0)
+  /** The scene that is on its way in. */
+  const [coming, setComing] = useState<number | null>(null)
   const [loaded, setLoaded] = useState<readonly number[]>([])
 
   useEffect(() => {
@@ -110,20 +115,59 @@ export function Scene() {
   /** The slow move over a picture has ended: the next one may come. */
   const turn = async () => {
     const next = after(current)
-    const picture = new Image()
     const isWide = window.matchMedia(WIDE).matches
-    picture.src = urlOf(next, SHADES[0], isWide ? '' : '-tall')
     try {
-      await picture.decode()
+      await Promise.all(
+        SHADES.map((shade) => {
+          const picture = new Image()
+          picture.src = urlOf(next, shade, isWide ? '' : '-tall')
+          return picture.decode()
+        })
+      )
     } catch {
-      console.warn(`footer: ${picture.src} did not load, the scene stays`)
+      console.warn(
+        `footer: ${sceneAt(next).file} did not load, the scene stays`
+      )
       return
     }
     setLoaded([current, next])
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => setCurrent(next))
-    })
+    setComing(next)
   }
+
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage || coming === null) return
+    const shotOf = (scene: number): Shot | null => {
+      const { file } = sceneAt(scene)
+      const box = stage.querySelector(`[data-scene="${file}"]`)?.parentElement
+      return box ? { way: file, box } : null
+    }
+    const [leaving, arriving] = [shotOf(before(coming)), shotOf(coming)]
+    const stop =
+      leaving && arriving
+        ? crossOver(stage, leaving, arriving, {
+            isWide: window.matchMedia(WIDE).matches,
+            onCovered: () => setCurrent(coming),
+            onEnd: () => {
+              setLoaded([coming])
+              setComing(null)
+            },
+          })
+        : null
+    if (stop) {
+      stage.dataset.veiled = 'true'
+      return () => {
+        stop()
+        delete stage.dataset.veiled
+      }
+    }
+    console.info('footer: no veil here, the scenes fade')
+    const frame = requestAnimationFrame(() => {
+      setCurrent(coming)
+      setComing(null)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [coming])
 
   return (
     <div
@@ -135,52 +179,57 @@ export function Scene() {
       className={s.stage}
     >
       {loaded.map((scene) => (
-        <div
-          key={scene}
-          className={s.picture}
-          data-scene={sceneAt(scene).file}
-          data-shown={scene === current || undefined}
-          onAnimationEnd={(event) => {
-            if (event.target === event.currentTarget && scene === current) {
-              turn()
-            }
-          }}
-        >
-          {SHADES.map((shade) => (
-            <div
-              key={shade}
-              className={s.shade}
-              data-shade={shade}
-              style={
-                {
-                  '--wide': `url("${urlOf(scene, shade)}")`,
-                  '--tall': `url("${urlOf(scene, shade, '-tall')}")`,
-                } as CSSProperties
+        <div key={scene} className={s.shot}>
+          <div
+            className={s.picture}
+            data-scene={sceneAt(scene).file}
+            data-shown={scene === current || undefined}
+            onAnimationEnd={(event) => {
+              if (
+                event.target === event.currentTarget &&
+                scene === current &&
+                coming === null
+              ) {
+                turn()
               }
-            >
-              {sceneAt(scene).file === 'baldwin' && <Sky shade={shade} />}
-            </div>
-          ))}
-          {sceneAt(scene).file === 'baldwin' && (
-            <>
-              <Flag />
-              <Glint />
-            </>
-          )}
-          {sceneAt(scene).file === 'around' && <Flecks kind="petals" />}
-          {sceneAt(scene).file === 'parley' && (
-            <>
-              <Window />
-              <Dust />
-            </>
-          )}
-          {sceneAt(scene).file === 'upright' && <Flecks kind="motes" />}
-          {sceneAt(scene).file === 'chess' && (
-            <>
-              <div className={s.glow} />
-              <div className={s.flame} />
-            </>
-          )}
+            }}
+          >
+            {SHADES.map((shade) => (
+              <div
+                key={shade}
+                className={s.shade}
+                data-shade={shade}
+                style={
+                  {
+                    '--wide': `url("${urlOf(scene, shade)}")`,
+                    '--tall': `url("${urlOf(scene, shade, '-tall')}")`,
+                  } as CSSProperties
+                }
+              >
+                {sceneAt(scene).file === 'baldwin' && <Sky shade={shade} />}
+              </div>
+            ))}
+            {sceneAt(scene).file === 'baldwin' && (
+              <>
+                <Flag />
+                <Glint />
+              </>
+            )}
+            {sceneAt(scene).file === 'around' && <Flecks kind="petals" />}
+            {sceneAt(scene).file === 'parley' && (
+              <>
+                <Window />
+                <Dust />
+              </>
+            )}
+            {sceneAt(scene).file === 'upright' && <Flecks kind="motes" />}
+            {sceneAt(scene).file === 'chess' && (
+              <>
+                <div className={s.glow} />
+                <div className={s.flame} />
+              </>
+            )}
+          </div>
         </div>
       ))}
     </div>

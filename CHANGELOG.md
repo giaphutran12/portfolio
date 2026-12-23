@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - When a fast scroll stops, the dragon leaves his dive in one wide bend instead of tight rings over his own body.
+- Footer: each scene gives way to the next in its own manner. One goes into the flame and comes out of the dust at the parley; then window light and petals, a cloak, the light of the cross, and a glint that becomes the lamp.
 - The dragon only leaves a slow device after seven slow spells in a row, not seven in a whole visit.
 - Nothing pushes the dragon back at the edge of the window any more: he swims round by himself.
 - The dragon may swim out over the edge of the window. He goes out in a wide curve and is back within about a second; he no longer bounces off the edge.
