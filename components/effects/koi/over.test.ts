@@ -61,6 +61,25 @@ function fliesFor(seconds: number, screen: { width: number; height: number }) {
 }
 
 describe('the dragon does not fly through itself', () => {
+  test('nor does one loop of the coil cut into another', () => {
+    const [width, height] = [1440, 810]
+    const top = SPAN.start - 200
+    const world = new World({ width, height, top }, quiet, { seed: 4, beast })
+    world.river.lay({
+      width,
+      height: 60_000,
+      fall: { top: SPAN.start, bottom: SPAN.start + height },
+    })
+    world.scene.lay(width, height)
+    world.span = SPAN
+    world.start(top)
+    for (let step = 0; step <= 60; step++) {
+      const scroll = SPAN.start + SPAN.travel * (step / 60) * 0.999
+      for (let i = 0; i < 20; i++) world.tick(scroll)
+      expect(worstBite(world.leader.figure)).toBeLessThan(0.05)
+    }
+  }, 60_000)
+
   for (const [name, screen] of [
     ['a computer', { width: 1440, height: 900 }],
     ['a phone', { width: 360, height: 780 }],
