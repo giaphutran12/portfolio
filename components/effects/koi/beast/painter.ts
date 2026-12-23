@@ -117,6 +117,7 @@ interface Puppet {
   legMeshes: Mesh[]
   fur: Mesh
   furAmount: IUniform<number>
+  furClock: IUniform<number>
   grown: IUniform<number>
   strokes: InstancedBufferGeometry
   now: Pose | null
@@ -291,11 +292,12 @@ export class Painter {
       put(this.legShape, ink.LEG_VERTEX, ink.LEG_FRAGMENT, own)
     )
     const furAmount = { value: 0 }
+    const furClock = { value: 0 }
     const [fur] = put(
       this.furShape,
       ink.FUR_VERTEX,
       ink.FUR_FRAGMENT,
-      { amount: furAmount },
+      { amount: furAmount, clock: furClock },
       true
     )
     const strokes = ribbon(56)
@@ -317,6 +319,7 @@ export class Painter {
       legMeshes,
       fur,
       furAmount,
+      furClock,
       grown,
       strokes,
       now: null,
@@ -437,6 +440,7 @@ export class Painter {
     set(body, 'long_', growth.length)
     set(body, 'grown', growth.coat)
     puppet.furAmount.value = growth.ridge
+    puppet.furClock.value = figure.clock
     puppet.fur.visible = growth.ridge > 0.01
     puppet.grown.value = growth.coat
     if (!(now && before)) return

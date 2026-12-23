@@ -136,6 +136,7 @@ float open(vec2 place) {
 /** Loose ink, torn into wisps: how much of it covers this spot. */
 export const WISPS = `
 float inkLeft(sampler2D trace, sampler2D brush, vec2 uv, vec2 page, vec2 size, float clock) {
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
   float plain = texture(trace, uv).r;
   float broad = textureLod(trace, uv, 0.0).r;
   if (plain + broad < 0.004 && textureLod(trace, uv + 20.0 / size, 0.0).r < 0.004) return 0.0;
@@ -145,7 +146,7 @@ float inkLeft(sampler2D trace, sampler2D brush, vec2 uv, vec2 page, vec2 size, f
   vec2 mid = vec2(textureLod(brush, page / 230.0 + slow * 2.0, 2.5).g, textureLod(brush, page / 230.0 + 0.61, 2.5).g) - 0.5;
   float thin = 1.0 - smoothstep(0.1, 0.9, plain);
   vec2 torn = (big * vec2(74.0, 96.0) + mid * 40.0) * mix(0.35, 1.0, thin);
-  float ink = texture(trace, uv + torn / size).r;
+  float ink = textureGrad(trace, uv + torn / size, dx, dy).r;
   float vein = textureLod(brush, (page + torn * 2.2) / vec2(420.0, 300.0), 2.0).g;
   return ink * mix(0.35, 1.5, smoothstep(0.30, 0.72, vein));
 }`
@@ -205,6 +206,9 @@ void main() {
   vec2 place = vec2(uv.x, 1.0 - uv.y) * size;
   vec2 page = vec2(place.x, place.y + top);
   vec2 fall = vec2(shade.x, -shade.y) / size;
+  /** Taken before any way out: past one the card can no longer tell them. */
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  vec2 px = dFdx(page), py = dFdy(page);
   vec2 wave = texture(waves, uv).xy;
   vec4 w = texture(water, uv + vec2(-wave.x, wave.y) * 0.7 / size);
   /** Most of the page is empty: nothing to work out there. */
@@ -215,11 +219,11 @@ void main() {
   if (free <= 0.0) { color = vec4(0.0); return; }
   float paper = paperAt(page.y);
   vec3 ground = groundAt(page.y), pen = inkAt(paper);
-  vec4 grain = texture(brush, page / 900.0);
-  float fine = texture(brush, page / 310.0).b;
+  vec4 grain = textureGrad(brush, page / 900.0, px / 900.0, py / 900.0);
+  float fine = textureGrad(brush, page / 310.0, px / 310.0, py / 310.0).b;
 
   vec4 result = vec4(0.0);
-  float calm = texture(quiet, uv).r;
+  float calm = textureGrad(quiet, uv, dx, dy).r;
   float hush = (1.0 - 0.93 * calm) * (1.0 - paper);
   if (w.a > 0.004) {
     float tone = w.r / w.a;
@@ -238,7 +242,7 @@ void main() {
   result = under(result, fallen.rgb, fallen.a);
 
   vec2 jitter = (vec2(grain.b, fine) - 0.5) * 2.2 / size;
-  vec4 s = texture(ink, uv + jitter);
+  vec4 s = textureGrad(ink, uv + jitter, dx, dy);
   if (s.a > 0.004) {
     float tone = s.r / s.a, red = s.g / s.a;
     tone = clamp(tone + (fine - 0.5) * mix(0.55, 1.2, paper) * tone * (1.0 - tone), 0.0, 1.0);

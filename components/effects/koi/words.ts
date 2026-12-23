@@ -281,6 +281,11 @@ export class WordPictures {
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
+    /** Only a canvas inside the page draws letters as thin as the page does. */
+    this.canvas.style.cssText =
+      'position:absolute;width:0;height:0;visibility:hidden;pointer-events:none'
+    this.canvas.setAttribute('aria-hidden', 'true')
+    document.body.append(this.canvas)
     this.context = this.canvas.getContext('2d')
   }
 
@@ -325,6 +330,10 @@ export class WordPictures {
     this.surface(words)
     this.gl.deleteTexture(words.texture)
     words.texture = null
+  }
+
+  drop() {
+    this.canvas.remove()
   }
 
   private take(words: Words): boolean {

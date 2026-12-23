@@ -157,12 +157,13 @@ float insideAt(vec2 spot) {
 void main() {
   vec2 uv = vec2(place.x, size.y - place.y) / size;
   vec2 bent = lensAt(uv, bend, sway);
+  vec2 dx = dFdx(place) / box.zw * crop, dy = dFdy(place) / box.zw * crop;
   float moved = smoothstep(0.02, 0.3, length(bent));
   if (moved <= 0.0) discard;
   vec2 from = place + bent;
   float here = insideAt(place), there = insideAt(from);
   vec2 share = clamp((from - box.xy) / box.zw, 0.0, 1.0);
-  vec3 seen = texture(film, share * crop + (1.0 - crop) * lean).rgb;
+  vec3 seen = textureGrad(film, share * crop + (1.0 - crop) * lean, dx, dy).rgb;
   vec4 made = vec4(seen, 1.0) * there + vec4(groundAt(place.y + top), 1.0) * here * (1.0 - there);
   color = made * moved;
 }`

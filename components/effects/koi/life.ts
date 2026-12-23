@@ -340,6 +340,7 @@ export class PondLife {
     this.stop()
     this.seer.disconnect()
     for (const words of this.words) this.pictures.forget(words)
+    this.pictures.drop()
     for (const rule of this.rules) putUnder(rule, false)
     this.pond.drop()
     openFalls(false)

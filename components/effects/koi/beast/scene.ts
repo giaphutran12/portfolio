@@ -32,6 +32,9 @@ const FALLING = 0.45
 /** The neck takes up the difference between head and body in this share. */
 const NECK = 0.05
 
+/** A slow wave through the body that holds its pose, in half widths. */
+const BREATH = { high: 0.13, pace: 1.15, waves: 11 }
+
 /** Seconds until it lies on the rail, after it came from somewhere else. */
 const JOIN_SECONDS = 1.1
 
@@ -129,6 +132,9 @@ export class Scene {
   private isNew = false
   /** How hard it swims, 0 to 1. */
   effort = 1
+  /** 1 once the reader has let him rest for a moment, 0 while he moves on. */
+  private rest = 0
+  private lastAt = 0
   /** For the bench: holds the head at these angles instead. */
   held: { yaw: number; nod: number; size?: number } | null = null
 
@@ -322,6 +328,10 @@ export class Scene {
       spot.near = place.near
       spot.lost = place.dry * behind
     }
+    const isMoving = Math.abs(at - this.lastAt) > 1e-5
+    this.lastAt = at
+    this.rest = clamp(this.rest + seconds * (isMoving ? -4 : 0.7))
+    this.breathe(at, unit * shot.zoom)
     const neck = rail.read(head, newPlace())
     const nose = rail.read(head + unit * 0.9, newPlace())
     const heading = Math.atan2(nose.y - neck.y, nose.x - neck.x)
@@ -344,6 +354,33 @@ export class Scene {
       },
     }
     figure.follow(seconds, bearing)
+  }
+
+  /** The finished dragon is never quite still. The head keeps its place. */
+  private breathe(at: number, unit: number) {
+    const { line, clock } = this.figure
+    const high =
+      BREATH.high *
+      unit *
+      ease(this.rest) *
+      rise(0.72, 0.88, at) *
+      rise(0.995, 0.95, at)
+    if (high <= 0) return
+    const ways = line.map((_, i) => {
+      const a = line[Math.max(0, i - 1)]
+      const b = line[Math.min(line.length - 1, i + 1)]
+      return a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0
+    })
+    for (const [i, spot] of line.entries()) {
+      const share = i / (SAMPLES - 1)
+      const by =
+        high *
+        rise(0.02, 0.2, share) *
+        Math.sin(clock * BREATH.pace - share * BREATH.waves)
+      const way = ways[i] ?? 0
+      spot.x -= Math.sin(way) * by
+      spot.y += Math.cos(way) * by
+    }
   }
 
   private beginJoin(
