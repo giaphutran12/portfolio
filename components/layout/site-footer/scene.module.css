@@ -23,12 +23,12 @@
 }
 .picker {
   position: absolute;
-  bottom: 24px;
-  left: 50%;
+  right: 16px;
+  bottom: 16px;
   z-index: 2;
   display: grid;
   gap: 12px;
-  width: max-content;
+  width: 600px;
   max-width: calc(100% - 32px);
   padding: 16px;
   color: #efe7d8;
@@ -36,7 +36,6 @@
   line-height: 24px;
   background: rgb(10 10 8 / 0.88);
   border-radius: 16px;
-  transform: translateX(-50%);
 }
 
 .head {
@@ -67,7 +66,7 @@
 
 .thumbs {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 96px));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 8px;
 }
 
