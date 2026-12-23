@@ -210,14 +210,14 @@ the fallen cross upright, and Baldwin raising his hand.
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | Loads the drawing 1200 px ahead. A new one fades in after a minute on screen, and a later visit opens on the next one. |
+| `scene.tsx` | Loads the drawing 1200 px ahead. A new one fades in after a minute on screen, and a later visit opens on the next one. Scene and shade change together, so all 15 pairs have a turn. |
 | `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
-| `public/footer/*.avif` | The drawings, 2560 x 1440. `chess` is without the flame. Only the one on screen is loaded. |
+| `public/footer/*.avif` | The drawings, 2560 x 1440. Each scene in `night`, `black` and `gold`. `chess` is without the flame. Only the one on screen is loaded. |
 | `public/footer/flame.webp` | The flame alone, so that it can move. |
 
 - One or two things in a scene. Busy pictures show their mistakes.
 - Scenes are drawn from the frames of the film, never from memory.
-- One colour when you squint: night blue out of `#0a0a08`, ivory lines, and gold
+- One colour when you squint, whatever the shade: `night` is blue out of `#0a0a08`, ivory lines, and gold
   on the lamp only. The top 42% of the drawing rises slowly out of the black of
   the page, so there is no edge.
 - Only opacity and transform move. Reduced motion: the flame stands still
