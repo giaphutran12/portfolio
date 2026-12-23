@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0.0] - 2026-12-23
+
+### Changed
+- One animal from top to bottom. The koi of the first screen climbs the fall itself and grows into the dragon: longer whiskers, antler buds, a longer body, legs out of the fins, a mane, red eyes. Nothing is swapped in or faded over, and scrolling back undoes every step.
+- One brush for both: flat cream paint, torn dry edges, a few broken black marks. No grey shading and no drawn scales.
+- The dragon has real depth. Head and leg are meshes, the body is one tube on one spine, and it coils like a train on a track, so each loop passes in front of or behind the last.
+- After the change the dragon stays with the reader to the end of the page. It bends films and photos while they play, and passes behind the people of the last picture.
+- New waterfall in the same brush: a few long dry strokes and spray at the foot. The koi swims against the water all the way. The other fish are swept down, only the leader climbs.
+- Feeding: it turns to food in one smooth curve, also when the food is right behind it. The head never flips.
+- The still picture for visitors without motion or graphics is the new dragon.
+
+### Added
+- `onKoiProgress` tells a loading screen how far the pond is, 0 to 1.
+
+### Fixed
+- The page no longer freezes while the pond opens. Shaders compile in the background and the rest is done in small slices.
+- On phones and small windows the dragon could fail to arrive after a jump down the page.
+
+### Removed
+- The second dragon version and the switch between the two, the rocks and the lightning.
+
 ## [0.6.0.0] - 2026-12-23
 
 ### Added

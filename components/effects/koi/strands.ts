@@ -8,9 +8,13 @@ import { type Frame, plus, spotIn, wayIn } from './space'
  */
 export interface StrandPlan {
   root: Vec
+  /** Where the root sits before and after its lock has grown. */
+  grows?: readonly [from: Vec, to: Vec]
   /** Which way it grows at the root and at the tip, in the creature's axes. */
   way: Vec
   tip: Vec
+  /** The way at every knot, for something with a shape of its own. */
+  ways?: readonly Vec[]
   length: number
   knots: number
   /** How strongly it holds its shape, 1 for a fin ray, 0.1 for hair. */
@@ -67,7 +71,9 @@ export class Strand {
   }
 
   private restWay(frame: Frame, index: number): Vec {
-    const { way, tip } = this.plan
+    const { way, tip, ways } = this.plan
+    const own = ways?.[index]
+    if (own) return wayIn(frame, own)
     const share = index / (this.knots.length - 1)
     return wayIn(frame, [
       way[0] + (tip[0] - way[0]) * share,
@@ -79,7 +85,7 @@ export class Strand {
   step(
     frame: Frame,
     seconds: number,
-    { growth = 1, clock = 0, rush = 0 }: StrandWeather
+    { growth = 1, clock = 0, rush = 0, flow = 0 }: StrandWeather
   ) {
     if (this.isFresh) {
       this.settle(frame, growth)
@@ -114,7 +120,7 @@ export class Strand {
         seconds
       const beat = clock * (2.1 + rush * 3) - share * 4.2 + phase
       const vx = (knot.x - knot.px) * keep
-      const vy = (knot.y - knot.py) * keep
+      const vy = (knot.y - knot.py) * keep + flow * seconds * (1 - keep)
       const vz = (knot.z - knot.pz) * keep
       const ox = knot.x
       const oy = knot.y
@@ -146,13 +152,15 @@ export class Strand {
     }
   }
 
-  /** Moves everything at once, for a body that is put down elsewhere. */
-  shift(dx: number, dy: number) {
+  /** Moves everything at once, size and place, without shaking it. */
+  carry(by: number, dx: number, dy: number) {
     for (const knot of this.knots) {
-      knot.x += dx
-      knot.px += dx
-      knot.y += dy
-      knot.py += dy
+      knot.x = knot.x * by + dx
+      knot.px = knot.px * by + dx
+      knot.y = knot.y * by + dy
+      knot.py = knot.py * by + dy
+      knot.z *= by
+      knot.pz *= by
     }
   }
 }
@@ -162,4 +170,6 @@ export interface StrandWeather {
   clock?: number
   /** 0 at rest, 1 at full speed: the hair flutters more. */
   rush?: number
+  /** Falling water takes everything soft down with it, in pixels a second. */
+  flow?: number
 }

@@ -68,98 +68,109 @@ is no smoke in the header or the footer: Edward found it too busy.
 
 ## Koi, the fall and the dragon
 
-`components/effects/koi`. Koi swim over the page and bend the words they pass.
-The water grows into a waterfall halfway down (`components/sections/falls`,
+`components/effects/koi`. A koi swims beside the reader and bends the words it
+passes, with a few smaller ones around it. The water grows into a waterfall halfway down (`components/sections/falls`,
 between "X's algorithm" and "More projects"). There the page holds still for
-6.6 screens of scroll, and the scroll drives the whole legend: the koi climbs
-against the current, slips back, leaps, is struck by lightning and turns into the
-dragon. Scrolling back undoes every step. After it the dragon flies down the page
-with the reader and ends in ink round "Let's connect".
+eight screens of scroll, and the scroll drives the change: the same koi climbs
+against the water, its body grows longer, whiskers, antler buds, legs and mane
+come out of it, and it coils into the dragon. Scrolling back undoes every step.
+After it the dragon flies down the rest of the page with the reader, to the very
+end.
+
+The koi that leads and the dragon are one animal. No second fish or dragon is ever swapped in, and nothing is
+cross-faded: `figure.ts` holds one body, and `growth.ts` says how far each part
+of it has grown.
 
 ### The files
 
 | File | What |
 |------|------|
 | `index.tsx`, `run.ts` | Start and stop, food by click or tap. The code is only downloaded after the gold lines report real graphics (`field/signal.ts`). |
+| `progress.ts` | `onKoiProgress(listener)`: how far loading is, 0 to 1. Reaches 1 at once for visitors who get no pond. |
 | `life.ts` | Joins the world to the page: words, films, sections, what is wet, how much detail. Makes the falls section long while the pond is open. |
-| `world.ts` | The whole story, with no page in it, so tests can run it. A `beat` says what the leader is doing. |
-| `rope/` | The one creature. See below. |
-| `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | A koi of the pond: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
+| `world.ts` | The whole story, with no page in it, so tests can run it. A `beat` says what the animal is doing: `swim`, `scene`, `fly`, `rush`, `home`. |
+| `beast/` | The change, the coil, and how the animal is painted. See below. |
+| `figure.ts`, `anatomy.ts`, `strands.ts` | The one body: its line, legs and head, and everything soft that hangs on it. |
+| `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | How the koi swims: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
 | `flight.ts`, `ride.ts` | The dragon over the page, and a designed path for the ending. |
 | `room.ts` | Where the page is empty, and how to stay there. |
-| `river.ts`, `gorge.ts` | How fast the water runs, and the shape of the fall, drawn in shares of its box. |
-| `figure.ts`, `anatomy.ts`, `limbs.ts`, `strands.ts`, `sculpt/`, `easel.ts`, `shaders.ts` | The small koi of the pond, and how they are inked. |
-| `water.ts`, `water-shaders.ts` | Drawing the water, the cliffs, foam, drops and mist. |
-| `pond.ts`, `pond-shaders.ts` | Puts it all on one canvas: the surface that bends things, loose ink, words, films, the camera over the water. |
+| `river.ts`, `water.ts`, `water-shaders.ts` | How fast the water runs, and its strokes, foam and spray. |
+| `pond.ts`, `pond-shaders.ts` | Puts it all on one canvas: the surface that bends things, words, films, photos. |
+| `graphics.ts`, `brush.ts` | Small WebGL helpers, and the brush: bristles and wet wash in one texture, worked out once. |
 | `judge.ts` | Watches frame times, asks for less detail, prints numbers. |
 
-No library, no image of a creature, no code from other projects.
+### The beast
 
-### The one rope
-
-Koi and dragon of the falls are one body on one spine (`rope/rope.ts`, 384 links).
-Nothing is cross-faded. All sizes are in pixels of a drawing 2688 by 1520.
+All sizes are in pixels of a sheet 2688 by 1520.
 
 | File | What |
 |------|------|
 | `story.ts` | Every change and its slice of the scroll (`SLICES`). Tune the timing here. |
-| `pose.ts` | How the finished dragon lies: place, thickness, roll and light along the spine. |
-| `stage.ts` | One number (the scroll) in, the whole picture out: the line, the camera, the look. |
-| `dragon.ts` | Dresses the rope: fin, legs, head, and the fins of the koi. |
-| `leg.ts`, `leg-mesh.ts` | Four legs, two pairs. Bones of fixed length on joints with limits (`LIMITS`), then skin. |
-| `head-drawing.ts`, `head.ts` | The head as strokes drawn by hand in code, how they bend from koi to dragon, and the springs of mane, beard and whiskers. |
-| `fins.ts`, `ink-mesh.ts`, `bolt.ts` | The jagged fin, flat ink strokes, lightning. |
-| `airborne.ts` | The same rope, laid along the way the head flew. |
-| `painter.ts`, `*-shaders.ts` | Drawing. Scales and belly plates are laid along the spine in the shader, so they stay on the skin as the body grows. |
+| `rail.ts` | The one track, from the foot of the fall to the finished pose. The head rides it, and every part of the body lies where the head has been, like a train. |
+| `scene.ts` | One number (the scroll) in, the whole pose out, and the camera. |
+| `growth.ts` | What a koi has, what a dragon has, and how wide the body is along its length. |
+| `leg.ts`, `skeleton.ts` | One leg mesh used four times, on joints with limits (`LIMITS`). |
+| `ink.ts` | The one brush: every shader of body, head, legs, fins and hair. Light only decides between paint and bare ground. |
+| `painter.ts` | Three.js draws the animal into a picture. It shares the canvas and the graphics context with the water. |
+| `shapes.ts` | Packs and unpacks the baked meshes. |
 
-- `rope.test.ts` checks every half percent of the scroll: four legs, natural
-  joints, constant lengths, no foot inside the body, no crossing before the body
-  goes behind itself, and the same picture on the way back.
-- A foot that comes too near the skin in flight is turned away (`keepOff`).
-- `bun build lib/scripts/rope-bench/bench.ts` gives a page script with
-  `show({ at, width, height, leg })` to look at any moment or leg from close by.
+- The two meshes come from Blender (`lib/scripts/beast/head.glb`, `leg4.glb`).
+  After a change run `bun lib/scripts/beast/bake.ts`. It writes
+  `public/pond/dragon-head.bin` and `dragon-leg.bin`, 326 KB together. Every
+  corner of the head also has a home on the head of the koi, so it grows out of it.
+- `beast.test.ts` checks 200 steps of the scroll: one spine without gaps, length
+  only by growth, the body on the path of the head, no bend tighter than 1.2 body
+  widths, four legs with four claws and natural joints, no foot inside the body,
+  and the same picture on the way back.
+- To look at any moment from close by, build `lib/scripts/beast-bench/look.ts`
+  with `bun build`, call `load(head, leg)` with the bytes of the two files, then
+  `show({ at, width, height })`. The still for reduced motion is `at: 0.915`.
 
 ### How it moves
 
-- A koi of the pond is a chain of 20 joints. A travelling wave of muscle bends it,
-  the water resists each joint far more sideways than lengthways, and the way it
-  goes comes out of that. The numbers in `TUNE` (`body.ts`) were found by search.
-- The current is a force on every joint. A fish holds its place on screen by
-  swimming hard enough against it.
-- In the falls the scroll says where the creature is, smoothed over about a tenth
-  of a second. Time only adds breath: tail beats, swinging mane, a slow drift.
-- Over the page the dragon's head has weight, builds speed in a dive, spends it in
-  a climb and swings wide. The body runs through the same track.
-- `room.ts` maps where words and pictures stand. The dragon steers through the
-  empty parts. Behind words its ink drops to a fifth, behind pictures it is gone
-  (`Calm` in `pond.ts`). The page's words always win.
-- The world is the page. Scrolling moves the window, never a body. While the falls
-  hold still, the water is behind the page by `heldAt` (`world.ts`).
-- The same seed gives the same life. Steps are fixed at 60 a second.
+- The koi is a chain of 20 joints. A travelling wave of muscle bends it, the water
+  resists each joint far more sideways than lengthways, and the way it goes comes
+  out of that. The numbers in `TUNE` (`body.ts`) were found by search.
+- The current is a force on every joint. The koi always faces against it and holds
+  its place on screen by swimming hard enough.
+- In the falls the scroll says where the animal is, smoothed over about a tenth
+  of a second. Time only adds breath: tail beats, swinging mane, water that pulls
+  the fins down.
+- Over the page the dragon's head has weight. It turns at most 2.5 radians a second
+  (`FASTEST_TURN`), by the shorter side, and its back stays up: food behind it is
+  reached in a curve, never by a flip.
+- `room.ts` maps where words, pictures and the people of the footer stand. The
+  dragon steers through the empty parts. Where it still crosses words its ink is
+  held back (`Calm` in `pond.ts`), and it passes behind the people of the last picture.
+- The world is the page. Scrolling moves the window, never a body.
+- The same seed gives the same life. Steps are fixed.
 
-### Ink
+### Loading without a freeze
 
-- `paperAt` tells every pixel if it lies on a cream or a black section, for the
-  small koi and loose ink. The dragon keeps its own light and dark on both.
-- The brush (`brush.ts`) is worked out once at the start: bristles, wet wash,
-  paper and scales in one texture.
-- The rock face is painted once into a picture. The water is painted live.
-- `public/pond/head.bin` is the baked head of the small koi. After a change in
-  `sculpt/` run `bun lib/scripts/sculpt-koi.ts` (about a minute).
+- The rail, the map of the page and the words are laid in slices (generators),
+  with `breathe()` between them.
+- Shaders are compiled in the background (`KHR_parallel_shader_compile`) and asked
+  for only once they are ready (`shadersReady`, `Painter.ready`). Nothing calls
+  `checkFramebufferStatus` or reads a result right after linking.
+- `card-worker.ts` asks the graphics card until it answers at once a few times in a
+  row. Only then does the page open its own context (`cardAnswers`), because that
+  call blocks for as long as the card is busy with somebody else, such as the smoke.
+- The meshes are fetched while the code still loads. `life.rehearse()` paints one
+  unseen frame of every beat, so the first real one is not slower.
 
 ### How the words and films bend
 
 Near a body, a block of text gets `data-under-water`, which makes its letters
 transparent, and the canvas draws the same letters in the same place, bent. The
 real text stays in the page: it can be selected, read aloud, clicked and indexed.
-Words always stay on top. A playing film near a body is drawn into the canvas from its own element,
-only where the surface moves, at most two at a time.
+Words always stay on top. Films and photos near a body are drawn into the canvas
+from their own element, bent like the words, while they play.
 
 The two photos near the end (`components/ui/water-photo`) bend the same way. The pond
 only knows playing films, so each photo has a hidden video that plays the photo
 itself: no second effect, no extra file.
 
-- `data-floats`: bodies pass below this element (photos, buttons, still films).
+- `data-floats`: marks photos, films and buttons, so bodies bend them or keep off.
 - `data-tone="light"`: a cream section, so ink is black there.
 - `data-no-food`: clicks here do not feed. Links, buttons and fields never do.
 - The digits in both font files are the lining ones, because a canvas cannot ask
@@ -167,13 +178,9 @@ itself: no second effect, no extra file.
 
 ### The end
 
-"Let's connect" is the last water. The footer lies over the pond and fades it out.
-`life.ts` measures two lines: `floor`, where the water ends, and `picture`, where
-the king comes into view. Fish stay above the floor. The dragon does its last
-flight (about six seconds) when the words are on screen. When the picture comes
-in first, it takes the short way: straight into the words and gone within about a
-second. When the footer covers the whole screen the pond draws nothing. Clicks in
-the footer never feed.
+The dragon goes once round "Let's connect" and stays with the reader over the
+footer. `life.ts` measures `floor`, where the last picture begins, and `peopleIn`, the
+part of it that must stay free. Clicks in the footer never feed.
 
 ### One background at a time
 
@@ -185,8 +192,6 @@ it does no work.
 
 | Switch | What |
 |--------|------|
-| `?pond=a`, `b`, `c` | Ink wash (default), shadow, woodblock. |
-| `NEXT_PUBLIC_POND_COMPARE=yes` | A small a/b/c switcher in the corner. |
 | `localStorage 'pond-log' = 'yes'` | Prints frame times, script times and motion numbers every 240 frames. |
 | `localStorage 'field-force' = 'yes'` | Runs without a graphics card. |
 | `bun lib/scripts/pond-bench/build.ts bench.html` | One page with one swimmer, sliders, the forces of the water and scroll traces. |
@@ -197,7 +202,7 @@ it does no work.
   and a still picture of the finished dragon (`public/pond/dragon.webp`).
 - A slow device first gets a less sharp pond, then less water, then one fish, then
   no pond.
-- Phones get one companion instead of three, smaller creatures and a narrower fall.
+- Phones get one companion fish instead of three, a smaller animal and a camera that keeps all of it in the window.
 
 ## The end of the page
 
@@ -222,7 +227,9 @@ the fallen cross upright, and Baldwin raising his hand.
   the page, so there is no edge.
 - Only opacity and transform move. Reduced motion: the flame stands still
   and the scene changes only between visits.
-- It lies over the koi, so nothing swims across the picture.
+- The pond lies over it, but the dragon keeps off the people and passes behind them
+  (`peopleIn` in `components/effects/koi/life.ts`). Every scene must keep them in the
+  left half.
 
 ## Project scenes
 

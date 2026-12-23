@@ -152,7 +152,8 @@ float inkLeft(sampler2D trace, sampler2D brush, vec2 uv, vec2 page, vec2 size, f
 
 const INKS = `
 vec3 groundAt(float paper) { return mix(vec3(0.039, 0.039, 0.031), vec3(0.937, 0.906, 0.847), paper); }
-vec3 inkAt(float paper) { return mix(vec3(0.965, 0.945, 0.902), vec3(0.047, 0.043, 0.039), paper); }`
+vec3 inkAt(float paper) { return mix(vec3(0.965, 0.945, 0.902), vec3(0.047, 0.043, 0.039), paper); }
+const vec3 RED = vec3(0.86, 0.13, 0.08);`
 
 /** Everything together, laid over the page. */
 export const COMPOSE = `
@@ -167,12 +168,6 @@ uniform vec2 size;
 uniform float top;
 uniform vec2 shade;
 uniform float shadeSoft;
-uniform sampler2D beast;
-/** The camera over the water: how close, how far it moved, and its middle. */
-uniform vec4 lens;
-uniform float middle;
-uniform float dry;
-uniform float flash;
 out vec4 color;
 uniform float clock;
 uniform float loud;
@@ -196,25 +191,19 @@ void main() {
   vec2 wave = texture(waves, uv).xy;
   vec2 bent = vec2(-wave.x, wave.y) / size;
 
-  vec2 heart_ = vec2(size.x * 0.5, middle);
-  vec2 under_ = heart_ + (place - heart_ - lens.yz) / lens.x;
-  vec2 at = vec2(under_.x, size.y - under_.y) / size;
-  float still = 1.0 - lens.w;
-  float inside = mix(1.0, smoothstep(0.0, 0.16, 1.0 - at.y) * step(0.0, at.y), lens.w) * (1.0 - dry);
-
   vec4 result = vec4(0.0);
   vec2 calm = texture(quiet, uv).rg;
   float hush = (1.0 - 0.93 * calm.r * (1.0 - loud)) * (1.0 - paper);
   float behind = calm.g * shy;
   hush *= 1.0 - behind;
-  vec4 w = texture(water, at + bent * 0.7 * still) * inside;
+  vec4 w = texture(water, uv + bent * 0.7);
   if (w.a > 0.004) {
     float tone = w.r / w.a;
     tone = clamp(tone + (fine - 0.5) * 0.22 * tone * (1.0 - tone), 0.0, 1.0);
     result = under(result, mix(ground, pen, tone), w.a * hush);
   }
 
-  float left = inkLeft(trace, brush, at, page, size, clock) * inside * (1.0 - behind * (1.0 - loud));
+  float left = inkLeft(trace, brush, uv, page, size, clock) * (1.0 - behind * (1.0 - loud));
   if (left > 0.004) {
     float wash = smoothstep(0.03, 0.55, left + (fine - 0.5) * 0.10);
     float heart = smoothstep(0.40, 0.75, left + (grain.r - 0.5) * 0.35);
@@ -228,24 +217,19 @@ void main() {
   }
 
   vec2 jitter = (vec2(grain.b, fine) - 0.5) * 2.2 / size;
-  vec4 s = texture(ink, at + jitter) * (1.0 - behind) * inside;
+  vec4 s = texture(ink, uv + jitter) * (1.0 - behind);
   if (s.a > 0.004) {
     float tone = s.r / s.a, red = s.g / s.a;
     tone = clamp(tone + (fine - 0.5) * mix(0.55, 1.2, paper) * tone * (1.0 - tone), 0.0, 1.0);
     tone = mix(smoothstep(0.10, 0.80, tone), tone, paper);
     float a = smoothstep(0.10, 0.90, s.a + (fine - 0.5) * 0.3 * (1.0 - s.a));
     a = mix(a, s.a, step(0.01, behind));
-    result = under(result, mix(mix(ground, pen, tone), ground, red), a);
+    result = under(result, mix(mix(ground, pen, tone), RED, red), a);
   }
-  vec4 b = texture(beast, uv) * (1.0 - behind);
-  result.rgb += (1.0 - result.a) * vec3(0.62, 0.65, 0.72) * flash * 0.16;
-  result.a += (1.0 - result.a) * flash * 0.16;
-  result.rgb += vec3(w.r) * flash * 0.3;
-  result = b + result * (1.0 - b.a);
   color = result * free;
 }`
 
-/** A film, seen through the moving surface. Clear where nothing moves. */
+/** A film or a photo, seen through the moving surface. Clear where nothing moves. */
 export const FILM = `
 in vec2 place;
 in vec2 local;
@@ -254,6 +238,7 @@ uniform sampler2D waves;
 uniform vec2 size;
 uniform vec4 box;
 uniform vec2 crop;
+uniform vec2 lean;
 uniform float corner;
 out vec4 color;
 void main() {
@@ -268,7 +253,7 @@ void main() {
   float far = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
   float a = smoothstep(0.5, -0.5, far) * moved;
   vec2 from = clamp(local - wave / box.zw, 0.0, 1.0);
-  vec3 seen = texture(film, (from - 0.5) * crop + 0.5).rgb;
+  vec3 seen = texture(film, from * crop + (1.0 - crop) * lean).rgb;
   float glint = dot(wave, vec2(-0.5, -0.8)) * 0.012;
   color = vec4(clamp(seen + glint, 0.0, 1.0), 1.0) * a;
 }`
@@ -304,7 +289,6 @@ uniform float bend;
 uniform float blur;
 uniform float veil;
 uniform sampler2D quiet;
-uniform sampler2D beast;
 uniform float shy;
 out vec4 color;
 ${PAPER}
@@ -319,10 +303,9 @@ void main() {
   vec4 letter = texture(words, from);
   float shown = 1.0 - texture(quiet, uv).g * shy;
   vec4 s = textureLod(ink, uv, 0.0) * shown;
-  float big = textureLod(beast, uv, 0.0).a * shown;
-  float soft = max(textureLod(ink, uv, mix(0.0, 2.0, veil)).a, textureLod(beast, uv, mix(0.0, 2.0, veil)).a) * shown;
-  float body = max(s.a, big);
-  float over = s.a > 0.004 ? s.b / s.a * (1.0 - big) : 0.0;
+  float soft = textureLod(ink, uv, mix(0.0, 2.0, veil)).a * shown;
+  float body = s.a;
+  float over = 0.0;
   float paper = paperAt(place.y + top);
   vec3 ground = groundAt(paper), pen = inkAt(paper);
   float covered = body * over * (1.0 - veil);

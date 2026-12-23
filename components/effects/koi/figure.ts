@@ -2,29 +2,35 @@ import {
   beardOf,
   finsOf,
   type Growing,
-  type Growth,
-  girthAt,
-  growthAt,
+  LIP,
   maneOf,
-  neckManeOf,
   type Place,
-  read,
   type StrandGroup,
   tailOf,
-  whiskerRoot,
+  WHISKER_WAYS,
   whiskersOf,
 } from './anatomy'
-import type { Sheet } from './graphics'
-import { LIMB_GIRTH, LIMBS, Limb, TOES } from './limbs'
-import { chance, clamp, mix, rise } from './numbers'
+import { type Growth, girthAt, KOI, seatAt } from './beast/growth'
+import {
+  between,
+  flattened,
+  type Hold,
+  hingeFor,
+  type Leg,
+  type LegShape,
+  type Stance,
+  seatOf,
+} from './beast/leg'
+import { add, from, spin, unit as unitWay, type Vec3 } from './beast/vectors'
+import { chance, clamp, mix } from './numbers'
 import type { Vec } from './sculpt/clay'
 import { type Frame, frameOf, plus, turned, unit } from './space'
 import { Strand } from './strands'
 
-export const SAMPLES = 64
-export const KNOTS = 16
+/** Places along the body that are written down for the painter. */
+export const SAMPLES = 160
+export const KNOTS = 25
 const NOSE_IN = 0.16
-const TRIP = Math.PI / 2
 
 /** One sample of the body line, from the head to the tail. */
 export interface Sample {
@@ -32,8 +38,10 @@ export interface Sample {
   y: number
   z: number
   roll: number
-  /** 0 painted, 1 lost in mist. */
+  /** 0 painted, 1 lost. */
   lost: number
+  /** Size by distance from the eye, 1 is near. */
+  near: number
 }
 
 export interface Bearing {
@@ -46,11 +54,14 @@ export interface Bearing {
   spread: number
   /** Turning, so one fin can brake: -1 to 1. */
   steer: number
-  /** How hard the legs row, and how much they lie back. */
+  /** How hard the legs row. */
   pace: number
-  tuck: number
   /** 0 at rest, 1 at full speed. */
   rush: number
+  /** How fast the water falls past it, in half widths a second. */
+  flow?: number
+  /** The head turned away from the neck, in radians: to the side, and up. */
+  look?: { yaw: number; nod: number; size?: number }
 }
 
 interface Rooted {
@@ -61,22 +72,47 @@ interface Rooted {
 
 export interface HeadPose {
   frame: Frame
-  skull: number
+  /** 0 shut, 1 as wide as it was modelled. */
   jaw: number
   late: Vec
+  /** How far it is lifted against the neck, in radians. */
+  nod: number
+}
+
+/** Numbers for the soft parts, written into a sheet. */
+export interface Rows {
+  data: Float32Array
+  width: number
 }
 
 const AMOUNT: Record<Growing, (growth: Growth) => number> = {
   mane: ({ mane }) => mane,
-  whiskers: ({ whiskers }) => whiskers,
-  fins: ({ fins }) => Math.max(0, fins),
-  tail: ({ tail }) => Math.max(0, tail),
-  legs: ({ legs }) => legs,
+  whiskers: ({ whiskers }) => mix(0.2, 1, whiskers),
+  fins: ({ fins }) => fins,
+  tail: ({ tail }) => tail,
 }
 
-export const hingeAt = (dragon: number): readonly [number, number] => [
-  mix(0.3, 0.42, dragon),
-  mix(-0.1, -0.2, dragon),
+/** The jaw turns here, in units of the head. It is modelled wide open. */
+export const HINGE = [0.63, -0.92] as const
+export const JAW_SHUTS = 0.56
+/** The mane bends here, in units of the head. */
+const MANE_TURN = [-0.3, -0.35] as const
+const DEGREE = Math.PI / 180
+/** The dragon's head against its body, 1 as it was baked. */
+const HEAD_SIZE = 1.04
+
+/** Legs in flight lie back along the body, loosely bent. */
+const AIR = {
+  front: { thigh: [0.66, -0.6, 0.44], knee: 52 },
+  hind: { thigh: [0.5, -0.66, 0.52], knee: 56 },
+} as const satisfies Record<string, { thigh: Vec3; knee: number }>
+/** A foot keeps this far from the skin, in half widths of the body. */
+const CLEAR = 0.22
+
+const mixed = (a: Vec, b: Vec, t: number): Vec => [
+  mix(a[0], b[0], t),
+  mix(a[1], b[1], t),
+  mix(a[2], b[2], t),
 ]
 
 /** A smooth way from b to c that also respects its neighbours. */
@@ -95,45 +131,48 @@ export class Figure {
   readonly seed: number
   /** Own size, 1 for the leader. */
   readonly size: number
-  /** How far away it is: 1 close, smaller against the fall. */
+  /** How far away it is: 1 close. */
   scale = 1
-  readonly canGrow: boolean
-  dragon = 0
-  growth: Growth = growthAt(0)
+  growth: Growth = KOI
   readonly line: Sample[]
   /** Sideways lean of the short hair along the body, and its speed. */
   private lean: { at: number; pace: number; x: number; y: number }[]
   private rooted: Rooted[]
-  readonly limbs: Limb[]
+  /** Empty for the small koi, which never change. */
+  readonly legs: readonly Leg[]
+  /** Where on the grown body each leg sits. */
+  readonly seats: readonly number[]
+  shapes: LegShape[] = []
   head: HeadPose
   private lateHead = { x: 0, y: 0, px: 0, py: 0 }
-  private clock = 0
+  clock = 0
+  stroke = 0
   private isFresh = true
   strandCount = 0
-  /** Set when it leaves the water for good. */
-  canFly = false
-  /** Share of the body, from the head, that is already gone. */
-  eaten = 0
-  /** Where light runs over the scales, as a share of the body. */
-  glint = -1
 
-  constructor(seed: number, size: number, canGrow: boolean) {
+  constructor(
+    seed: number,
+    size: number,
+    { legs, seats }: { legs: readonly Leg[]; seats: readonly number[] } = {
+      legs: [],
+      seats: [],
+    }
+  ) {
     this.seed = seed
     this.size = size
-    this.canGrow = canGrow
+    this.legs = legs
+    this.seats = seats
     this.line = Array.from({ length: SAMPLES }, () => ({
       x: 0,
       y: 0,
       z: 0,
       roll: 0,
       lost: 0,
+      near: 1,
     }))
     this.lean = this.line.map(() => ({ at: 0, pace: 0, x: 0, y: 0 }))
-    this.limbs = canGrow ? LIMBS.map((plan, i) => new Limb(plan, i * 0.31)) : []
     const groups: StrandGroup[] = [...finsOf(), tailOf(), ...whiskersOf()]
-    if (canGrow) {
-      groups.push(...maneOf(seed), ...neckManeOf(seed), ...beardOf(seed))
-    }
+    if (this.canGrow) groups.push(...maneOf(seed), ...beardOf(seed))
     this.rooted = groups.map((group, at) => {
       const row = this.strandCount
       this.strandCount += group.plans.length
@@ -147,29 +186,36 @@ export class Figure {
     })
     this.head = {
       frame: frameOf([0, 0, 0], [1, 0, 0], 0, 60 * size),
-      skull: 0,
       jaw: 0,
       late: [0, 0, 0],
+      nod: 0,
     }
   }
 
-  /** Rows it keeps in the sheet of bones, legs or not. */
-  get boneRows() {
-    return this.canGrow ? 2 + LIMBS.length * (2 + TOES.length * 2) : 2
+  get canGrow() {
+    return this.legs.length > 0
   }
 
+  /** Pixels in one unit of the body, near the eye. */
   get unit() {
     return this.growth.unit * this.size * this.scale
   }
 
-  /** Length of the body behind the head, in pixels. */
+  /** Length of the body behind the head, in pixels near the eye. */
   get length() {
     return this.growth.length * this.unit
   }
 
-  grow(dragon: number) {
-    this.dragon = dragon
-    this.growth = growthAt(dragon)
+  /** Half the width of the body at a share of its length, in pixels. */
+  halfAt(share: number): number {
+    const [wide] = girthAt(this.growth.girth, share)
+    return wide * this.unit * this.nearAt(share)
+  }
+
+  private nearAt(share: number): number {
+    const place = clamp(share) * (SAMPLES - 1)
+    const i = Math.min(SAMPLES - 2, Math.floor(place))
+    return mix(this.line[i]?.near ?? 1, this.line[i + 1]?.near ?? 1, place - i)
   }
 
   frameAt(share: number): Frame {
@@ -184,20 +230,36 @@ export class Figure {
     if (!(a && b && near && far)) return this.head.frame
     return frameOf(
       [mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)],
-      [near.x - far.x, near.y - far.y, near.z - far.z],
+      [near.x - far.x, near.y - far.y, 0],
       mix(a.roll, b.roll, t),
-      this.unit
+      this.unit * mix(a.near, b.near, t)
     )
   }
 
   private placeOf(place: Place): Frame {
-    const { head } = this
+    const { head, growth } = this
     if (place === 'head') return head.frame
+    if (place === 'mane') {
+      const { frame: own, nod } = head
+      const back = turned(own, 'side', -nod * 1.1)
+      const [px, py] = MANE_TURN
+      const at = plus(
+        plus(own.at, own.ahead, px * own.unit),
+        own.up,
+        py * own.unit
+      )
+      return {
+        ...back,
+        at: plus(plus(at, back.ahead, -px * own.unit), back.up, -py * own.unit),
+      }
+    }
     if (place === 'tail') return this.frameAt(1)
-    if (place !== 'jaw') return this.frameAt(place)
-    const [hx, hy] = hingeAt(head.skull)
-    const cos = Math.cos(-head.jaw)
-    const sin = Math.sin(-head.jaw)
+    if (typeof place === 'number') return this.frameAt(place)
+    if (place !== 'jaw') return this.frameAt(this.seatOf(place.leg))
+    const [hx, hy] = HINGE
+    const shut = (1 - head.jaw) * JAW_SHUTS * growth.skull
+    const cos = Math.cos(shut)
+    const sin = Math.sin(shut)
     const moved: Vec = [hx - hx * cos + hy * sin, hy - hx * sin - hy * cos, 0]
     const { frame } = head
     const at = plus(
@@ -205,33 +267,36 @@ export class Figure {
       frame.up,
       moved[1] * frame.unit
     )
-    return { ...turned(frame, 'side', -head.jaw), at }
+    return { ...turned(frame, 'side', shut), at }
   }
 
-  /** Follows the line it was given: head, legs, mane, fins, in that order. */
+  /** A share of the body: a fin of the koi, a leg of the dragon. */
+  seatOf(leg: number): number {
+    return seatAt(leg, this.seats[leg] ?? 0.05, this.growth.girth)
+  }
+
+  /** Follows the line it was given: head, legs, fins and hair, in that order. */
   follow(seconds: number, bearing: Bearing) {
     const { line, growth, head } = this
     this.clock += seconds
+    this.stroke += seconds * mix(1, 3.4, clamp(bearing.pace))
     const neck = line[0]
-    const second = line[3]
-    if (!(neck && second)) return
-
-    const roll = neck.roll
+    if (!neck) return
     const base = frameOf(
       [neck.x, neck.y, neck.z],
       [Math.cos(bearing.heading), Math.sin(bearing.heading), bearing.lift],
-      roll,
-      this.unit
+      neck.roll,
+      this.unit * neck.near
     )
-    const toward = clamp(roll / 0.75, -1, 1) * growth.side
-    const faced = turned(base, 'up', 0.3 * toward)
-    head.frame = faced
-    head.skull = growth.skull
+    const { yaw = 0, nod = 0, size = HEAD_SIZE } = bearing.look ?? {}
+    head.frame = turned(turned(base, 'up', yaw), 'side', nod)
+    head.frame.unit *= mix(1, size, growth.skull)
+    head.nod = nod
     head.jaw = bearing.jaw
     this.dragHair(seconds)
     this.bendFur(seconds)
-    if (growth.legs > 0) this.row(seconds, bearing)
     this.aimFins(bearing)
+    this.moveLegs(clamp(bearing.pace))
 
     for (const { group, strands } of this.rooted) {
       const amount = AMOUNT[group.grows](growth)
@@ -245,6 +310,7 @@ export class Figure {
           growth: amount,
           clock: this.clock,
           rush: bearing.rush,
+          flow: (bearing.flow ?? 0) * this.unit,
         })
       }
     }
@@ -296,27 +362,152 @@ export class Figure {
     }
   }
 
-  private row(seconds: number, { pace, tuck }: Bearing) {
-    const { limbs } = this
-    for (const limb of limbs) {
-      const other = limbs.find(
-        ({ plan }) =>
-          plan.isFront === limb.plan.isFront && plan.side !== limb.plan.side
-      )
-      const { share } = limb.plan
-      limb.move(this.frameAt(share), girthAt(this.dragon, share), seconds, {
-        pace,
-        tuck,
-        mayReach: other?.step !== 'reach',
-      })
+  // ------------------------------------------------------------------- legs
+
+  holdAt(share: number): Hold {
+    const { at, ahead, up, side } = this.frameAt(share)
+    return {
+      at: [...at],
+      back: [-ahead[0], -ahead[1], -ahead[2]],
+      up: [...up],
+      side: [...side],
+      half: this.halfAt(share),
     }
   }
 
+  private moveLegs(pace: number) {
+    const { legs, growth } = this
+    this.shapes = []
+    for (const [i, leg] of legs.entries()) {
+      const { grown, claws, loose } = growth.legs[i] ?? KOI_LEG
+      if (grown <= 0.001) continue
+      const share = this.seatOf(i)
+      const hold = this.holdAt(share)
+      const seat = seatOf(hold, leg.plan.flank)
+      const stance = flattened(this.stanceOf(i, loose, pace), seat, loose)
+      const held = {
+        grown,
+        claws,
+        loose,
+        grip: loose * (0.3 + 0.3 * Math.sin(this.stroke + i * 1.9)),
+        scale: hold.half / leg.home,
+      }
+      const shape = leg.place(hold, stance, held)
+      if (loose > 0) this.keepOff(i, { hold, stance, held, share })
+      this.shapes.push(shape)
+    }
+  }
+
+  private stanceOf(i: number, loose: number, pace: number): Stance {
+    const leg = this.legs[i] as Leg
+    const { isHind } = leg.plan
+    const { thigh: way, knee } = isHind ? AIR.hind : AIR.front
+    const air: Stance = {
+      thigh: unitWay([...way]),
+      hinge: [0, 0, leg.drawn.hinge[2] < 0 ? -1 : 1],
+      knee,
+      foot: leg.ease,
+    }
+    const held = between(leg.drawn, air, loose, isHind ? 0.55 : 0.2)
+    const beat = this.stroke + (i % 2) * Math.PI + (i > 1 ? 1.3 : 0)
+    const row = loose * mix(0.45, 1, pace)
+    const thigh = spin(
+      held.thigh,
+      held.hinge,
+      Math.sin(beat) * 12 * row * DEGREE
+    )
+    return {
+      ...held,
+      thigh,
+      hinge: hingeFor(held.hinge, thigh),
+      knee: held.knee + Math.sin(beat + 0.9) * (3 + 11 * row) * row,
+    }
+  }
+
+  /** A foot that would touch the body, any part of it, is turned away. */
+  private keepOff(
+    i: number,
+    {
+      hold,
+      stance,
+      held,
+      share,
+    }: {
+      hold: Hold
+      stance: Stance
+      held: Parameters<Leg['place']>[2]
+      share: number
+    }
+  ) {
+    const leg = this.legs[i] as Leg
+    const seat = seatOf(hold, leg.plan.flank)
+    let { thigh } = stance
+    for (let round = 0; round < 5; round++) {
+      const { gap, way } = this.gapAt(leg.shape, share)
+      const need = CLEAR * held.grown - gap / hold.half
+      if (need <= 0) return
+      thigh = unitWay(add(thigh, from(seat, way), clamp(need * 0.7, 0, 0.6)))
+      leg.place(
+        hold,
+        {
+          ...stance,
+          thigh,
+          hinge: hingeFor(stance.hinge, thigh),
+        },
+        held
+      )
+    }
+  }
+
+  /**
+   * How far the ankle and the foot are from the nearest skin, and the way that
+   * leads away from it. Below 0 they are inside the body.
+   */
+  gapAt(shape: LegShape, share: number): { gap: number; way: Vec3 } {
+    const { line } = this
+    let gap = Number.POSITIVE_INFINITY
+    let way: Vec3 = [0, 0, 1]
+    const spots = [
+      shape.ankle,
+      shape.palm,
+      ...shape.toes.map(({ knuckle }) => knuckle),
+    ]
+    for (let i = 0; i < SAMPLES; i += 2) {
+      const at = line[i]
+      if (!at) continue
+      const half = this.halves[i] ?? 0
+      for (const [px, py, pz] of spots) {
+        const dx = px - at.x
+        const dy = py - at.y
+        const dz = pz - at.z
+        const here = Math.sqrt(dx * dx + dy * dy + dz * dz) - half
+        if (here >= gap) continue
+        gap = here
+        const isNear = Math.abs(i / (SAMPLES - 1) - share) < 0.12
+        way = unitWay([dx, dy, isNear ? dz : dz * 3])
+      }
+    }
+    return { gap, way }
+  }
+
+  /** Half the width at every sample, from the last time it was written. */
+  readonly halves = new Float32Array(SAMPLES)
+
   /** Points the rays of the fins: open in a glide, shut in a sprint. */
   private aimFins({ spread, steer }: Bearing) {
+    const { skull, mane } = this.growth
     for (const { group } of this.rooted) {
       if (group.grows === 'whiskers') {
         this.aimWhisker(group)
+        continue
+      }
+      if (group.grows === 'mane') {
+        const share = group.place === 'jaw' ? skull : mane
+        for (const plan of group.plans) {
+          if (!plan.grows) continue
+          const [from, to] = plan.grows
+          plan.root = mixed(from, to, share)
+        }
         continue
       }
       if (group.grows !== 'fins') continue
@@ -337,35 +528,62 @@ export class Figure {
     }
   }
 
-  /** The near whisker sweeps under the jaw, the far one over the brow. */
+  /** Short feelers to both sides on a koi, two drawn curves on a dragon. */
   private aimWhisker({ plans }: StrandGroup) {
     const [plan] = plans
     if (!plan) return
+    const { skull } = this.growth
     const side = Math.sign(plan.root[2])
-    const roll = this.line[0]?.roll ?? 0
-    const near = clamp(roll * side * 1.4, -1, 1) * this.growth.side
-    plan.root = whiskerRoot(this.growth.skull, side)
-    plan.way = unit([0.62, 0.3 - 0.62 * near, side * 0.85])
-    plan.tip = unit([-1, 0.34 - 0.2 * near, side * 0.3])
+    const { koi, dragon } = LIP
+    plan.root = [
+      mix(koi[0], dragon[0], skull),
+      mix(koi[1], dragon[1], skull),
+      side * mix(koi[2], dragon[2], skull),
+    ]
+    const last = plan.knots - 1
+    const drawn = WHISKER_WAYS[side < 0 ? 0 : 1]
+    plan.ways = Array.from({ length: plan.knots }, (_, i): Vec => {
+      const t = i / last
+      const bend = Math.sin(t * 5.4)
+      const own = unit([
+        mix(0.62, -1, Math.min(1, t * 1.5)),
+        bend * 0.2,
+        side * mix(1, 0.16 + 0.5 * bend, Math.min(1, t * 1.7)),
+      ])
+      const to = drawn?.[i] ?? own
+      return unit([
+        mix(own[0], to[0], skull),
+        mix(own[1], to[1], skull),
+        mix(own[2], to[2], skull),
+      ])
+    })
+  }
+
+  /** The camera moved: everything soft moves with the picture, unshaken. */
+  carry(by: number, dx: number, dy: number) {
+    const x = (v: number) => v * by + dx
+    const y = (v: number) => v * by + dy
+    for (const spot of this.line) {
+      spot.x = x(spot.x)
+      spot.y = y(spot.y)
+      spot.z *= by
+    }
+    for (const hair of this.lean) {
+      hair.x = x(hair.x)
+      hair.y = y(hair.y)
+    }
+    for (const { strands } of this.rooted) {
+      for (const strand of strands) strand.carry(by, dx, dy)
+    }
+    this.lateHead.x = x(this.lateHead.x)
+    this.lateHead.y = y(this.lateHead.y)
+    const { frame } = this.head
+    const [ax, ay, az] = frame.at
+    this.head.frame = { ...frame, at: [x(ax), y(ay), az * by] }
   }
 
   shift(dx: number, dy: number) {
-    for (const spot of this.line) {
-      spot.x += dx
-      spot.y += dy
-    }
-    for (const hair of this.lean) {
-      hair.x += dx
-      hair.y += dy
-    }
-    for (const { strands } of this.rooted) {
-      for (const strand of strands) strand.shift(dx, dy)
-    }
-    for (const limb of this.limbs) limb.shift(dx, dy)
-    this.lateHead.x += dx
-    this.lateHead.y += dy
-    const [x, y, z] = this.head.frame.at
-    this.head.frame = { ...this.head.frame, at: [x + dx, y + dy, z] }
+    this.carry(1, dx, dy)
   }
 
   /** Lies down again wherever its line is now, hair and all. */
@@ -380,15 +598,8 @@ export class Figure {
     return this.rooted
   }
 
-  strandRow(grows: Growing, place?: Place): Rooted | undefined {
-    return this.rooted.find(
-      ({ group }) =>
-        group.grows === grows && (place === undefined || group.place === place)
-    )
-  }
-
   /** Writes the strands, one row each. Returns the next free row. */
-  writeStrands(sheet: Sheet, first: number): number {
+  writeStrands(sheet: Rows, first: number): number {
     const { data, width } = sheet
     for (const { strands, row } of this.rooted) {
       for (const [i, { knots }] of strands.entries()) {
@@ -414,18 +625,16 @@ export class Figure {
     return first + this.strandCount
   }
 
-  /** Writes body, legs and toes, two rows each. Returns the next free row. */
-  writeBones(sheet: Sheet, first: number): number {
-    const { data, width } = sheet
+  /** Writes the body, two rows. */
+  writeBones({ data, width }: Rows, row: number) {
     const { line, lean, growth, head } = this
     const size = this.unit
-    let row = first
-    const inside = plus(head.frame.at, head.frame.ahead, NOSE_IN * size)
+    const { frame } = head
+    const inside = plus(frame.at, frame.ahead, NOSE_IN * frame.unit)
     for (let i = 0; i < width; i++) {
       const spot = line[i]
       if (!spot) continue
-      const share = i / (width - 1)
-      const [wide, deep] = girthAt(this.dragon, share)
+      const [wide, deep] = girthAt(growth.girth, i / (width - 1))
       const at = (row * width + i) * 4
       const hold = i === 0 ? 1 : 0
       data[at] = mix(spot.x, inside[0], hold)
@@ -433,137 +642,14 @@ export class Figure {
       data[at + 2] = mix(spot.z, inside[2], hold)
       data[at + 3] = spot.roll
       const below = ((row + 1) * width + i) * 4
-      data[below] = wide * size
-      data[below + 1] = deep * size
+      const own = size * spot.near
+      data[below] = wide * own
+      data[below + 1] = deep * own
       data[below + 2] = lean[i]?.at ?? 0
-      data[below + 3] = share < this.eaten ? 1 : spot.lost
+      data[below + 3] = spot.lost
+      this.halves[i] = wide * own
     }
-    row += 2
-    if (growth.legs <= 0) return row
-
-    for (const limb of this.limbs) {
-      const { share } = limb.plan
-      const frame = this.frameAt(share)
-      const spot = line[Math.round(share * (SAMPLES - 1))]
-      const lost = share < this.eaten ? 1 : (spot?.lost ?? 0)
-      const shape = limb.shape(frame, girthAt(this.dragon, share), growth.legs)
-      const grown = size * growth.legs
-      const hipIn = plus(shape.hip, frame.up, 0.16 * size)
-      tube(sheet, row, [hipIn, shape.knee, shape.wrist, shape.palm], {
-        roll: TRIP,
-        lost,
-        girth: (t) => read(LIMB_GIRTH, t) * grown,
-        depth: 1.12,
-        corner: 0.42,
-      })
-      row += 2
-      for (const toe of TOES) {
-        toeTube(sheet, row, shape, toe, grown, lost)
-        row += 2
-      }
-    }
-    return row
   }
 }
 
-interface TubePlan {
-  roll: number
-  lost: number
-  girth: (share: number) => number
-  depth: number
-  corner: number
-}
-
-/** A tube through a few joints, rounded at each. */
-function tube(
-  { data, width }: Sheet,
-  row: number,
-  joints: readonly Vec[],
-  { roll, lost, girth, depth, corner }: TubePlan
-) {
-  const lengths = joints.slice(1).map((to, i) => {
-    const from = joints[i] ?? to
-    return Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
-  })
-  const whole = lengths.reduce((sum, length) => sum + length, 0) || 1
-  const place = (far: number): Vec => {
-    let left = clamp(far, 0, whole)
-    for (const [i, length] of lengths.entries()) {
-      const from = joints[i]
-      const to = joints[i + 1]
-      if (!(from && to)) break
-      if (left <= length || i === lengths.length - 1) {
-        const t = clamp(left / (length || 1))
-        return [
-          mix(from[0], to[0], t),
-          mix(from[1], to[1], t),
-          mix(from[2], to[2], t),
-        ]
-      }
-      left -= length
-    }
-    return joints.at(-1) ?? [0, 0, 0]
-  }
-  const reach = (whole / joints.length) * corner
-  for (let i = 0; i < width; i++) {
-    const share = i / (width - 1)
-    const far = share * whole
-    const near = Math.min(reach, far, whole - far)
-    const a = place(far - near)
-    const b = place(far)
-    const c = place(far + near)
-    const at = (row * width + i) * 4
-    data[at] = (a[0] + 2 * b[0] + c[0]) / 4
-    data[at + 1] = (a[1] + 2 * b[1] + c[1]) / 4
-    data[at + 2] = (a[2] + 2 * b[2] + c[2]) / 4
-    data[at + 3] = roll
-    const half = girth(share)
-    const below = ((row + 1) * width + i) * 4
-    data[below] = half
-    data[below + 1] = half * depth
-    data[below + 2] = 0
-    data[below + 3] = lost
-  }
-}
-
-/** A toe arches over its knuckle and ends in a hooked claw. */
-function toeTube(
-  sheet: Sheet,
-  row: number,
-  shape: ReturnType<Limb['shape']>,
-  toe: (typeof TOES)[number],
-  grown: number,
-  lost: number
-) {
-  const { palm, wrist, sole, spread, open } = shape
-  const fan = toe.aside * mix(0.28, 1.05, open)
-  const forward: Vec = toe.back
-    ? [-shape.ahead[0], -shape.ahead[1], -shape.ahead[2]]
-    : shape.ahead
-  const way = unit(plus(forward, spread, fan))
-  const root = toe.back ? wrist : palm
-  const long = toe.long * grown
-  const rootIn = plus(root, shape.ahead, toe.back ? 0.12 * grown : -0.1 * grown)
-  const curl = mix(0.75, 0.3, open)
-  const knuckle = plus(plus(rootIn, way, long * 0.42), sole, -long * 0.2)
-  const nail = plus(
-    plus(rootIn, way, long * mix(0.72, 0.86, open)),
-    sole,
-    long * curl * 0.12
-  )
-  const hook = plus(
-    plus(rootIn, way, long * mix(0.86, 1.12, open)),
-    sole,
-    long * (curl * 0.6 + 0.12)
-  )
-  tube(sheet, row, [rootIn, knuckle, nail, hook], {
-    roll: TRIP,
-    lost,
-    girth: (t) =>
-      (t < 0.6
-        ? 0.092 + 0.02 * Math.sin(t * 14)
-        : 0.108 * (1 - rise(0.6, 1, t)) ** 0.75 + 0.004) * grown,
-    depth: 1.1,
-    corner: 0.62,
-  })
-}
+const KOI_LEG = { grown: 0, claws: 0, loose: 1 } as const

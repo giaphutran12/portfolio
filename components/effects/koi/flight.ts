@@ -1,8 +1,8 @@
-import { type Bearing, SAMPLES, type Sample } from './figure'
+import type { Vec3 } from './beast/vectors'
+import { type Bearing, type Figure, SAMPLES, type Sample } from './figure'
 import { clamp, mix, rise, turnBetween } from './numbers'
 import { type Dice, makeDice, Wander } from './random'
 import type { Ride } from './ride'
-import type { Vec } from './sculpt/clay'
 
 /** One place the head has been. The body comes through the same place. */
 interface Step {
@@ -10,176 +10,187 @@ interface Step {
   y: number
   z: number
   roll: number
-}
-
-interface Sway {
-  at: number
-  pace: number
+  near: number
 }
 
 const STRIDE = 6
-/** How far ahead it looks along a designed path to find its heading. */
 const LOOK = 14
-const MEMORY = 900
-const GRAVITY = 520
-const SMALLEST_TURN = 118
-const HARDEST_PULL = 5200
+const MEMORY = 1400
+/** Quickest it ever turns, in radians a second. 2.4 degrees a picture. */
+export const FASTEST_TURN = 2.5
+/** Quickest it rolls over its back to the other side. */
+export const FASTEST_ROLL = 2.2
+const UPRIGHT = 1.42
 
 export interface Course {
   /** Where it wants to go, as a heading on the page. */
   heading: number
   /** Speed it settles at in level flight. */
   speed: number
-  /** Height above the page it wants: larger is nearer to the eye. */
-  height: number
-  /** How tightly it may turn, 1 is normal, 0.5 twice as tight. */
-  tight?: number
   jaw?: number
   /** Air pushed by hand, pixels a second squared, along its course. */
   drive?: number
+  /** Where it looks, on the page. */
+  look?: { x: number; y: number }
 }
 
-/** The body a flight carries through the air. */
-export interface Flyer {
-  readonly seed: number
-  readonly line: readonly Sample[]
-  /** In page pixels. */
-  readonly length: number
-  settle: () => void
-  shift: (dx: number, dy: number) => void
-  follow: (seconds: number, bearing: Bearing) => void
-}
+/** How much smaller the far end of the body looks when it flies. */
+const airNear = (share: number) => mix(1, 0.36, rise(0.04, 1, share))
 
 /**
- * The dragon in the air. The head flies: it has weight, builds speed in a
- * dive, spends it in a climb and swings wide in a turn. The body runs through
- * the same track, with slow waves of its own, and swings past in a turn.
+ * The dragon in the air. The head flies, and the whole body runs through the
+ * same track. It never flips: it turns only so fast, always the shorter way,
+ * and it rolls to its other side slowly, over its back.
  */
-export class Flight<Body extends Flyer = Flyer> {
-  readonly figure: Body
+export class Flight {
+  readonly figure: Figure
   private track: Step[] = []
   /** Distance flown since the last written step. */
   private since = 0
   x = 0
   y = 0
   z = 0
-  private vz = 0
   heading = 0
-  private spin = 0
+  spin = 0
   speed = 200
-  private roll = 0
+  roll = UPRIGHT
   private rolling = 0
+  /** 1 when it flies left with its back up, -1 to the right. */
   private flank = 1
   private flankAge = 0
-  private sway: Sway[]
+  /** Which way it turns when the goal is right behind it. */
+  private turning = 0
   private clock = 0
-  private dice: Dice
   private waver: Wander
-  /** How much of the body has come out of the splash, in pixels. */
-  shown = Number.POSITIVE_INFINITY
+  private dice: Dice
   private jaw = 0
+  private yaw = 0
+  private nod = 0
+  /** 0 the sizes it had on the rail, 1 those of free flight. */
+  airy = 1
+  /** On its way back to the rail: it takes the sizes from there again. */
+  isHoming = false
+  nearNow = 1
   private ridden = 0
 
-  constructor(figure: Body) {
+  constructor(figure: Figure) {
     this.figure = figure
     this.dice = makeDice(figure.seed + 0.77)
     this.waver = new Wander(this.dice, 0.5, 2.4)
-    this.sway = Array.from({ length: SAMPLES }, () => ({ at: 0, pace: 0 }))
   }
 
-  /** Takes off from a line it already has, nose first. */
-  begin(line: readonly Step[], heading: number, speed: number) {
-    const [neck] = line
-    if (!neck) return
-    this.track = line.map((step) => ({ ...step }))
+  /** Flies on from the line it lies on right now, head first. */
+  begin(speed: number, heading?: number) {
+    const { line } = this.figure
+    const [neck, second] = line
+    if (!(neck && second)) return
+    const turns = Math.round(neck.roll / (Math.PI * 2)) * Math.PI * 2
+    const track: Step[] = []
+    let far = 0
+    let next = 0
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1]
+      const b = line[i]
+      if (!(a && b)) continue
+      const gap = Math.hypot(b.x - a.x, b.y - a.y)
+      while (next <= far + gap && gap > 0) {
+        track.push(stepBetween(a, b, (next - far) / gap, turns))
+        next += STRIDE
+      }
+      far += gap
+    }
+    this.track = track
     this.x = neck.x
     this.y = neck.y
     this.z = neck.z
-    this.vz = 0
-    this.heading = heading
+    this.heading = heading ?? Math.atan2(neck.y - second.y, neck.x - second.x)
     this.speed = speed
-    this.roll = neck.roll
+    this.roll = neck.roll - turns
     this.rolling = 0
     this.spin = 0
     this.since = 0
-    for (const sway of this.sway) {
-      sway.at = 0
-      sway.pace = 0
-    }
+    this.turning = 0
+    this.flank = this.roll >= 0 ? 1 : -1
+    this.flankAge = 0
+    this.airy = 0
+    this.jaw = this.figure.head.jaw
   }
 
   /** A whole body laid out behind a spot, for an entrance from out of view. */
-  enter(x: number, y: number, heading: number, speed: number, z: number) {
-    const steps = Math.min(
-      MEMORY,
-      Math.ceil((this.figure.length * 1.3) / STRIDE)
-    )
-    const roll = Math.cos(heading) >= 0 ? -1.32 : 1.32
-    this.begin(
-      Array.from({ length: steps }, (_, i) => {
-        const far = i * STRIDE
-        const bend = Math.sin(far / 230) * 46 * rise(0, 300, far)
-        return {
-          x: x - Math.cos(heading) * far - Math.sin(heading) * bend,
-          y: y - Math.sin(heading) * far + Math.cos(heading) * bend,
-          z: z - far * 0.12,
-          roll,
-        }
-      }),
-      heading,
-      speed
-    )
-    this.flank = Math.cos(heading) >= 0 ? 1 : -1
-    this.shown = Number.POSITIVE_INFINITY
-    this.figure.settle()
+  enter(x: number, y: number, heading: number, speed: number) {
+    const { figure } = this
+    this.flank = Math.cos(heading) <= 0 ? 1 : -1
+    const roll = this.flank * UPRIGHT
+    for (const [i, spot] of figure.line.entries()) {
+      const share = i / (SAMPLES - 1)
+      const far = share * figure.length * 0.7
+      const bend = Math.sin(far / 230) * 46 * rise(0, 300, far)
+      spot.x = x - Math.cos(heading) * far - Math.sin(heading) * bend
+      spot.y = y - Math.sin(heading) * far + Math.cos(heading) * bend
+      spot.z = 0
+      spot.roll = roll
+      spot.near = airNear(share)
+      spot.lost = 0
+    }
+    this.begin(speed, heading)
+    this.airy = 1
+    figure.settle()
+  }
+
+  /** Smallest circle it can fly, in pixels. */
+  get radius() {
+    const least = Math.max(80, this.figure.halfAt(0.1) * 2.6)
+    return Math.max(least, this.speed / FASTEST_TURN)
+  }
+
+  /** The turn it needs, always the shorter way, and the same way until it is done. */
+  private turnTo(wish: number): number {
+    let off = turnBetween(this.heading, wish)
+    if (Math.abs(off) > 2.5) {
+      this.turning ||= Math.sign(Math.abs(this.spin) > 0.1 ? this.spin : off)
+      if (Math.sign(off) !== this.turning) off += this.turning * Math.PI * 2
+    } else this.turning = 0
+    return off
   }
 
   step(seconds: number, course: Course) {
     this.clock += seconds
-    const tight = course.tight ?? 1
-    const waver = this.waver.step(seconds) * 0.22
+    const waver = this.waver.step(seconds) * 0.2
     const wave =
-      Math.sin(this.clock * mix(1.5, 2.3, clamp(this.speed / 900))) * 0.3
-    const wish = course.heading + (waver + wave) * clamp(tight)
-
-    const off = turnBetween(this.heading, wish)
-    const fastest = Math.min(
-      this.speed / (SMALLEST_TURN * tight),
-      HARDEST_PULL / Math.max(this.speed, 60) / Math.max(tight, 0.4)
-    )
-    const wanted = clamp(off * 3.6, -fastest, fastest)
-    const slew = fastest * seconds * 5.2
+      Math.sin(this.clock * mix(1.3, 2, clamp(this.speed / 900))) * 0.26
+    const off = this.turnTo(course.heading + waver + wave)
+    const fastest = Math.min(FASTEST_TURN, this.speed / this.radius)
+    const wanted = clamp(off * 2.8, -fastest, fastest)
+    const slew = FASTEST_TURN * seconds * 3.6
     this.spin += clamp(wanted - this.spin, -slew, slew)
     this.heading += this.spin * seconds
 
-    const sink = Math.sin(this.heading)
-    const drag =
-      (this.speed * this.speed - course.speed * course.speed) * 0.0011
-    const effort = Math.max(0, course.speed - this.speed) * 2.4
-    const push = GRAVITY * sink * 0.7 - drag + effort - Math.abs(this.spin) * 24
-    this.speed = clamp(
-      this.speed + (push + (course.drive ?? 0)) * seconds,
-      70,
-      2600
-    )
-    const wantZ = (course.height - this.z) * 2.6 - this.vz * 3
-    this.vz += wantZ * seconds
-    this.z += this.vz * seconds
-
+    const effort = (course.speed - this.speed) * 1.9
+    const push = clamp(effort, -1100, 1500) + (course.drive ?? 0)
+    this.speed = clamp(this.speed + push * seconds, 90, 2600)
     this.x += Math.cos(this.heading) * this.speed * seconds
     this.y += Math.sin(this.heading) * this.speed * seconds
-    this.bank(seconds)
-    this.remember(this.speed * seconds)
-    this.swing(seconds)
-
-    const wantJaw = course.jaw ?? clamp((Math.abs(off) - 0.5) * 0.4, 0.06, 0.3)
-    this.jaw += (wantJaw - this.jaw) * Math.min(1, seconds * 7)
-    this.pour(this.speed * seconds)
+    this.z += (0 - this.z) * Math.min(1, seconds * 1.4)
+    this.ending(seconds, course)
   }
 
-  /** How far along its designed path it is, in pixels. Only ever grows. */
-  get ridingAt() {
-    return this.ridden
+  private ending(seconds: number, { jaw = 0.12, look }: Partial<Course>) {
+    this.bank(seconds)
+    this.remember(this.speed * seconds)
+    this.jaw += (jaw - this.jaw) * Math.min(1, seconds * 6)
+    this.airy = clamp(this.airy + (this.isHoming ? -seconds : seconds) / 2.6)
+    let yaw = 0.22 * this.flank
+    let nod = 0.12
+    if (look) {
+      const off = turnBetween(
+        this.heading,
+        Math.atan2(look.y - this.y, look.x - this.x)
+      )
+      if (Math.abs(off) < 1.6) nod += clamp(off * this.flank, -0.5, 0.5) * 0.7
+      yaw *= 0.6
+    }
+    this.yaw += (yaw - this.yaw) * Math.min(1, seconds * 3)
+    this.nod += (nod - this.nod) * Math.min(1, seconds * 3)
   }
 
   /** Starts along a designed path. */
@@ -187,82 +198,70 @@ export class Flight<Body extends Flyer = Flyer> {
     this.ridden = 0
   }
 
-  /**
-   * Follows a designed path at its own speed. `top` is the page pixel at the
-   * top of the screen, because the path is drawn in screen terms. Returns how
-   * much of the path lies behind it, 0 to 1.
-   */
+  /** Follows a designed path at its own speed. Returns the share behind it. */
   follow(
     seconds: number,
     ride: Ride,
     {
-      top,
       speed,
       jaw,
-      agile,
-    }: { top: number; speed: number; jaw: number; agile: number }
+      nimble = 1.35,
+    }: { speed: number; jaw: number; nimble?: number }
   ): number {
     this.clock += seconds
-    const eased =
-      speed * Math.min(1, agile / Math.max(Math.abs(this.spin), 0.1))
-    this.speed += (eased - this.speed) * Math.min(1, seconds * 3.2)
-    this.ridden += this.speed * seconds
-    const [x, y, z] = ride.at(this.ridden)
-    const isEnding = this.ridden + LOOK >= ride.length
-    const [ax, ay] = ride.at(isEnding ? ride.length - LOOK * 2 : this.ridden)
-    const [nx, ny] = ride.at(isEnding ? ride.length : this.ridden + LOOK)
-    this.vz = (z - this.z) / Math.max(seconds, 1e-3)
-    this.x = x
-    this.y = y + top
-    this.z = z
-    const step = turnBetween(this.heading, Math.atan2(ny - ay, nx - ax))
-    this.heading += step * Math.min(1, seconds * 20)
-    this.spin +=
-      (step / Math.max(seconds, 1e-3) - this.spin) * Math.min(1, seconds * 9)
-    this.bank(seconds)
-    this.remember(this.speed * seconds)
-    this.swing(seconds)
-    this.jaw += (jaw - this.jaw) * Math.min(1, seconds * 7)
-    this.pour(this.speed * seconds)
+    this.speed += (speed - this.speed) * Math.min(1, seconds * 3)
+    const ahead = ride.turnAt(this.ridden, LOOK * 2)
+    const slowest = (FASTEST_TURN * nimble * LOOK * 2) / Math.max(1e-3, ahead)
+    const far = Math.min(this.speed, slowest) * seconds
+    this.ridden += far
+    const at = ride.at(this.ridden)
+    const next = ride.at(this.ridden + LOOK)
+    const before = ride.at(this.ridden - LOOK)
+    this.x = at[0]
+    this.y = at[1]
+    this.z = at[2]
+    const way = Math.atan2(next[1] - before[1], next[0] - before[0])
+    const step = turnBetween(this.heading, way) * Math.min(1, seconds * 14)
+    this.heading += step
+    this.spin += (step / Math.max(seconds, 1e-3) - this.spin) * 0.2
+    this.speed = far / Math.max(seconds, 1e-3)
+    this.ending(seconds, { jaw })
     return this.ridden / ride.length
   }
 
-  /** More of the body comes out of the splash as the head flies on. */
-  private pour(far: number) {
-    if (!Number.isFinite(this.shown)) return
-    this.shown += far
-    if (this.shown > this.figure.length + 40)
-      this.shown = Number.POSITIVE_INFINITY
-  }
-
-  /** Back to the sky: it rolls through its back when it changes sides. */
+  /** Back up: it rolls over slowly when it has flown the other way a while. */
   private bank(seconds: number) {
-    const across = Math.cos(this.heading)
-    this.flankAge += seconds
-    if (
-      Math.sign(across) !== this.flank &&
-      Math.abs(across) > 0.3 &&
-      this.flankAge > 0.3
-    ) {
+    const across = -Math.cos(this.heading)
+    const isOther = Math.sign(across) !== this.flank && Math.abs(across) > 0.4
+    this.flankAge = isOther ? this.flankAge + seconds : 0
+    if (this.flankAge > 0.3) {
       this.flank = Math.sign(across)
       this.flankAge = 0
     }
-    const upright = -1.32 * this.flank
-    const lean = clamp(this.spin * 0.16, -0.5, 0.5)
-    const pull = (upright + lean - this.roll) * 26 - this.rolling * 9.6
-    this.rolling += pull * seconds
+    const lean = clamp(this.spin * 0.12, -0.25, 0.25)
+    const pull =
+      (this.flank * UPRIGHT + lean - this.roll) * 9 - this.rolling * 6.4
+    this.rolling = clamp(
+      this.rolling + pull * seconds,
+      -FASTEST_ROLL,
+      FASTEST_ROLL
+    )
     this.roll += this.rolling * seconds
   }
 
-  /**
-   * Notes the way in even strides, so distance along the track is true at any
-   * speed. The first note always moves with the head.
-   */
+  /** Notes the way in even strides, so distance along the track is true. */
   private remember(far: number) {
     const { track } = this
-    const head = track[0]
+    const [head] = track
     if (!head) return
-    const now: Step = { x: this.x, y: this.y, z: this.z, roll: this.roll }
+    const { x, y, z, roll } = this
+    const now: Step = {
+      x,
+      y,
+      z,
+      roll,
+      near: mix(head.near, this.nearNow, 0.06),
+    }
     const was = { ...head }
     const start = this.since
     const end = start + far
@@ -276,36 +275,15 @@ export class Flight<Body extends Flyer = Flyer> {
     if (track.length > MEMORY) track.length = MEMORY
   }
 
-  /** Slow waves run down the body, and a turn throws it outward. */
-  private swing(seconds: number) {
-    const { sway, clock, speed, figure } = this
-    const { length } = figure
-    const calm = clamp(1 - speed / 1100, 0.25, 1)
-    for (const [i, spot] of sway.entries()) {
-      const share = i / (SAMPLES - 1)
-      const loose = rise(0.04, 0.5, share)
-      const wave =
-        Math.sin((share * length) / 128 - clock * 2.7) *
-        length *
-        0.017 *
-        loose *
-        calm
-      const thrown = this.bendAt(share * length) * speed * speed * 0.011 * loose
-      const goal = wave + clamp(thrown, -46, 46)
-      spot.pace += ((goal - spot.at) * 46 - spot.pace * 7.4) * seconds
-      spot.at += spot.pace * seconds
-    }
-  }
-
   private placeAt(far: number): Step {
     const { track, since } = this
     const [head] = track
     const last = track.at(-1)
-    if (!(head && last)) return { x: this.x, y: this.y, z: this.z, roll: 0 }
+    if (!(head && last)) {
+      return { x: this.x, y: this.y, z: this.z, roll: 0, near: 1 }
+    }
     if (far <= since) {
-      const next = track[1] ?? head
-      const share = since > 0 ? far / since : 0
-      return blendStep(head, next, share)
+      return blendStep(head, track[1] ?? head, since > 0 ? far / since : 0)
     }
     const place = (far - since) / STRIDE + 1
     const i = Math.min(track.length - 2, Math.floor(place))
@@ -315,49 +293,51 @@ export class Flight<Body extends Flyer = Flyer> {
     return blendStep(from, to, Math.min(1, place - i))
   }
 
-  private bendAt(far: number): number {
-    const a = this.placeAt(Math.max(0, far - 30))
-    const b = this.placeAt(far)
-    const c = this.placeAt(far + 30)
-    const first = Math.atan2(a.y - b.y, a.x - b.x)
-    const second = Math.atan2(b.y - c.y, b.x - c.x)
-    return turnBetween(second, first) / 30
-  }
-
+  /** Lays the body along the track. A slow wave runs down it. */
   pose(seconds: number) {
-    const { figure, speed, sway } = this
-    const fading = Math.min(80, this.shown * 0.3)
-    const { line, length } = figure
+    const { figure, speed, airy, clock } = this
+    const { line, unit } = figure
+    const gap = figure.length / (SAMPLES - 1)
+    const calm = clamp(1.1 - speed / 1100, 0.2, 1) * airy
+    let far = 0
+    let last = this.placeAt(0)
     for (const [i, spot] of line.entries()) {
       const share = i / (SAMPLES - 1)
-      const far = Math.min(share * length, this.shown)
+      const near = mix(last.near, airNear(share), airy)
+      if (i > 0) {
+        const there = this.placeAt(far + gap * near)
+        const next = mix(there.near, airNear(share), airy)
+        far += (gap * (near + next)) / 2
+      }
       const here = this.placeAt(far)
       const next = this.placeAt(far + 9)
       const dx = here.x - next.x
       const dy = here.y - next.y
       const size = Math.hypot(dx, dy) || 1
-      const aside = sway[i]?.at ?? 0
-      spot.x = here.x + (dy / size) * aside
-      spot.y = here.y - (dx / size) * aside
-      spot.z = here.z
+      const wave =
+        Math.sin(far / (unit * 3.4) - clock * 2.1) *
+        unit *
+        0.42 *
+        near *
+        calm *
+        rise(0.03, 0.3, share)
+      spot.x = here.x + (dy / size) * wave
+      spot.y = here.y - (dx / size) * wave
+      spot.z = here.z - share * 60 * airy
       spot.roll = here.roll
-      spot.lost = Number.isFinite(this.shown)
-        ? rise(this.shown - fading, this.shown - 6, share * length) * 1.12
-        : 0
+      spot.near = near
+      spot.lost = 0
+      last = here
     }
-    const ahead = line[0]
-    const behind = line[2]
-    if (!(ahead && behind)) return
-    const fast = clamp(speed / 900)
     const bearing: Bearing = {
-      heading: this.heading + clamp(this.spin * 0.1, -0.3, 0.3),
-      lift: clamp(this.vz / Math.max(speed, 200), -0.5, 0.5),
+      heading: this.heading + clamp(this.spin * 0.08, -0.2, 0.2),
+      lift: 0,
       jaw: this.jaw,
-      spread: 1 - fast,
-      steer: clamp(this.spin * 0.4, -1, 1),
-      pace: clamp(0.35 + Math.abs(this.spin) * 0.3),
-      tuck: rise(420, 900, speed) * (1 - clamp(Math.abs(this.spin) * 0.35)),
+      spread: 0.4,
+      steer: 0,
+      pace: clamp(0.3 + Math.abs(this.spin) * 0.25 + speed / 2400),
       rush: clamp(speed / 1000, 0.25, 1),
+      look: { yaw: this.yaw, nod: this.nod },
     }
     figure.follow(seconds, bearing)
   }
@@ -372,19 +352,43 @@ export class Flight<Body extends Flyer = Flyer> {
     this.figure.shift(dx, dy)
   }
 
-  /** The course that leads to a spot. */
+  /**
+   * The course that leads to a spot. A spot inside the smallest circle cannot
+   * be reached by turning, so it flies on until there is room.
+   */
   toward(x: number, y: number): number {
-    return Math.atan2(y - this.y, x - this.x)
+    const { heading, radius } = this
+    const way = Math.atan2(y - this.y, x - this.x)
+    const side = Math.sign(turnBetween(heading, way)) || 1
+    const cx = this.x - Math.sin(heading) * radius * side
+    const cy = this.y + Math.cos(heading) * radius * side
+    return Math.hypot(x - cx, y - cy) < radius * 0.92 ? heading : way
   }
 
-  get spot(): Vec {
+  /** Where the jaws are, on the page. */
+  get mouth(): { x: number; y: number } {
+    const [x, y] = this.figure.head.frame.at
+    const { ahead, unit } = this.figure.head.frame
+    return { x: x + ahead[0] * unit * 1.5, y: y + ahead[1] * unit * 1.5 }
+  }
+
+  get spot(): Vec3 {
     return [this.x, this.y, this.z]
   }
 }
+
+const stepBetween = (a: Sample, b: Sample, t: number, turns: number): Step => ({
+  x: mix(a.x, b.x, t),
+  y: mix(a.y, b.y, t),
+  z: mix(a.z, b.z, t),
+  roll: mix(a.roll, b.roll, t) - turns,
+  near: mix(a.near, b.near, t),
+})
 
 const blendStep = (a: Step, b: Step, share: number): Step => ({
   x: mix(a.x, b.x, share),
   y: mix(a.y, b.y, share),
   z: mix(a.z, b.z, share),
   roll: mix(a.roll, b.roll, share),
+  near: mix(a.near, b.near, share),
 })

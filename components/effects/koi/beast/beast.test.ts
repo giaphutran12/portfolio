@@ -1,0 +1,262 @@
+import { beforeAll, describe, expect, test } from 'bun:test'
+import { Figure, SAMPLES } from '@/components/effects/koi/figure'
+import { LEGS, LIMITS, seatOf } from './leg'
+import { makeBeast, Scene } from './scene'
+import { growthAt, lengthAt, POSED, riddenAt, SLICES, unitAt } from './story'
+import { cross, dot, from, size, take, unit, type Vec3 } from './vectors'
+
+const STEPS = 200
+const WINDOW = { width: 1440, height: 900 }
+
+function animal(window = WINDOW) {
+  const { rail, seats, legs } = makeBeast()
+  const figure = new Figure(3.4, 1.12, { legs, seats })
+  const scene = new Scene(rail, figure)
+  scene.lay(window.width, window.height)
+  return { rail, figure, scene }
+}
+
+/** Where a spot of the window lies on the sheet the rail is drawn on. */
+const onSheet = (scene: Scene, x: number, y: number) => ({
+  x: (x - WINDOW.width / 2) / scene.shot.zoom + scene.shot.x,
+  y: (y - WINDOW.height / 2) / scene.shot.zoom + scene.shot.y,
+})
+
+/** How far a spot is from a line of spots. */
+function toWay(
+  way: readonly { x: number; y: number }[],
+  spot: { x: number; y: number }
+): number {
+  let least = Number.POSITIVE_INFINITY
+  for (let i = 1; i < way.length; i++) {
+    const a = way[i - 1]
+    const b = way[i]
+    if (!(a && b)) continue
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const t = Math.max(
+      0,
+      Math.min(
+        1,
+        ((spot.x - a.x) * dx + (spot.y - a.y) * dy) / (dx * dx + dy * dy)
+      )
+    )
+    const far = (spot.x - a.x - dx * t) ** 2 + (spot.y - a.y - dy * t) ** 2
+    if (far < least) least = far
+  }
+  return Math.sqrt(least)
+}
+
+const angle = (a: Vec3, b: Vec3) =>
+  (Math.acos(Math.max(-1, Math.min(1, dot(unit(a), unit(b))))) * 180) / Math.PI
+
+describe('one rope, at 200 steps through the whole change', () => {
+  interface Seen {
+    at: number
+    /** Widest step between neighbours, against the usual one. */
+    gap: number
+    /** Length of the body, measured along its samples, in units. */
+    length: number
+    /** Farthest any place of the body is from the way the head took. */
+    off: number
+    /** Smallest bend against the width of the body there. */
+    bend: number
+  }
+  const seen: Seen[] = []
+  const made = animal()
+
+  beforeAll(() => {
+    const { rail, figure, scene } = made
+    const way: { x: number; y: number }[] = []
+    const place = { x: 0, y: 0, z: 0, roll: 0, near: 1, dry: 0 }
+    const start = riddenAt(rail, 0) - lengthAt(rail, 0) * unitAt(0)
+    for (let far = start; far < riddenAt(rail, 1); far += 14) {
+      const { x, y } = rail.read(far, place)
+      way.push({ x, y })
+    }
+    for (let step = 0; step <= STEPS; step++) {
+      const at = step / STEPS
+      scene.pose(at, 0, { top: 0 })
+      const own = unitAt(at)
+      const line = figure.line.map((spot) => ({
+        ...onSheet(scene, spot.x, spot.y),
+        near: spot.near,
+      }))
+      const usual = (figure.growth.length * own) / (SAMPLES - 1)
+      let gap = 0
+      let length = 0
+      let off = 0
+      let bend = Number.POSITIVE_INFINITY
+      for (const [i, spot] of line.entries()) {
+        const last = line[i - 1]
+        if (last) {
+          const near = (spot.near + last.near) / 2
+          const here = Math.hypot(spot.x - last.x, spot.y - last.y) / near
+          length += here
+          gap = Math.max(gap, here / usual)
+        }
+        const half = figure.halfAt(i / (SAMPLES - 1)) / scene.shot.zoom
+        if (i % 4 === 0) {
+          const gap_ = toWay(way, spot)
+          off = Math.max(off, gap_ / Math.max(4, half))
+        }
+        const reach = Math.max(2, Math.round(half / (usual * spot.near)))
+        const a = line[i - reach]
+        const c = line[i + reach]
+        if (!(a && c) || half < 2) continue
+        const first = Math.atan2(spot.y - a.y, spot.x - a.x)
+        const second = Math.atan2(c.y - spot.y, c.x - spot.x)
+        const turn = Math.abs(
+          Math.atan2(Math.sin(second - first), Math.cos(second - first))
+        )
+        const far =
+          (Math.hypot(spot.x - a.x, spot.y - a.y) +
+            Math.hypot(c.x - spot.x, c.y - spot.y)) /
+          2
+        bend = Math.min(bend, far / Math.max(1e-6, turn) / (half * 2))
+      }
+      seen.push({ at, gap, length: length / own, off, bend })
+    }
+  })
+
+  test('there is one spine and no gap in it', () => {
+    expect(made.figure.line).toHaveLength(SAMPLES)
+    for (const { gap } of seen) expect(gap).toBeLessThan(1.3)
+  })
+
+  test('its length changes only by growth', () => {
+    for (const { at, length } of seen) {
+      const grown = lengthAt(made.rail, at)
+      expect(length / grown).toBeGreaterThan(0.97)
+      expect(length / grown).toBeLessThan(1.03)
+    }
+    let last = 0
+    for (const { at } of seen) {
+      const now = lengthAt(made.rail, at)
+      expect(now).toBeGreaterThan(last - 0.02)
+      last = now
+    }
+  })
+
+  test('every place of the body lies where the head has been', () => {
+    const worst = Math.max(...seen.map(({ off }) => off))
+    expect(worst).toBeLessThan(0.15)
+  })
+
+  test('no bend is tighter than 1.2 widths of the body', () => {
+    const worst = seen.toSorted((a, b) => a.bend - b.bend)[0]
+    expect(worst?.bend).toBeGreaterThan(1.2)
+  })
+
+  test('the head only ever goes on, and the tail never goes back', () => {
+    const { rail } = made
+    let head = 0
+    let tail = 0
+    for (let step = 0; step <= STEPS; step++) {
+      const at = step / STEPS
+      const now = riddenAt(rail, at)
+      const end = now - lengthAt(rail, at) * unitAt(at)
+      expect(now).toBeGreaterThan(head - 1e-6)
+      expect(end).toBeGreaterThanOrEqual(tail - 12)
+      head = now
+      tail = end
+    }
+  })
+
+  test('going back shows the same line as going on', () => {
+    const { figure, scene } = made
+    const lineAt = (at: number) => {
+      scene.pose(at, 0, { top: 0 })
+      return figure.line.map(({ x, y, roll }) => [x, y, roll])
+    }
+    const some = Array.from({ length: 21 }, (_, i) => i / 20)
+    const on = some.map(lineAt)
+    const back = some.toReversed().map(lineAt).toReversed()
+    expect(back).toEqual(on)
+  })
+})
+
+describe('the legs, at 200 steps', () => {
+  test('four of them in two pairs, four claws each', () => {
+    expect(LEGS).toHaveLength(4)
+    for (const isHind of [false, true]) {
+      const pair = LEGS.filter((leg) => leg.isHind === isHind)
+      expect(pair.map(({ flank }) => flank).toSorted()).toEqual([-1, 1])
+    }
+    const { figure, scene } = animal()
+    scene.pose((POSED[0] + POSED[1]) / 2, 0, { top: 0 })
+    expect(figure.shapes).toHaveLength(4)
+    for (const { toes } of figure.shapes) expect(toes).toHaveLength(4)
+  })
+
+  test('they bend one way, stay on their place, and stay out of the body', () => {
+    const { figure, scene } = animal()
+    const last = new Map<number, Vec3>()
+    let deepest = 0
+    let jump = 0
+    for (let step = 0; step <= STEPS; step++) {
+      scene.pose(step / STEPS, 1 / 60, { top: 0 })
+      for (const shape of figure.shapes) {
+        const { hip, knee, ankle, hinge, leg, grown } = shape
+        const upper = take(knee, hip)
+        const lower = take(ankle, knee)
+        const bend = angle(upper, lower)
+        expect(bend).toBeGreaterThan(LIMITS.knee[0] - 0.5)
+        expect(bend).toBeLessThan(LIMITS.knee[1] + 0.5)
+        expect(dot(cross(upper, lower), hinge)).toBeGreaterThan(0)
+        const share = figure.seatOf(leg)
+        const { at } = figure.frameAt(share)
+        const half = figure.halfAt(share)
+        expect(size(take(hip, [...at])) / half).toBeLessThan(1.45)
+        const before = last.get(leg)
+        const way = unit(from(seatOf(figure.holdAt(share), 1), lower))
+        if (before) jump = Math.max(jump, angle(before, way))
+        last.set(leg, way)
+        if (grown < 1) continue
+        deepest = Math.min(deepest, figure.gapAt(shape, share).gap / half)
+      }
+    }
+    expect(deepest).toBeGreaterThan(-0.12)
+    expect(jump).toBeLessThan(25)
+  })
+})
+
+describe('the change', () => {
+  test('head, body and fins change together', () => {
+    const { rail } = animal()
+    const half = growthAt(rail, 0.34)
+    for (const part of ['skull', 'girth', 'coat', 'antlers'] as const) {
+      expect(half[part]).toBeGreaterThan(0.3)
+      expect(half[part]).toBeLessThan(0.97)
+    }
+    const first = growthAt(rail, 0)
+    expect([first.skull, first.coat, first.antlers, first.mane]).toEqual([
+      0, 0, 0, 0,
+    ])
+    const last = growthAt(rail, 0.92)
+    expect([last.skull, last.coat, last.antlers, last.mane]).toEqual([
+      1, 1, 1, 1,
+    ])
+    expect(last.fins).toBe(0)
+    expect(last.eyes).toBe(1)
+    expect(SLICES.eyes[0]).toBeGreaterThan(SLICES.mane[1])
+  })
+
+  test('the whole animal stays in the window, on a laptop and on a phone', () => {
+    for (const window of [WINDOW, { width: 390, height: 844 }]) {
+      const { figure, scene } = animal(window)
+      for (let step = 0; step <= 186; step += 3) {
+        scene.pose(step / STEPS, 0, { top: 0 })
+        const [head] = figure.line
+        expect(head?.x).toBeGreaterThan(0)
+        expect(head?.x).toBeLessThan(window.width)
+        expect(head?.y).toBeGreaterThan(0)
+        expect(head?.y).toBeLessThan(window.height)
+        const inside = figure.line.filter(
+          ({ x, y }) => x > 0 && x < window.width && y > 0 && y < window.height
+        )
+        expect(inside.length / SAMPLES).toBeGreaterThan(0.8)
+      }
+    }
+  })
+})

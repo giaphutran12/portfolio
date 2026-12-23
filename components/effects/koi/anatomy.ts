@@ -1,115 +1,10 @@
-import { chance, clamp, mix, rise } from './numbers'
+import { chance, mix } from './numbers'
 import type { Vec } from './sculpt/clay'
 import type { StrandPlan } from './strands'
 
-/** How each part grows between koi (0) and dragon (1). */
-export interface Growth {
-  /** Shape of the skull, 0 to 1. */
-  skull: number
-  /** Pixels in one unit of the body, before the creature's own size. */
-  unit: number
-  /** Body behind the head, in units. */
-  length: number
-  mane: number
-  whiskers: number
-  fins: number
-  tail: number
-  legs: number
-  ridge: number
-  /** 0 seen from above, 1 seen from the side. */
-  side: number
-}
-
-export function growthAt(dragon: number): Growth {
-  return {
-    skull: rise(0.04, 0.7, dragon),
-    unit: mix(60, 104, rise(0, 0.95, dragon)),
-    length: mix(3.7, 14.2, dragon ** 1.25),
-    mane: rise(0.22, 0.95, dragon),
-    whiskers: mix(0.2, 1, rise(0.05, 0.8, dragon)),
-    fins: 1 + 0.75 * rise(0.05, 0.4, dragon) - 1.75 * rise(0.5, 0.8, dragon),
-    tail: mix(1, 1.35, rise(0, 0.5, dragon)) - 0.5 * rise(0.6, 1, dragon),
-    legs: rise(0.5, 0.92, dragon),
-    ridge: rise(0.1, 0.7, dragon),
-    side: rise(0.06, 0.62, dragon),
-  }
-}
-
-type Curve = readonly (readonly [share: number, value: number])[]
-
-const KOI_WIDTH: Curve = [
-  [0, 0.5],
-  [0.1, 0.56],
-  [0.25, 0.585],
-  [0.45, 0.5],
-  [0.65, 0.35],
-  [0.82, 0.2],
-  [0.93, 0.13],
-  [1, 0.11],
-]
-const KOI_DEPTH: Curve = [
-  [0, 0.42],
-  [0.1, 0.54],
-  [0.3, 0.6],
-  [0.5, 0.5],
-  [0.7, 0.33],
-  [0.85, 0.22],
-  [1, 0.16],
-]
-const DRAGON_WIDTH: Curve = [
-  [0, 0.33],
-  [0.05, 0.31],
-  [0.1, 0.35],
-  [0.16, 0.56],
-  [0.2, 0.63],
-  [0.27, 0.55],
-  [0.38, 0.5],
-  [0.5, 0.53],
-  [0.57, 0.57],
-  [0.64, 0.45],
-  [0.76, 0.27],
-  [0.88, 0.14],
-  [1, 0.02],
-]
-const DRAGON_DEPTH: Curve = [
-  [0, 0.38],
-  [0.05, 0.36],
-  [0.1, 0.42],
-  [0.16, 0.64],
-  [0.21, 0.72],
-  [0.28, 0.61],
-  [0.4, 0.55],
-  [0.5, 0.58],
-  [0.57, 0.63],
-  [0.65, 0.48],
-  [0.77, 0.28],
-  [0.89, 0.14],
-  [1, 0.02],
-]
-
-export function read(curve: Curve, share: number): number {
-  let from = curve[0] ?? [0, 0]
-  for (const spot of curve) {
-    if (spot[0] >= share) {
-      const part = clamp((share - from[0]) / (spot[0] - from[0] || 1))
-      return mix(from[1], spot[1], part * part * (3 - 2 * part))
-    }
-    from = spot
-  }
-  return from[1]
-}
-
-/** Half width and half depth of the body, in units. */
-export function girthAt(dragon: number, share: number): [number, number] {
-  const grown = rise(0.05, 0.9, dragon)
-  return [
-    mix(read(KOI_WIDTH, share), read(DRAGON_WIDTH, share), grown),
-    mix(read(KOI_DEPTH, share), read(DRAGON_DEPTH, share), grown),
-  ]
-}
-
-export type Place = 'head' | 'jaw' | 'tail' | number
-export type Growing = 'mane' | 'whiskers' | 'fins' | 'tail' | 'legs'
+/** Where a soft part is rooted: on the head, the jaw, the tail, or a fin. */
+export type Place = 'head' | 'mane' | 'jaw' | 'tail' | { leg: number } | number
+export type Growing = 'mane' | 'whiskers' | 'fins' | 'tail'
 
 export interface StrandGroup {
   place: Place
@@ -123,58 +18,75 @@ const unitWay = (x: number, y: number, z: number): Vec => {
 }
 
 const SIDES = [-1, 1] as const
-export const MANE_EACH_SIDE = 10
+export const MANE_EACH_SIDE = 6
 
-/** Flames of hair from the crest down to the jaw, on each side. */
+/** A lock starts near `from` and moves out with the hair it hangs on. */
+const growingTo = (to: Vec, from: Vec) => ({
+  root: to,
+  grows: [from, to] as const,
+})
+
+/** Loose locks that fly on where the sculpted mane ends, on each side. */
 export function maneOf(seed: number): StrandGroup[] {
   return SIDES.map((side) => ({
-    place: 'head' as const,
+    place: 'mane' as const,
     grows: 'mane' as const,
     plans: Array.from({ length: MANE_EACH_SIDE }, (_, i) => {
       const low = i / (MANE_EACH_SIDE - 1)
       const wild = chance(seed + i * 3.7 + side)
-      const wide = Math.sin((0.12 + low * 0.62) * Math.PI)
-      const isLong = i % 3 !== 1
       return {
-        root: [
-          0.1 - 0.2 * wild - 0.1 * low,
-          mix(0.44, -0.34, low),
-          side * (0.05 + 0.3 * wide),
-        ],
-        way: unitWay(-1, mix(0.95, -0.95, low), side * (0.35 + 0.4 * wide)),
-        tip: unitWay(-1, mix(0.7, -0.35, low), side * 0.14),
-        length: mix(2.9, 2.0, low) * (0.8 + 0.4 * wild) * (isLong ? 1 : 0.62),
-        knots: 9,
-        firm: 0.42,
-        drag: 2.6,
+        ...growingTo(
+          [
+            -1.15 - 0.45 * wild,
+            mix(0.5, -0.72, low),
+            side * (0.2 + 0.5 * Math.sin((0.1 + low * 0.7) * Math.PI)),
+          ],
+          [-0.47, -0.36, 0]
+        ),
+        way: unitWay(-1, mix(0.3, -0.24, low), side * 0.1),
+        tip: unitWay(-1, mix(0.7, -0.1, low) * (wild - 0.25), 0),
+        length: mix(2.3, 1.7, low) * (0.6 + 0.8 * wild),
+        knots: 8,
+        firm: 0.5,
+        drag: 2.8,
       }
     }),
   }))
 }
 
-/** The mane runs on down the neck. */
-export function neckManeOf(seed: number): StrandGroup[] {
-  return [0.02, 0.04, 0.062, 0.086, 0.112, 0.14].map((place, i) => ({
-    place,
-    grows: 'mane',
-    plans: SIDES.map((side) => ({
-      root: [0, 0.3, side * 0.09],
-      way: unitWay(-1, 0.85, side * 0.35),
-      tip: unitWay(-1, 0.5, side * 0.1),
-      length: (2.3 - i * 0.22) * (0.75 + 0.5 * chance(seed + i * 5.1 + side)),
-      knots: 8,
-      firm: 0.4,
-      drag: 2.8,
-    })),
-  }))
-}
+/** Where a whisker leaves the lip, for a koi and for a dragon. */
+export const LIP = {
+  koi: [0.94, -0.07, 0.12],
+  dragon: [1.82, -0.8, 0.24],
+} as const satisfies Record<string, Vec>
 
-/** Beside the mouth. A koi's snout is much shorter than a dragon's. */
-export const whiskerRoot = (skull: number, side: number): Vec => [
-  mix(0.84, 1.62, skull),
-  mix(-0.04, 0.02, skull),
-  side * mix(0.15, 0.2, skull),
-]
+/**
+ * The two long whiskers of the finished dragon, as seen from its side: spots
+ * in units, first toward the nose, then toward the back of its head.
+ */
+// biome-ignore format: spots read best in rows
+const CURVES = [
+  [
+    [0, 0], [0.34, 0.1], [0.68, 0.3], [0.78, 0.68], [0.5, 1.02], [0.12, 1.42],
+    [0, 1.86], [0.2, 2.28], [0.42, 2.66], [0.3, 3.06], [-0.1, 3.3],
+    [-0.62, 3.42], [-1.1, 3.66],
+  ],
+  [
+    [0, 0], [-0.52, -0.36], [-1.04, -0.68], [-1.56, -0.78], [-2.1, -0.62],
+    [-2.6, -0.3], [-3.1, 0.02], [-3.7, 0.1], [-4.3, 0.3], [-4.76, 0.8],
+    [-5.06, 1.42], [-5.46, 1.96], [-6.1, 2.2],
+  ],
+] as const
+
+const WHISKER_KNOTS = 13
+
+/** The way from knot to knot along one of the curves. */
+export const WHISKER_WAYS: readonly (readonly Vec[])[] = CURVES.map((dots) =>
+  dots.map(([x, y], i): Vec => {
+    const [fromX, fromY] = dots[i - 1] ?? [x, y]
+    return unitWay(x - fromX || 1e-3, y - fromY, 0)
+  })
+)
 
 export function whiskersOf(): StrandGroup[] {
   return SIDES.map((side) => ({
@@ -182,13 +94,13 @@ export function whiskersOf(): StrandGroup[] {
     grows: 'whiskers',
     plans: [
       {
-        root: whiskerRoot(0, side),
-        way: unitWay(0.75, -0.35, side * 1),
+        root: [LIP.koi[0], LIP.koi[1], side * LIP.koi[2]],
+        way: unitWay(0.75, -0.35, side),
         tip: unitWay(-1, 0.25, side * 0.3),
-        length: 4.4,
-        knots: 8,
-        firm: 0.55,
-        drag: 2.6,
+        length: side < 0 ? 5.4 : 6.6,
+        knots: WHISKER_KNOTS,
+        firm: 0.8,
+        drag: 3.4,
       },
     ],
   }))
@@ -198,13 +110,16 @@ export function beardOf(seed: number): StrandGroup[] {
   return SIDES.map((side) => ({
     place: 'jaw',
     grows: 'mane',
-    plans: Array.from({ length: 5 }, (_, i) => ({
-      root: [1.62 - 0.2 * i, -0.38 - 0.03 * i, side * (0.02 + 0.045 * i)],
-      way: unitWay(-0.25 - 0.12 * i, -1, side * 0.12),
-      tip: unitWay(-1, -0.55, side * 0.08),
-      length: (1.55 - 0.16 * i) * (0.75 + 0.5 * chance(seed + i * 2.3 + side)),
-      knots: 7,
-      firm: 0.38,
+    plans: Array.from({ length: 4 }, (_, i) => ({
+      ...growingTo(
+        [1.22 - 0.12 * i, -2.05 + 0.08 * i, side * (0.02 + 0.07 * i)],
+        [0.55, -0.28, 0]
+      ),
+      way: unitWay(-0.35 - 0.12 * i, -1, side * 0.12),
+      tip: unitWay(-1, -0.3, side * 0.08),
+      length: (1.0 - 0.1 * i) * (0.7 + 0.6 * chance(seed + i * 2.3 + side)),
+      knots: 6,
+      firm: 0.4,
       drag: 3,
     })),
   }))
@@ -217,13 +132,13 @@ export const TAIL_RAYS = 11
 /** Rays of a fin. `Figure` aims them, wide open in a glide, shut in a sprint. */
 export function finsOf(): StrandGroup[] {
   const fan = (
-    place: number,
+    leg: number,
     rays: number,
     length: number,
     side: number,
     [out, low]: readonly [number, number]
   ): StrandGroup => ({
-    place,
+    place: { leg },
     grows: 'fins',
     plans: Array.from({ length: rays }, (_, i) => {
       const share = i / (rays - 1)
@@ -240,8 +155,10 @@ export function finsOf(): StrandGroup[] {
     }),
   })
   return [
-    ...SIDES.map((side) => fan(0.05, PECTORAL_RAYS, 1.15, side, [0.5, 0.12])),
-    ...SIDES.map((side) => fan(0.46, PELVIC_RAYS, 0.62, side, [0.4, 0.12])),
+    fan(0, PECTORAL_RAYS, 1.15, -1, [0.5, 0.12]),
+    fan(1, PECTORAL_RAYS, 1.15, 1, [0.5, 0.12]),
+    fan(2, PELVIC_RAYS, 0.62, 1, [0.4, 0.12]),
+    fan(3, PELVIC_RAYS, 0.62, -1, [0.4, 0.12]),
   ]
 }
 
