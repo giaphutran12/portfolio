@@ -3,6 +3,7 @@
 import cn from 'clsx'
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import { Link } from '@/components/ui/link'
+import { goTo, journey } from '@/lib/climb'
 import { useStore } from '@/lib/hooks/store'
 import { breakpoints } from '@/styles/config'
 import s from './header.module.css'
@@ -25,7 +26,7 @@ export function Header() {
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 8)
+      setIsScrolled(journey() > 8)
     }
 
     handleScroll()
@@ -146,7 +147,7 @@ export function Header() {
       const isStill = window.matchMedia(
         '(prefers-reduced-motion: reduce)'
       ).matches
-      target.scrollIntoView({ behavior: isStill ? 'auto' : 'smooth' })
+      goTo(target, isStill)
       target.setAttribute('tabindex', '-1')
       target.focus({ preventScroll: true })
       window.history.replaceState(null, '', `#${sectionId}`)

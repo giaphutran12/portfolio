@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { getGraphics, knowsGraphics } from '@/components/effects/field/signal'
 import { onKoiProgress } from '@/components/effects/koi/progress'
+import { aheadOf } from '@/lib/climb'
 import { climb, type Ready, shareOf } from './climb'
 
 const FONTS = ['--next-font-display', '--next-font-body'] as const
@@ -32,7 +33,7 @@ function countIn(
 function firstPictures(): Promise<unknown>[] {
   const end = window.innerHeight * SCREENS_AHEAD
   return Array.from(document.images)
-    .filter((image) => image.getBoundingClientRect().top < end)
+    .filter((image) => aheadOf(image.getBoundingClientRect()) < end)
     .map((image) => {
       image.loading = 'eager'
       return image.decode()

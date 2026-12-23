@@ -40,6 +40,7 @@ Quick-reference for every component, hook, and utility in the Satus starter kit.
 | Footer | `@/components/layout/footer` | Server | Starter footer, not used on this site |
 | SiteFooter | `@/components/layout/site-footer` | Server, scene is Client | Links in a black sky over an engraved scene |
 | Lenis | `@/components/layout/lenis` | Client | Smooth scroll provider synced with Tempus |
+| Climb | `@/components/layout/climb` | Client | Turns wheel and keys over on a page that climbs, and keeps the reader in place. See "The page climbs" in `docs/portfolio.md` |
 | Theme | `@/components/layout/theme` | Client | Theme context provider (`useTheme` hook) |
 
 ---

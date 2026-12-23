@@ -1,8 +1,11 @@
 import type { SwimmerSpot } from '@/components/effects/field/messages'
 import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
+import { holdPlace, isClimbing, journey } from '@/lib/climb'
 import type { Beast } from './beast/scene'
+import { ClimbingWorld, spanOf } from './climbing-world'
 import type { Figure } from './figure'
 import { Judge } from './judge'
+import { Lids } from './lids'
 import { clamp, mix, rise } from './numbers'
 import {
   type Band,
@@ -94,6 +97,7 @@ export class PondLife {
   private pictures: WordPictures
   private words: Words[] = []
   private rules: Rule[] = []
+  private lids = new Lids()
   private sections: { element: Element; ground: Band['ground'] }[] = []
   private seen = new Set<Element>()
   private seer: IntersectionObserver
@@ -117,6 +121,8 @@ export class PondLife {
   private bands: Band[] = []
   private found: readonly HTMLElement[] = []
   private foundAt = Number.NEGATIVE_INFINITY
+  /** The hero is at the bottom, and the reader comes to the fall from below. */
+  private readonly climbs = isClimbing()
   /** With water from the very top there is a little river there already. */
   private leastRiver: number
 
@@ -129,7 +135,8 @@ export class PondLife {
     this.leastRiver = isOnlyWater() ? 0.24 : 0
     this.isSmall = window.innerWidth < SMALL_SCREEN
     this.sharpness = sharpnessNow()
-    this.world = new World(
+    const Story = this.climbs ? ClimbingWorld : World
+    this.world = new Story(
       {
         width: canvas.clientWidth,
         height: window.innerHeight,
@@ -223,6 +230,7 @@ export class PondLife {
       (element) => ({ element, ground: groundOf(element) })
     )
     for (const { element } of this.words) this.seer.observe(element)
+    if (main) this.lids.find(main)
     yield
     yield* this.layRoom(width)
     this.laidFor = `${width}x${height}x${document.documentElement.scrollHeight}`
@@ -277,17 +285,22 @@ export class PondLife {
     const rect = document.querySelector('[data-falls]')?.getBoundingClientRect()
     const start = (rect?.top ?? 0) + scrollY
     const travel = (rect?.height ?? 0) - height
-    world.span = travel > height ? { start, travel } : null
+    const { climbs } = this
+    world.span = travel > height ? spanOf(climbs, { top: start, travel }) : null
+    const top = world.span?.start ?? 0
     world.river.lay({
       width,
       height: document.documentElement.scrollHeight,
-      fall: world.span ? { top: start, bottom: start + height } : null,
+      fall: world.span ? { top, bottom: top + height } : null,
+      isBelow: climbs,
     })
     world.scene.lay(width, height)
     const picture = document
       .querySelector('footer [role="img"]')
       ?.getBoundingClientRect()
-    world.floor = picture?.height
+    /** On a page that climbs the last picture is above everything. */
+    const hasFloor = !climbs && picture?.height
+    world.floor = hasFloor
       ? world.wet(picture.top + scrollY)
       : Number.POSITIVE_INFINITY
     const words = document.querySelector('#contact h2')?.getBoundingClientRect()
@@ -484,8 +497,10 @@ export class PondLife {
     const ahead = this.moved * (1 - share)
     const wet = this.wetBoxes().map((box) => ({ ...box, top: box.top - top }))
 
+    this.lids.look()
     const places = this.words.map((words) => {
-      const box = this.seen.has(words.element) ? boxOf(words) : null
+      const isSeen = this.seen.has(words.element) && !this.isHidden(words)
+      const box = isSeen ? boxOf(words) : null
       if (box) box.top += offset
       return { words, box }
     })
@@ -493,6 +508,7 @@ export class PondLife {
       const box = ruleBox(rule)
       return {
         rule,
+        isHidden: this.lids.hides(rule.element, box),
         line: { ...box, top: box.top + offset, paint: rule.paint },
       }
     })
@@ -539,14 +555,22 @@ export class PondLife {
     canvas.style.transform = `translateY(${canvasTop}px)`
   }
 
+  private isHidden({ element }: Words) {
+    return this.lids.hides(element, element.getBoundingClientRect())
+  }
+
   /** The fall, as the camera of the scene sees it. */
   private fallView(): FallView | null {
     const { world, screen } = this
     const { span, view, scene, beat, at } = world
     if (!span || world.isAir) return null
-    if (span.start - view.top > screen.height * 1.25) return null
-    const middle = Math.max(span.start, view.top) + screen.height / 2
-    const near = rise(0.55, 0, (span.start - view.top) / screen.height)
+    const { climbs } = this
+    const left = (span.start - view.top) * (climbs ? -1 : 1)
+    if (left > screen.height * 1.25) return null
+    const edge = climbs ? Math.min : Math.max
+    const middle = edge(span.start, view.top) + screen.height / 2
+    /** From below all of the fall is in sight, from above its lip comes first. */
+    const near = climbs ? 1 : rise(0.55, 0, left / screen.height)
     return {
       shot: scene.shotAt(beat === 'scene' ? at : 0),
       origin: [screen.width / 2, middle],
@@ -557,25 +581,28 @@ export class PondLife {
 
   /** Thin lines a body touches. The pond draws those itself, bent. */
   private linesUnder(
-    places: readonly { rule: Rule; line: Line }[],
+    places: readonly { rule: Rule; line: Line; isHidden: boolean }[],
     wet: readonly Box[]
   ): Line[] {
     const lines: Line[] = []
-    for (const { rule, line } of places) {
-      const isNear = wet.some((spot) => touches(spot, line))
+    for (const { rule, line, isHidden } of places) {
+      const isNear = !isHidden && wet.some((spot) => touches(spot, line))
       putUnder(rule, isNear)
       if (isNear) lines.push(line)
     }
     return lines
   }
 
-  /** The river grows from nothing at the top to the lip of the fall. */
+  /** The river grows from nothing at the hero to the fall. */
   private riverStrength(): number {
-    const { fall } = this.world.river.bed
+    const { fall, height: page } = this.world.river.bed
     const { top } = this.world.view
-    if (!fall || top > fall.bottom) return 0
+    const { climbs } = this
+    if (!fall || (climbs ? top < fall.top : top > fall.bottom)) return 0
     const { height } = this.screen
-    const way = clamp((top - height * 0.5) / (fall.top - height))
+    const way = climbs
+      ? clamp((page - height * 1.5 - top) / (page - height * 1.5 - fall.bottom))
+      : clamp((top - height * 0.5) / (fall.top - height))
     const { beat, at } = this.world
     const left = beat === 'scene' ? rise(0.42, 0.28, at) : 1
     return Math.max(way ** 0.8, this.leastRiver) * left
@@ -612,6 +639,7 @@ export class PondLife {
         continue
       }
       if (!wet.some((spot) => touches(spot, box))) continue
+      if (this.lids.hides(element, element.getBoundingClientRect())) continue
       const isFilm = media instanceof HTMLVideoElement
       if (isFilm ? playing >= MOST_FILMS : photos >= MOST_PHOTOS) continue
       const frame = floatOf(media, offset, most)
@@ -652,7 +680,7 @@ export class PondLife {
   private tellTheLines(seconds: number) {
     if (this.isSmall || seconds === 0) return
     const top = this.lastTop
-    if (top > this.screen.height * 1.2) return
+    if (journey() > this.screen.height * 1.2) return
     const { swimmers } = this.cast()
     const spots = swimmers.map(({ body, nose }): SwimmerSpot => {
       const { x, y } = body.velocity
@@ -693,10 +721,17 @@ export class PondLife {
  */
 function openFalls(isOpen: boolean) {
   const root = document.documentElement
+  const open = () => {
+    if (isOpen) root.dataset.pond = 'open'
+    else delete root.dataset.pond
+  }
+  if (isClimbing()) {
+    holdPlace(open)
+    return
+  }
   const mark = document.querySelector('[data-falls] + *')
   const before = mark?.getBoundingClientRect().top ?? 0
-  if (isOpen) root.dataset.pond = 'open'
-  else delete root.dataset.pond
+  open()
   const after = mark?.getBoundingClientRect().top ?? 0
   if (before < 0 && Math.abs(after - before) > 1) {
     window.scrollBy({ top: after - before, behavior: 'instant' })

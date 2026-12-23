@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
 - A fast scroll takes the dragon straight up or straight down, head first, at the speed of the reader.
 - Footer: each drawing warms from night to gold while the view moves closer, then the next one comes. Phones get tall drawings that lie behind the links.
 - The chat opens from a dragon's eye in an ink speech bubble.
+- The page climbs. With a mouse or a trackpad it opens on the hero at its bottom, and scrolling on takes the reader up: about, Tower, X, the fall, the other projects, experience, and the last picture at the very top. The koi now swims the way we go, against water that runs down. Phones, reduced motion and visitors without scripts keep the usual way round.
+- Headlines are met first and wait under the bar while their rows come down from behind them.
+- Reloading, going back, links in the address, the menu, Tab and the keys all land right on the climbing page, and nothing that loads late moves what one reads.
 - One animal from top to bottom. The koi of the first screen climbs the fall itself and grows into the dragon: longer whiskers, antler buds, a longer body, legs out of the fins, a mane, red eyes. Nothing is swapped in or faded over, and scrolling back undoes every step.
 - One brush for both: flat cream paint, torn dry edges, a few broken black marks. No grey shading and no drawn scales.
 - The dragon has real depth. Head and leg are meshes, the body is one tube on one spine, and it coils like a train on a track, so each loop passes in front of or behind the last.

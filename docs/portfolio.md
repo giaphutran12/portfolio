@@ -30,6 +30,38 @@ ffmpeg -i in.mp4 -vf "scale=960:600:force_original_aspect_ratio=increase,crop=96
   -movflags +faststart public/films/<slug>.mp4
 ```
 
+## The page climbs
+
+With a mouse or a trackpad the hero stands at the bottom of the page and the
+reader climbs. Wheel down is still "go on", but the view travels up, so the koi
+swims the way we go. With a finger, with reduced motion or without scripts the
+page runs down as before.
+
+| File | What |
+|------|------|
+| `lib/climb-start.ts` | A small script at the top of the shell, run before the first paint. It decides once, sets `data-climb="yes"` on `<html>`, and holds the window at the hero (or at the section in the address, or where the reader was before a reload) while the page arrives. |
+| `lib/climb.ts` | Owns the direction. `isClimbing()`, `journey()` (pixels from the hero, whichever way the page goes), `goTo(section)`, `holdPlace(change)`. |
+| `components/layout/climb` | The one place where input is turned over: Lenis for the wheel (`mover.ts`), and the keys (`keys.ts`). It also keeps the reader at the same words when the page grows, and handles links, the address and the way back. |
+
+- Ask `journey()` for "how far along are we", never `window.scrollY`. Places on
+  the page stay real page pixels.
+- The order in the document never changes. Only CSS turns it, under
+  `html[data-climb="yes"]`, at the end of each module: sections, and rows of
+  projects and jobs. Inside a row everything reads from top to bottom.
+- A headline is met first and waits under the bar while its rows come down from
+  behind it (`.section-heading`, the names of the three big projects, the
+  companies). It needs the ground of its section: `--ground`. The pond never
+  draws what is behind such a headline (`lids.ts`).
+- Scroll moments run the other way along the same track: `animation-direction:
+  reverse` and the mirrored range. Change both when you tune one.
+- The menu lands where a section begins for the reader (`beginOf`): in the middle
+  if it fits the window, else at its lower edge.
+- Next.js writes the history entry again while it starts. That is why the place
+  for a reload is kept in the session storage, and why the section in the address
+  is taken out and given back after the page has loaded.
+- To see the page the usual way round on a computer, turn on reduced motion, or
+  choose a phone in the developer tools.
+
 ## The opening
 
 `components/layout/opening`. The first visit in a session starts with a count to
@@ -60,7 +92,7 @@ is no smoke in the header or the footer: Edward found it too busy.
 | `signal.ts` | Tells the koi and the opening whether this device has real graphics, and carries the koi's positions back so the lines part around them. |
 | `speed-test.ts` | Times a small drawing job. Over 14 ms means no real graphics card, so no koi. |
 
-- It stops when the tab is hidden and below the top of the page. Reduced motion
+- It stops when the tab is hidden and once the reader has left the hero. Reduced motion
   gets one still drawing.
 - To see the page as on a real graphics card, run
   `localStorage.setItem('field-force', 'yes')` and reload. The console says which
@@ -74,7 +106,7 @@ between "X's algorithm" and "More projects"). There the page holds still for
 eight screens of scroll, and the scroll drives the change: the same koi climbs
 against the water, its body grows longer, whiskers, antler buds, legs and mane
 come out of it, and it coils into the dragon. Scrolling back undoes every step.
-After it the dragon flies down the rest of the page with the reader, to the very
+After it the dragon flies along the rest of the page with the reader, to the very
 end.
 
 The koi that leads and the dragon are one animal. No second fish or dragon is ever swapped in, and nothing is
@@ -90,6 +122,8 @@ of it has grown.
 | `life.ts` | Joins the world to the page: words, films, sections, what is wet, how much detail. Makes the falls section long while the pond is open. |
 | `world.ts` | The whole story, with no page in it, so tests can run it. A `beat` says what the animal is doing: `swim`, `scene`, `fly`, `rush`, `home`. |
 | `beast/` | The change, the coil, and how the animal is painted. See below. |
+| `climbing-world.ts` | The same story when the reader comes to the fall from below. `spanOf` gives it a `travel` below 0. |
+| `lids.ts` | Which words are behind a headline that waits under the bar. |
 | `figure.ts`, `anatomy.ts`, `strands.ts` | The one body: its line, legs and head, and everything soft that hangs on it. |
 | `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | How the koi swims: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
 | `flight.ts`, `ride.ts` | The dragon over the page, and a designed path for the ending. |

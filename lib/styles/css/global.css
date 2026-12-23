@@ -60,6 +60,14 @@ section[id] {
   scroll-margin-top: 24px;
 }
 
+/* The page climbs: see lib/climb.ts. The order in the document stays. */
+html[data-climb="yes"] {
+  --pinned: clamp(56px, min(9.5vw, 15svh), 176px);
+  overflow-anchor: none;
+  scroll-behavior: auto;
+  scroll-padding-block: calc(var(--bar-height) + var(--pinned) + 48px) 48px;
+}
+
 .section-heading {
   font-family: var(--next-font-display);
   font-size: clamp(56px, 9.5vw, 176px);
@@ -67,6 +75,30 @@ section[id] {
   letter-spacing: -0.03em;
   line-height: 0.9;
   text-wrap: balance;
+}
+
+/* A headline is met first and waits under the bar while its rows come down
+   from behind it. It lies on the ground of its section. */
+html[data-climb="yes"] .section-heading {
+  position: sticky;
+  top: calc(var(--bar-height) - 1px);
+  z-index: 2;
+  order: 1;
+  padding-block: 20px 16px;
+  background: var(--ground, var(--color-primary));
+  font-size: var(--pinned);
+
+  &::after {
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 36px;
+    background: linear-gradient(
+      var(--ground, var(--color-primary)),
+      transparent
+    );
+    content: "";
+    pointer-events: none;
+  }
 }
 
 .message-page {

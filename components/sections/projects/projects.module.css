@@ -173,3 +173,39 @@
 .small :focus-visible {
   outline-color: var(--color-primary);
 }
+
+/* The page climbs: the first project is met first, so it stands lowest. */
+:global(html[data-climb="yes"]) .projects,
+:global(html[data-climb="yes"]) .more,
+:global(html[data-climb="yes"]) .small,
+:global(html[data-climb="yes"]) .rows {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+:global(html[data-climb="yes"]) .small {
+  --ground: var(--color-contrast);
+}
+
+:global(html[data-climb="yes"]) .grid {
+  --in-row: 1;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+}
+
+:global(html[data-climb="yes"]) .isSmall {
+  width: calc((100% - (var(--in-row) - 1) * 32px) / var(--in-row));
+}
+
+@media (width >= 640px) {
+  :global(html[data-climb="yes"]) .grid {
+    --in-row: 2;
+  }
+}
+
+@media (width >= 1180px) {
+  :global(html[data-climb="yes"]) .grid {
+    --in-row: 4;
+  }
+}

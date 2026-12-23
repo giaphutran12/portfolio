@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
+import { journey } from '@/lib/climb'
 import { Eye, type EyeSpot } from './eye'
 
 const loadChat = () => import('./chat').then((mod) => mod.Chat)
@@ -23,14 +24,12 @@ export function AiAssistant() {
     ).matches
 
     const updateSpot = () => {
-      setSpot(
-        window.scrollY > window.innerHeight * LEAVES_HERO_AT ? 'edge' : 'hero'
-      )
+      setSpot(journey() > window.innerHeight * LEAVES_HERO_AT ? 'edge' : 'hero')
     }
 
     const appear = () => {
       updateSpot()
-      setIsArriving(!isStill && window.scrollY === 0)
+      setIsArriving(!isStill && journey() < 1)
       setIsReady(true)
     }
 

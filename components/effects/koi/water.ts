@@ -246,12 +246,11 @@ export class Water {
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     if (strength > 0.01) {
-      const { fall: bed } = river.bed
       shader.strand.use({
         ...box,
         run,
         strength,
-        fall: bed ? [bed.top, bed.bottom] : [1e9, 1e9],
+        mouth: river.mouth,
       })
       this.drawStrip(mesh.river, RIVER_STRANDS * detail)
     }
