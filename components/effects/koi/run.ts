@@ -1,30 +1,58 @@
-import { PondLife } from './life'
-import { type HeadFile, unpackHead } from './sculpt/file'
-import { STYLE_EVENT } from './switcher'
+import { openBeast } from './beast/scene'
+import { type Shape, unpackShape } from './beast/shapes'
+import { brushShader, paintBrush } from './brush'
+import { breathe, cardIsIdle, shadersReady } from './graphics'
+import { PondLife, sizeCanvas } from './life'
+import { noteProgress } from './progress'
 
-const HEAD_FILE = '/pond/head.bin'
-const STYLES = ['a', 'b', 'c'] as const
+const SHAPES = ['/pond/dragon-head.bin', '/pond/dragon-leg.bin'] as const
 const NO_FOOD =
   'a, button, input, textarea, select, summary, video, label, footer, [role="dialog"], [role="button"], [data-no-food]'
 const STILL_TAP = 8
+const LATER_ASKED = [
+  'KHR_parallel_shader_compile',
+  'OES_texture_float_linear',
+  'OES_texture_half_float_linear',
+  'EXT_color_buffer_half_float',
+  'EXT_texture_filter_anisotropic',
+  'WEBGL_multisampled_render_to_texture',
+  'WEBGL_render_shared_exponent',
+  'WEBGL_clip_cull_distance',
+  'WEBGL_multi_draw',
+  'WEBGL_lose_context',
+] as const
 const LONG_TAP_MS = 450
 
-async function loadHead(): Promise<HeadFile> {
-  const answer = await fetch(HEAD_FILE)
+async function loadShape(path: string): Promise<Shape> {
+  const answer = await fetch(path)
   if (!(answer.ok && answer.body)) {
-    throw new Error(`the head file answered ${answer.status}`)
+    throw new Error(`${path} answered ${answer.status}`)
   }
   const open = answer.body.pipeThrough(new DecompressionStream('gzip'))
-  return unpackHead(await new Response(open).arrayBuffer())
+  const shape = unpackShape(await new Response(open).arrayBuffer())
+  noteProgress('shapes', path === SHAPES[0] ? 0.7 : 0.3)
+  return shape
 }
 
-function styleAsked(): number {
-  const asked = new URLSearchParams(window.location.search).get('pond')
-  return Math.max(0, STYLES.indexOf(asked as (typeof STYLES)[number]))
-}
-
-/** Opens the pond on `canvas`. Resolves to a function that closes it. */
+/**
+ * Opens the pond on `canvas`, in small steps. Between two of them the page has
+ * its time back, and nothing ever waits for the graphics card. Resolves to a
+ * function that closes the pond.
+ */
 export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
+  noteProgress('code', 0.5)
+  if (typeof DecompressionStream === 'undefined') {
+    console.warn('[koi] this browser cannot open the shapes')
+    return () => undefined
+  }
+  const loading = Promise.all(SHAPES.map(loadShape))
+  const { Painter } = await import('./beast/painter')
+  noteProgress('code')
+  const [head, leg] = await loading
+  noteProgress('shapes')
+  await breathe()
+
+  sizeCanvas(canvas)
   const gl = canvas.getContext('webgl2', {
     alpha: true,
     premultipliedAlpha: true,
@@ -34,13 +62,16 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
     powerPreference: 'high-performance',
   })
   const canDraw = gl?.getExtension('EXT_color_buffer_float')
-  if (!(gl && canDraw) || typeof DecompressionStream === 'undefined') {
+  /** Asking later would wait for whatever the card is doing then. */
+  for (const name of LATER_ASKED) gl?.getExtension(name)
+  if (!(gl && canDraw && head && leg)) {
     console.warn('[koi] this browser cannot draw the water')
     return () => undefined
   }
-  const head = await loadHead()
+  await breathe()
 
   let isOpen = true
+  const closing = new AbortController()
   const close = () => {
     if (!isOpen) return
     isOpen = false
@@ -49,25 +80,44 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
     closing.abort()
     canvas.hidden = true
   }
-  const life = new PondLife(canvas, gl, head, {
-    onGiveUp: close,
-    style: styleAsked(),
+  canvas.addEventListener('webglcontextlost', close, { signal: closing.signal })
+  canvas.style.visibility = 'hidden'
+  const observer = new ResizeObserver(() => {
+    window.clearTimeout(resizing)
+    resizing = window.setTimeout(() => isOpen && life.refit(), 180)
   })
+  let resizing = 0
+  const beast = await openBeast(breathe)
+  const life = new PondLife(canvas, gl, { beast, onGiveUp: close })
+  const { pond } = life
+  await breathe()
+
+  const brush = brushShader(gl)
+  await shadersReady(gl, (share) => noteProgress('shaders', share * 0.6))
+  paintBrush(gl, pond.brush, brush)
+  await cardIsIdle(gl)
+  const painter = new Painter(gl, pond.brush.texture, { head, leg })
+  painter.add(life.world.leader.figure)
+  await breathe()
+  await painter.ready((share) => noteProgress('shaders', 0.6 + share * 0.4))
+  if (!isOpen) return close
+  pond.painter = painter
+  await life.open(breathe)
+  await cardIsIdle(gl)
+  if (!isOpen) return close
+  life.rehearse()
+  await cardIsIdle(gl)
+  noteProgress('picture')
+  if (!isOpen) return close
+  canvas.style.visibility = ''
+
   if (process.env.NODE_ENV === 'development')
     Object.assign(window, { __pond: life })
-  const closing = new AbortController()
   const passive = { passive: true, signal: closing.signal } as const
-
   const play = () => {
     if (document.hidden) life.stop()
     else life.start()
   }
-  let resizing = 0
-  const observer = new ResizeObserver(() => {
-    window.clearTimeout(resizing)
-    resizing = window.setTimeout(() => isOpen && life.resize(), 180)
-  })
-
   window.addEventListener(
     'pointermove',
     ({ clientX, clientY, pointerType }) => {
@@ -82,12 +132,6 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
     passive
   )
   document.addEventListener('visibilitychange', play, passive)
-  window.addEventListener(
-    STYLE_EVENT,
-    () => life.setStyle(styleAsked()),
-    passive
-  )
-  canvas.addEventListener('webglcontextlost', close, { signal: closing.signal })
   observer.observe(document.documentElement)
   play()
   console.info('[koi] the pond is open')

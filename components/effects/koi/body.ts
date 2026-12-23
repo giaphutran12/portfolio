@@ -161,6 +161,38 @@ export class Body {
     this.wasBend = 0
   }
 
+  /** Lies along a way it already has, nose first, swimming at a speed. */
+  lay(way: readonly { x: number; y: number }[], speed: number) {
+    const { gap, links } = this
+    let k = 0
+    let far = 0
+    for (const [i, link] of links.entries()) {
+      const want = i * gap
+      for (;;) {
+        const a = way[k]
+        const b = way[k + 1]
+        if (!(a && b)) break
+        const long = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6
+        const t = (want - far) / long
+        if (t <= 1 || k >= way.length - 2) {
+          link.x = a.x + (b.x - a.x) * t
+          link.y = a.y + (b.y - a.y) * t
+          link.tx = (a.x - b.x) / long
+          link.ty = (a.y - b.y) / long
+          break
+        }
+        far += long
+        k += 1
+      }
+      link.vx = link.tx * speed
+      link.vy = link.ty * speed
+    }
+    const [nose] = links
+    this.velocity = { x: nose?.vx ?? 0, y: nose?.vy ?? 0 }
+    this.trail.fill({ bend: 0, roll: 0, depth: 0 })
+    this.wasBend = 0
+  }
+
   shift(dx: number, dy: number) {
     for (const link of this.links) {
       link.x += dx

@@ -27,13 +27,21 @@ export class Room {
   private cells = new Float32Array(0)
   private wide = 0
   private high = 0
-  private last = 0
+  private last = 0;
 
-  lay(width: number, height: number, taken: readonly Taken[]) {
+  /** Takes note of everything on the page, a few things at a time. */
+  *lay(
+    width: number,
+    height: number,
+    taken: readonly Taken[]
+  ): Generator<void> {
     this.wide = Math.ceil(width / CELL)
     this.high = Math.ceil(height / CELL)
     this.cells = new Float32Array(this.wide * this.high)
-    for (const box of taken) this.mark(box)
+    for (const [i, box] of taken.entries()) {
+      this.mark(box)
+      if (i % 24 === 23) yield
+    }
   }
 
   private mark({ left, top, width, height, isPicture }: Taken) {

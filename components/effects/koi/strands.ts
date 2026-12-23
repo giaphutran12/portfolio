@@ -11,6 +11,8 @@ export interface StrandPlan {
   /** Which way it grows at the root and at the tip, in the creature's axes. */
   way: Vec
   tip: Vec
+  /** The way at every knot, for something with a shape of its own. */
+  ways?: readonly Vec[]
   length: number
   knots: number
   /** How strongly it holds its shape, 1 for a fin ray, 0.1 for hair. */
@@ -67,7 +69,9 @@ export class Strand {
   }
 
   private restWay(frame: Frame, index: number): Vec {
-    const { way, tip } = this.plan
+    const { way, tip, ways } = this.plan
+    const own = ways?.[index]
+    if (own) return wayIn(frame, own)
     const share = index / (this.knots.length - 1)
     return wayIn(frame, [
       way[0] + (tip[0] - way[0]) * share,
@@ -146,13 +150,15 @@ export class Strand {
     }
   }
 
-  /** Moves everything at once, for a body that is put down elsewhere. */
-  shift(dx: number, dy: number) {
+  /** Moves everything at once, size and place, without shaking it. */
+  carry(by: number, dx: number, dy: number) {
     for (const knot of this.knots) {
-      knot.x += dx
-      knot.px += dx
-      knot.y += dy
-      knot.py += dy
+      knot.x = knot.x * by + dx
+      knot.px = knot.px * by + dx
+      knot.y = knot.y * by + dy
+      knot.py = knot.py * by + dy
+      knot.z *= by
+      knot.pz *= by
     }
   }
 }

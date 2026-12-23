@@ -1,0 +1,409 @@
+import type { Bearing, Figure } from '@/components/effects/koi/figure'
+import { SAMPLES } from '@/components/effects/koi/figure'
+import { clamp, mix, rise, turnBetween } from '@/components/effects/koi/numbers'
+import { ropeAt } from './growth'
+import { type Hold, LEGS, Leg } from './leg'
+import { FULL_UNIT, type Place, Rail, SHEET } from './rail'
+import {
+  ease,
+  effortAt,
+  growthAt,
+  lengthAt,
+  partOf,
+  riddenAt,
+  through,
+  unitAt,
+} from './story'
+
+/** What the eye sees: the middle of the picture, and how close it is. */
+export interface Shot {
+  x: number
+  y: number
+  /** Screen pixels for one pixel of the drawing. */
+  zoom: number
+}
+
+const SHOTS = 240
+/** The neck takes up the difference between head and body in this share. */
+const NECK = 0.05
+
+/** Seconds until it lies on the rail, after it came from somewhere else. */
+const JOIN_SECONDS = 1.1
+
+/** How far everything still is from its place on the rail. */
+interface Join {
+  spots: { x: number; y: number; z: number; roll: number; near: number }[]
+  turn: number
+  age: number
+}
+
+const newPlace = (): Place => ({ x: 0, y: 0, z: 0, roll: 0, near: 1, dry: 0 })
+
+/** The body of the finished pose where a leg grows. */
+function holdOn(rail: Rail, share: number): Hold {
+  const end = rail.distanceAt(rail.neck)
+  const whole = end - rail.distanceAt(rail.tip)
+  const here = rail.read(end - share * whole, newPlace())
+  const ahead = rail.read(end - share * whole + 12, newPlace())
+  const back = rail.read(end - share * whole - 12, newPlace())
+  const dx = ahead.x - back.x
+  const dy = ahead.y - back.y
+  const size = Math.hypot(dx, dy) || 1
+  const [ax, ay] = [dx / size, dy / size]
+  const cos = Math.cos(here.roll)
+  const sin = Math.sin(here.roll)
+  return {
+    at: [here.x, here.y, here.z],
+    back: [-ax, -ay, 0],
+    up: [-ay * sin, ax * sin, cos],
+    side: [ay * cos, -ax * cos, sin],
+    half: FULL_UNIT * here.near * ropeAt(share),
+  }
+}
+
+/** The rail and the four legs that belong on it. */
+export interface Beast {
+  rail: Rail
+  seats: readonly number[]
+  legs: readonly Leg[]
+}
+
+const legsOn = (rail: Rail): Beast => {
+  const seats = rail.seats()
+  const legs = LEGS.map(
+    (plan, i) => new Leg(plan, i, holdOn(rail, seats[i] ?? 0))
+  )
+  return { rail, seats, legs }
+}
+
+/** Made once for a page. All at once, for tests and the bench. */
+export function makeBeast(): Beast {
+  const rail = new Rail()
+  for (const _ of rail.finish());
+  return legsOn(rail)
+}
+
+/** The same in small slices, with time for the page in between. */
+export async function openBeast(breathe: () => Promise<void>): Promise<Beast> {
+  const rail = new Rail()
+  await breathe()
+  for (const _ of rail.finish()) await breathe()
+  return legsOn(rail)
+}
+
+/** How the head is held against the neck: to the eye, and up. */
+const YAW = [
+  [0.3, 0],
+  [0.5, 0.2],
+  [0.86, 0.72],
+  [0.94, 0.72],
+  [1, 0.3],
+] as const
+const NOD = [
+  [0.3, 0],
+  [0.5, 0.2],
+  [0.88, 0.66],
+  [0.94, 0.66],
+  [1, 0.3],
+] as const
+
+/**
+ * The fall, the change, the coil, the pose and the way out, all from one
+ * number: how far the reader has scrolled. The head rides the rail; each part
+ * of the body lies where the head has been.
+ */
+export class Scene {
+  readonly rail: Rail
+  readonly figure: Figure
+  shot: Shot = { x: 0, y: 0, zoom: 1 }
+  private shots: Shot[] = []
+  window = { width: 1, height: 1 }
+  readonly place = newPlace()
+  join: Join | null = null
+  private lastTop = 0
+  private isNew = false
+  /** How hard it swims, 0 to 1. */
+  effort = 1
+  /** For the bench: holds the head at these angles instead. */
+  held: { yaw: number; nod: number; size?: number } | null = null
+
+  constructor(rail: Rail, figure: Figure) {
+    this.rail = rail
+    this.figure = figure
+  }
+
+  /** Plans the camera for a window of this size. */
+  lay(width: number, height: number) {
+    this.window = { width, height }
+    const { rail, place } = this
+    const raw: Shot[] = []
+    for (let i = 0; i <= SHOTS; i++) {
+      const at = i / SHOTS
+      const unit = unitAt(at)
+      const long = lengthAt(rail, at) * unit
+      const head = riddenAt(rail, at)
+      let left = Number.POSITIVE_INFINITY
+      let right = Number.NEGATIVE_INFINITY
+      let high = Number.POSITIVE_INFINITY
+      let low = Number.NEGATIVE_INFINITY
+      for (let k = -1; k <= 60; k++) {
+        rail.read(k < 0 ? head + unit : head - (k / 60) * long, place)
+        const room = unit * place.near * (k < 1 ? 2.3 : 1.2)
+        left = Math.min(left, place.x - room)
+        right = Math.max(right, place.x + room)
+        high = Math.min(high, place.y - room)
+        low = Math.max(low, place.y + room)
+      }
+      raw.push({
+        x: (left + right) / 2,
+        y: (high + low) / 2,
+        zoom: Math.min(
+          (width * 0.9) / Math.max(1, right - left),
+          (height * 0.84) / Math.max(1, low - high)
+        ),
+      })
+    }
+    const full = fitOf(width, height)
+    const posed = raw.map((shot, i) => {
+      const at = i / SHOTS
+      const share = ease((at - 0.6) / 0.24) * (1 - ease((at - 0.93) / 0.07))
+      return {
+        x: mix(shot.x, SHEET.width / 2, share),
+        y: mix(shot.y, SHEET.height / 2, share),
+        zoom: shot.zoom * (full / shot.zoom) ** share,
+      }
+    })
+    let shots = smoothed(posed, 14)
+    for (let round = 0; round < 4; round++) {
+      shots = smoothed(
+        shots.map((shot, i) => this.withHead(shot, i / SHOTS)),
+        5
+      )
+    }
+    this.shots = shots
+  }
+
+  /** Moves a shot just enough to keep the whole head well inside. */
+  private withHead(shot: Shot, at: number): Shot {
+    const { rail, place, window: view } = this
+    if (at > 0.95) return shot
+    const unit = unitAt(at)
+    rail.read(riddenAt(rail, at) + unit * 0.8, place)
+    const room = unit * place.near * 1.7
+    const halfX = view.width / 2 / shot.zoom - room
+    const halfY = view.height / 2 / shot.zoom - room
+    return {
+      x: clamp(shot.x, place.x - halfX, place.x + halfX),
+      y: clamp(shot.y, place.y - halfY, place.y + halfY),
+      zoom: shot.zoom,
+    }
+  }
+
+  /** It comes from its own swimming or flying: take it over where it is. */
+  take(at: number, top: number) {
+    this.isNew = true
+    this.shot = this.shotAt(at)
+    this.lastTop = top
+  }
+
+  /** Where the koi waits for the scene to begin, in pixels of the window. */
+  get start(): { x: number; y: number; scale: number } {
+    const { rail, figure, window: view } = this
+    const shot = this.shotAt(0)
+    const unit = unitAt(0)
+    const spot = rail.read(riddenAt(rail, 0) - unit * 1.2, newPlace())
+    return {
+      x: (spot.x - shot.x) * shot.zoom + view.width / 2,
+      y: (spot.y - shot.y) * shot.zoom + view.height / 2,
+      scale: (unit * spot.near * shot.zoom) / (60 * figure.size),
+    }
+  }
+
+  /** The way along the rail to where it lies at the end, for flying home. */
+  wayHome(top: number): { x: number; y: number; near: number }[] {
+    const { rail, window: view } = this
+    const shot = this.shotAt(1)
+    const head = riddenAt(rail, 1)
+    const long = lengthAt(rail, 1) * unitAt(1)
+    return Array.from({ length: 131 }, (_, i) => {
+      const spot = rail.read(head - long + (i / 130) * long, newPlace())
+      return {
+        x: (spot.x - shot.x) * shot.zoom + view.width / 2,
+        y: (spot.y - shot.y) * shot.zoom + view.height / 2 + top,
+        near: spot.near,
+      }
+    })
+  }
+
+  /** Its size at the end of the scene, as `Figure.scale`. */
+  get lastScale() {
+    return (unitAt(1) * this.shotAt(1).zoom) / (60 * this.figure.size)
+  }
+
+  shotAt(at: number): Shot {
+    const place = clamp(at) * SHOTS
+    const i = Math.min(SHOTS - 1, Math.floor(place))
+    const t = place - i
+    const a = this.shots[i]
+    const b = this.shots[i + 1]
+    if (!(a && b)) return this.shot
+    return {
+      x: mix(a.x, b.x, t),
+      y: mix(a.y, b.y, t),
+      zoom: a.zoom * (b.zoom / a.zoom) ** t,
+    }
+  }
+
+  /**
+   * Lays the animal on the rail for a place in the story. `top` is the page
+   * pixel at the top of the window.
+   */
+  pose(
+    at: number,
+    seconds: number,
+    {
+      top,
+      look = { x: 0, y: 0 },
+    }: { top: number; look?: { x: number; y: number } }
+  ) {
+    const { rail, figure, place, window: view } = this
+    this.effort = effortAt(at)
+    const shot = this.shotAt(at)
+    const last = this.shot
+    const by = shot.zoom / last.zoom
+    const { width, height } = view
+    if (seconds > 0) {
+      figure.carry(
+        by,
+        width / 2 + (last.x - shot.x) * shot.zoom - (width / 2) * by,
+        top +
+          height / 2 +
+          (last.y - shot.y) * shot.zoom -
+          (this.lastTop + height / 2) * by
+      )
+    }
+    this.lastTop = top
+    this.shot = shot
+    const toX = (x: number) => (x - shot.x) * shot.zoom + width / 2
+    const toY = (y: number) => (y - shot.y) * shot.zoom + height / 2 + top
+
+    const growth = growthAt(rail, at)
+    const was = this.isNew ? figure.line.map((spot) => ({ ...spot })) : null
+    const wasScale = figure.scale
+    figure.growth = growth
+    const unit = unitAt(at)
+    figure.scale = (unit * shot.zoom) / (growth.unit * figure.size)
+    const head = riddenAt(rail, at)
+    const long = growth.length * unit
+    const side = growth.side
+    const face = rail.faceAt(head)
+    /** The far loop dries out only once the near coil has closed over it. */
+    const behind = mix(0.35, 1.3, rise(0.82, 0.9, at))
+    for (const [i, spot] of figure.line.entries()) {
+      rail.read(head - (i / (SAMPLES - 1)) * long, place)
+      spot.x = toX(place.x)
+      spot.y = toY(place.y)
+      spot.z = place.z * shot.zoom
+      const twist = rise(NECK, 0.004, i / (SAMPLES - 1))
+      spot.roll = mix(place.roll, face, twist) * side
+      spot.near = place.near
+      spot.lost = place.dry * behind
+    }
+    const neck = rail.read(head, newPlace())
+    const nose = rail.read(head + unit * 0.9, newPlace())
+    const heading = Math.atan2(nose.y - neck.y, nose.x - neck.x)
+    if (was) this.beginJoin(was, wasScale / figure.scale, heading)
+    const turn = this.stepJoin(seconds)
+    /** 1 when the back of the head is up or down on the screen, 0 toward us. */
+    const sideways = Math.sin(face) ** 3
+    const bearing: Bearing = {
+      heading: heading + turn,
+      lift: 0,
+      jaw: mix(0.1, 1, partOf(at, 'jaw')) * rise(0.1, 0.4, growth.skull),
+      spread: mix(0.75, 0.35, this.effort),
+      steer: 0,
+      pace: clamp(this.effort),
+      rush: mix(0.25, 0.7, this.effort) * rise(0.93, 0.86, at),
+      look: this.held ?? {
+        yaw: (through(YAW, at) + look.x * 0.12) * side * sideways,
+        nod: (through(NOD, at) + look.y * 0.08) * Math.abs(sideways),
+      },
+    }
+    figure.follow(seconds, bearing)
+  }
+
+  private beginJoin(
+    was: readonly {
+      x: number
+      y: number
+      z: number
+      roll: number
+      near: number
+    }[],
+    size: number,
+    heading: number
+  ) {
+    const { line, head } = this.figure
+    const [ax, ay] = head.frame.ahead
+    this.isNew = false
+    this.join = {
+      age: 0,
+      turn: turnBetween(heading, Math.atan2(ay, ax)),
+      spots: line.map((to, i) => {
+        const from = was[i] ?? to
+        return {
+          x: from.x - to.x,
+          y: from.y - to.y,
+          z: from.z - to.z,
+          roll: turnBetween(to.roll, from.roll),
+          near: from.near * size - to.near,
+        }
+      }),
+    }
+  }
+
+  /** Brings it onto the rail. Returns how far the head is still turned. */
+  private stepJoin(seconds: number): number {
+    const { join, figure } = this
+    if (!join) return 0
+    join.age += seconds
+    const left = 1 - ease(join.age / JOIN_SECONDS)
+    for (const [i, spot] of figure.line.entries()) {
+      const off = join.spots[i]
+      if (!off) continue
+      spot.x += off.x * left
+      spot.y += off.y * left
+      spot.z += off.z * left
+      spot.roll += off.roll * left
+      spot.near += off.near * left
+    }
+    if (left <= 0) this.join = null
+    return join.turn * left
+  }
+}
+
+/** Takes the shake out of a row of shots. */
+function smoothed(shots: readonly Shot[], reach: number): Shot[] {
+  return shots.map((_, i) => {
+    const sum = { x: 0, y: 0, zoom: 0, weight: 0 }
+    for (let k = -reach; k <= reach; k++) {
+      const near = shots[clamp(i + k, 0, shots.length - 1)]
+      if (!near) continue
+      const weight = Math.cos((k / (reach + 1)) * (Math.PI / 2)) ** 2
+      sum.x += near.x * weight
+      sum.y += near.y * weight
+      sum.zoom += Math.log(near.zoom) * weight
+      sum.weight += weight
+    }
+    return {
+      x: sum.x / sum.weight,
+      y: sum.y / sum.weight,
+      zoom: Math.exp(sum.zoom / sum.weight),
+    }
+  })
+}
+
+/** The zoom at which the finished pose just fits a window. */
+export function fitOf(width: number, height: number): number {
+  return Math.min(width / (SHEET.width * 0.985), height / (SHEET.height * 1.02))
+}

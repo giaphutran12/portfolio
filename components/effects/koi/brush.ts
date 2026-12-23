@@ -74,13 +74,22 @@ void main() {
 
 const BRUSH_SIZE = 1024
 
-export function makeBrush(gl: WebGL2RenderingContext): Surface {
-  const levels = Math.log2(BRUSH_SIZE) + 1
-  const surface = makeSurface(gl, BRUSH_SIZE, BRUSH_SIZE, 'bytes', {
-    levels,
+/** The picture the brush will be painted into. Empty until `paintBrush`. */
+export function brushSurface(gl: WebGL2RenderingContext): Surface {
+  return makeSurface(gl, BRUSH_SIZE, BRUSH_SIZE, 'bytes', {
+    levels: Math.log2(BRUSH_SIZE) + 1,
     repeat: true,
   })
-  const shader = new Shader(gl, SCREEN, BRUSH)
+}
+
+export const brushShader = (gl: WebGL2RenderingContext) =>
+  new Shader(gl, SCREEN, BRUSH)
+
+export function paintBrush(
+  gl: WebGL2RenderingContext,
+  surface: Surface,
+  shader: Shader
+) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, surface.frame)
   gl.viewport(0, 0, BRUSH_SIZE, BRUSH_SIZE)
   gl.disable(gl.BLEND)
@@ -89,5 +98,11 @@ export function makeBrush(gl: WebGL2RenderingContext): Surface {
   gl.deleteProgram(shader.program)
   gl.bindTexture(gl.TEXTURE_2D, surface.texture)
   gl.generateMipmap(gl.TEXTURE_2D)
+}
+
+/** All at once, for the bench. */
+export function makeBrush(gl: WebGL2RenderingContext): Surface {
+  const surface = brushSurface(gl)
+  paintBrush(gl, surface, brushShader(gl))
   return surface
 }

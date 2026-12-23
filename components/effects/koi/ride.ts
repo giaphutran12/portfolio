@@ -78,6 +78,16 @@ export class Ride {
     return this.far.at(-1) ?? 0
   }
 
+  /** How much the way turns within the next stretch, in radians. */
+  turnAt(distance: number, stretch: number): number {
+    const a = this.at(distance)
+    const b = this.at(distance + stretch / 2)
+    const c = this.at(distance + stretch)
+    const first = Math.atan2(b[1] - a[1], b[0] - a[0])
+    const second = Math.atan2(c[1] - b[1], c[0] - b[0])
+    return Math.abs(turnBetween(first, second)) * 2
+  }
+
   at(distance: number): Vec {
     const { far, spots } = this
     const want = clamp(distance, 0, this.length)
