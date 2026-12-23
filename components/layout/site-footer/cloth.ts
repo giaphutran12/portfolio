@@ -11,6 +11,10 @@ const GRAVITY = 3.4
 const WIND = 5
 const DRAG = 7
 const KEEP = 0.994
+/** Low at the pole there is so much more cloth than it needs, and it billows. */
+const SLACK = 0.3
+/** And the wind catches it so much harder there. */
+const CATCH = 2
 
 interface Thread {
   a: number
@@ -20,6 +24,10 @@ interface Thread {
 }
 
 const at = (across: number, down: number) => (down * ACROSS + across) * 3
+
+/** 1 at the lower end of the pole, 0 along the top and at the loose end. */
+const looseAt = (across: number, down: number) =>
+  (down / (DOWN - 1)) ** 2 * (1 - across / (ACROSS - 1))
 
 function weave(): Thread[] {
   const wide = LENGTH / (ACROSS - 1)
@@ -35,7 +43,10 @@ function weave(): Thread[] {
     threads.push({
       a: at(across, down),
       b: at(across + right, down + below),
-      rest: Math.hypot(right * wide, below * high),
+      rest: Math.hypot(
+        right * wide * (1 + SLACK * looseAt(across, down)),
+        below * high
+      ),
       pull,
     })
   }
@@ -73,27 +84,44 @@ export class Cloth {
   private readonly threads = weave()
   private time = 0
   private owed = 0
+  private readonly settling = this.settle()
 
   constructor() {
     for (let down = 0; down < DOWN; down++) {
       for (let across = 0; across < ACROSS; across++) {
         const i = at(across, down)
         const loose = across / (ACROSS - 1)
-        this.points[i] = -loose * LENGTH * 0.94
+        this.points[i] = 0 - loose * LENGTH * 0.94
         this.points[i + 1] = down / (DOWN - 1) + loose * 0.1
         this.points[i + 2] = Math.sin(loose * 7) * 0.08 * loose
       }
     }
     this.before.set(this.points)
     this.turnNormals()
-    this.advance(1)
+  }
+
+  /** It has to hang and blow for a while first, a little in every picture. */
+  private *settle(): Generator<void> {
+    for (let i = 0; i < 12; i++) {
+      this.advance(1 / 12)
+      yield
+    }
     this.usual.set(this.points)
     this.facing.set(this.normals)
-    for (let i = 0; i < 66; i++) this.advance(1 / 60, 1.5)
+    for (let i = 0; i < 66; i++) {
+      this.advance(1 / 60, 1.5)
+      if (i % 5 === 4) yield
+    }
+  }
+
+  /** Goes on with that. True once it hangs as it should. */
+  isSettled(): boolean {
+    return this.settling.next().done === true
   }
 
   /** Moves the cloth on. A long pause counts as a short one. */
   move(seconds: number) {
+    while (!this.isSettled());
     this.owed = Math.min(this.owed + seconds, STEP * MOST_STEPS)
     while (this.owed >= STEP) {
       this.owed -= STEP
@@ -146,7 +174,8 @@ export class Cloth {
           Math.sin(x * 5.3 + time * 8.2 - y * 3.1) * 2.6
         const windX = -WIND * gust - speedX
         const windY = Math.sin(time * 1.9 + x * 2) * 0.5 - speedY
-        const windZ = swirl * gust - speedZ
+        const caught = 1 + CATCH * looseAt(across, down)
+        const windZ = swirl * gust * caught - speedZ
         const nx = normals[i] as number
         const ny = normals[i + 1] as number
         const nz = normals[i + 2] as number

@@ -2,9 +2,9 @@
 
 import { type CSSProperties, useEffect, useRef } from 'react'
 import s from './details.module.css'
+import { dustPainter } from './dust-paint'
 import { flagPainter, type Hang } from './flag-paint'
 import type { Color, Painter, Tones } from './gl'
-import { sandPainter } from './sand-paint'
 
 /** Below this width the drawings stand tall, as in scene.module.css. */
 export const WIDE = '(width >= 600px)'
@@ -128,8 +128,8 @@ export function Sky({ shade }: { shade: string }) {
   )
 }
 
-/** Sand that the wind drives over the ground between the two armies. */
-export const Sand = () => <Painted className={s.sand} painterOn={sandPainter} />
+/** Dust that gusts lift from the ground between the two armies. */
+export const Dust = () => <Painted className={s.dust} painterOn={dustPainter} />
 
 /** One tiny spark on the silver mask, now and then. */
 export const Glint = () => <div className={s.glint} />
