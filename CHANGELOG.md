@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- When a fast scroll stops, the dragon leaves his dive in one wide bend instead of tight rings over his own body.
 - The dragon only leaves a slow device after seven slow spells in a row, not seven in a whole visit.
 - Nothing pushes the dragon back at the edge of the window any more: he swims round by himself.
 - The dragon may swim out over the edge of the window. He goes out in a wide curve and is back within about a second; he no longer bounces off the edge.

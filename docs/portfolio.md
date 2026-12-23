@@ -215,6 +215,7 @@ All sizes are in pixels of a sheet 2688 by 1520.
   his head swims out over the edge and comes round, about half a second each time.
   Nothing pushes him back. If all of him is gone he turns for the middle and hurries
   (`watch` and `roam` in `pilot.ts`). In a dive, and over the footer on a phone, he is held inside (`keepIn`).
+- When the page stops after a dive he swims one wide stroke to the far side of the window (`exit` in `pilot.ts`), and only then joins his line again. Straight back to the line made him cross his own body half of the time.
 - The koi drifts and is taken along by the window the same way. In the story the head
   goes at most 86 px a tick (`STRIDE`), so a flick of 2000 px has caught up within half a
   second. A flick over the whole fall takes 1.4 s down, and about 2.7 s up: flying home,
