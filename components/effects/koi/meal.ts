@@ -1,4 +1,4 @@
-import { JAWS_CLOSE } from './flight'
+import { JAWS_CLOSE } from './bite'
 import { clamp, mix, type Point, rise } from './numbers'
 import type { Dice } from './random'
 import type { River } from './river'

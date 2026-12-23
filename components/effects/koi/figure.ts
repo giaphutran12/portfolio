@@ -105,6 +105,12 @@ export const JAW_SHUTS = 0.56
 const HEAD_BLOWS = 0.32
 const FUR_BLOWS = 0.75
 
+/** Food on its way down: where on the body, and how big, both 0 to 1. */
+export interface Lump {
+  at: number
+  big: number
+}
+
 /** A lump in the throat: how far it bulges, and over what share of the body. */
 const LUMP = { high: 0.62, long: 0.017 } as const
 
@@ -232,7 +238,7 @@ export class Figure {
   }
 
   /** Something swallowed, on its way down: a share of the body, and 0 to 1. */
-  lump: { at: number; big: number } | null = null
+  lump: Lump | null = null
 
   private swelling(share: number): number {
     const { lump } = this

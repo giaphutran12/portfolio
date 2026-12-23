@@ -1,4 +1,5 @@
-import { type Course, fly, GAPE, type Motion } from './flight'
+import { GAPE } from './bite'
+import { type Course, fly, type Motion } from './flight'
 import { mix, type Point, rise, turnBetween } from './numbers'
 import type { Crumb } from './swimmer'
 
