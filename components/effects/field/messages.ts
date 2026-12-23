@@ -4,6 +4,8 @@ export interface FieldSize {
   width: number
   height: number
   ratio: number
+  /** Height of the navigation bar. The ink stays away from it. */
+  bar: number
 }
 
 /** Where a fish is, and how far it moved since the last message. */
@@ -22,7 +24,10 @@ export type FieldMessage =
       small: boolean
     }
   | { type: 'resize'; size: FieldSize }
-  | { type: 'point'; x: number; y: number }
+  /** Every place the pointer was since the last message: x, y, x, y. */
+  | { type: 'trace'; places: readonly number[] }
+  /** A tap or click. */
+  | { type: 'drop'; x: number; y: number }
   | { type: 'leave' }
   | { type: 'scroll'; by: number }
   | { type: 'bodies'; bodies: readonly Body[] }

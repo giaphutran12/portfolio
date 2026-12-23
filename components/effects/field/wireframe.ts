@@ -1,6 +1,9 @@
 import { Noise } from './noise'
 
 const LINE_GAP = 10
+/** On the floor of the pond there are a third as many lines. */
+export const POND = { gap: 30, sway: 0.42, turns: 7 } as const
+const CLOTH = { gap: LINE_GAP, sway: 1, turns: 20 } as const
 const POINT_GAP = 24
 const OVERSCAN = 120
 const WAVE_X = 64
@@ -43,9 +46,14 @@ export class Wireframe {
   time = 0
   noise = new Noise(Math.random())
   speed = new Float32Array(0)
+  private look: { gap: number; sway: number; turns: number }
+
+  constructor(look: { gap: number; sway: number; turns: number } = CLOTH) {
+    this.look = look
+  }
 
   resize(width: number, height: number) {
-    this.lines = Math.ceil((width + OVERSCAN * 2) / LINE_GAP) + 1
+    this.lines = Math.ceil((width + OVERSCAN * 2) / this.look.gap) + 1
     this.pointsPerLine = Math.ceil((height + OVERSCAN * 2) / POINT_GAP) + 1
     const points = this.lines * this.pointsPerLine
     this.shift = new Float32Array(points * 2)
@@ -62,12 +70,13 @@ export class Wireframe {
   ) {
     this.time += elapsed
     const { shift, speed, vertices, noise, time } = this
+    const { sway, turns } = this.look
     const pace = Math.min(elapsed / FRAME, 3)
     const damping = DAMPING ** pace
 
     for (let line = 0; line < this.lines; line++) {
-      const baseX = line * LINE_GAP - OVERSCAN
-      const drag = scrolled * 0.024 * (1 + 0.7 * Math.sin(line * 0.09))
+      const baseX = line * this.look.gap - OVERSCAN
+      const drag = scrolled * 0.024 * (1 + 0.7 * Math.sin(baseX * 0.009))
 
       for (let index = 0; index < this.pointsPerLine; index++) {
         const point = line * this.pointsPerLine + index
@@ -77,9 +86,9 @@ export class Wireframe {
           noise.perlin2(
             (baseX + time * 0.0125) * 0.002,
             (baseY + time * 0.005) * 0.0015
-          ) * 20
-        const restX = baseX + Math.cos(angle) * WAVE_X
-        const restY = baseY + Math.sin(angle) * WAVE_Y
+          ) * turns
+        const restX = baseX + Math.cos(angle) * WAVE_X * sway
+        const restY = baseY + Math.sin(angle) * WAVE_Y * sway
 
         if (pace > 0) {
           let pushX = 0
