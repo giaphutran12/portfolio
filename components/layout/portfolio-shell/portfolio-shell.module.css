@@ -8,6 +8,16 @@
   z-index: var(--z-content);
 }
 
+/* The Astra scene has to stack over the swimming koi, like the footer. */
+.main:has([data-ascent]) {
+  z-index: auto;
+}
+
+.main:has([data-ascent]) > :not(:global(#projects)) {
+  position: relative;
+  z-index: var(--z-content);
+}
+
 .main:focus {
   outline: none;
 }
