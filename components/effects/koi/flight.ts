@@ -115,6 +115,7 @@ const HEAD = 0.9
 /** How firmly the head rises over its body, and how softly it comes down. */
 const RISE_PULL = 90
 const SINK_PULL = 5
+const HOME_PULL = 40
 /** How the track home holds the head, where it takes over again. */
 const AT_HOME = { yaw: 0.24, nod: 0.3 } as const
 
@@ -159,8 +160,14 @@ export class Flight {
   private lift = 0
   /** 0 the sizes it had on the rail, 1 those of free flight. */
   airy = 1
+  /** The same for its sizes alone. Homeward they belong to the places it passes. */
+  private sized = 1
+  /** How far back on the track each sample of the body lies. */
+  private readonly spans = new Float64Array(SAMPLES)
   /** On its way back to the rail: it takes the sizes from there again. */
   isHoming = false
+  /** The end of the way home, along the rail itself. */
+  isOnRail = false
   nearNow = 1
   private ridden = 0
   /** How far it is stretched out for a dive, 0 to 1. */
@@ -215,6 +222,7 @@ export class Flight {
     this.flank = this.roll >= 0 ? 1 : -1
     this.flankAge = 0
     this.airy = 0
+    this.sized = 0
     this.jaw = this.figure.head.jaw
   }
 
@@ -236,6 +244,7 @@ export class Flight {
     }
     this.begin(speed, heading)
     this.airy = 1
+    this.sized = 1
     this.stretch = 0
     this.whip = 0
     figure.settle()
@@ -352,8 +361,12 @@ export class Flight {
         halfAt: (share) => figure.halfAt(share),
       }
     )
-    const wanted = height === null ? 0 : Math.max(0, height - this.z)
-    const pull = wanted > this.over ? RISE_PULL : SINK_PULL
+    /** The track home has its own depth, and its loops are clear of each other. */
+    const wanted =
+      height === null || this.isOnRail ? 0 : Math.max(0, height - this.z)
+    const isRising = wanted > this.over
+    const free = isRising ? RISE_PULL : SINK_PULL
+    const pull = this.isOnRail ? HOME_PULL : free
     this.rising +=
       ((wanted - this.over) * pull - this.rising * 2 * Math.sqrt(pull)) *
       seconds
@@ -368,6 +381,7 @@ export class Flight {
     this.bank(seconds)
     this.jaw += (jaw - this.jaw) * Math.min(1, seconds * 6)
     this.airy = clamp(this.airy + (this.isHoming ? -seconds : seconds) / 2.6)
+    this.sized = this.isHoming ? 0 : clamp(this.sized + seconds / 2.6)
     const held = this.isHoming ? AT_HOME : FACE
     let yaw: number = held.yaw
     let nod: number = held.nod
@@ -390,9 +404,43 @@ export class Flight {
     this.whip -= this.whip * Math.min(1, seconds * 5)
   }
 
-  /** Starts along a designed path. */
-  mount() {
+  /** Starts along the way home, where `scale` is the size of the animal. */
+  mount(scale: number) {
     this.ridden = 0
+    const { spans, track, figure } = this
+    let i = 0
+    for (const [k, step] of track.entries()) {
+      const far = this.since + (k - 1) * STRIDE
+      while (i < SAMPLES - 2 && (spans[i + 1] ?? 0) < far) i++
+      const start = spans[i] ?? 0
+      const gap = (spans[i + 1] ?? 0) - start
+      const share = gap > 0 ? clamp((far - start) / gap) : 0
+      const { line } = figure
+      step.near = mix(line[i]?.near ?? 1, line[i + 1]?.near ?? 1, share)
+    }
+    this.isHoming = true
+    this.sized = 0
+    this.resize(scale)
+  }
+
+  /** Off again before it was home. Nothing changes its size at once. */
+  dismount() {
+    this.isHoming = false
+    this.isOnRail = false
+    this.resize(this.figure.scale * this.nearHere)
+    this.nearNow = 1
+  }
+
+  get nearHere() {
+    return this.track[0]?.near ?? 1
+  }
+
+  /** Another scale, and nothing looks any bigger or smaller for it. */
+  private resize(scale: number) {
+    const { figure, track } = this
+    const by = figure.scale / scale
+    for (const step of track) step.near *= by
+    figure.scale = scale
   }
 
   /** Follows a designed path at its own speed. Returns the share behind it. */
@@ -505,7 +553,7 @@ export class Flight {
 
   /** Lays the body along the track. A slow wave runs down it. */
   pose(seconds: number) {
-    const { figure, speed, airy, clock, stretch } = this
+    const { figure, speed, airy, sized, spans, clock, stretch } = this
     const { line, unit } = figure
     const gap = figure.length / (SAMPLES - 1)
     const calm = clamp(1.1 - speed / 1100, 0.2, 1) * airy
@@ -513,12 +561,13 @@ export class Flight {
     let last = this.placeAt(0)
     for (const [i, spot] of line.entries()) {
       const share = i / (SAMPLES - 1)
-      const near = mix(last.near, airNear(share), airy)
+      const near = mix(last.near, airNear(share), sized)
       if (i > 0) {
         const there = this.placeAt(far + gap * near)
-        const next = mix(there.near, airNear(share), airy)
+        const next = mix(there.near, airNear(share), sized)
         far += (gap * (near + next)) / 2
       }
+      spans[i] = far
       const here = this.placeAt(far)
       const next = this.placeAt(far + 9)
       const dx = here.x - next.x

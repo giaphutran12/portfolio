@@ -17,9 +17,6 @@ export const SLICES = {
   skull: [0.34, 0.47],
   /** From seen from above to seen from the side. */
   side: [0.35, 0.47],
-  /** All four at once, and only as fast as the dragon itself gets longer. */
-  legs: [0.18, 0.62],
-  claws: [0.22, 0.62],
   fins: [0.2, 0.46],
   antlers: [0.06, 0.54],
   mark: [0.37, 0.45],
@@ -154,9 +151,22 @@ export function lengthAt(rail: Rail, at: number): number {
   return (head - tail) / unitAt(at)
 }
 
+/**
+ * All four legs at once, claws and all. They grow with the dragon, and are full
+ * grown when it is, not before.
+ */
+const LEGS_GROW = [
+  [0.18, 0],
+  [0.34, 0.26],
+  [0.47, 0.4],
+  [0.62, 0.58],
+  [0.74, 0.8],
+  [0.84, 1],
+] as const
+
 const legAt = (at: number): LegGrowth => ({
-  grown: partOf(at, 'legs'),
-  claws: partOf(at, 'claws'),
+  grown: through(LEGS_GROW, at),
+  claws: through(LEGS_GROW, at),
   loose: 1 - partOf(at, 'settle') + partOf(at, 'leave'),
 })
 

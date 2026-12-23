@@ -5,6 +5,7 @@ import { Brushwork } from './brushwork'
 import { Dive, Lag, SLIP } from './dive'
 import { Feeding } from './feeding'
 import { type Course, DIVE_TURN, Flight } from './flight'
+import { roundWay } from './homeward'
 import { clamp, mix, type Point, rise, turnBetween } from './numbers'
 import { type Dice, makeDice } from './random'
 import { Ride } from './ride'
@@ -45,8 +46,10 @@ const MARGIN = 44
 const LOOSE = 6
 /** Quickest way home, in pixels a second. */
 const FASTEST_HOME = 4900
-/** The way home starts at least so far from the edge. */
-const EDGE = 70
+/** On this share of the way home it comes down to the depth of the rail. */
+const SINKS = 0.55
+/** Its turns on the way home, against the tightest bend of a dive. */
+const HOMEWARD = 1.7
 /** Seconds without scrolling, after which it is at rest. */
 const RESTS = 1.5
 /** The same for the koi and the sides of the window, which are softer. */
@@ -82,6 +85,8 @@ const GOALS = 36
 const HEADER = 60
 const UP = -Math.PI / 2
 const DOWN = Math.PI / 2
+
+const level = ([x, y]: Vec): Vec => [x, y, 0]
 
 /** What the one animal is doing. In `scene` the scroll moves it. */
 export type Beat = 'swim' | 'scene' | 'fly' | 'home'
@@ -185,6 +190,10 @@ export class World {
   /** The designed way of the flight home. */
   ride: Ride | null = null
   homeNear: readonly number[] = []
+  /** The share of the ride after which it is on the rail. */
+  private homeFrom = 0
+  /** How near it was when it set out for home. */
+  private nearAtStart = 1
   private readonly fullLength: number
 
   constructor(
@@ -558,8 +567,7 @@ export class World {
   /** So much of a step in the story that the head does not leap. */
   private inStride(step: number): number {
     /** While it still comes onto the rail, that moves the head as well. */
-    const off = this.scene.join?.spots[0]
-    const joins = off ? Math.hypot(off.x, off.y) * JOINING : 0
+    const joins = this.scene.headOff * JOINING
     const most = this.isLeaping ? LEAP : Math.max(STRIDE / 3, STRIDE - joins)
     const from = this.headAt(this.at)
     let share = 1
@@ -598,6 +606,7 @@ export class World {
   private takeOff() {
     this.flight.begin(Math.max(420, CRUISE * this.fit))
     this.flight.isHoming = false
+    this.flight.isOnRail = false
     this.flight.nearNow = 1
     this.goal = null
     this.isLate = false
@@ -627,6 +636,7 @@ export class World {
     const heading = isUp ? UP + lean : DOWN - lean
     flight.enter(x, y, heading, Math.max(620, CRUISE))
     flight.isHoming = false
+    flight.isOnRail = false
     flight.nearNow = 1
     this.goal = null
     this.jumped = true
@@ -648,9 +658,9 @@ export class World {
     }
     if (at >= 1 && this.beat === 'home') this.takeOffAgain()
     figure.growth = { ...DRAGON, length: this.fullLength }
-    const size = this.beat === 'home' ? this.scene.lastScale : this.airScale
-    figure.scale +=
-      (size - figure.scale) * (this.beat === 'home' ? 0.05 : 0.009)
+    if (this.beat === 'fly') {
+      figure.scale += (this.airScale - figure.scale) * 0.009
+    }
 
     if (this.beat === 'home') {
       if (wasHome && this.moved !== 0) {
@@ -933,30 +943,42 @@ export class World {
   private goHome() {
     const { flight, scene, view } = this
     const way = scene.wayHome(view.top)
-    const ahead = {
-      x: flight.x + Math.cos(flight.heading) * 140,
-      y: flight.y + Math.sin(flight.heading) * 140,
-    }
     this.homeNear = way.map(({ near }) => near)
-    this.ride = new Ride([
-      flight.spot,
-      [
-        clamp(ahead.x, EDGE, view.width - EDGE),
-        clamp(ahead.y, view.top + HEADER + EDGE, view.top + view.height - EDGE),
-        0,
-      ],
-      ...way.map(({ x, y }): Vec => [x, y, 0]),
-    ])
+    const track = way.map(({ x, y, z }): Vec => [x, y, z])
+    const [first, second] = track
+    if (!(first && second)) return
+    const [x, y] = first
+    const heading = Math.atan2(second[1] - y, second[0] - x)
+    const wide = flight.tightest * HOMEWARD
+    const there = roundWay(flight, { x, y, heading }, wide)
+    const flat = new Ride([flight.spot, ...there, ...track.map(level)])
+    this.homeFrom = 1 - new Ride(track.map(level)).length / flat.length
+    this.ride = new Ride(this.sinking([flight.spot, ...there, ...track]))
     /** Out of a dive it may come far faster than it can follow its track. */
     flight.speed = Math.min(flight.speed, FASTEST_HOME)
-    flight.mount()
-    flight.isHoming = true
+    flight.mount(scene.lastScale)
+    this.nearAtStart = flight.nearHere
     this.go('home')
+  }
+
+  /** From the height it flies at into the depth of the rail, little by little. */
+  private sinking(way: readonly Vec[]): Vec[] {
+    const from = this.flight.z
+    let far = 0
+    const passed = way.map(([x, y], i) => {
+      const [lastX, lastY] = way[i - 1] ?? [x, y]
+      far += Math.hypot(x - lastX, y - lastY)
+      return far
+    })
+    return way.map(([x, y, z], i): Vec => {
+      const share = rise(0, SINKS, (passed[i] ?? 0) / far)
+      return [x, y, mix(from, z, share)]
+    })
   }
 
   /** True once it is on the rail again and the scene goes on, backwards. */
   private flyHome(at: number): boolean {
-    const { flight, ride, homeNear } = this
+    const { flight, ride, homeNear, homeFrom } = this
     if (!ride) return false
     /** The farther the reader is ahead, the more it hurries. */
     const hurry = rise(0.95, 0.5, at)
@@ -966,16 +988,21 @@ export class World {
       jaw: 0.3,
       nimble: mix(3.2, 11, hurry),
     })
-    const near = clamp((share - 0.12) / 0.88) * (homeNear.length - 1)
-    flight.nearNow = homeNear[Math.round(near)] ?? 1
+    const near =
+      clamp((share - homeFrom) / (1 - homeFrom)) * (homeNear.length - 1)
+    /** The far loops are small, so it flies away and is as small as they are. */
+    const away = rise(0, homeFrom, share)
+    flight.airy = Math.min(flight.airy, 1 - away)
+    const there = homeNear[Math.round(near)] ?? 1
+    flight.nearNow = mix(this.nearAtStart, there, away)
+    flight.isOnRail = share > homeFrom && share < 1
     if (share < 1) return false
     this.enterScene(1)
     return true
   }
 
   private takeOffAgain() {
-    this.flight.isHoming = false
-    this.flight.nearNow = 1
+    this.flight.dismount()
     this.goal = null
     this.go('fly')
   }

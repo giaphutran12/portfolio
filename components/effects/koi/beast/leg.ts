@@ -458,10 +458,9 @@ export class Leg {
     const world = (a: Vec3) => into(axes, a)
     const airy = mix(1, AIR_THICK / ((plan.thick * MESH) / this.home), loose)
     const longer = mix(1, AIR_LONG / ((long[0] + long[1]) / this.home), loose)
-    const fat =
-      plan.thick * MESH * scale * airy * mix(0.16, 1, rise(0.12, 0.95, grown))
+    const fat = plan.thick * MESH * scale * airy * mix(0.12, 1, grown)
     const paw = fat * FOOT
-    const reach = scale * longer * mix(0.12, 1, rise(0, 0.78, grown))
+    const reach = scale * longer * mix(0.12, 1, grown)
     const bend = mix(LIMITS.knee[0], knee, rise(0.18, 0.9, grown))
     const shin = spin(thigh, hinge, bend * DEGREE)
     const thighWay = world(thigh)

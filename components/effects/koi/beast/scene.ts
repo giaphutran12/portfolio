@@ -40,10 +40,46 @@ const JOIN_SECONDS = 1.1
 
 /** How far everything still is from its place on the rail. */
 interface Join {
-  spots: { x: number; y: number; z: number; roll: number; near: number }[]
+  spots: {
+    x: number
+    y: number
+    z: number
+    roll: number
+    near: number
+    /** How far behind the head it landed on the rail, if it came along it. */
+    behind: number | null
+  }[]
+  /** How far ahead of its place on the rail the head landed. */
+  ahead: number
+  /** It came along the rail, and slides on it. */
+  isAlong: boolean
   turn: number
   age: number
 }
+
+/** A spot on the rail, and how far along it. */
+interface Landing {
+  x: number
+  y: number
+  z: number
+  far: number
+}
+
+/** How the body lies on the rail, and how the rail lies in the window. */
+interface Laid {
+  head: number
+  long: number
+  zoom: number
+  toX: (x: number) => number
+  toY: (y: number) => number
+}
+
+/** From here on it comes flying, along the rail. */
+const ON_RAIL = 0.9
+/** And here it lies on the rail as the story wants it, whatever happened. */
+const RAIL_SOON = 0.6
+/** Looks between two samples of the body for the nearest place. */
+const FINER = 6
 
 const newPlace = (): Place => ({ x: 0, y: 0, z: 0, roll: 0, near: 1, dry: 0 })
 
@@ -240,7 +276,7 @@ export class Scene {
   }
 
   /** The way along the rail to where it lies at the end, for flying home. */
-  wayHome(top: number): { x: number; y: number; near: number }[] {
+  wayHome(top: number): { x: number; y: number; z: number; near: number }[] {
     const { rail, window: view } = this
     const shot = this.shotAt(1)
     const head = riddenAt(rail, 1)
@@ -250,6 +286,7 @@ export class Scene {
       return {
         x: (spot.x - shot.x) * shot.zoom + view.width / 2,
         y: (spot.y - shot.y) * shot.zoom + view.height / 2 + top,
+        z: spot.z * shot.zoom,
         near: spot.near,
       }
     })
@@ -307,6 +344,8 @@ export class Scene {
     const toX = (x: number) => (x - shot.x) * shot.zoom + width / 2
     const toY = (y: number) => (y - shot.y) * shot.zoom + height / 2 + top
 
+    this.now = at
+    if (this.join) this.join.age += seconds
     const growth = growthAt(rail, at)
     const was = this.isNew ? figure.line.map((spot) => ({ ...spot })) : null
     const wasScale = figure.scale
@@ -318,16 +357,17 @@ export class Scene {
     const side = growth.side
     const face = rail.faceAt(head)
     /** The far loop dries out only once the near coil has closed over it. */
-    const behind = mix(0.35, 1.3, rise(0.82, 0.9, at))
+    const drying = mix(0.35, 1.3, rise(0.82, 0.9, at))
     for (const [i, spot] of figure.line.entries()) {
-      rail.read(head - (i / (SAMPLES - 1)) * long, place)
+      const behind = this.behindOf(i, (i / (SAMPLES - 1)) * long)
+      rail.read(head - behind, place)
       spot.x = toX(place.x)
       spot.y = toY(place.y)
       spot.z = place.z * shot.zoom
       const twist = rise(NECK, 0.004, i / (SAMPLES - 1))
       spot.roll = mix(place.roll, face, twist) * side
       spot.near = place.near
-      spot.lost = place.dry * behind
+      spot.lost = place.dry * drying
     }
     const isMoving = Math.abs(at - this.lastAt) > 1e-5
     this.lastAt = at
@@ -336,8 +376,19 @@ export class Scene {
     const neck = rail.read(head, newPlace())
     const nose = rail.read(head + unit * 0.9, newPlace())
     const heading = Math.atan2(nose.y - neck.y, nose.x - neck.x)
-    if (was) this.beginJoin(was, wasScale / figure.scale, heading)
-    const turn = this.stepJoin(seconds)
+    if (was) {
+      const slides =
+        at > ON_RAIL
+          ? this.slidesOf(was, { head, long, toX, toY, zoom: shot.zoom })
+          : null
+      this.beginJoin(was, {
+        size: wasScale / figure.scale,
+        heading,
+        from: head,
+        slides,
+      })
+    }
+    const turn = this.stepJoin()
     /** 1 when the back of the head is up or down on the screen, 0 toward us. */
     const sideways = Math.sin(face) ** 3
     const bearing: Bearing = {
@@ -392,21 +443,35 @@ export class Scene {
       roll: number
       near: number
     }[],
-    size: number,
-    heading: number
+    {
+      size,
+      heading,
+      from,
+      slides,
+    }: {
+      size: number
+      heading: number
+      from: number
+      slides: readonly Landing[] | null
+    }
   ) {
     const { line, head } = this.figure
     const [ax, ay] = head.frame.ahead
     this.isNew = false
+    const landed = slides?.[0]?.far ?? 0
     this.join = {
       age: 0,
+      ahead: slides ? landed - from : 0,
+      isAlong: slides !== null,
       turn: turnBetween(heading, Math.atan2(ay, ax)),
       spots: line.map((to, i) => {
         const from = was[i] ?? to
+        const on = slides?.[i] ?? { ...to, far: 0 }
         return {
-          x: from.x - to.x,
-          y: from.y - to.y,
-          z: from.z - to.z,
+          behind: slides ? landed - on.far : null,
+          x: from.x - on.x,
+          y: from.y - on.y,
+          z: from.z - on.z,
           roll: turnBetween(to.roll, from.roll),
           near: from.near * size - to.near,
         }
@@ -414,12 +479,75 @@ export class Scene {
     }
   }
 
+  /**
+   * Flown home it lies along the rail already, only not quite as far as it
+   * should. So it slides along the loops, and is never pulled across them.
+   */
+  private slidesOf(
+    was: readonly { x: number; y: number; z: number }[],
+    { head, long, toX, toY, zoom }: Laid
+  ): Landing[] {
+    const { rail, place } = this
+    const step = long / (SAMPLES - 1) / FINER
+    /** It landed at the very end, and the story may have gone on since. */
+    let last = Math.max(head, riddenAt(rail, 1)) + step * FINER * 2
+    const first = Math.ceil((last - head) / step) + FINER * 4
+    return was.map(({ x, y, z }, i) => {
+      const reach = i === 0 ? first : FINER * 3
+      const best = { x, y, z, far: 0 }
+      let least = Number.POSITIVE_INFINITY
+      let found = last
+      for (let k = 0; k <= reach; k++) {
+        const there = last - k * step
+        rail.read(there, place)
+        const spot = { x: toX(place.x), y: toY(place.y), z: place.z * zoom }
+        const off = Math.hypot(spot.x - x, spot.y - y, spot.z - z)
+        if (off >= least) continue
+        least = off
+        found = there
+        Object.assign(best, spot)
+      }
+      last = found
+      best.far = found
+      return best
+    })
+  }
+
+  /** Where the story is. */
+  private now = 0
+
+  /** Every piece stays behind the one before it, however fast the story runs. */
+  private behindOf(i: number, usual: number): number {
+    const { join, joinLeft } = this
+    const landed = join?.spots[i]?.behind ?? null
+    if (!join || landed === null) return usual
+    return mix(usual, landed, joinLeft) - join.ahead * joinLeft
+  }
+
+  /** How far the head still had to go when it came onto the rail, in pixels. */
+  get headOff(): number {
+    const { join, shot, place, rail } = this
+    const off = join?.spots[0]
+    if (!(join && off)) return 0
+    const { near } = rail.read(riddenAt(rail, this.now), place)
+    return (
+      Math.hypot(off.x, off.y) + Math.abs(join.ahead) * 2.4 * near * shot.zoom
+    )
+  }
+
+  private get joinLeft() {
+    const { join } = this
+    if (!join) return 0
+    const left = 1 - ease(join.age / JOIN_SECONDS)
+    /** A reader who races on leaves it less time: before the climb it is there. */
+    return join.isAlong ? left * rise(RAIL_SOON, ON_RAIL, this.now) : left
+  }
+
   /** Brings it onto the rail. Returns how far the head is still turned. */
-  private stepJoin(seconds: number): number {
+  private stepJoin(): number {
     const { join, figure } = this
     if (!join) return 0
-    join.age += seconds
-    const left = 1 - ease(join.age / JOIN_SECONDS)
+    const left = this.joinLeft
     for (const [i, spot] of figure.line.entries()) {
       const off = join.spots[i]
       if (!off) continue

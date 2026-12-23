@@ -307,7 +307,9 @@ the fallen cross upright, and Baldwin raising his hand.
 | `index.tsx` | The links and the copyright line. Server rendered. |
 | `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `black` through `night`, which is blue, to `gold`, then the next one fades in. It waits while nobody looks. A later visit opens on the next scene. |
 | `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
-| `details.tsx`, `details.module.css` | One small thing that moves on each still: the flag and a glint on the mask, falling petals, dust over the sand, motes in the light. Code, not film: it never cuts and every number can be tuned. |
+| `details.tsx`, `details.module.css` | What moves on each still: the flag and a spark on the mask, falling petals, driven sand and the candle in the castle window, motes in the light. Code, not film. One version for every screen: only the place on the drawing differs between the wide and the tall one. |
+| `cloth.ts`, `flag-paint.ts` | The flag of Jerusalem: a net of points that wind and weight pull on, drawn with WebGL in the tones of the picture as they are now. `sky-*.webp` hides the drawn flag, and only while the cloth is painted. |
+| `sand-paint.ts`, `gl.ts` | Sand driven low over the ground, and what both painters share. |
 | `public/footer/*.avif` | The drawings, 2560 x 1440. Each scene in `night`, `black` and `gold`. `chess` is without the flame. `-tall` is the same scene, 1320 x 2347, for windows under 600 px, where it lies behind the links. Only the scene on screen is loaded, and the next one as it comes. |
 | `public/footer/flame.webp` | The flame alone, so that it can move. |
 
