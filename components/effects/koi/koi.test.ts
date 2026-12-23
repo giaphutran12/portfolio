@@ -16,7 +16,6 @@ const SPAN = { start: 9940, travel: 7200 }
 const AFTER = SPAN.start + SPAN.travel
 const BOTTOM = 29_500
 /** In water heights, which leave out the travel. */
-const WORDS = { x: 720, y: 27_620 - 7200, width: 760, height: 170 }
 const PICTURE = 28_450 - 7200
 const inScene = (at: number) => SPAN.start + at * SPAN.travel
 
@@ -35,7 +34,6 @@ function worldAt(top: number, seed = 4, screen = SCREEN) {
   })
   world.scene.lay(screen.width, screen.height)
   world.span = SPAN
-  world.ending = WORDS
   world.floor = PICTURE
   world.start(top)
   return world
@@ -421,14 +419,108 @@ describe('the dragon stays with the reader', () => {
     expect(seenOf(world)).toBeGreaterThan(0)
   })
 
-  test('he goes round the last words once, and stays', () => {
-    const world = worldAt(25_660)
-    const stop = 27_620 - SCREEN.height / 2
-    const beats = beatsOf(world, 24, (time) =>
-      Math.min(stop, 25_660 + time * 500)
+  test('left alone he draws long bends to both sides, never a ring', () => {
+    for (const [width, height] of [
+      [1440, 900],
+      [360, 780],
+    ] as const) {
+      const world = worldAt(AFTER + 900, 4, { width, height })
+      const turns: number[] = []
+      let last = world.flight.heading
+      beatsOf(
+        world,
+        40,
+        () => AFTER + 900,
+        ({ flight }) => {
+          turns.push(turnBetween(last, flight.heading))
+          last = flight.heading
+        }
+      )
+      const spell = Math.round(5 / TICK)
+      let sum = 0
+      let most = 0
+      for (const [i, turn] of turns.entries()) {
+        sum += turn - (turns[i - spell] ?? 0)
+        if (i > spell) most = Math.max(most, Math.abs(sum))
+      }
+      expect(most).toBeLessThan(Math.PI * 2)
+      expect(turns.some((turn) => turn > 0.01)).toBe(true)
+      expect(turns.some((turn) => turn < -0.01)).toBe(true)
+    }
+  })
+
+  test.each([
+    [1440, 900],
+    [360, 780],
+  ])('at the last words, %d wide, he flies hard over them and never stops', (width, height) => {
+    const end = AFTER + 6000
+    const world = worldAt(end - 4000, 4, { width, height })
+    world.words = { x: width / 2, y: world.wet(end) + height / 2 }
+    beatsOf(world, 3, () => end - 4000)
+    beatsOf(world, 1.6, (time) => Math.min(end, end - 4000 + time * 2500))
+    let { x, y } = world.flight
+    let still = 0
+    let over = 0
+    let fast = 0
+    let ticks = 0
+    let feet: number[] = []
+    beatsOf(
+      world,
+      24,
+      () => end,
+      ({ flight, words, leader }) => {
+        const speed = Math.hypot(flight.x - x, flight.y - y) / TICK
+        ;({ x, y } = flight)
+        still = speed < 120 ? still + TICK : 0
+        expect(still).toBeLessThan(0.6)
+        ticks++
+        if (speed > (width < 800 ? 230 : 400)) fast++
+        const high = Math.abs(y - (words?.y ?? 0))
+        if (high < height * 0.1) over++
+        const { figure } = leader
+        const now = figure.shapes.map(({ palm }, i) => {
+          const { at } = figure.frameAt(figure.seatOf(i))
+          return Math.hypot(palm[0] - at[0], palm[1] - at[1], palm[2] - at[2])
+        })
+        for (const [i, far] of now.entries()) {
+          const step = Math.abs(far - (feet[i] ?? far)) / figure.unit
+          expect(step).toBeLessThan(0.12)
+        }
+        feet = now
+      }
     )
-    expect(beats).toEqual(['fly', 'rush', 'fly'])
-    expect(seenOf(world)).toBeGreaterThan(0.1)
+    expect(over / ticks).toBeGreaterThan(0.12)
+    expect(fast / ticks).toBeGreaterThan(0.6)
+  })
+
+  test.each([
+    [1440, 810],
+    [360, 780],
+  ])('in the last picture, %d wide, his head keeps off the people', (width, height) => {
+    const end = AFTER + 6000
+    const world = worldAt(end - 3000, 4, { width, height })
+    const top = world.wet(end)
+    const isPhone = width < 800
+    world.people = isPhone
+      ? { left: 0, top: top + height / 2, width, height: height / 2 }
+      : { left: 0, top, width: width / 2, height }
+    beatsOf(world, 1.5, (time) => end - 3000 + time * 2000)
+    beatsOf(world, 4, () => end)
+    let over = 0
+    let ticks = 0
+    beatsOf(
+      world,
+      40,
+      () => end,
+      ({ flight }) => {
+        ticks++
+        const isOver = isPhone
+          ? flight.y > top + height * 0.6
+          : flight.x < width * 0.4
+        if (isOver) over++
+      }
+    )
+    expect(over / ticks).toBeLessThan(0.1)
   })
 
   test('back up he flies home onto his track, and the story runs back', () => {
@@ -474,8 +566,8 @@ describe('the face on the way down', () => {
         roll = now
       }
     )
-    /** On a phone it turns more often. This holds for every seed, 0.8 did not. */
-    expect(shown / ticks).toBeGreaterThan(width < 800 ? 0.75 : 0.8)
+    /** On a phone it flies an upright eight, and turns over in every loop. */
+    expect(shown / ticks).toBeGreaterThan(width < 800 ? 0.72 : 0.8)
   })
 })
 
@@ -541,7 +633,8 @@ describe('feeding', () => {
     const mostTurn = degrees(FASTEST_TURN) * TICK
     expect(turn).toBeLessThanOrEqual(mostTurn + 0.01)
     expect(roll).toBeLessThanOrEqual(degrees(FASTEST_FACE) * TICK + 0.01)
-    expect(flip).toBeLessThan(5.5)
+    /** In degrees a picture, with the sway of the hang and the sweep. */
+    expect(flip).toBeLessThan(6)
     expect(world.bites).toBe(1)
   })
 

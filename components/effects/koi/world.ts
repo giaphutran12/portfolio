@@ -1,6 +1,7 @@
 import { DRAGON, KOI } from './beast/growth'
 import { type Beast, fitOf, makeBeast, Scene } from './beast/scene'
 import { riddenAt } from './beast/story'
+import { Brushwork } from './brushwork'
 import { Dive, Lag, SLIP } from './dive'
 import { Feeding } from './feeding'
 import { type Course, DIVE_TURN, Flight } from './flight'
@@ -18,6 +19,7 @@ import {
   type Rush,
   Swimmer,
 } from './swimmer'
+import type { Box } from './words'
 
 const PART = 1 / 120
 export const TICK = 1 / 60
@@ -75,8 +77,6 @@ const GROWS = 0.04
 const LEAST_DIVE = 330
 /** Seconds out of the window, after which it comes in from the edge again. */
 const MOST_UNSEEN = 0.1
-const LOOPS = 1.96
-const LOOP_START = Math.PI * 1.58
 const GOALS = 36
 /** The bar of the page lies over the top of the window. */
 const HEADER = 60
@@ -84,7 +84,7 @@ const UP = -Math.PI / 2
 const DOWN = Math.PI / 2
 
 /** What the one animal is doing. In `scene` the scroll moves it. */
-export type Beat = 'swim' | 'scene' | 'fly' | 'rush' | 'home'
+export type Beat = 'swim' | 'scene' | 'fly' | 'home'
 
 /** Where the page holds still for the scene, in page pixels. */
 export interface Span {
@@ -109,13 +109,6 @@ export interface Stage {
   ring: (x: number, y: number, force: number) => void
   /** A stroke of wind. */
   streak: (x: number, y: number, way: number, reach: number) => void
-}
-
-export interface Words {
-  x: number
-  y: number
-  width: number
-  height: number
 }
 
 const LEADER: Character = {
@@ -159,8 +152,10 @@ export class World {
   bites = 0
   /** Where the reader points, on the page, or null. */
   gaze: Point | null = null
-  /** The words the last loops go round. */
-  ending: Words | null = null
+  /** The last words of the page. It flies hard round them, and over them. */
+  words: Point | null = null
+  /** The people of the last picture, in the water. */
+  people: Box | null = null
   /** The picture at the end of the page. It keeps above that. */
   floor = Number.POSITIVE_INFINITY
   most: number
@@ -187,8 +182,7 @@ export class World {
   private still = 0
   private goal: Point | null = null
   private goalAge = 0
-  private hasCircled = false
-  /** The designed way of the last loops, or of the flight home. */
+  /** The designed way of the flight home. */
   ride: Ride | null = null
   homeNear: readonly number[] = []
   private readonly fullLength: number
@@ -255,7 +249,7 @@ export class World {
 
   /** True when the animal flies over the page. */
   get isAir() {
-    return this.beat === 'fly' || this.beat === 'rush' || this.beat === 'home'
+    return this.beat === 'fly' || this.beat === 'home'
   }
 
   /** True once when a body was put down somewhere else, out of view. */
@@ -668,9 +662,7 @@ export class World {
         return
       }
       if (this.flyHome(at)) return
-    } else if (this.beat === 'rush' && !this.dive.isOn) this.circle()
-    else {
-      if (this.beat === 'rush') this.go('fly')
+    } else {
       if (this.dive.isOn) this.plunge()
       else if (this.dive.braking > 0) this.brake()
       else this.cruise()
@@ -808,6 +800,7 @@ export class World {
     flight.shift(clamp(dx, -PUSH, PUSH), clamp(dy, -PUSH, PUSH))
   }
 
+  private readonly brushwork = new Brushwork()
   private unseen = 0
   /** It comes in from the edge, and nothing holds it inside yet. */
   private isEntering = false
@@ -841,38 +834,26 @@ export class World {
 
   /** Over the page: food first, else long curves through the window. */
   private roam(): Course {
-    const { flight, view, pace, ending, goal } = this
+    const { flight, view, pace } = this
     const food = this.snap()
     if (food) return food
     const { gaze } = this
     const look = gaze ? { look: gaze } : {}
-    if (ending) {
-      const share = (ending.y - view.top) / view.height
-      const isHere = share > 0.24 && share < 0.74
-      if (!isHere && (share < 0 || share > 1)) this.hasCircled = false
-      if (isHere && !this.hasCircled && this.still > 0.15 && this.age > 1) {
-        this.beginCircle(ending)
-      }
-    }
-    this.goalAge = Math.max(0, this.goalAge) + TICK
-    const near = goal ? Math.hypot(goal.x - flight.x, goal.y - flight.y) : 0
-    if (!goal || near < flight.radius * 1.5 || this.goalAge > 7) {
-      this.goal = this.nextGoal()
-      this.goalAge = 0
-    }
-    const { x, y } = this.goal ?? flight
-    const wish = flight.toward(x, y)
+    this.goal = this.brushwork.ahead(flight, view, TICK, this)
+    this.goalAge = 0
+    const wish = Math.atan2(this.goal.y - flight.y, this.goal.x - flight.x)
     const vx = Math.cos(wish)
     const vy = Math.sin(wish) + clamp(pace / 2400, -0.35, 0.35)
     return {
       heading: this.room.steer(
         flight,
         Math.atan2(vy, vx),
-        flight.speed / flight.radius,
-        view
+        flight.speed / flight.radius
       ),
+      steady: 0.6,
       speed:
-        CRUISE * Math.max(0.7, this.fit) + Math.min(90, Math.abs(pace) * 0.1),
+        CRUISE * Math.max(0.7, this.fit) * this.brushwork.tempo +
+        Math.min(90, Math.abs(pace) * 0.1),
       ...look,
     }
   }
@@ -947,43 +928,6 @@ export class World {
   }
 
   // --------------------------------------------------- the last words, and home
-
-  /** Two rounds about the last words, in front of the letters and behind. */
-  private beginCircle(words: Words) {
-    const { flight, view, leader } = this
-    const side = flight.x < view.width / 2 ? 1 : -1
-    const wide = Math.min(view.width * 0.44, words.width / 2 + 90)
-    const tall = Math.max(leader.figure.unit * 4, words.height / 2 + 84)
-    const spots: Vec[] = [
-      flight.spot,
-      [
-        flight.x + Math.cos(flight.heading) * 160,
-        flight.y + Math.sin(flight.heading) * 160,
-        0,
-      ],
-    ]
-    const steps = 24
-    for (let i = 0; i <= steps; i++) {
-      const turn = LOOP_START + (i / steps) * LOOPS * 2 * Math.PI
-      spots.push([
-        words.x + side * Math.cos(turn) * wide,
-        words.y + Math.sin(turn) * tall,
-        Math.sin(turn) * 60,
-      ])
-    }
-    this.ride = new Ride(spots, flight.radius * 1.1)
-    flight.mount()
-    this.hasCircled = true
-    this.go('rush')
-  }
-
-  private circle() {
-    const { flight, ride, pace, crumbs } = this
-    const share = ride ? flight.follow(TICK, ride, { speed: 900, jaw: 0.4 }) : 1
-    if (share < 1 && Math.abs(pace) < 60 && crumbs.length === 0) return
-    this.goal = null
-    this.go('fly')
-  }
 
   /** The reader goes back up: it flies onto its track, and along it. */
   private goHome() {

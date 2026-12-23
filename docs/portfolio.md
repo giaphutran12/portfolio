@@ -127,6 +127,7 @@ of it has grown.
 | `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | How the koi swims: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
 | `flight.ts`, `ride.ts` | The dragon over the page, and a designed path for the ending. |
 | `dive.ts` | When the page runs so fast that the dragon dives along, which way, and how far anything may lag behind the window. |
+| `brushwork.ts`, `over.ts` | The line the dragon draws when nothing calls it, and how it rolls over its own body. |
 | `feeding.ts` | How the dragon reaches food: it plans one approach and never circles. |
 | `room.ts` | Where the page is empty, and how to stay there. |
 | `river.ts`, `water.ts`, `water-shaders.ts` | How fast the water runs, and its strokes, foam and spray. |
@@ -195,7 +196,7 @@ All sizes are in pixels of a sheet 2688 by 1520.
   vertical line, head first, the way the reader goes, up or down alike. The head is at
   63 to 73 % of the height going down and 37 to 28 % going up. It flies as fast as the
   page runs, up to 9000 px a second, and the body is taken back by the same amount, so
-  it hangs straight behind. Below 700 px a second (`STOPS`) it brakes for half a
+  it hangs straight behind. Below 220 px a second (`STOPS`) it brakes for half a
   second, in one curve, into its usual flight.
 - The flight does not care which way the page is read. The story does: the koi lives
   above the fall and the dragon below it (`sceneAt`, `wet` in `world.ts`). A page that is
@@ -261,9 +262,15 @@ that plays the photo itself.
 
 ### The end
 
-The dragon goes once round "Let's connect" and stays with the reader over the
-footer. `life.ts` measures `floor`, where the last picture begins, and `peopleIn`, the
-part of it that must stay free. Clicks in the footer never feed.
+Left alone the dragon draws an uneven eight (`brushwork.ts`): it hangs in the loops,
+sweeps through the middle, and the line drifts, so it never flies a ring. At
+"Let's connect" the eight moves onto the words, and it flies faster and right across
+them. Those words are a button: the contact links open under them, and the footer
+has the same list (`contactLinks`). Where its way crosses its own body the head
+rises over it (`over.ts`). The two legs of a pair sit at one place and row together. Beyond
+the words it stays with the reader over the footer: `life.ts` measures `floor`, where
+the last picture begins, and `peopleIn`, the part of it that must stay free. Clicks
+in the footer never feed.
 
 ### One background at a time
 
@@ -298,8 +305,9 @@ the fallen cross upright, and Baldwin raising his hand.
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `night` through `black` to `gold`, then the next one fades in. It waits while nobody looks. A later visit opens on the next scene. |
+| `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `black` through `night`, which is blue, to `gold`, then the next one fades in. It waits while nobody looks. A later visit opens on the next scene. |
 | `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
+| `details.tsx`, `details.module.css` | One small thing that moves on each still: the flag and a glint on the mask, falling petals, dust over the sand, motes in the light. Code, not film: it never cuts and every number can be tuned. |
 | `public/footer/*.avif` | The drawings, 2560 x 1440. Each scene in `night`, `black` and `gold`. `chess` is without the flame. `-tall` is the same scene, 1320 x 2347, for windows under 600 px, where it lies behind the links. Only the scene on screen is loaded, and the next one as it comes. |
 | `public/footer/flame.webp` | The flame alone, so that it can move. |
 

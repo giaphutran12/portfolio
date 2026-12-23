@@ -71,6 +71,14 @@ export const person = {
   website: 'https://www.edwardtran.ca',
 } as const
 
+export const contactLinks = [
+  { label: 'Email', href: `mailto:${person.email}` },
+  { label: 'LinkedIn', href: person.linkedin },
+  { label: 'GitHub', href: person.github },
+  { label: 'YouTube', href: person.youtube },
+  { label: 'X', href: person.x },
+] as const
+
 export const about = {
   heading: 'I build things that work.',
   paragraphs: [

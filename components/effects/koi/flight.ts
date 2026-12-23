@@ -1,6 +1,7 @@
 import type { Vec3 } from './beast/vectors'
 import { type Bearing, type Figure, SAMPLES, type Sample } from './figure'
 import { clamp, mix, rise, turnBetween } from './numbers'
+import { heightOver } from './over'
 import { type Dice, makeDice, Wander } from './random'
 import type { Ride } from './ride'
 
@@ -109,6 +110,11 @@ export const FASTEST_FACE = 3.5
 const FACE_PULL = 60
 /** The neck takes up the difference between head and body over this share. */
 const NECK = 0.2
+/** Half the width of the head with its mouth open, in units of the body. */
+const HEAD = 0.9
+/** How firmly the head rises over its body, and how softly it comes down. */
+const RISE_PULL = 90
+const SINK_PULL = 5
 /** How the track home holds the head, where it takes over again. */
 const AT_HOME = { yaw: 0.24, nod: 0.3 } as const
 
@@ -128,6 +134,9 @@ export class Flight {
   x = 0
   y = 0
   z = 0
+  /** How far it has risen, and how fast, to roll over its own body. */
+  private over = 0
+  private rising = 0
   heading = 0
   spin = 0
   speed = 200
@@ -189,6 +198,8 @@ export class Flight {
     this.x = neck.x
     this.y = neck.y
     this.z = neck.z
+    this.over = 0
+    this.rising = 0
     this.heading = heading ?? Math.atan2(neck.y - second.y, neck.x - second.x)
     this.speed = speed
     this.roll = neck.roll - turns
@@ -318,7 +329,35 @@ export class Flight {
 
   private ending(seconds: number, course: Partial<Course>) {
     this.settleFace(seconds, course)
+    this.rollOver(seconds)
     this.remember(this.speed * seconds)
+  }
+
+  /** Like a snake: where its way leads over its own body, the head goes higher. */
+  private rollOver(seconds: number) {
+    const { figure, x, y, heading, spin, speed } = this
+    const height = heightOver(
+      {
+        x,
+        y,
+        heading,
+        spin,
+        speed,
+        half: Math.max(figure.halfAt(0.1), figure.unit * HEAD),
+      },
+      this.track,
+      {
+        stride: STRIDE,
+        length: figure.length,
+        halfAt: (share) => figure.halfAt(share),
+      }
+    )
+    const wanted = height === null ? 0 : Math.max(0, height - this.z)
+    const pull = wanted > this.over ? RISE_PULL : SINK_PULL
+    this.rising +=
+      ((wanted - this.over) * pull - this.rising * 2 * Math.sqrt(pull)) *
+      seconds
+    this.over += this.rising * seconds
   }
 
   /** Rolls body and head, and turns the face to where it looks. */
@@ -424,7 +463,8 @@ export class Flight {
     const { track } = this
     const [head] = track
     if (!head) return
-    const { x, y, z, roll } = this
+    const { x, y, roll } = this
+    const z = this.z + this.over
     const now: Step = {
       x,
       y,

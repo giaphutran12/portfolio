@@ -1,6 +1,7 @@
 'use client'
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { Flag, Flecks, Glint } from './details'
 import s from './scene.module.css'
 
 const SCENES = [
@@ -26,8 +27,8 @@ const SCENES = [
   },
 ] as const
 
-/** Every picture begins in the first shade and warms into the last one. */
-const SHADES = ['night', 'black', 'gold'] as const
+/** As a day breaks: the dark, the blue hour, the gold. */
+const SHADES = ['black', 'night', 'gold'] as const
 
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
@@ -113,7 +114,7 @@ export function Scene() {
     const next = after(current)
     const picture = new Image()
     const isWide = window.matchMedia(WIDE).matches
-    picture.src = urlOf(next, 'night', isWide ? '' : '-tall')
+    picture.src = urlOf(next, SHADES[0], isWide ? '' : '-tall')
     try {
       await picture.decode()
     } catch {
@@ -158,8 +159,14 @@ export function Scene() {
                   '--tall': `url("${urlOf(scene, shade, '-tall')}")`,
                 } as CSSProperties
               }
-            />
+            >
+              {sceneAt(scene).file === 'baldwin' && <Flag />}
+            </div>
           ))}
+          {sceneAt(scene).file === 'baldwin' && <Glint />}
+          {sceneAt(scene).file === 'around' && <Flecks kind="petals" />}
+          {sceneAt(scene).file === 'parley' && <Flecks kind="dust" />}
+          {sceneAt(scene).file === 'upright' && <Flecks kind="motes" />}
           {sceneAt(scene).file === 'chess' && (
             <>
               <div className={s.glow} />

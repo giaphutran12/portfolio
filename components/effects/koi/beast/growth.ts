@@ -126,6 +126,9 @@ export function girthAt(girth: number, share: number): [number, number] {
 /** Where the fins sit that the legs grow out of, on a koi. */
 export const FIN_SEATS = [0.05, 0.05, 0.46, 0.46] as const
 
+/** Where the legs sit in the air: two pairs, where the body is still strong. */
+export const FREE_SEATS = [0.08, 0.08, 0.34, 0.34] as const
+
 /** A leg keeps its place on the body. Only the body between them grows. */
 export const seatAt = (leg: number, grown: number, girth: number) =>
   mix(FIN_SEATS[leg] ?? 0, grown, girth)

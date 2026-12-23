@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Image } from '@/components/ui/image'
 import s from './demo-clip.module.css'
 
-const LOAD_MARGIN = '500px 0px'
+const LOAD_MARGIN = '1200px 0px'
 const PLAY_SHAPE =
   'M5 3.2v9.6a.8.8 0 0 0 1.2.7l7.6-4.8a.8.8 0 0 0 0-1.4L6.2 2.5A.8.8 0 0 0 5 3.2Z'
 const SPEAKER_SHAPE =

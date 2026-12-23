@@ -4,6 +4,7 @@ import { Koi } from '@/components/effects/koi'
 import { Climb } from '@/components/layout/climb'
 import { Header } from '@/components/layout/header'
 import { Opening } from '@/components/layout/opening'
+import { PicturesAhead } from '@/components/layout/pictures-ahead'
 import { SiteFooter } from '@/components/layout/site-footer'
 import { AiAssistant } from '@/components/ui/ai-assistant'
 import { CLIMB_START } from '@/lib/climb-start'
@@ -23,6 +24,7 @@ export function PortfolioShell({ children }: PropsWithChildren) {
       <SiteFooter />
       <Climb />
       <Koi />
+      <PicturesAhead />
       <AiAssistant />
     </div>
   )

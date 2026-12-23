@@ -54,6 +54,8 @@ const MOST_PHOTOS = 8
 const LENS_REACH = 64
 /** Share of the loose ink that stays off the words over the page. */
 const TIDY = 0.85
+/** The dragon circles these, and flies across them. */
+const LAST_WORDS = '#contact h2'
 /** Things lower than this are buttons, and count as words. */
 const LEAST_PICTURE = 90
 const TRACE_GAP_MS = 180
@@ -250,7 +252,17 @@ export class PondLife {
   private *layRoom(width: number): Generator<void> {
     const { scrollY } = window
     const { world } = this
+    const last = document.querySelector(LAST_WORDS)
+    const end = last?.getBoundingClientRect()
+    world.words = end?.width
+      ? {
+          x: end.left + end.width / 2,
+          y: world.wet(end.top + scrollY + end.height / 2),
+        }
+      : null
     const words = this.words.flatMap(({ element, lines }) => {
+      /** It is meant to fly over those. */
+      if (element === last) return []
       const home = element.getBoundingClientRect()
       return lines.map((line) => ({
         ...line,
@@ -271,8 +283,19 @@ export class PondLife {
       }
     })
     const people = peopleIn(document.querySelector('footer [role="img"]'))
+    world.people = people && {
+      ...people,
+      top: world.wet(people.top + scrollY),
+    }
     const crowd = people
-      ? [{ ...people, top: world.wet(people.top + scrollY), isPicture: false }]
+      ? [
+          {
+            ...people,
+            top: world.wet(people.top + scrollY),
+            isPicture: false,
+            isPeople: true,
+          },
+        ]
       : []
     const { scrollHeight } = document.documentElement
     yield
@@ -303,15 +326,6 @@ export class PondLife {
     world.floor = hasFloor
       ? world.wet(picture.top + scrollY)
       : Number.POSITIVE_INFINITY
-    const words = document.querySelector('#contact h2')?.getBoundingClientRect()
-    world.ending = words?.width
-      ? {
-          x: words.left + words.width / 2,
-          y: world.wet(words.top + scrollY + words.height / 2),
-          width: words.width,
-          height: words.height,
-        }
-      : null
   }
 
   start() {
@@ -556,6 +570,8 @@ export class PondLife {
   }
 
   private isHidden({ element }: Words) {
+    /** Links that are not open yet have a place, but nothing to show. */
+    if (element.closest('[inert]')) return true
     return this.lids.hides(element, element.getBoundingClientRect())
   }
 
@@ -801,11 +817,9 @@ function alongBody({ line, unit, head }: Figure): Box[] {
   return boxes
 }
 
-/** The last pictures as they are drawn, and the share the people take. */
+/** The last pictures as they are drawn, and the most the people take of any. */
 const PICTURE = { width: 2560, height: 1440 } as const
-const PEOPLE = { right: 0.5, top: 0.42, tallTop: 0.1, phoneTop: 0.5 } as const
-/** The one scene that fills its height. */
-const TALL_SCENE = 'baldwin'
+const PEOPLE = { right: 0.5, top: 0.1, phoneTop: 0.5 } as const
 
 /**
  * The people on the left of the last picture. The dragon flies beside them.
@@ -824,12 +838,9 @@ function peopleIn(picture: Element | null): Box | null {
     }
   }
   const scale = Math.max(box.width / PICTURE.width, box.height / PICTURE.height)
-  const shown = picture.querySelector<HTMLElement>('[data-shown]')
-  const isTall = shown?.dataset.scene === TALL_SCENE
-  const free = isTall ? PEOPLE.tallTop : PEOPLE.top
   const top = Math.max(
     box.top,
-    box.bottom - PICTURE.height * scale * (1 - free)
+    box.bottom - PICTURE.height * scale * (1 - PEOPLE.top)
   )
   return {
     left: box.left,
