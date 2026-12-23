@@ -395,7 +395,7 @@ export class PondLife {
       pond.water.step(TICK, this.waterView(waterTop), world.carried)
       const hasJumped = world.takeJump()
       if (hasJumped) this.moved = 0
-      pond.record(figures, hasJumped)
+      pond.record(figures, hasJumped, world.food)
       pond.stir(this.pushes(), this.takeDrips(swimmers), {
         top: waterTop,
         shift: i === 0 ? waterTop - this.top : 0,

@@ -25,7 +25,7 @@ import {
 import { add, from, spin, unit as unitWay, type Vec3 } from './beast/vectors'
 import { chance, clamp, mix, type Point } from './numbers'
 import type { Vec } from './sculpt/clay'
-import { type Frame, frameOf, plus, turned, unit } from './space'
+import { dot, type Frame, frameOf, plus, turned, unit } from './space'
 import { Strand } from './strands'
 
 /** Places along the body that are written down for the painter. */
@@ -104,6 +104,16 @@ export const JAW_SHUTS = 0.56
 /** What a full wind does to the short hair of the head and of the body. */
 const HEAD_BLOWS = 0.32
 const FUR_BLOWS = 0.75
+
+/** A lump in the throat: how far it bulges, and over what share of the body. */
+const LUMP = { high: 0.62, long: 0.017 } as const
+
+/** The thin end of the tail begins here. */
+const TIP = 0.7
+/** It bends so far, in radians, over so many samples. */
+const TIP_BENDS = 0.5
+const TIP_REACH = 2
+const TIP_ROUNDS = 80
 
 /** The mane bends here, in units of the head. */
 const MANE_TURN = [-0.3, -0.35] as const
@@ -221,6 +231,18 @@ export class Figure {
     return this.legs.length > 0
   }
 
+  /** Something swallowed, on its way down: a share of the body, and 0 to 1. */
+  lump: { at: number; big: number } | null = null
+
+  private swelling(share: number): number {
+    const { lump } = this
+    if (!lump) return 1
+    return (
+      1 +
+      LUMP.high * lump.big * Math.exp(-(((share - lump.at) / LUMP.long) ** 2))
+    )
+  }
+
   /** Pixels in one unit of the body, near the eye. */
   get unit() {
     return this.growth.unit * this.size * this.scale
@@ -255,7 +277,7 @@ export class Figure {
     if (!(a && b && near && far)) return this.head.frame
     return frameOf(
       [mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)],
-      [near.x - far.x, near.y - far.y, 0],
+      [mix(near.x - b.x, a.x - far.x, t), mix(near.y - b.y, a.y - far.y, t), 0],
       mix(a.roll, b.roll, t),
       this.unit * mix(a.near, b.near, t)
     )
@@ -348,6 +370,36 @@ export class Figure {
       }
     }
     this.isFresh = false
+  }
+
+  /**
+   * The thin end follows whatever the body does, a hard flick as well. Where it
+   * would fold, it is drawn straighter, more the sharper it is. `share` is how
+   * much it flies: in the coil the tail may curl as it likes.
+   */
+  easeTip(share: number) {
+    const { line } = this
+    const bends = mix(Math.PI, TIP_BENDS, Math.sqrt(share))
+    for (let round = 0; round < TIP_ROUNDS; round++) {
+      let isRound = true
+      for (let i = Math.floor(SAMPLES * TIP); i < SAMPLES - TIP_REACH; i++) {
+        const a = line[i - TIP_REACH]
+        const b = line[i]
+        const c = line[i + TIP_REACH]
+        if (!(a && b && c)) continue
+        const first: Vec = [b.x - a.x, b.y - a.y, b.z - a.z]
+        const next: Vec = [c.x - b.x, c.y - b.y, c.z - b.z]
+        const long = Math.hypot(...first) * Math.hypot(...next) || 1
+        const turn = Math.acos(clamp(dot(first, next) / long, -1, 1))
+        const by = clamp(turn / bends - 1) * 0.5
+        if (by <= 0) continue
+        isRound = false
+        b.x = mix(b.x, (a.x + c.x) / 2, by)
+        b.y = mix(b.y, (a.y + c.y) / 2, by)
+        b.z = mix(b.z, (a.z + c.z) / 2, by)
+      }
+      if (isRound) return
+    }
   }
 
   /** The air moves on, around the body, and with it. */
@@ -733,7 +785,7 @@ export class Figure {
       data[at + 2] = mix(spot.z, inside[2], hold)
       data[at + 3] = spot.roll
       const below = ((row + 1) * width + i) * 4
-      const own = size * spot.near
+      const own = size * spot.near * this.swelling(i / (width - 1))
       data[below] = wide * own
       data[below + 1] = deep * own
       data[below + 2] = lean[i]?.at ?? 0

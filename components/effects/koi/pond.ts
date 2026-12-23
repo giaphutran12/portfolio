@@ -19,6 +19,7 @@ import type { River } from './river'
 import type { Rule } from './rules'
 import { type FallView, Water } from './water'
 import type { Box, Words } from './words'
+import type { Morsel } from './world'
 
 const WAVE_CELL = 7
 const TRACE_CELL = 2.4
@@ -219,8 +220,12 @@ export class Pond {
     this.lens.resize(width, height)
   }
 
-  record(figures: readonly Figure[], hasJumped: boolean) {
-    this.painter?.record(figures, hasJumped)
+  record(
+    figures: readonly Figure[],
+    hasJumped: boolean,
+    food: readonly Morsel[]
+  ) {
+    this.painter?.record(figures, hasJumped, food)
     this.lens.record(figures, hasJumped)
   }
 

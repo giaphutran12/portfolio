@@ -85,6 +85,8 @@ const HANDFUL = 70
 const LOYAL = 0.7
 /** So many pieces it weighs against each other, the handiest ones. */
 const MOST_CHOICES = 4
+/** Just before the food it leaps at it, so much faster. */
+const LUNGE = 0.5
 /** Food lies in the air for a moment before it looks up. */
 const NOTICES = 0.2
 
@@ -242,17 +244,19 @@ export class Feeding {
     const food = middleOf(plan.crumb, crumbs)
     const far =
       Math.hypot(plan.crumb.x - motion.x, plan.crumb.y - motion.y) - neck
-    const near = rise(300, 60, far)
+    const near = rise(300, 160, far)
+    const lunges = rise(130, 40, far)
     const course = steer(plan, motion, food, plan.age, plan.from)
     if (course.isOn) plan.isOn = true
     return {
       heading: course.heading,
       off: course.off,
-      speed: mix(plan.gait.speed, plan.gait.speed * 0.82, near),
+      speed: plan.gait.speed * (mix(1, 0.82, near) + LUNGE * lunges),
       radius: plan.gait.radius,
       steady: 1,
-      jaw: near * 0.9 + 0.1,
+      jaw: rise(260, 90, far) * 1.15,
       look: plan.crumb,
+      hungry: rise(300, 130, far),
     }
   }
 

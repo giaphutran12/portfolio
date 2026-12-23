@@ -1,0 +1,93 @@
+import { describe, expect, test } from 'bun:test'
+import { makeBeast, Scene } from './beast/scene'
+import { Figure } from './figure'
+import { TICK, World } from './world'
+
+const TOP = 40_000
+const quiet = {
+  splash: () => undefined,
+  ring: () => undefined,
+  streak: () => undefined,
+}
+
+function flying() {
+  const view = { width: 1440, height: 810, top: TOP }
+  const world = new World(view, quiet, { seed: 4, most: 0 })
+  world.river.lay({
+    width: view.width,
+    height: 100_000,
+    fall: { top: 1000, bottom: 1810 },
+  })
+  world.scene.lay(view.width, view.height)
+  world.span = { start: 1000, travel: 2000 }
+  world.start(TOP)
+  for (let i = 0; i < 240; i++) world.tick(TOP)
+  return world
+}
+
+describe('the bite', () => {
+  test('he opens wide, the pearl is between his teeth, he shuts, chews and swallows', () => {
+    const world = flying()
+    const { flight, view } = world
+    const { figure } = world.leader
+    expect(world.beat).toBe('fly')
+    world.feed(
+      Math.max(120, Math.min(1320, flight.x + Math.cos(flight.heading) * 420)),
+      view.top + 400
+    )
+    expect(world.food[0]?.kind).toBe('pearl')
+    let widest = 0
+    for (let i = 0; i < 600 && world.bites === 0; i++) {
+      world.tick(TOP)
+      widest = Math.max(widest, figure.head.jaw)
+    }
+    expect(world.bites).toBe(1)
+    expect(widest).toBeGreaterThan(0.85)
+
+    let last = world.food[0]
+    let gap = 0
+    while (world.mouthful) {
+      const { x, y } = flight.maw
+      last = world.food[0] ?? last
+      gap = Math.hypot((last?.x ?? 0) - x, (last?.y ?? 0) - y)
+      world.tick(TOP)
+    }
+    expect(gap).toBeLessThan(figure.head.frame.unit * 0.4)
+    expect(figure.head.jaw).toBeLessThan(0.1)
+
+    const lumps: number[] = []
+    let chews = 0
+    let isOpen = false
+    for (let time = 0; time < 2; time += TICK) {
+      world.tick(TOP)
+      if (figure.lump) lumps.push(figure.lump.at)
+      if (time > 1) continue
+      if (!isOpen && figure.head.jaw > 0.2) chews++
+      isOpen = figure.head.jaw > 0.2
+    }
+    expect(chews).toBeGreaterThanOrEqual(2)
+    expect(lumps.length).toBeGreaterThan(40)
+    expect(lumps).toEqual(lumps.toSorted((a, b) => a - b))
+    expect(figure.lump).toBeNull()
+  })
+})
+
+test('a leg that moves along the body never jumps to a new direction', () => {
+  const beast = makeBeast()
+  const figure = new Figure(3.4, 1.12, beast)
+  const scene = new Scene(beast.rail, figure)
+  scene.lay(1440, 810)
+  scene.take(0, 0, true)
+  let most = 0
+  for (const at of [0.5, 0.72, 0.94, 0.96, 0.98]) {
+    scene.pose(at, TICK, { top: 0 })
+    let before = figure.frameAt(0).ahead
+    for (let share = 0; share <= 1; share += 0.0005) {
+      const { ahead } = figure.frameAt(share)
+      const same = ahead.reduce((sum, v, i) => sum + v * (before[i] ?? 0), 0)
+      most = Math.max(most, Math.acos(Math.min(1, same)) * (180 / Math.PI))
+      before = ahead
+    }
+  }
+  expect(most).toBeLessThan(5)
+})

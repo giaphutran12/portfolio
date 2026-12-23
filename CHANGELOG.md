@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- Food is food. A koi gets small round grains. The dragon gets a burning pearl: he turns his face to it, opens wide, shuts his teeth on it, chews, and a lump runs down his throat.
+- Long soft hair grows between the hard tufts on his body. Gusts run through it from head to tail.
+- When he turns to the other side he looks straight at the reader, both eyes lit.
 - Out of the water there is wind: air is simulated on a small grid over the window, goes around his body and swirls behind it. Whiskers, mane and the hair of the body move in it, also while nobody scrolls.
 - The dragon draws uneven eights instead of rings, and rolls over his own body instead of through it.
 - All four legs are one size and the two of a pair move together. They grow as he grows, and are full size only when he is.
@@ -13,6 +16,9 @@ All notable changes to this project will be documented in this file.
 - Pictures further on load right after the first screen.
 
 ### Fixed
+- A leg jumped by up to 26° when its place on the body passed from one piece of the spine to the next.
+- On a phone the tail hung over Baldwin's face.
+- The tip of the tail folded over when one flicked back hard on a phone.
 - On a phone the buttons of a film cut a hole in the dragon.
 - The back legs ran to and fro along his body while one scrolled, and snapped round at the end. They keep one place now, and the body grows between the pairs.
 - Going back from dragon to koi he folded over himself, up to 176°. Now he flies home in round turns.
