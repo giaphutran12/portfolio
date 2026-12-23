@@ -53,6 +53,8 @@ const LED = 12
 const PUSH = 60
 /** In the water, going up: from here on down the window takes it along. */
 const TAKEN_ALONG = [0.62, 0.8] as const
+/** The same on a page that climbs, where up is the way of the whole story. */
+const CLIMBS_ALONG = [0.4, 0.56] as const
 /** The koi heeds no faster water than this, or it would swim off the top. */
 const HEEDS = 1300
 /** Farthest the head goes in a tick of the story, in pixels of the window. */
@@ -437,7 +439,7 @@ export class World {
   private takenAlong(): number {
     const { leader, view, moved } = this
     if (moved >= 0 || this.hasLeapt) return 0
-    const [from, to] = TAKEN_ALONG
+    const [from, to] = this.climbs ? CLIMBS_ALONG : TAKEN_ALONG
     const parts = Math.ceil(-moved / 12)
     const part = -moved / parts
     let y = (leader.nose.y - (view.top - moved)) / view.height
