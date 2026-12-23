@@ -279,7 +279,9 @@ describe('the dragon at any speed of the wheel', () => {
 
   const travels = [-1, 1].flatMap((way) =>
     [SCREEN, PHONE].flatMap((screen) =>
-      [2400, 5000, 9000].map((pace) => [way, screen, pace] as const)
+      [700, 1200, 1700, 2400, 5000, 9000].map(
+        (pace) => [way, screen, pace] as const
+      )
     )
   )
 
@@ -289,8 +291,10 @@ describe('the dragon at any speed of the wheel', () => {
     for (const seed of SEEDS) {
       const from = way > 0 ? FAR : PAGE - 10_000
       const world = worldAt(from, { seed, screen })
-      const seen = flick(world, from, [[way * pace * 1.5, 1.5]], 0)
-      const steady = seen.filter(({ time }) => time > 0.75)
+      /** The slower the dive, the longer until the body has come round. */
+      const seconds = Math.max(1.5, 4200 / pace)
+      const seen = flick(world, from, [[way * pace * seconds, seconds]], 0)
+      const steady = seen.filter(({ time }) => time > seconds / 2)
       const [first] = steady
       if (!first) throw new Error('no frames')
       for (const { head, heading, speed, line, step } of steady) {
@@ -355,7 +359,7 @@ describe('the dragon at any speed of the wheel', () => {
   })
 
   test('a slow reader gets the same flight as ever: no dive at all', () => {
-    for (const pace of [90, 300, 800, 1500, -90, -300, -800, -1500]) {
+    for (const pace of [90, 300, 450, -90, -300, -450]) {
       const world = worldAt(FAR + 8000)
       const seen = flick(world, FAR + 8000, [[pace * 3, 3]], 0)
       expect(seen.some(({ isDiving }) => isDiving)).toBe(false)

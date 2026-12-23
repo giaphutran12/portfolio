@@ -70,7 +70,7 @@ const LEAST_JUMP = 2800
 /** Most the koi changes its size in one tick. */
 const GROWS = 0.04
 /** It dives as fast as the reader goes, but never slower than this. */
-const LEAST_DIVE = 700
+const LEAST_DIVE = 330
 /** Seconds out of the window, after which it comes in from the edge again. */
 const MOST_UNSEEN = 0.1
 const LOOPS = 1.96

@@ -1,9 +1,9 @@
 import { clamp, mix, rise } from './numbers'
 
 /** The page has to run so fast before it dives, in pixels a second. */
-const STARTS = 1800
+const STARTS = 550
 /** And so slow again before it stops. In between it goes on as it was. */
-const STOPS = 700
+const STOPS = 220
 /** Here a dive is as straight and as fast as it gets. */
 const FULL = 8000
 const FASTEST = 9000
