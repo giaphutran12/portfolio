@@ -203,21 +203,25 @@ it does no work.
 
 `components/layout/site-footer`. A black sky with the links in it, over one
 engraving: King Baldwin IV, masked, thinks over a game of chess by an oil lamp.
-The chair across from him is empty.
+The chair across from him is empty. Four more scenes take turns with it: the
+parley at Kerak, Saladin walking around the cross in the floor, Saladin setting
+the fallen cross upright, and Baldwin raising his hand.
 
 | File | What |
 |------|------|
 | `index.tsx` | The links and the copyright line. Server rendered. |
-| `scene.tsx` | Loads the drawing 1200 px ahead. |
+| `scene.tsx` | Loads the drawing 1200 px ahead. A new one fades in after a minute on screen, and a later visit opens on the next one. |
 | `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
-| `public/footer/chess.avif` | The drawing, 2560 x 1440, without the flame. |
+| `public/footer/*.avif` | The drawings, 2560 x 1440. `chess` is without the flame. Only the one on screen is loaded. |
 | `public/footer/flame.webp` | The flame alone, so that it can move. |
 
-- One scene, one or two things in it. Busy pictures show their mistakes.
+- One or two things in a scene. Busy pictures show their mistakes.
+- Scenes are drawn from the frames of the film, never from memory.
 - One colour when you squint: night blue out of `#0a0a08`, ivory lines, and gold
   on the lamp only. The top 42% of the drawing rises slowly out of the black of
   the page, so there is no edge.
-- Only opacity and transform move. Reduced motion: the flame stands still.
+- Only opacity and transform move. Reduced motion: the flame stands still
+  and the scene changes only between visits.
 - It lies over the koi, so nothing swims across the picture.
 
 ## Project scenes
