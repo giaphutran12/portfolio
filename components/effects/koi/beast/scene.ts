@@ -344,6 +344,7 @@ export class Scene {
     const toX = (x: number) => (x - shot.x) * shot.zoom + width / 2
     const toY = (y: number) => (y - shot.y) * shot.zoom + height / 2 + top
 
+    figure.air.over({ width, height, top })
     this.now = at
     if (this.join) this.join.age += seconds
     const growth = growthAt(rail, at)
@@ -398,6 +399,7 @@ export class Scene {
       spread: mix(1, 0.7, this.effort),
       steer: 0,
       flow: FALLING * rise(0.47, 0.34, at),
+      wind: rise(0.38, 0.52, at),
       pace: clamp(this.effort),
       rush: mix(0.25, 0.7, this.effort) * rise(0.93, 0.86, at),
       look: this.held ?? {

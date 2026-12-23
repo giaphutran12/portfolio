@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- Out of the water there is wind: air is simulated on a small grid over the window, goes around his body and swirls behind it. Whiskers, mane and the hair of the body move in it, also while nobody scrolls.
 - The dragon draws uneven eights instead of rings, and rolls over his own body instead of through it.
 - All four legs are one size and the two of a pair move together. They grow as he grows, and are full size only when he is.
 - He flies fast round "Let's connect" and across it. A click on it opens the contact links right there.
@@ -12,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - Pictures further on load right after the first screen.
 
 ### Fixed
+- On a phone the buttons of a film cut a hole in the dragon.
 - The back legs ran to and fro along his body while one scrolled, and snapped round at the end. They keep one place now, and the body grows between the pairs.
 - Going back from dragon to koi he folded over himself, up to 176°. Now he flies home in round turns.
 - The loops of the coil no longer cut into each other while the koi changes.

@@ -149,6 +149,7 @@ out vec4 color;
 ${PAPER}
 ${INKS}
 ${LENS}
+${FLOATS}
 float insideAt(vec2 spot) {
   vec2 q = abs(spot - box.xy - box.zw * 0.5) - box.zw * 0.5 + corner;
   float far = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
@@ -158,7 +159,7 @@ void main() {
   vec2 uv = vec2(place.x, size.y - place.y) / size;
   vec2 bent = lensAt(uv, bend, sway);
   vec2 dx = dFdx(place) / box.zw * crop, dy = dFdy(place) / box.zw * crop;
-  float moved = smoothstep(0.02, 0.3, length(bent));
+  float moved = smoothstep(0.02, 0.3, length(bent)) * open(place);
   if (moved <= 0.0) discard;
   vec2 from = place + bent;
   float here = insideAt(place), there = insideAt(from);

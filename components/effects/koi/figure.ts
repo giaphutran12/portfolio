@@ -1,3 +1,4 @@
+import { Air } from './air'
 import {
   beardOf,
   finsOf,
@@ -22,7 +23,7 @@ import {
   seatOf,
 } from './beast/leg'
 import { add, from, spin, unit as unitWay, type Vec3 } from './beast/vectors'
-import { chance, clamp, mix } from './numbers'
+import { chance, clamp, mix, type Point } from './numbers'
 import type { Vec } from './sculpt/clay'
 import { type Frame, frameOf, plus, turned, unit } from './space'
 import { Strand } from './strands'
@@ -60,6 +61,8 @@ export interface Bearing {
   rush: number
   /** How fast the water falls past it, in half widths a second. */
   flow?: number
+  /** How much of the wind reaches it, 0 to 1. None in the water. */
+  wind?: number
   /** Legs laid back along the body in a dive, 0 to 1. */
   tuck?: number
   /** The head turned away from the neck, in radians: to the side, and up. */
@@ -98,6 +101,10 @@ const AMOUNT: Record<Growing, (growth: Growth) => number> = {
 /** The jaw turns here, in units of the head. It is modelled wide open. */
 export const HINGE = [0.63, -0.92] as const
 export const JAW_SHUTS = 0.56
+/** What a full wind does to the short hair of the head and of the body. */
+const HEAD_BLOWS = 0.32
+const FUR_BLOWS = 0.75
+
 /** The mane bends here, in units of the head. */
 const MANE_TURN = [-0.3, -0.35] as const
 const DEGREE = Math.PI / 180
@@ -156,6 +163,11 @@ export class Figure {
   readonly seats: readonly number[]
   shapes: LegShape[] = []
   head: HeadPose
+  /** The wind around the dragon. The small koi have none. */
+  readonly air = new Air()
+  /** What blows over all of it, for the hair of the body. */
+  private readonly blown: Point = { x: 0, y: 0 }
+  readonly breeze: Point = { x: 0, y: 0 }
   private lateHead = { x: 0, y: 0, px: 0, py: 0 }
   clock = 0
   stroke = 0
@@ -310,8 +322,10 @@ export class Figure {
     head.nod = nod
     head.yaw = yaw
     head.jaw = bearing.jaw
-    this.dragHair(seconds)
-    this.bendFur(seconds)
+    const wind = this.canGrow ? (bearing.wind ?? 0) : 0
+    this.stirAir(seconds, wind)
+    this.dragHair(seconds, wind)
+    this.bendFur(seconds, wind)
     this.aimFins(bearing)
     this.moveLegs(clamp(bearing.pace), clamp(bearing.tuck ?? 0))
 
@@ -328,14 +342,35 @@ export class Figure {
           clock: this.clock,
           rush: bearing.rush,
           flow: (bearing.flow ?? 0) * this.unit,
+          air: this.air,
+          wind,
         })
       }
     }
     this.isFresh = false
   }
 
+  /** The air moves on, around the body, and with it. */
+  private stirAir(seconds: number, wind: number) {
+    const { air, line, breeze, blown } = this
+    breeze.x = 0
+    breeze.y = 0
+    if (wind <= 0) return
+    const bodies = line.map(({ x, y }, i) => ({
+      x,
+      y,
+      solid: clamp((this.halfAt(i / (SAMPLES - 1)) * 1.6) / air.grain),
+    }))
+    air.step(seconds, bodies)
+    for (const { x, y } of line) {
+      air.at(x, y, blown)
+      breeze.x += (blown.x * wind) / line.length
+      breeze.y += (blown.y * wind) / line.length
+    }
+  }
+
   /** The short strokes on the head trail behind it like a flag. */
-  private dragHair(seconds: number) {
+  private dragHair(seconds: number, wind: number) {
     const { head, lateHead } = this
     const [x, y] = head.frame.at
     if (this.isFresh) {
@@ -346,15 +381,16 @@ export class Figure {
     lateHead.x += (x - lateHead.x) * pull
     lateHead.y += (y - lateHead.y) * pull
     const reach = this.unit * 2.6
+    const blown = this.air.at(x, y, this.blown)
     head.late = [
-      clamp((lateHead.x - x) / reach, -0.6, 0.6),
-      clamp((lateHead.y - y) / reach, -0.6, 0.6),
+      clamp((lateHead.x - x) / reach + blown.x * wind * HEAD_BLOWS, -0.6, 0.6),
+      clamp((lateHead.y - y) / reach + blown.y * wind * HEAD_BLOWS, -0.6, 0.6),
       0,
     ]
   }
 
-  private bendFur(seconds: number) {
-    const { line, lean } = this
+  private bendFur(seconds: number, wind: number) {
+    const { line, lean, air, blown } = this
     for (const [i, hair] of lean.entries()) {
       const spot = line[i]
       const next = line[Math.min(SAMPLES - 1, i + 1)]
@@ -373,7 +409,9 @@ export class Figure {
         Math.max(seconds, 1e-3)
       hair.x = spot.x
       hair.y = spot.y
-      const wanted = clamp(-aside / 260, -0.9, 0.9)
+      air.at(spot.x, spot.y, blown)
+      const across = ((blown.y * dx - blown.x * dy) / size) * wind
+      const wanted = clamp(-aside / 260 + across * FUR_BLOWS, -0.9, 0.9)
       hair.pace += ((wanted - hair.at) * 130 - hair.pace * 9) * seconds
       hair.at = clamp(hair.at + hair.pace * seconds, -1.2, 1.2)
     }

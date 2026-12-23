@@ -605,6 +605,7 @@ export class Flight {
       pace: clamp(0.3 + Math.abs(this.spin) * 0.25 + speed / 2400),
       rush: clamp(speed / 1000, 0.25, 1),
       tuck: stretch,
+      wind: 1,
       look: this.gaze,
     }
     figure.follow(seconds, bearing)

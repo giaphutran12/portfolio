@@ -1,3 +1,5 @@
+import type { Air } from './air'
+import type { Point } from './numbers'
 import type { Vec } from './sculpt/clay'
 import { type Frame, plus, spotIn, wayIn } from './space'
 
@@ -34,6 +36,10 @@ interface Knot {
 
 const REST_PULL = 900
 const FLUTTER = 420
+/** What a full wind does to loose hair, in units a second, each second. */
+const BLOWS = 95
+/** Reused for every knot. */
+const breeze: Point = { x: 0, y: 0 }
 /** How much of a knot's pull its neighbour feels. Keeps long hair calm. */
 const HAND_BACK = 0.86
 
@@ -85,7 +91,7 @@ export class Strand {
   step(
     frame: Frame,
     seconds: number,
-    { growth = 1, clock = 0, rush = 0, flow = 0 }: StrandWeather
+    { growth = 1, clock = 0, rush = 0, flow = 0, air, wind = 0 }: StrandWeather
   ) {
     if (this.isFresh) {
       this.settle(frame, growth)
@@ -131,6 +137,19 @@ export class Strand {
       x += Math.sin(beat) * sway
       y += Math.cos(beat * 0.83 + phase) * sway
       z += Math.sin(beat * 0.61 + phase * 2) * sway
+      if (air && wind > 0) {
+        air.at(ox, oy, breeze)
+        const push =
+          BLOWS *
+          wind *
+          frame.unit *
+          (0.3 + 0.7 * share) *
+          (1 - plan.firm * 0.45) *
+          seconds *
+          seconds
+        x += breeze.x * push
+        y += breeze.y * push
+      }
 
       const dx = x - before.x
       const dy = y - before.y
@@ -172,4 +191,7 @@ export interface StrandWeather {
   rush?: number
   /** Falling water takes everything soft down with it, in pixels a second. */
   flow?: number
+  /** The air around it, and how much of it reaches the hair, 0 to 1. */
+  air?: Air | undefined
+  wind?: number
 }

@@ -424,6 +424,7 @@ uniform sampler2D bones;
 uniform int row;
 uniform float amount;
 uniform float clock;
+uniform vec2 breeze;
 out vec2 place;
 flat out float seed_;
 ${CANVAS}
@@ -448,13 +449,20 @@ void main() {
   vec3 skin = here.xyz + out3 * girth.x * 0.84;
   float t = grid.x;
   float long_ = root.z * girth.x * amount * more_;
-  vec3 way = normalize(out3 * (1.0 - more.x) - ahead * more.x);
+  /** Hair lies back. Wind from behind gets under it and lifts it. */
+  float blows = min(1.4, length(breeze));
+  float under = max(0.0, dot(ahead.xy, breeze));
+  float loose = 0.5 + 0.5 * sin(more.y * 57.0);
+  float lay = more.x * (1.0 - min(0.7, under * (0.35 + 0.7 * loose)) - 0.12 * blows * loose);
+  vec3 way = normalize(out3 * (1.0 - lay) - ahead * lay);
   vec3 spot = skin + (way * t - ahead * t * t * 0.62) * long_;
   spot += right * girth.z * t * t * long_ * 0.7;
   /** Wind that runs from the head to the tail; every tuft answers late. */
   float gust = 0.62 * sin(clock * 2.1 - root.x * 17.0 + more.y * 1.5)
     + 0.38 * sin(clock * 3.7 - root.x * 41.0 + more.y * 6.0);
+  gust *= 1.0 + 0.9 * blows * loose;
   spot += (right * 0.34 * gust - ahead * 0.10 * gust) * t * t * long_;
+  spot.xy += breeze * (0.26 + 0.52 * loose) * t * t * long_;
   vec2 flow = normalize((way - ahead * 1.24 * t + right * 0.6 * gust * t).xy + 1e-4);
   float full = pow(1.0 - t, 0.85) * (0.72 + 0.9 * t);
   spot.xy += vec2(-flow.y, flow.x) * grid.y * full * root.w * girth.x;

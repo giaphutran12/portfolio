@@ -124,6 +124,7 @@ of it has grown.
 | `climbing-world.ts` | The same story when the reader comes to the fall from below. `spanOf` gives it a `travel` below 0. |
 | `lids.ts` | Which words are behind a headline that waits under the bar. |
 | `figure.ts`, `anatomy.ts`, `strands.ts` | The one body: its line, legs and head, and everything soft that hangs on it. |
+| `air.ts` | The wind once he is out of the water: air on a grid of about 760 cells over the window that flows round his body. 0.06 ms a tick. Hair, whiskers and fur read it where they are. |
 | `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | How the koi swims: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
 | `flight.ts`, `ride.ts` | The dragon over the page, and a designed path for the ending. |
 | `dive.ts` | When the page runs so fast that the dragon dives along, which way, and how far anything may lag behind the window. |

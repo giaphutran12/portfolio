@@ -71,6 +71,8 @@ export interface Film extends Float {
   media: HTMLVideoElement | HTMLImageElement
   /** Which part of the picture shows, 0 to 1 each way. */
   lean: readonly [number, number]
+  /** They lie on the film. It is not drawn over them, but the body is. */
+  buttons: readonly Float[]
 }
 
 /** The last picture that was copied to the card, so none is copied twice. */
@@ -401,7 +403,7 @@ export class Pond {
     gl.disable(gl.BLEND)
   }
 
-  private holes({ floats }: Look) {
+  private holes(floats: readonly Float[]) {
     const boxes = new Float32Array(shaders.MOST_FLOATS * 4)
     const corners = new Float32Array(shaders.MOST_FLOATS)
     for (const [i, box] of floats.slice(0, shaders.MOST_FLOATS).entries()) {
@@ -432,7 +434,7 @@ export class Pond {
       size: [size.width, size.height],
       top: look.top,
       ...paper,
-      ...this.holes(look),
+      ...this.holes(look.floats),
       clock: this.clock,
       tidy: look.tidy,
       ...shadowOf(look),
@@ -535,6 +537,7 @@ export class Pond {
     this.shader.film.use({
       film: { texture: picture.texture, width: 1, height: 1 },
       ...maps,
+      ...this.holes(film.buttons),
       size: [size.width, size.height],
       ratio: size.ratio,
       top: look.top,
@@ -579,7 +582,7 @@ export class Pond {
       top: look.top,
       ...paper,
       broad: Math.log2(BROAD * Math.min(1.5, size.ratio)),
-      ...this.holes(look),
+      ...this.holes(look.floats),
       ...shadowOf(look),
     } as const
     for (const { left, top, width, height, paint } of look.rules) {

@@ -662,6 +662,7 @@ export class World {
       figure.scale += (this.airScale - figure.scale) * 0.009
     }
 
+    this.leader.figure.air.over(view)
     if (this.beat === 'home') {
       if (wasHome && this.moved !== 0) {
         flight.shift(0, this.moved)
