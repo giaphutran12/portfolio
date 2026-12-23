@@ -288,7 +288,8 @@ export class Field {
     const { renderer, size } = this
     if (renderer.name !== 'webgl') return
     const most = LEVELS[this.level]?.ratio ?? 1
-    const ratio = Math.min(size.ratio, most, this.leaving < LINES_GONE ? 2 : BODY_RATIO)
+    const sharpest = this.leaving < LINES_GONE ? 2 : BODY_RATIO
+    const ratio = Math.min(size.ratio, most, sharpest)
     const width = Math.round(size.width * ratio)
     if (renderer.gl.canvas.width === width && !isForced) return
     renderer.gl.canvas.width = width
@@ -316,7 +317,7 @@ export class Field {
     this.last = now
     this.clock += Math.min(elapsed, 100) / 1000
 
-    if (this.leaving < LINES_GONE) {
+    if (isPlain || this.leaving < LINES_GONE) {
       this.wireframe.step(
         Math.min(elapsed, 50),
         isPlain ? this.plainPushers() : [],
