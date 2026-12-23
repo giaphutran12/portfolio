@@ -4,7 +4,9 @@
   left: 18px;
   z-index: calc(var(--z-content) + 8);
   display: flex;
+  margin: 0;
   padding: 4px;
+  border: 0;
   border-radius: 999px;
   background: rgb(20 19 16 / 0.86);
 }
@@ -18,10 +20,10 @@
   border-radius: 999px;
   color: rgb(240 232 218 / 0.8);
   font-size: 15px;
-  text-decoration: none;
+  cursor: pointer;
 }
 
-.choice[aria-current="true"] {
+.choice[aria-pressed="true"] {
   background: rgb(240 232 218 / 0.92);
   color: rgb(12 11 9);
 }

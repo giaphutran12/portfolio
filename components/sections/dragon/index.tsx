@@ -13,6 +13,11 @@ const VERSIONS = [
 const asked = () => new URLSearchParams(window.location.search).get('dragon')
 const neverChanges = () => () => undefined
 
+/** The two versions share the page's graphics, so a fresh load swaps them. */
+function show(key: string) {
+  window.location.assign(`?dragon=${key}#dragon`)
+}
+
 /**
  * The koi becomes a dragon. Visitors get the Opus version. An address with
  * `?dragon=` also shows the switch between both versions.
@@ -25,18 +30,19 @@ export function Dragon() {
       <div id="dragon" />
       {current === 'astra' ? <Ascent /> : <Falls />}
       {choice !== null && (
-        <nav className={s.switch} aria-label="Dragon version">
+        <fieldset className={s.switch} aria-label="Dragon version">
           {VERSIONS.map(({ key, name }) => (
-            <a
+            <button
               key={key}
+              type="button"
               className={s.choice}
-              href={`?dragon=${key}#dragon`}
-              aria-current={current === key ? 'true' : undefined}
+              aria-pressed={current === key}
+              onClick={() => show(key)}
             >
               {name}
-            </a>
+            </button>
           ))}
-        </nav>
+        </fieldset>
       )}
     </>
   )
