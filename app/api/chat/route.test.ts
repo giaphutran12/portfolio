@@ -96,7 +96,7 @@ describe('real visitor questions', () => {
     ],
     [
       'Where does he work now?',
-      'Lead software engineer at Build Launch Iterate',
+      'Head of Engineering at Build Launch Iterate',
       'Edward leads engineers at Build Launch Iterate.',
       'https://buildlaunchiterate.ca',
     ],

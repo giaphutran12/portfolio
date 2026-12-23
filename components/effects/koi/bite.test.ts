@@ -43,12 +43,12 @@ describe('the bite', () => {
       widest = Math.max(widest, figure.head.jaw)
     }
     expect(world.bites).toBe(1)
-    expect(widest).toBeGreaterThan(0.85)
+    expect(widest).toBeGreaterThan(1.3)
 
     let last = world.food[0]
     let gap = 0
     while (world.meal.mouthful) {
-      const { x, y } = flight.maw
+      const { x, y } = flight.held
       last = world.food[0] ?? last
       gap = Math.hypot((last?.x ?? 0) - x, (last?.y ?? 0) - y)
       world.tick(TOP)
@@ -71,6 +71,47 @@ describe('the bite', () => {
     expect(lumps).toEqual(lumps.toSorted((a, b) => a - b))
     expect(figure.lump).toBeNull()
   })
+})
+
+test('nothing pulls the pearl to him: it only sinks until his jaws are there', () => {
+  for (const seed of [4, 7, 11]) {
+    const world = flying({ width: 1440, height: 810 }, seed)
+    world.feed(720, world.view.top + 380)
+    let [crumb] = world.crumbs
+    for (let i = 0; i < 900 && world.bites === 0; i++) {
+      const was = { ...crumb }
+      world.tick(TOP)
+      ;[crumb] = world.crumbs
+      if (!crumb || world.bites > 0) break
+      const far = Math.hypot(crumb.x - (was.x ?? 0), crumb.y - (was.y ?? 0))
+      expect(far).toBeLessThan(1)
+    }
+    expect(world.bites).toBe(1)
+  }
+})
+
+test('with his catch he leaps, shakes it, and lands on his way again', () => {
+  const world = flying()
+  const { flight, view } = world
+  const { figure } = world.leader
+  world.feed(720, view.top + 400)
+  while (world.bites === 0) world.tick(TOP)
+  const calm = figure.head.yaw
+  let high = 0
+  let shaken = 0
+  let aside = 0
+  for (let time = 0; time < 1; time += TICK) {
+    const { x, y, heading, speed } = flight
+    world.tick(TOP)
+    const dx = flight.x - x - Math.cos(heading) * speed * TICK
+    const dy = flight.y - y - Math.sin(heading) * speed * TICK
+    aside += dy * Math.cos(heading) - dx * Math.sin(heading)
+    high = Math.max(high, Math.abs(aside))
+    shaken = Math.max(shaken, Math.abs(figure.head.yaw - calm))
+  }
+  expect(high).toBeGreaterThan(figure.unit)
+  expect(shaken).toBeGreaterThan(0.2)
+  expect(Math.abs(aside)).toBeLessThan(figure.unit)
 })
 
 test('a leg that moves along the body never jumps to a new direction', () => {
@@ -118,6 +159,12 @@ test('what he has eaten never hangs in the air', () => {
   flick.feed(flick.flight.maw.x, flick.flight.maw.y)
   while (!flick.meal.mouthful) flick.tick(TOP)
   for (let i = 1; i <= 30; i++) flick.tick(TOP - i * 120)
+  const { mouthful } = flick.meal
+  const { held } = flick.flight
+  if (mouthful) {
+    expect(Math.hypot(mouthful.x - held.x, mouthful.y - held.y)).toBeLessThan(1)
+  }
+  for (let i = 0; i < 60; i++) flick.tick(TOP - 3600)
   expect(flick.meal.mouthful).toBeNull()
 
   const climb = flying()

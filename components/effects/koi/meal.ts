@@ -1,5 +1,5 @@
 import { JAWS_CLOSE } from './flight'
-import { clamp, mix, type Point, rise, turnBetween } from './numbers'
+import { clamp, mix, type Point, rise } from './numbers'
 import type { Dice } from './random'
 import type { River } from './river'
 import type { View } from './room'
@@ -86,7 +86,7 @@ export class Meal {
     const { mouthful } = this
     if (!mouthful) return
     mouthful.age += TICK
-    const share = clamp((mouthful.age / JAWS_CLOSE) * 1.8) ** 0.7
+    const share = clamp(mouthful.age / 0.12)
     mouthful.x = mix(mouthful.x, maw.x, share)
     mouthful.y = mix(mouthful.y, maw.y, share)
     if (mouthful.age < JAWS_CLOSE) return
@@ -95,24 +95,9 @@ export class Meal {
     this.mouthful = null
   }
 
-  /** Crumbs just before the open jaws are drawn in with the air. */
-  drawIn(mouth: Point, heading: number, reach: number) {
-    for (const crumb of this.crumbs) {
-      const dx = mouth.x - crumb.x
-      const dy = mouth.y - crumb.y
-      const far = Math.hypot(dx, dy) || 1
-      const ahead = Math.cos(turnBetween(heading, Math.atan2(-dy, -dx)))
-      const pull = rise(reach * 2.1, reach, far) * clamp(ahead * 2)
-      const close = rise(reach, reach * 0.5, far)
-      const step = Math.min(far, (240 * pull + 520 * close) * TICK)
-      crumb.x += (dx / far) * step
-      crumb.y += (dy / far) * step
-    }
-  }
-
   /** Food as it is drawn. A pearl grows with the head that eats it. */
   served({ unit, fit }: { unit: number; fit: number }): Morsel[] {
-    const pearl = Math.max(9, unit * 0.3)
+    const pearl = Math.max(9, unit * 0.38)
     const grain = 5 * Math.max(0.8, fit)
     const { mouthful } = this
     const seen = this.crumbs.filter(({ isEaten }) => !isEaten)

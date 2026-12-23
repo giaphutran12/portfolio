@@ -1,4 +1,4 @@
-import { type Course, fly, type Motion } from './flight'
+import { type Course, fly, GAPE, type Motion } from './flight'
 import { mix, type Point, rise, turnBetween } from './numbers'
 import type { Crumb } from './swimmer'
 
@@ -11,6 +11,10 @@ export interface Table {
   carried: number
   /** The jaws are so far before the place that flies. */
   neck: number
+  /** And so far to the right of its way. The way has to pass beside the food. */
+  aside: number
+  /** His head is out of the window. */
+  isOut: boolean
   /** They close on food this near. */
   reach: number
   /** Its own body, from the head to the tail. */
@@ -84,13 +88,15 @@ const NARROW_TURN = 130 * DEGREE
 /** So many ways are tested for rings, the cheapest first. */
 const MOST_TESTED = 160
 /** Pieces so close together are one mouthful. */
-const HANDFUL = 70
+const HANDFUL = 34
 /** A new plan has to be so much better before it gives up the old one. */
 const LOYAL = 0.7
 /** So many pieces it weighs against each other, the handiest ones. */
 const MOST_CHOICES = 4
 /** Just before the food it leaps at it, so much faster. */
-const LUNGE = 0.5
+const LUNGE = 0.9
+/** Seconds of flying on until it may turn as it likes again. */
+const FORGETS = 0.9
 /** Food lies in the air for a moment before it looks up. */
 const NOTICES = 0.2
 
@@ -99,6 +105,16 @@ const paced = ({ speed, radius, price }: Gait, size: number): Gait => ({
   speed: speed * size ** SLOWER,
   radius: radius * size,
   price,
+})
+
+/** Where to fly to, so that the jaws come to the food and not the brow. */
+const beside = (
+  { x, y }: Point,
+  { heading }: Motion,
+  aside: number
+): Point => ({
+  x: x + Math.sin(heading) * aside,
+  y: y - Math.cos(heading) * aside,
 })
 
 const middleOf = (
@@ -177,6 +193,8 @@ export class Feeding {
     this.rest = 0
   }
 
+  private idle = 0
+
   private forget() {
     this.turned = 0
     this.low = 0
@@ -214,7 +232,18 @@ export class Feeding {
     this.wound *= Math.exp(-seconds / UNWINDS)
     this.decide(seconds, { ...table, crumbs })
     const course = this.plan && this.follow(this.plan, table, crumbs)
-    return course && !this.isTooMuch(course) ? course : straight(motion)
+    if (course && !this.isTooMuch(course)) {
+      this.idle = 0
+      return course
+    }
+    /** After a while without a turn, or a trip outside, no turn is a ring. */
+    this.idle += table.isOut ? seconds * 3 : seconds
+    if (this.idle > FORGETS) {
+      this.idle = 0
+      this.forget()
+    }
+    /** Out of the window it never flies on: it comes back first. */
+    return table.isOut ? null : straight(motion)
   }
 
   /** The last word: past this it flies on, whatever it had in mind. */
@@ -262,8 +291,8 @@ export class Feeding {
     table: Table,
     crumbs: readonly Crumb[]
   ): Course | null {
-    const { motion, neck, size } = table
-    const food = middleOf(plan.crumb, crumbs, size)
+    const { motion, neck, size, aside } = table
+    const food = beside(middleOf(plan.crumb, crumbs, size), motion, aside)
     const far =
       (Math.hypot(plan.crumb.x - motion.x, plan.crumb.y - motion.y) - neck) /
       size
@@ -274,10 +303,10 @@ export class Feeding {
     return {
       heading: course.heading,
       off: course.off,
-      speed: plan.gait.speed * (mix(1, 0.82, near) + LUNGE * lunges),
+      speed: plan.gait.speed * (mix(1, 0.8, near) + LUNGE * lunges),
       radius: plan.gait.radius,
       steady: 1,
-      jaw: rise(260, 90, far) * 1.15,
+      jaw: rise(280, 110, far) * GAPE,
       look: plan.crumb,
       hungry: rise(300, 130, far),
     }
@@ -318,7 +347,7 @@ export class Feeding {
 
   /** Flies one way ahead of time. Null when it does not end in a bite. */
   private imagine(way: Way, crumb: Crumb, table: Table): Flown | null {
-    const { view, carried, neck, reach, crumbs, size } = table
+    const { view, carried, neck, aside, reach, crumbs, size } = table
     const motion = { ...table.motion }
     const start = middleOf(crumb, crumbs, size)
     const from = motion.heading
@@ -328,7 +357,8 @@ export class Feeding {
     let isOn = false
     for (let time = 0; time < LONGEST; time += STEP) {
       const food = { x: start.x, y: start.y + crumb.vy * time }
-      const course = steer({ ...way, isOn }, motion, food, time, from)
+      const goal = beside(food, motion, aside)
+      const course = steer({ ...way, isOn }, motion, goal, time, from)
       isOn ||= course.isOn
       const was = motion.heading
       if (way.gait.price > 0 && Math.abs(was - from) > NARROW_TURN) return null
@@ -342,8 +372,10 @@ export class Feeding {
       low = Math.min(low, turned)
       high = Math.max(high, turned)
       if (high - low > MOST_TURNING) return null
-      const x = motion.x + Math.cos(motion.heading) * neck
-      const y = motion.y + Math.sin(motion.heading) * neck
+      const cos = Math.cos(motion.heading)
+      const sin = Math.sin(motion.heading)
+      const x = motion.x + cos * neck - sin * aside
+      const y = motion.y + sin * neck + cos * aside
       track.push({ x: motion.x, y: motion.y })
       const top = view.top + carried * time
       if (x < 0 || x > view.width || y < top || y > top + view.height) {

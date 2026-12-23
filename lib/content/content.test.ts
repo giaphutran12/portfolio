@@ -120,7 +120,7 @@ describe('where Edward works', () => {
       title: 'Software Engineering Intern',
       dates: '2026',
     })
-    expect(person.before).toBe('Previously an intern at TinyFish.')
+    expect(person.before).toBe('Ex SWE + growth at TinyFish.')
   })
 
   test('both BLI jobs sit under one heading, with the client named', () => {

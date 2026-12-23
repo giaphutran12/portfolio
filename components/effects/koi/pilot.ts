@@ -28,8 +28,16 @@ export const PUSH = 60
 /** It dives as fast as the reader goes, but never slower than this. */
 const LEAST_DIVE = 330
 const GOALS = 36
+/** So long his head may be out of the window, in seconds. */
+const AWAY = { from: 0.35, to: 0.9 } as const
+/** And so far, in units of his body, before the air carries him. */
+const STRAYS = 6
+/** How fast it carries him then, pixels a second. */
+const CALLS = 620
 /** The jaws close on what is so near to the teeth, in units of the head. */
-const BITES = 0.42
+const BITES = 0.7
+/** And the neck strikes at it from here, so fast to the side at most. */
+const STRIKES = { from: 5, each: 7, most: 6.5 } as const
 /** Fastest he is lifted off the people of a picture, pixels a second. */
 const LIFTS = 260
 /** The bar of the page lies over the top of the window. */
@@ -76,6 +84,9 @@ export class Pilot {
   private wasDiving = false
   /** How fast he is lifted off the people right now, pixels a second. */
   private lifting = 0
+  /** Seconds since his head left the window, and how hard he is called back. */
+  private away = 0
+  private pull = 0
   /** It comes in from the edge, and nothing holds it inside yet. */
   private isEntering = false
 
@@ -249,10 +260,42 @@ export class Pilot {
     )
   }
 
-  /** The last word: the head is inside the window, with a margin. */
+  /**
+   * He may swim out over the edge, the whole head, and come round again. Only
+   * when that takes too long, or leads too far, the air carries him back.
+   */
+  private callBack() {
+    const { flight, sky } = this
+    const { view, leader } = sky
+    const { x, y } = flight.mouth
+    const back = (at: number, low: number, high: number) =>
+      Math.max(0, low - at) - Math.max(0, at - high)
+    const dx = back(x, 0, view.width)
+    const dy = back(y, view.top + HEADER, view.top + view.height)
+    const out = Math.hypot(dx, dy)
+    this.away = out > 0 ? this.away + TICK : 0
+    const far = leader.figure.unit * STRAYS
+    const pull = Math.max(
+      rise(AWAY.from, AWAY.to, this.away),
+      rise(far, far * 2, out)
+    )
+    this.pull += (pull - this.pull) * Math.min(1, TICK * 6)
+    if (out === 0) return
+    const step = Math.min(out, CALLS * this.pull * TICK) / out
+    flight.shift(dx * step, dy * step)
+  }
+
+  /** The last word in a dive: the head is inside the window, with a margin. */
   private keepIn() {
     const { flight, sky } = this
     const { view, leader, dive } = sky
+    /** Where the picture fills a phone, there is no room for wide turns. */
+    const isCrowded = !!sky.people && sky.people.width > view.width * 0.9
+    if (!(dive.isBusy || this.isEntering || isCrowded)) {
+      this.callBack()
+      return
+    }
+    this.away = 0
     const isResting = sky.still > RESTS
     const margin = isResting ? LOOSE : MARGIN
     /** Turning round in a dive, it would slip under the bar of the page. */
@@ -349,25 +392,51 @@ export class Pilot {
     return best
   }
 
+  /** How fast the neck reaches aside for food right before the jaws. */
+  private strikeAt(maw: Point): number {
+    const { flight, sky } = this
+    const { unit } = sky.leader.figure
+    const cos = Math.cos(flight.heading)
+    const sin = Math.sin(flight.heading)
+    for (const { x, y } of sky.meal.crumbs) {
+      const dx = x - maw.x
+      const dy = y - maw.y
+      const ahead = dx * cos + dy * sin
+      const aside = dy * cos - dx * sin
+      if (ahead < -unit * 0.3 || ahead > unit * STRIKES.from) continue
+      if (Math.abs(aside) > unit * 1.6) continue
+      return clamp(
+        aside * STRIKES.each,
+        -unit * STRIKES.most,
+        unit * STRIKES.most
+      )
+    }
+    return 0
+  }
+
   /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
   private snap(): Course | null {
     const { flight, feeding, sky } = this
     const { meal, view, leader, pace } = sky
-    const { mouth } = flight
+    const { mouth, maw, heading } = flight
     const { unit, line } = leader.figure
     const reach = unit * 1.3 + 14
     if (meal.eatAt(flight.maw, unit * BITES + 6)) {
       this.goal = null
       feeding.bit()
-      flight.eat()
+      flight.eat(meal.crumbs.some(({ isEaten }) => !isEaten))
     }
-    meal.drawIn(flight.maw, flight.heading, reach)
+    flight.strike = this.strikeAt(maw)
     return feeding.course(TICK, {
       motion: flight,
       crumbs: meal.crumbs,
       view,
       carried: pace * GRIP,
       neck: Math.hypot(mouth.x - flight.x, mouth.y - flight.y),
+      aside:
+        (maw.y - flight.y) * Math.cos(heading) -
+        (maw.x - flight.x) * Math.sin(heading),
+      isOut: this.away > 0,
       reach,
       body: line,
       size: Math.min(1, unit / DESKTOP_UNIT),

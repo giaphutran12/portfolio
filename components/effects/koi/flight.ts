@@ -107,18 +107,42 @@ export function fly(
  * toward them, a little up, the jaw open. `roll` is a view from the side.
  */
 const FACE = { roll: 1.62, yaw: 0.5, nod: 0.3, lift: 0.98, jaw: 0.3 } as const
-/** Seconds from the catch until the jaws are shut. */
-export const JAWS_CLOSE = 0.17
+/** How wide the jaws go for something big. */
+export const GAPE = 1.45
+/**
+ * He eats like a crocodile. The jaws slam on it and hold it, he shakes it, he
+ * throws his head back and tosses it in, and they shut. Seconds from the catch.
+ */
+const GRIP = { shut: 0.08, wide: 0.42 } as const
+const SHAKE = { from: 0.1, to: 0.62, each: 0.3, far: 0.36 } as const
+const TOSS = { from: 0.62, to: 0.94, up: 0.5, far: 0.8 } as const
+/** It lies so far behind the tips of his teeth, in units of the head. */
+const DEEP = 0.25
+/** From here on the jaws are shut and it is gone. */
+export const JAWS_CLOSE = 0.96
+/** With the catch he leaps, so many units of his body high. */
+const LEAP = { lasts: 0.85, high: 1.7 } as const
+const FASTEST_LEAP = 8
+/** Radians a second, and shares of wide open a second. */
+const FASTEST_THROW = 7.8
+const FASTEST_JAW = 16
 /** Two bites follow, and then a lump runs down the throat. */
-const SNAPS = 0.07
-const CHEWS = { from: 0.36, each: 0.27, wide: 0.42 } as const
-const GULP = { from: 0.62, lasts: 1.1, start: 0.02, end: 0.26 } as const
+const CHEWS = { from: 1.12, each: 0.25, wide: 0.42 } as const
+const GULP = { from: 1.3, lasts: 1.1, start: 0.02, end: 0.26 } as const
 const MEAL = GULP.from + GULP.lasts
+
+/** 0 at both ends, 1 in the middle, and soft all the way. */
+const swell = (time: number, from: number, to: number) =>
+  Math.sin(clamp((time - from) / (to - from)) * Math.PI) ** 2
 
 /** How wide the jaws stand so long after the catch. */
 function chewing(time: number): number {
-  if (time < JAWS_CLOSE)
-    return rise(JAWS_CLOSE, JAWS_CLOSE - SNAPS, time) * 1.15
+  if (time < TOSS.from) return mix(GRIP.wide, GAPE, rise(GRIP.shut, 0, time))
+  if (time < JAWS_CLOSE) {
+    const open = rise(TOSS.from, TOSS.from + 0.12, time)
+    const shut = rise(JAWS_CLOSE - 0.02, JAWS_CLOSE - 0.1, time)
+    return Math.min(mix(GRIP.wide, GAPE, open), GAPE * shut)
+  }
   const bite = (time - CHEWS.from) / CHEWS.each
   if (bite < 0 || bite > 2) return 0
   return CHEWS.wide * Math.sin((bite % 1) * Math.PI) ** 2 * (bite < 1 ? 1 : 0.6)
@@ -180,6 +204,14 @@ export class Flight {
   private eased = 0
   /** Seconds since it caught something, or null. */
   private meal: number | null = null
+  /** How far the leap has carried him from his way, in pixels. */
+  private leapt = 0
+  /** 0 when more food waits: then he keeps to his way. */
+  private leaps = 1
+  /** How fast the neck shall reach to the right of its way, and how fast it does. */
+  strike = 0
+  private reaching = 0
+  private readonly thrown = { yaw: 0, nod: 0 }
   private yaw = 0
   private nod = 0
   private lift = 0
@@ -250,6 +282,10 @@ export class Flight {
     this.sized = 0
     this.jaw = this.figure.head.jaw
     this.meal = null
+    this.leapt = 0
+    this.reaching = 0
+    this.thrown.yaw = 0
+    this.thrown.nod = 0
     this.figure.lump = null
   }
 
@@ -334,6 +370,7 @@ export class Flight {
       this.remember(this.speed * part)
     }
     this.settleFace(seconds, { jaw })
+    this.leap(seconds)
   }
 
   /** Turns quickly, by the shorter side, or by `side` when it is right behind. */
@@ -366,7 +403,11 @@ export class Flight {
   private ending(seconds: number, course: Partial<Course>) {
     this.settleFace(seconds, course)
     this.rollOver(seconds)
-    this.remember(this.speed * seconds)
+    const { x, y } = this.leap(seconds)
+    this.sideways(seconds)
+    this.x += x
+    this.y += y
+    this.remember(Math.hypot(this.speed * seconds, x, y))
   }
 
   /** Like a snake: where its way leads over its own body, the head goes higher. */
@@ -408,7 +449,8 @@ export class Flight {
     this.bank(seconds)
     this.jaw +=
       (jaw - this.jaw) * Math.min(1, seconds * (jaw > this.jaw ? 13 : 6))
-    this.swallow(seconds)
+    this.swallow(seconds, hungry)
+    this.throwHead(seconds)
     this.airy = clamp(this.airy + (this.isHoming ? -seconds : seconds) / 2.6)
     /** On the rail again the tail takes back the curl it has there. */
     this.eased = clamp(
@@ -436,14 +478,79 @@ export class Flight {
   }
 
   /** It has something between its jaws. They shut, chew and swallow. */
-  eat() {
+  eat(isMore = false) {
     this.meal = 0
+    this.leaps = isMore ? 0 : 1
   }
 
-  private swallow(seconds: number) {
+  /** The neck reaches sideways for the food, just before the jaws shut. */
+  private sideways(seconds: number) {
+    const { heading } = this
+    this.reaching += (this.strike - this.reaching) * Math.min(1, seconds * 12)
+    this.strike = 0
+    const by = this.reaching * seconds
+    this.x -= Math.sin(heading) * by
+    this.y += Math.cos(heading) * by
+  }
+
+  /** He leaps with what he caught, to the side of his back. */
+  private leap(seconds: number): { x: number; y: number } {
+    const { meal, leapt, heading, flank, figure } = this
+    const high =
+      meal === null
+        ? 0
+        : swell(meal, 0, LEAP.lasts) *
+          LEAP.high *
+          figure.unit *
+          flank *
+          this.leaps
+    /** Another catch on the way up must not throw him back at once. */
+    const most = FASTEST_LEAP * figure.unit * seconds
+    const by = clamp(high - leapt, -most, most)
+    this.leapt += by
+    if (by === 0 || seconds === 0) return { x: 0, y: 0 }
+    return { x: -Math.sin(heading) * by, y: Math.cos(heading) * by }
+  }
+
+  /** What it does to the head: thrown from side to side, then far back. */
+  private throwHead(seconds: number) {
+    const { thrown } = this
+    const { yaw, nod } = this.throwing
+    const most = FASTEST_THROW * seconds
+    thrown.yaw += clamp(yaw - thrown.yaw, -most, most)
+    thrown.nod += clamp(nod - thrown.nod, -most, most)
+  }
+
+  private get throwing(): { yaw: number; nod: number } {
+    const { meal } = this
+    if (meal === null) return { yaw: 0, nod: 0 }
+    const wild = swell(meal, SHAKE.from, SHAKE.to)
+    const turn = ((meal - SHAKE.from) / SHAKE.each) * Math.PI * 2
+    return {
+      yaw: Math.sin(turn) * wild * SHAKE.far,
+      nod: swell(meal, TOSS.from - 0.12, TOSS.to + 0.36) * TOSS.up,
+    }
+  }
+
+  /** Where the food lies that he holds: in his teeth, or tossed up before them. */
+  get held(): { x: number; y: number } {
+    const { x, y } = this.maw
+    const { ahead, unit } = this.figure.head.frame
+    const far = swell(this.meal ?? 0, TOSS.from, TOSS.to) * TOSS.far * unit
+    return {
+      x: x + ahead[0] * (far - DEEP * unit),
+      y: y + ahead[1] * (far - DEEP * unit),
+    }
+  }
+
+  private swallow(seconds: number, hungry: number) {
     if (this.meal === null) return
     this.meal += seconds
-    this.jaw = chewing(this.meal)
+    /** The next one is near: he leaves the chewing and opens wide again. */
+    if (this.meal < JAWS_CLOSE || hungry < 0.1) {
+      const most = FASTEST_JAW * seconds
+      this.jaw += clamp(chewing(this.meal) - this.jaw, -most, most)
+    }
     const down = (this.meal - GULP.from) / GULP.lasts
     this.figure.lump =
       down > 0 && down < 1
@@ -674,9 +781,10 @@ export class Flight {
    */
   private get gaze() {
     const over = Math.max(0, Math.cos(this.face))
+    const { thrown } = this
     return {
-      yaw: this.yaw * Math.sin(this.face),
-      nod: this.nod + this.lift * over,
+      yaw: (this.yaw + thrown.yaw) * Math.sin(this.face),
+      nod: this.nod + thrown.nod + this.lift * over,
     }
   }
 

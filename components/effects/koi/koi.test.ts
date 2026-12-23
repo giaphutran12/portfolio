@@ -366,7 +366,7 @@ describe('the dragon stays with the reader', () => {
       }
     )
     expect(longest).toBeLessThan(pace > 1000 ? 0.4 : 0.05)
-    expect(headIn / ticks).toBeGreaterThan(pace > 2000 ? 0.7 : 0.95)
+    expect(headIn / ticks).toBeGreaterThan(pace > 2000 ? 0.7 : 0.8)
     if (pace <= 300) expect(least).toBeGreaterThan(0.12)
   })
 
@@ -419,6 +419,33 @@ describe('the dragon stays with the reader', () => {
     )
     expect(seenOf(world)).toBeGreaterThan(0)
   })
+
+  test('left alone he swims out over the edge now and then, and is soon back', () => {
+    for (const [width, height] of [
+      [1440, 900],
+      [360, 780],
+    ] as const) {
+      let trips = 0
+      for (const seed of [4, 7, 12]) {
+        const world = worldAt(AFTER + 900, seed, { width, height })
+        let gone = 0
+        beatsOf(
+          world,
+          40,
+          () => AFTER + 900,
+          ({ flight, view }) => {
+            const { x, y } = flight.mouth
+            const isIn =
+              x > 0 && x < width && y > view.top && y < view.top + height
+            if (!isIn && gone === 0) trips += 1
+            gone = isIn ? 0 : gone + TICK
+            expect(gone).toBeLessThan(1.1)
+          }
+        )
+      }
+      expect(trips).toBeGreaterThan(4)
+    }
+  }, 60_000)
 
   test('left alone he draws long bends to both sides, never a ring', () => {
     for (const [width, height] of [
@@ -663,8 +690,8 @@ describe('feeding', () => {
     const mostTurn = degrees(FASTEST_TURN) * TICK
     expect(turn).toBeLessThanOrEqual(mostTurn + 0.01)
     expect(roll).toBeLessThanOrEqual(degrees(FASTEST_FACE) * TICK + 0.01)
-    /** In degrees a picture, with the sway of the hang and the sweep. */
-    expect(flip).toBeLessThan(6)
+    /** In degrees a picture. The most is when he shakes what he caught. */
+    expect(flip).toBeLessThan(9.2)
     expect(world.bites).toBe(1)
   })
 
