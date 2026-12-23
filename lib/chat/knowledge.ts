@@ -13,6 +13,7 @@ import {
   smallBuilds,
 } from '@/lib/content/portfolio'
 import { parseRichText, toPlainText } from '@/lib/content/rich-text'
+import { postUrl, publicFacts } from './about-edward'
 import { readmeFacts } from './readme-facts'
 
 export interface Note {
@@ -242,10 +243,16 @@ const otherNotes: Note[] = [
   },
 ]
 
+const publicNotes: Note[] = publicFacts.map(({ posts, ...fact }) => ({
+  ...fact,
+  links: posts.map(({ id, label }) => ({ label, href: postUrl(id) })),
+}))
+
 export const notes: readonly Note[] = [
   ...employerNotes,
   ...[...leadProjects, ...moreProjects, ...smallBuilds].map(projectNote),
   ...otherNotes,
+  ...publicNotes,
 ]
 
 export const baseFacts = [

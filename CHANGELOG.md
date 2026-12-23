@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- The dragon in the chat knows Edward’s story: how he started, Costco, hackathons, League, why he made things. Every fact comes from a public post and links to it.
 - Food is food. A koi gets small round grains. The dragon gets a burning pearl: he turns his face to it, opens wide, shuts his teeth on it, chews, and a lump runs down his throat.
 - Long soft hair grows between the hard tufts on his body. Gusts run through it from head to tail.
 - When he turns to the other side he looks straight at the reader, both eyes lit.
