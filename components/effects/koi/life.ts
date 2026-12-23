@@ -180,7 +180,10 @@ export class PondLife {
   /** Draws one picture that nobody sees, so the card knows all of it. */
   rehearse() {
     const { pond, world } = this
-    pond.record([world.leader.figure], true)
+    const { x, y } = world.leader.nose
+    pond.record([world.leader.figure], true, [
+      { x, y, size: 9, seed: 0, kind: 'pearl' },
+    ])
     this.draw(this.canvasTop(), 1)
   }
 
