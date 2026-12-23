@@ -97,6 +97,8 @@ test('on a phone every tap is eaten, wherever it lands', () => {
   const times: number[] = []
   for (let seed = 1; seed <= 14; seed++) {
     const world = flying(screen, seed)
+    /** They stand far up the page, and must not pull at him from there. */
+    world.people = { left: 0, top: 600, width: 360, height: 400 }
     world.feed(
       screen.width * (0.15 + 0.05 * ((seed * 37) % 14)),
       world.view.top + screen.height * (0.25 + 0.036 * ((seed * 23) % 14))

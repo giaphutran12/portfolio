@@ -769,13 +769,12 @@ export class World {
     const { flight, leader, people, view } = this
     let over = 0
     if (people && people.width > view.width * 0.9) {
-      const low = view.top + view.height
+      const low = Math.min(view.top + view.height, people.top + people.height)
       for (const { x, y } of leader.figure.line) {
-        if (x > 0 && x < view.width && y < low) {
+        if (x > 0 && x < view.width && y > view.top && y < low) {
           over = Math.max(over, y - people.top)
         }
       }
-      if (people.top > low) over = 0
     }
     const room = flight.y - view.top - HEADER - MARGIN
     const wanted = clamp(Math.min(over, room) * 2.4, 0, LIFTS)
