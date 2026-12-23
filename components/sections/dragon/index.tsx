@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { Ascent } from '@/components/effects/ascent'
 import { Falls } from '@/components/sections/falls'
 import s from './dragon.module.css'
@@ -20,7 +21,8 @@ function show(key: string) {
 
 /**
  * The koi becomes a dragon. Visitors get the Opus version. An address with
- * `?dragon=` also shows the switch between both versions.
+ * `?dragon=` also shows the switch between both versions, outside the page
+ * content so the koi do not bend its words.
  */
 export function Dragon() {
   const choice = useSyncExternalStore(neverChanges, asked, () => null)
@@ -29,21 +31,23 @@ export function Dragon() {
     <>
       <div id="dragon" />
       {current === 'astra' ? <Ascent /> : <Falls />}
-      {choice !== null && (
-        <fieldset className={s.switch} aria-label="Dragon version">
-          {VERSIONS.map(({ key, name }) => (
-            <button
-              key={key}
-              type="button"
-              className={s.choice}
-              aria-pressed={current === key}
-              onClick={() => show(key)}
-            >
-              {name}
-            </button>
-          ))}
-        </fieldset>
-      )}
+      {choice !== null &&
+        createPortal(
+          <fieldset className={s.switch} aria-label="Dragon version">
+            {VERSIONS.map(({ key, name }) => (
+              <button
+                key={key}
+                type="button"
+                className={s.choice}
+                aria-pressed={current === key}
+                onClick={() => show(key)}
+              >
+                {name}
+              </button>
+            ))}
+          </fieldset>,
+          document.body
+        )}
     </>
   )
 }
