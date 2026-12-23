@@ -28,12 +28,10 @@ export const PUSH = 60
 /** It dives as fast as the reader goes, but never slower than this. */
 const LEAST_DIVE = 330
 const GOALS = 36
-/** So long his head may be out of the window, in seconds. */
-const AWAY = { from: 0.35, to: 0.9 } as const
-/** And so far, in units of his body, before the air carries him. */
-const STRAYS = 6
-/** How fast it carries him then, pixels a second. */
-const CALLS = 620
+/** Seconds a dive may take to bring him in from outside. */
+const SETTLED = 1.2
+/** How much faster he flies when all of him is out of the window. */
+const HURRY = 1.5
 /** The jaws close on what is so near to the teeth, in units of the head. */
 const BITES = 0.7
 /** And the neck strikes at it from here, so fast to the side at most. */
@@ -84,9 +82,12 @@ export class Pilot {
   private wasDiving = false
   /** How fast he is lifted off the people right now, pixels a second. */
   private lifting = 0
-  /** Seconds since his head left the window, and how hard he is called back. */
-  private away = 0
-  private pull = 0
+  /** His head is out of the window. */
+  private isOut = false
+  /** Seconds since all of him is. */
+  private gone = 0
+  /** Seconds since a dive found him outside. Once he is in, he is held firmly. */
+  private holding = 0
   /** It comes in from the edge, and nothing holds it inside yet. */
   private isEntering = false
 
@@ -261,28 +262,21 @@ export class Pilot {
   }
 
   /**
-   * He may swim out over the edge, the whole head, and come round again. Only
-   * when that takes too long, or leads too far, the air carries him back.
+   * He may swim out over the edge and comes round by himself: nothing ever
+   * pushes him. Only when all of him is gone does he turn for home, see `roam`.
    */
-  private callBack() {
+  private watch() {
     const { flight, sky } = this
     const { view, leader } = sky
-    const { x, y } = flight.mouth
-    const back = (at: number, low: number, high: number) =>
-      Math.max(0, low - at) - Math.max(0, at - high)
-    const dx = back(x, 0, view.width)
-    const dy = back(y, view.top + HEADER, view.top + view.height)
-    const out = Math.hypot(dx, dy)
-    this.away = out > 0 ? this.away + TICK : 0
-    const far = leader.figure.unit * STRAYS
-    const pull = Math.max(
-      rise(AWAY.from, AWAY.to, this.away),
-      rise(far, far * 2, out)
-    )
-    this.pull += (pull - this.pull) * Math.min(1, TICK * 6)
-    if (out === 0) return
-    const step = Math.min(out, CALLS * this.pull * TICK) / out
-    flight.shift(dx * step, dy * step)
+    const isIn = ({ x, y }: Point) =>
+      x > 0 &&
+      x < view.width &&
+      y > view.top + HEADER &&
+      y < view.top + view.height
+    this.isOut = !isIn(flight.mouth)
+    this.gone =
+      this.isOut && !leader.figure.line.some(isIn) ? this.gone + TICK : 0
+    this.holding = 0
   }
 
   /** The last word in a dive: the head is inside the window, with a margin. */
@@ -291,11 +285,12 @@ export class Pilot {
     const { view, leader, dive } = sky
     /** Where the picture fills a phone, there is no room for wide turns. */
     const isCrowded = !!sky.people && sky.people.width > view.width * 0.9
-    if (!(dive.isBusy || this.isEntering || isCrowded)) {
-      this.callBack()
+    if (!(dive.isOn || this.isEntering || isCrowded)) {
+      this.watch()
       return
     }
-    this.away = 0
+    this.isOut = false
+    this.gone = 0
     const isResting = sky.still > RESTS
     const margin = isResting ? LOOSE : MARGIN
     /** Turning round in a dive, it would slip under the bar of the page. */
@@ -309,12 +304,16 @@ export class Pilot {
     const low = view.top + view.height - margin
     const dy = back(flight.y, fy, view.top + roof, low)
     if (dx === 0 && dy === 0) {
+      this.holding = SETTLED
       this.isEntering = false
       return
     }
     if (this.isEntering && !dive.isOn) return
     this.isEntering = false
-    flight.shift(clamp(dx, -PUSH, PUSH), clamp(dy, -PUSH, PUSH))
+    /** Taken by surprise outside, he comes in softly. */
+    this.holding += TICK
+    const most = PUSH * mix(0.06, 1, rise(0.1, SETTLED, this.holding))
+    flight.shift(clamp(dx, -most, most), clamp(dy, -most, most))
   }
 
   /** Wind runs along its flanks when it is fast. */
@@ -338,6 +337,12 @@ export class Pilot {
     const { view, pace, gaze } = sky
     const food = this.snap()
     if (food) return food
+    const cruise = CRUISE * Math.max(0.7, sky.fit)
+    if (this.gone > 0) {
+      const x = view.width / 2 - flight.x
+      const y = view.top + view.height / 2 - flight.y
+      return { heading: Math.atan2(y, x), steady: 0.6, speed: cruise * HURRY }
+    }
     const look = gaze ? { look: gaze } : {}
     this.goal = this.brushwork.ahead(flight, view, TICK, sky)
     this.goalAge = 0
@@ -351,9 +356,7 @@ export class Pilot {
         flight.speed / flight.radius
       ),
       steady: 0.6,
-      speed:
-        CRUISE * Math.max(0.7, sky.fit) * this.brushwork.tempo +
-        Math.min(90, Math.abs(pace) * 0.1),
+      speed: cruise * this.brushwork.tempo + Math.min(90, Math.abs(pace) * 0.1),
       ...look,
     }
   }
@@ -436,7 +439,7 @@ export class Pilot {
       aside:
         (maw.y - flight.y) * Math.cos(heading) -
         (maw.x - flight.x) * Math.sin(heading),
-      isOut: this.away > 0,
+      isOut: this.isOut,
       reach,
       body: line,
       size: Math.min(1, unit / DESKTOP_UNIT),

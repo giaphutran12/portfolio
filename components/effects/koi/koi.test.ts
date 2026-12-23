@@ -420,7 +420,7 @@ describe('the dragon stays with the reader', () => {
     expect(seenOf(world)).toBeGreaterThan(0)
   })
 
-  test('left alone he swims out over the edge now and then, and is soon back', () => {
+  test('left alone he swims out over the edge and comes back, and nothing pushes him', () => {
     for (const [width, height] of [
       [1440, 900],
       [360, 780],
@@ -428,18 +428,23 @@ describe('the dragon stays with the reader', () => {
       let trips = 0
       for (const seed of [4, 7, 12]) {
         const world = worldAt(AFTER + 900, seed, { width, height })
+        world.flight.shift = () => {
+          throw new Error('pushed')
+        }
+        let isOut = false
         let gone = 0
         beatsOf(
           world,
           40,
           () => AFTER + 900,
-          ({ flight, view }) => {
-            const { x, y } = flight.mouth
-            const isIn =
+          ({ flight, leader, view }) => {
+            const isIn = ({ x, y }: { x: number; y: number }) =>
               x > 0 && x < width && y > view.top && y < view.top + height
-            if (!isIn && gone === 0) trips += 1
-            gone = isIn ? 0 : gone + TICK
-            expect(gone).toBeLessThan(1.1)
+            if (!(isIn(flight.mouth) || isOut)) trips += 1
+            isOut = !isIn(flight.mouth)
+            /** Seconds that nothing of him is to be seen. */
+            gone = leader.figure.line.some(isIn) ? 0 : gone + TICK
+            expect(gone).toBeLessThan(1)
           }
         )
       }
