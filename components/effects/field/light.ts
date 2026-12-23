@@ -4,7 +4,7 @@ import { FULL_SCREEN, fill, Program, type Target } from './gl'
  * The brightest any channel of the background may get, 0 to 1. Cream words keep
  * a contrast of 4.5 to 1 over it.
  */
-export const BRIGHTEST = 0.38
+export const BRIGHTEST = 0.4
 
 /** Pixels below the navigation bar where the ink begins, and where it is full. */
 const CLEAR = 24
@@ -48,23 +48,23 @@ void main() {
   float open = smoothstep(bar + ${CLEAR}.0, bar + ${FULL}.0, down);
 
   float facing = dot(slope, vec2(0.46, -0.89));
-  float lit = max(facing, 0.0);
+  float lit = max(facing - 0.022, 0.0);
   float shade = max(-facing, 0.0);
-  float sheen = lit / (lit + 0.2);
-  float glint = smoothstep(0.08, 0.34, lit);
+  float sheen = lit / (lit + 0.13);
+  float glint = smoothstep(0.035, 0.17, lit);
   float gather = clamp(skin.z * 3.0, -0.5, 1.0);
 
   vec3 cream = vec3(0.95, 0.85, 0.69), gold = vec3(0.784, 0.663, 0.494);
-  vec3 seen = gold * sheen * 0.50 + cream * glint * 0.34;
-  seen += gold * (shade / (shade + 0.2)) * 0.24;
-  seen += cream * skin.w * 0.16;
+  vec3 seen = gold * sheen * 0.34 + cream * glint * 0.85;
+  seen += gold * (shade / (shade + 0.2)) * 0.12;
+  seen += cream * skin.w * 0.22;
 
   vec2 under = uv + slope * 30.0 / size;
   vec2 dye = texture(ink, under).xy;
   float body = 1.0 - exp(-dye.x * 1.15);
   vec3 tint = mix(vec3(0.30, 0.24, 0.17), vec3(0.62, 0.50, 0.35), clamp(body * 0.8 + dye.y, 0.0, 1.0));
   float glow = clamp(0.8 + 1.6 * facing + 0.5 * gather, 0.35, 1.5);
-  seen = seen * water * mix(0.4, 1.0, open) + tint * body * glow * smoke * open;
+  seen = seen * water * mix(0.4, 1.0, open) + tint * body * glow * smoke * 0.55 * open;
 
   float most = max(max(seen.r, max(seen.g, seen.b)), 1e-4);
   seen *= ${BRIGHTEST} * (1.0 - exp(-most / ${BRIGHTEST})) / most;
