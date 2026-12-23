@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - Pictures further on load right after the first screen.
 
 ### Fixed
+- The loops of the coil no longer cut into each other while the koi changes.
 - The dragon stopped for almost a second at "Let's connect", and his head jumped.
 - A foot could jump when another part of the body came near.
 - The lamp flame had a grey box around it.

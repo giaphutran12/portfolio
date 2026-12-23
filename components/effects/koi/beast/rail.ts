@@ -84,6 +84,8 @@ const POSE: readonly Row[] = [
 ]
 
 const DEGREE = Math.PI / 180
+/** The loops lie so much farther apart in depth than they were drawn. */
+export const DEPTH = 1.8
 /** Pixels between two places of the track. */
 const STEP = 5
 /** Size by distance at the start of the coil, and on all of the way there. */
@@ -236,7 +238,7 @@ export class Rail {
       Float64Array.from(rows, read)
     this.x = column(({ x }) => x)
     this.y = column(({ y }) => y)
-    this.z = column(({ z }) => z)
+    this.z = column(({ z }) => z * DEPTH)
     this.roll = column(({ roll }) => roll)
     this.dry = column(({ dry }) => dry)
     this.even()

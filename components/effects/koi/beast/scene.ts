@@ -3,7 +3,7 @@ import { SAMPLES } from '@/components/effects/koi/figure'
 import { clamp, mix, rise, turnBetween } from '@/components/effects/koi/numbers'
 import { ropeAt } from './growth'
 import { type Hold, LEGS, Leg } from './leg'
-import { FULL_UNIT, type Place, Rail, SHEET } from './rail'
+import { DEPTH, FULL_UNIT, type Place, Rail, SHEET } from './rail'
 import {
   ease,
   effortAt,
@@ -61,7 +61,8 @@ function holdOn(rail: Rail, share: number): Hold {
   const cos = Math.cos(here.roll)
   const sin = Math.sin(here.roll)
   return {
-    at: [here.x, here.y, here.z],
+    /** The hips were measured on the drawing, with its own depth. */
+    at: [here.x, here.y, here.z / DEPTH],
     back: [-ax, -ay, 0],
     up: [-ay * sin, ax * sin, cos],
     side: [ay * cos, -ax * cos, sin],
