@@ -30,6 +30,8 @@ describe('what Edward said in public', () => {
     ['What advice does he have for beginners?', 'his-lessons'],
     ['What did Muay Thai teach him?', 'muay-thai'],
     ['Does he write his LinkedIn posts with AI?', 'his-posts'],
+    ['What has he done recently?', 'content-machine-win'],
+    ['Has he been to a live MMA fight?', 'fight-team'],
   ])('%s', (question, id) => {
     expect(found(question)).toContain(id)
   })
