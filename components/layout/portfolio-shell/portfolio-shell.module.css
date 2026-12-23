@@ -5,6 +5,11 @@
 
 .main {
   position: relative;
+}
+
+/* The pinned scene has to stack over the swimming koi, like the footer. */
+.main > :not(:global(#projects)) {
+  position: relative;
   z-index: var(--z-content);
 }
 

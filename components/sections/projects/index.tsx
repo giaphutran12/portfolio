@@ -1,3 +1,4 @@
+import { Ascent } from '@/components/effects/ascent'
 import { moreProjects, smallBuilds } from '@/lib/content/portfolio'
 import { AlgorithmScene } from './algorithm-scene'
 import { ProjectRow } from './project-row'
@@ -11,6 +12,7 @@ export function Projects() {
       <TowerScene />
       <RizzCodeScene />
       <AlgorithmScene />
+      <Ascent />
 
       <div className={s.more}>
         <h2 className="section-heading">More projects</h2>
