@@ -93,6 +93,7 @@ of it has grown.
 | `figure.ts`, `anatomy.ts`, `strands.ts` | The one body: its line, legs and head, and everything soft that hangs on it. |
 | `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | How the koi swims: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
 | `flight.ts`, `ride.ts` | The dragon over the page, and a designed path for the ending. |
+| `dive.ts` | When the page runs so fast that the dragon dives along, which way, and how far anything may lag behind the window. |
 | `feeding.ts` | How the dragon reaches food: it plans one approach and never circles. |
 | `room.ts` | Where the page is empty, and how to stay there. |
 | `river.ts`, `water.ts`, `water-shaders.ts` | How fast the water runs, and its strokes, foam and spray. |
@@ -154,7 +155,28 @@ All sizes are in pixels of a sheet 2688 by 1520.
 - `room.ts` maps where words, pictures and the people of the footer stand. The
   dragon steers through the empty parts. Where it does
   cross words it keeps its full ink: the words give way.
-- The world is the page. Scrolling moves the window, never a body.
+- The world is the page, and at reading speed the dragon goes along with the window
+  softly (`Lag` in `dive.ts`): a little late, and never more than 16 % of its height.
+- Above 1800 px a second (`STARTS`) it lives in the window instead. It turns in one
+  tight bend, at most 13 radians a second (`DIVE_TURN`), and goes in one straight
+  vertical line, head first, the way the reader goes, up or down alike. The head is at
+  63 to 73 % of the height going down and 37 to 28 % going up. It flies as fast as the
+  page runs, up to 9000 px a second, and the body is taken back by the same amount, so
+  it hangs straight behind. Below 700 px a second (`STOPS`) it brakes for half a
+  second, in one curve, into its usual flight.
+- The flight does not care which way the page is read. The story does: the koi lives
+  above the fall and the dragon below it (`sceneAt`, `wet` in `world.ts`). A page that is
+  read from the bottom up has to turn that round.
+- While the reader scrolls and for 1.5 s after, neck and jaws stay 44 px inside the
+  window (`keepIn` in `world.ts`). At rest only the neck is held.
+- The koi drifts and is taken along by the window the same way. In the story the head
+  goes at most 86 px a tick (`STRIDE`), so a flick of 2000 px has caught up within half a
+  second. A flick over the whole fall takes 1.4 s down, and about 2.7 s up: flying home,
+  then the change backwards.
+- More than three windows in one tick is a link or a reload, not a wheel (`JUMP`).
+- Bodies are drawn between two ticks in pixels of the window, not of the page
+  (`ahead` in `pond.ts`), or they would shake at high speed.
+- `dive.test.ts` flicks the wheel by 500 to 9000 px, down, up, and back.
 - The same seed gives the same life. Steps are fixed.
 
 ### Loading without a freeze
@@ -245,7 +267,7 @@ the fallen cross upright, and Baldwin raising his hand.
 | `index.tsx` | The links and the copyright line. Server rendered. |
 | `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds the view moves slowly closer while the drawing goes from `night` through `black` to `gold`, then the next one fades in. It waits while nobody looks. A later visit opens on the next scene. |
 | `scene.module.css` | The window on the drawing, and the flame and its light, placed in percent of the drawing. |
-| `public/footer/*.avif` | The drawings, 2560 x 1440. Each scene in `night`, `black` and `gold`. `chess` is without the flame. Only the scene on screen is loaded, and the next one as it comes. |
+| `public/footer/*.avif` | The drawings, 2560 x 1440. Each scene in `night`, `black` and `gold`. `chess` is without the flame. `-tall` is the same scene, 1320 x 2347, for windows under 600 px, where it lies behind the links. Only the scene on screen is loaded, and the next one as it comes. |
 | `public/footer/flame.webp` | The flame alone, so that it can move. |
 
 - One or two things in a scene. Busy pictures show their mistakes.

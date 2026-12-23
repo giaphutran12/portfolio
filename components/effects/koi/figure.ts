@@ -60,6 +60,8 @@ export interface Bearing {
   rush: number
   /** How fast the water falls past it, in half widths a second. */
   flow?: number
+  /** Legs laid back along the body in a dive, 0 to 1. */
+  tuck?: number
   /** The head turned away from the neck, in radians: to the side, and up. */
   look?: { yaw: number; nod: number; size?: number }
 }
@@ -107,6 +109,11 @@ const AIR = {
   front: { thigh: [0.66, -0.6, 0.44], knee: 52 },
   hind: { thigh: [0.5, -0.66, 0.52], knee: 56 },
 } as const satisfies Record<string, { thigh: Vec3; knee: number }>
+/** In a dive they lie back almost straight. */
+const TUCKED = { thigh: [0.94, -0.26, 0.22], knee: 20 } as const satisfies {
+  thigh: Vec3
+  knee: number
+}
 /** A foot keeps this far from the skin, in half widths of the body. */
 const CLEAR = 0.22
 
@@ -299,7 +306,7 @@ export class Figure {
     this.dragHair(seconds)
     this.bendFur(seconds)
     this.aimFins(bearing)
-    this.moveLegs(clamp(bearing.pace))
+    this.moveLegs(clamp(bearing.pace), clamp(bearing.tuck ?? 0))
 
     for (const { group, strands } of this.rooted) {
       const amount = AMOUNT[group.grows](growth)
@@ -378,7 +385,7 @@ export class Figure {
     }
   }
 
-  private moveLegs(pace: number) {
+  private moveLegs(pace: number, tuck: number) {
     const { legs, growth } = this
     this.shapes = []
     for (const [i, leg] of legs.entries()) {
@@ -387,7 +394,7 @@ export class Figure {
       const share = this.seatOf(i)
       const hold = this.holdAt(share)
       const seat = seatOf(hold, leg.plan.flank)
-      const stance = flattened(this.stanceOf(i, loose, pace), seat, loose)
+      const stance = flattened(this.stanceOf(i, loose, pace, tuck), seat, loose)
       const held = {
         grown,
         claws,
@@ -401,19 +408,28 @@ export class Figure {
     }
   }
 
-  private stanceOf(i: number, loose: number, pace: number): Stance {
+  private stanceOf(
+    i: number,
+    loose: number,
+    pace: number,
+    tuck: number
+  ): Stance {
     const leg = this.legs[i] as Leg
     const { isHind } = leg.plan
     const { thigh: way, knee } = isHind ? AIR.hind : AIR.front
     const air: Stance = {
-      thigh: unitWay([...way]),
+      thigh: unitWay([
+        mix(way[0], TUCKED.thigh[0], tuck),
+        mix(way[1], TUCKED.thigh[1], tuck),
+        mix(way[2], TUCKED.thigh[2], tuck),
+      ]),
       hinge: [0, 0, leg.drawn.hinge[2] < 0 ? -1 : 1],
-      knee,
+      knee: mix(knee, TUCKED.knee, tuck),
       foot: leg.ease,
     }
     const held = between(leg.drawn, air, loose, isHind ? 0.55 : 0.2)
     const beat = this.stroke + (i % 2) * Math.PI + (i > 1 ? 1.3 : 0)
-    const row = loose * mix(0.45, 1, pace)
+    const row = loose * mix(0.45, 1, pace) * mix(1, 0.4, tuck)
     const thigh = spin(
       held.thigh,
       held.hinge,

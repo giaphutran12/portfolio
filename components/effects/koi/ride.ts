@@ -32,6 +32,11 @@ export class Ride {
     if (least > 0) this.widen(least)
   }
 
+  /** The whole path moves along with the window. */
+  shift(dx: number, dy: number) {
+    this.spots = this.spots.map(([x, y, z]): Vec => [x + dx, y + dy, z])
+  }
+
   private measure() {
     this.far = [0]
     for (let i = 1; i < this.spots.length; i++) {

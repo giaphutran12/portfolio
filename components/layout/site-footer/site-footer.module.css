@@ -5,6 +5,7 @@
   position: relative;
   z-index: calc(var(--z-content) + 6);
   margin-top: calc(var(--fade) * -1);
+  min-height: calc(var(--fade) + 192vw);
   padding-top: var(--fade);
   background: linear-gradient(
     rgb(10 10 8 / 0),
@@ -76,6 +77,10 @@
 }
 
 @media (width >= 600px) {
+  .footer {
+    min-height: 0;
+  }
+
   .pages {
     column-gap: 28px;
   }

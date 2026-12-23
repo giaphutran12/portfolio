@@ -99,6 +99,11 @@ export interface Look {
   river: number
   /** Between the last two ticks. */
   share: number
+  /**
+   * How far the window has moved since the moment at `share`. The bodies go
+   * along with the window, so they are drawn that much farther down the page.
+   */
+  ahead: number
   floats: readonly Float[]
   bands: readonly Band[]
   /** Boxes, in canvas pixels, where the water keeps quiet. */
@@ -322,10 +327,12 @@ export class Pond {
     }
     const paper: Paper = { bands, grounds }
     const view = [size.width, size.height] as const
-    painter?.draw(figures, { size: view, top: look.top }, look.share)
+    /** The bodies and the bend they make in the words move as one. */
+    const top = look.top - look.ahead
+    painter?.draw(figures, { size: view, top }, look.share)
     this.paintWater(look)
     this.hush(look.quiet)
-    this.lens.draw(look.top, look.share)
+    this.lens.draw(top, look.share)
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height)

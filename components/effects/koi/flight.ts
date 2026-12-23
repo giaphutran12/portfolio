@@ -21,6 +21,14 @@ export const FASTEST_TURN = 2.5
 /** Quickest it rolls over its back to the other side. */
 export const FASTEST_ROLL = 2.2
 const UPRIGHT = 1.42
+/** In a dive the page flies past, and it may turn as quickly as this. */
+export const DIVE_TURN = 13
+/** The track of a dive is laid in pieces of so many pixels. */
+const FINE = 12
+/** The tightest bend of a dive, in half widths of its body. */
+const DIVE_BEND = 3.4
+/** The tail swings so far in the fastest dive, in units of the body. */
+const WHIP = 1.2
 
 export interface Course {
   /** Where it wants to go, as a heading on the page. */
@@ -38,6 +46,23 @@ export interface Course {
   radius?: number
   /** 1 keeps to the course exactly, 0 sways about it. */
   steady?: number
+}
+
+/** What a dive asks for in one tick. */
+export interface Plunge {
+  heading: number
+  speed: number
+  /** Quickest turn, in radians a second. */
+  nimble: number
+  /** How firmly it turns onto its heading. */
+  keen: number
+  /** How fast it reaches its speed, a second. */
+  eager: number
+  /** 0 as in usual flight, 1 stretched out, legs back, tail whipping. */
+  stretch: number
+  /** The side to turn to when the way leads right back: -1 or 1. */
+  side: number
+  jaw: number
 }
 
 /** Where something flies, and how. */
@@ -129,6 +154,10 @@ export class Flight {
   isHoming = false
   nearNow = 1
   private ridden = 0
+  /** How far it is stretched out for a dive, 0 to 1. */
+  stretch = 0
+  /** How much the tail swings. It waits until the body is straight. */
+  private whip = 0
 
   constructor(figure: Figure) {
     this.figure = figure
@@ -196,6 +225,8 @@ export class Flight {
     }
     this.begin(speed, heading)
     this.airy = 1
+    this.stretch = 0
+    this.whip = 0
     figure.settle()
   }
 
@@ -229,12 +260,73 @@ export class Flight {
       drive: course.drive ?? 0,
     })
     this.z += (0 - this.z) * Math.min(1, seconds * 1.4)
+    this.relax(seconds)
     this.ending(seconds, course)
   }
 
-  private ending(seconds: number, { jaw = FACE.jaw, look }: Partial<Course>) {
-    this.bank(seconds)
+  /**
+   * One tick of a dive. It is far quicker than `step` and has no whims, but the
+   * body still runs through every place where the head has been.
+   */
+  plunge(
+    seconds: number,
+    { heading, speed, nimble, keen, eager, stretch, side, jaw }: Plunge
+  ) {
+    this.clock += seconds
+    this.speed += (speed - this.speed) * Math.min(1, seconds * eager)
+    this.z += (0 - this.z) * Math.min(1, seconds * 6)
+    this.stretch += (stretch - this.stretch) * Math.min(1, seconds * 14)
+    this.whip += (stretch - this.whip) * Math.min(1, seconds * 3.5)
+    /** In one tick it may fly 150 pixels, and the body wants a round bend. */
+    const parts = Math.ceil((this.speed * seconds) / FINE)
+    const part = seconds / parts
+    for (let i = 0; i < parts; i++) {
+      this.veer(part, { heading, nimble, keen, side })
+      this.x += Math.cos(this.heading) * this.speed * part
+      this.y += Math.sin(this.heading) * this.speed * part
+      this.remember(this.speed * part)
+    }
+    this.settleFace(seconds, { jaw })
+  }
+
+  /** Turns quickly, by the shorter side, or by `side` when it is right behind. */
+  private veer(
+    seconds: number,
+    {
+      heading,
+      nimble,
+      keen,
+      side,
+    }: Pick<Plunge, 'heading' | 'nimble' | 'keen' | 'side'>
+  ) {
+    let off = turnBetween(this.heading, heading)
+    if (Math.abs(off) > 2) {
+      this.turning ||= side
+      if (Math.sign(off) !== this.turning) off += this.turning * Math.PI * 2
+    } else this.turning = 0
+    const fastest = Math.min(nimble, this.speed / this.tightest)
+    const wanted = clamp(off * keen, -fastest, fastest)
+    const slew = nimble * seconds * 14
+    this.spin += clamp(wanted - this.spin, -slew, slew)
+    this.heading += this.spin * seconds
+  }
+
+  /** The tightest bend of a dive, in pixels. */
+  get tightest() {
+    return Math.max(56, this.figure.halfAt(0.1) * DIVE_BEND)
+  }
+
+  private ending(seconds: number, course: Partial<Course>) {
+    this.settleFace(seconds, course)
     this.remember(this.speed * seconds)
+  }
+
+  /** Rolls body and head, and turns the face to where it looks. */
+  private settleFace(
+    seconds: number,
+    { jaw = FACE.jaw, look }: Partial<Course>
+  ) {
+    this.bank(seconds)
     this.jaw += (jaw - this.jaw) * Math.min(1, seconds * 6)
     this.airy = clamp(this.airy + (this.isHoming ? -seconds : seconds) / 2.6)
     const held = this.isHoming ? AT_HOME : FACE
@@ -254,6 +346,11 @@ export class Flight {
     this.lift += (lift - this.lift) * Math.min(1, seconds * 3)
   }
 
+  private relax(seconds: number) {
+    this.stretch -= this.stretch * Math.min(1, seconds * 5)
+    this.whip -= this.whip * Math.min(1, seconds * 5)
+  }
+
   /** Starts along a designed path. */
   mount() {
     this.ridden = 0
@@ -267,10 +364,12 @@ export class Flight {
       speed,
       jaw,
       nimble = 1.35,
-    }: { speed: number; jaw: number; nimble?: number }
+      eager = 3,
+    }: { speed: number; jaw: number; nimble?: number; eager?: number }
   ): number {
     this.clock += seconds
-    this.speed += (speed - this.speed) * Math.min(1, seconds * 3)
+    this.relax(seconds)
+    this.speed += (speed - this.speed) * Math.min(1, seconds * eager)
     const ahead = ride.turnAt(this.ridden, LOOK * 2)
     const slowest = (FASTEST_TURN * nimble * LOOK * 2) / Math.max(1e-3, ahead)
     const far = Math.min(this.speed, slowest) * seconds
@@ -366,7 +465,7 @@ export class Flight {
 
   /** Lays the body along the track. A slow wave runs down it. */
   pose(seconds: number) {
-    const { figure, speed, airy, clock } = this
+    const { figure, speed, airy, clock, stretch } = this
     const { line, unit } = figure
     const gap = figure.length / (SAMPLES - 1)
     const calm = clamp(1.1 - speed / 1100, 0.2, 1) * airy
@@ -392,8 +491,16 @@ export class Flight {
         near *
         calm *
         rise(0.03, 0.3, share)
-      spot.x = here.x + (dy / size) * wave
-      spot.y = here.y - (dx / size) * wave
+      const whip =
+        Math.sin(far / (unit * 6) - clock * 11) *
+        unit *
+        WHIP *
+        this.whip *
+        near *
+        share ** 1.5
+      const aside = wave + whip
+      spot.x = here.x + (dy / size) * aside
+      spot.y = here.y - (dx / size) * aside
       spot.z = here.z - share * 60 * airy
       spot.roll = here.roll + (this.face - this.roll) * rise(NECK, 0, share)
       spot.near = near
@@ -408,6 +515,7 @@ export class Flight {
       steer: 0,
       pace: clamp(0.3 + Math.abs(this.spin) * 0.25 + speed / 2400),
       rush: clamp(speed / 1000, 0.25, 1),
+      tuck: stretch,
       look: this.gaze,
     }
     figure.follow(seconds, bearing)
