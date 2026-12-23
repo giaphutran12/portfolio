@@ -66,6 +66,9 @@ function shareOf(isHeld: boolean, isOtherHeld: boolean): number {
 export class Cloth {
   readonly points = new Float32Array(ACROSS * DOWN * 3)
   readonly normals = new Float32Array(ACROSS * DOWN * 3)
+  /** Where every point hangs on average, and which way it faces there. */
+  readonly usual = new Float32Array(ACROSS * DOWN * 3)
+  readonly facing = new Float32Array(ACROSS * DOWN * 3)
   private readonly before = new Float32Array(ACROSS * DOWN * 3)
   private readonly threads = weave()
   private time = 0
@@ -83,7 +86,10 @@ export class Cloth {
     }
     this.before.set(this.points)
     this.turnNormals()
-    this.advance(3)
+    this.advance(1)
+    this.usual.set(this.points)
+    this.facing.set(this.normals)
+    for (let i = 0; i < 66; i++) this.advance(1 / 60, 1.5)
   }
 
   /** Moves the cloth on. A long pause counts as a short one. */
@@ -94,11 +100,25 @@ export class Cloth {
       this.step()
     }
     this.turnNormals()
+    this.learn(seconds, 12)
   }
 
-  private advance(seconds: number) {
+  private advance(seconds: number, memory = 0) {
     for (let t = 0; t < seconds; t += STEP) this.step()
     this.turnNormals()
+    if (memory > 0) this.learn(seconds, memory)
+  }
+
+  /** The average of the last so many seconds. */
+  private learn(seconds: number, memory: number) {
+    const { points, normals, usual, facing } = this
+    const share = 1 - Math.exp(-seconds / memory)
+    for (let i = 0; i < points.length; i++) {
+      const where = usual[i] as number
+      const way = facing[i] as number
+      usual[i] = where + ((points[i] as number) - where) * share
+      facing[i] = way + ((normals[i] as number) - way) * share
+    }
   }
 
   private step() {

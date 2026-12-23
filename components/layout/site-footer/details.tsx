@@ -12,7 +12,7 @@ const SHARPEST = 2
 const LONGEST_TICK = 0.05
 
 /** Dark and light of the drawings in the dark, the blue hour and the gold. */
-const TONES: Record<'black' | 'night' | 'gold', Tones> = {
+const TONES: Record<'black' | 'night' | 'gold', Omit<Tones, 'shades'>> = {
   black: { ink: [0.12, 0.1, 0.07], paper: [0.88, 0.85, 0.8] },
   night: { ink: [0.08, 0.1, 0.12], paper: [0.86, 0.86, 0.84] },
   gold: { ink: [0.12, 0.07, 0.01], paper: [0.92, 0.87, 0.78] },
@@ -27,13 +27,15 @@ const blend = (a: Color, b: Color, share: number): Color => [
 /** The colours of the picture right now, while one shade fades into the next. */
 function tonesOf(picture: Element): Tones {
   let { ink, paper } = TONES.black
+  let shades: Color = [1, 0, 0]
   for (const shade of ['night', 'gold'] as const) {
     const layer = picture.querySelector(`[data-shade="${shade}"]`)
     const share = layer ? Number(getComputedStyle(layer).opacity) : 0
     ink = blend(ink, TONES[shade].ink, share)
     paper = blend(paper, TONES[shade].paper, share)
+    shades = blend(shades, shade === 'night' ? [0, 1, 0] : [0, 0, 1], share)
   }
-  return { ink, paper }
+  return { ink, paper, shades }
 }
 
 /**
@@ -81,8 +83,9 @@ function Painted({
       const seconds = Math.min((now - last) / 1000, LONGEST_TICK)
       last = now
       if (picture.dataset.painted && !picture.closest('[data-seen]')) return
-      painter.draw(seconds, tonesOf(picture))
-      picture.dataset.painted = 'true'
+      if (painter.draw(seconds, tonesOf(picture))) {
+        picture.dataset.painted = 'true'
+      }
     }
     frame = requestAnimationFrame(tick)
 

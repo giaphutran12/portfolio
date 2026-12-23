@@ -23,6 +23,10 @@ describe('the flag', () => {
         Math.hypot(...spot.map((v, k) => v - (before[i]?.[k] ?? 0)))
       )
       expect(Math.max(...moved)).toBeGreaterThan(0.05)
+      const strays = Array.from(cloth.points, (v, i) =>
+        Math.abs(v - (cloth.usual[i] ?? 0))
+      )
+      expect(Math.max(...strays)).toBeLessThan(0.75)
       before = now
     }
     expect(before).toHaveLength(ACROSS * DOWN)

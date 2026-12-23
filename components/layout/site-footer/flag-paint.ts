@@ -1,5 +1,5 @@
 import { ACROSS, Cloth, DOWN } from './cloth'
-import { type Painter, programOf } from './gl'
+import { type Color, type Painter, programOf } from './gl'
 
 /** Where the cloth hangs on its canvas, in shares of the height of that. */
 export interface Hang {
@@ -8,82 +8,100 @@ export interface Hang {
   height: number
 }
 
+/** The drawn flag, cut out of the picture, in each of its three lights. */
+const DRAWN = ['black', 'night', 'gold'] as const
+/** No light at all, until the drawings are there. */
+const UNSEEN: Color = [0, 0, 0]
+const fileOf = (shade: string) => `/footer/flag-${shade}.webp`
+
+/**
+ * The drawn flag moves as cloth does: every point of the drawing goes as far
+ * from its place as the cloth is from where it usually hangs. The numbers are
+ * pixels of the wide picture, the pole on the right.
+ */
 export const VERTEX = `#version 300 es
-in vec3 point;
+in vec3 away;
 in vec3 normal;
+in vec3 facing;
 in vec2 place;
 uniform vec3 hang;
-const float LEAN = 0.033;
 uniform vec2 size;
-out vec3 turned;
-out vec2 cloth;
+out vec2 drawn;
+out float light;
+const vec2 POLE = vec2(226.0, 170.0);
+const float TALL = 256.0;
+const vec4 CUT = vec4(8.0, 150.0, 232.0, 360.0);
+const vec3 SUN = vec3(0.62, -0.42, 0.66);
 void main() {
-  float across = point.x * 0.95 + point.z * 0.3 + point.y * LEAN;
-  float down = point.y + point.z * 0.1;
-  vec2 pixel = hang.xy + vec2(across, down) * hang.z;
+  vec2 high = mix(vec2(227.0, 154.0), vec2(12.0, 252.0), place.x);
+  vec2 low = mix(vec2(237.0, 434.0), vec2(12.0, 508.0), place.x);
+  vec2 spot = mix(high, low, place.y);
+  drawn = (spot - CUT.xy) / CUT.zw;
+  vec2 moved = vec2(away.x * 0.6 + away.z * 0.28, away.y * 0.8 + away.z * 0.16);
+  vec2 pixel = hang.xy + ((spot - POLE) / TALL + moved) * hang.z;
   vec2 clip = pixel / size * 2.0 - 1.0;
-  gl_Position = vec4(clip.x, -clip.y, -point.z * 0.4, 1.0);
-  turned = vec3(normal.x * 0.95 - normal.z * 0.3, normal.y, normal.z * 0.95 + normal.x * 0.3);
-  cloth = place;
+  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+  vec3 sun = normalize(SUN);
+  light = dot(normal, sun) - dot(facing, sun);
 }`
 
+/** In a fold the drawn lines grow darker first, as in an engraving. */
 export const FRAGMENT = `#version 300 es
 precision highp float;
-in vec3 turned;
-in vec2 cloth;
-uniform vec3 ink;
-uniform vec3 paper;
+in vec2 drawn;
+in float light;
+uniform sampler2D black;
+uniform sampler2D night;
+uniform sampler2D gold;
+uniform vec3 shades;
 out vec4 color;
-
-float box(vec2 p, vec2 half_) {
-  vec2 d = abs(p) - half_;
-  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-}
-
-float cross_(vec2 p, float arm, float thin) {
-  return min(box(p, vec2(arm, thin)), box(p, vec2(thin, arm)));
-}
-
-float jerusalem(vec2 p) {
-  p = abs(p);
-  float big = cross_(p, 0.36, 0.052);
-  float ends = min(box(p - vec2(0.36, 0.0), vec2(0.026, 0.12)),
-                   box(p - vec2(0.0, 0.36), vec2(0.12, 0.026)));
-  float small = cross_(p - vec2(0.205), 0.078, 0.023);
-  return min(min(big, ends), small);
-}
-
-float lines(float along, float dark) {
-  float wave = abs(fract(along) - 0.5) * 2.0;
-  float soft = fwidth(along) * 2.0;
-  float drawn = smoothstep(1.0 - dark - soft, 1.0 - dark + soft, wave);
-  return mix(drawn, dark, smoothstep(0.35, 0.9, fwidth(along)));
-}
-
 void main() {
-  vec3 n = normalize(turned);
-  if (n.z < 0.0) n = -n;
-  float lit = dot(n, normalize(vec3(0.62, -0.42, 0.66)));
-  float light = smoothstep(-0.05, 0.94, lit);
-  float wobble = sin(cloth.y * 9.0 + cloth.x * 4.0) * 0.012;
-  float fold = lines((cloth.y + wobble + cloth.x * 0.16) * 62.0, clamp((0.8 - light) * 1.05, 0.0, 0.86));
-  float deep = lines((cloth.x - cloth.y * 0.5 + wobble) * 52.0, clamp((0.36 - light) * 1.6, 0.0, 0.8));
-
-  float d = jerusalem((cloth - 0.5) * vec2(0.92, 1.0));
-  float edge = fwidth(d);
-  float inside = 1.0 - smoothstep(-edge, edge, d);
-  float outline = 1.0 - smoothstep(0.004, 0.004 + edge * 1.5, abs(d));
-
-  float tone = mix(0.5, 1.0, light);
-  tone *= 1.0 - fold * 0.42;
-  tone *= 1.0 - deep * 0.45;
-  float dye = 0.4 - 0.2 * lines((cloth.x + cloth.y) * 46.0, 0.45);
-  tone = mix(tone, tone * dye, inside);
-  tone *= 1.0 - outline * 0.75;
-  float hem = min(min(cloth.y, 1.0 - cloth.y), 1.0 - cloth.x);
-  tone *= 1.0 - 0.6 * (1.0 - smoothstep(0.003, 0.012, hem));
-  color = vec4(mix(ink, paper, tone), 1.0);
+  vec4 flag = texture(black, drawn) * shades.x + texture(night, drawn) * shades.y + texture(gold, drawn) * shades.z;
+  vec3 tone = flag.rgb / max(flag.a, 0.004);
+  float fold = clamp(-light, 0.0, 1.0);
+  tone = pow(tone, vec3(1.0 + 1.5 * fold)) * (1.0 - 0.25 * fold);
+  tone *= 1.0 + 0.22 * clamp(light, 0.0, 1.0);
+  color = vec4(min(tone, 1.0) * flag.a, flag.a);
 }`
+
+/** The three drawings, and whether all of them are there yet. */
+function drawings(gl: WebGL2RenderingContext) {
+  let waiting: number = DRAWN.length
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+  for (const [slot, shade] of DRAWN.entries()) {
+    const picture = new Image()
+    picture.src = fileOf(shade)
+    picture
+      .decode()
+      .then(() => {
+        gl.activeTexture(gl.TEXTURE0 + slot)
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          picture
+        )
+        gl.generateMipmap(gl.TEXTURE_2D)
+        gl.texParameteri(
+          gl.TEXTURE_2D,
+          gl.TEXTURE_MIN_FILTER,
+          gl.LINEAR_MIPMAP_LINEAR
+        )
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        waiting -= 1
+      })
+      .catch(() => {
+        console.warn(
+          `footer: ${picture.src} did not load, the flag stays still`
+        )
+      })
+  }
+  return () => waiting === 0
+}
 
 /** Every grid square as two triangles. */
 export function corners(): Uint16Array {
@@ -134,36 +152,50 @@ export function flagPainter(
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data)
     }
   }
-  const renewPoints = feed('point', 3, cloth.points)
+  const away = new Float32Array(cloth.points.length)
+  const renewAway = feed('away', 3, away)
   const renewNormals = feed('normal', 3, cloth.normals)
+  const renewFacing = feed('facing', 3, cloth.facing)
   feed('place', 2, places())
   const order = corners()
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW)
-  gl.enable(gl.DEPTH_TEST)
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  const isDrawn = drawings(gl)
   const uniform = (name: string) => gl.getUniformLocation(program, name)
-  const [hangAt, sizeAt, inkAt, paperAt] = [
+  const lights = DRAWN.map(uniform)
+  const [hangAt, sizeAt, shadesAt] = [
     uniform('hang'),
     uniform('size'),
-    uniform('ink'),
-    uniform('paper'),
+    uniform('shades'),
   ]
 
+  const paint = (shades: Color) => {
+    const { x, y, height } = hang()
+    const tall = canvas.height
+    for (let i = 0; i < away.length; i++) {
+      away[i] = (cloth.points[i] as number) - (cloth.usual[i] as number)
+    }
+    renewAway()
+    renewNormals()
+    renewFacing()
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.useProgram(program)
+    for (const [slot, light] of lights.entries()) gl.uniform1i(light, slot)
+    gl.uniform3f(hangAt, x * tall, y * tall, height * tall)
+    gl.uniform2f(sizeAt, canvas.width, canvas.height)
+    gl.uniform3f(shadesAt, ...shades)
+    gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_SHORT, 0)
+  }
+
   return {
-    draw: (seconds, { ink, paper }) => {
+    draw: (seconds, { shades }) => {
+      const isReady = isDrawn()
       cloth.move(seconds)
-      const { x, y, height } = hang()
-      const tall = canvas.height
-      renewPoints()
-      renewNormals()
-      gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-      gl.useProgram(program)
-      gl.uniform3f(hangAt, x * tall, y * tall, height * tall)
-      gl.uniform2f(sizeAt, canvas.width, canvas.height)
-      gl.uniform3f(inkAt, ...ink)
-      gl.uniform3f(paperAt, ...paper)
-      gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_SHORT, 0)
+      paint(isReady ? shades : UNSEEN)
+      return isReady
     },
     end: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
   }
