@@ -36,8 +36,9 @@ export function Scene() {
 
   useEffect(() => {
     const turn = (event: KeyboardEvent) => {
-      const step =
-        event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+      let step = 0
+      if (event.key === 'ArrowRight') step = 1
+      if (event.key === 'ArrowLeft') step = -1
       if (step) setPick((now) => (now + step + PICKS.length) % PICKS.length)
     }
     window.addEventListener('keydown', turn)
@@ -67,22 +68,28 @@ export function Scene() {
 
   return (
     <>
-    <div
-      ref={stageRef}
-      role="img"
-      aria-label={ALT}
-      data-loads-pictures={isNear || undefined}
-      className={s.stage}
-      style={{ backgroundImage: `url(/footer/pick/${pick + 1}.avif)` }}
-    />
-    <div className={s.picker}>
-      <p>{PICKS[pick]?.[0]}</p>
-      {PICKS.map(([name], index) => (
-        <button key={name} type="button" aria-label={name} aria-pressed={index === pick} onClick={() => setPick(index)}>
-          {index + 1}
-        </button>
-      ))}
-    </div>
+      <div
+        ref={stageRef}
+        role="img"
+        aria-label={ALT}
+        data-loads-pictures={isNear || undefined}
+        className={s.stage}
+        style={{ backgroundImage: `url(/footer/pick/${pick + 1}.avif)` }}
+      />
+      <div className={s.picker}>
+        <p>{PICKS[pick]?.[0]}</p>
+        {PICKS.map(([name], index) => (
+          <button
+            key={name}
+            type="button"
+            aria-label={name}
+            aria-pressed={index === pick}
+            onClick={() => setPick(index)}
+          >
+            {index + 1}
+          </button>
+        ))}
+      </div>
     </>
   )
 }
