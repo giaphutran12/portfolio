@@ -141,7 +141,7 @@ export function ChatPanel({
       <div className={s.messages} aria-live="polite" data-lenis-prevent="">
         {messages.length === 0 && (
           <p className={cn(s.message, s.messageAssistant)}>
-            Woof. I know what Edward built. If I don’t know something, I say so.
+            I know what Edward built. If I don’t know something, I say so.
           </p>
         )}
         {messages.map((message, index) => (
