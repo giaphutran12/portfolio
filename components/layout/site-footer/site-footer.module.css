@@ -81,20 +81,18 @@
   }
 }
 
-/* From here on the links hang in the sky of the picture itself. */
+/* From here on the links hang in the sky over Jerusalem. */
 @media (width >= 1000px) {
   .footer {
     --fade: 240px;
-    --links-room: 96px;
-    padding-top: calc(var(--fade) + var(--links-room));
   }
 
   .sky {
     position: absolute;
-    inset: calc(var(--fade) + 14px) 0 auto;
-    flex-direction: row;
-    justify-content: space-between;
+    inset: calc(var(--fade) + 7cqw) auto auto 56cqw;
+    width: auto;
     padding-top: 0;
+    margin-inline: 0;
     pointer-events: none;
   }
 
@@ -103,13 +101,12 @@
   }
 
   .contact {
-    font-size: clamp(52px, 4.6vw, 80px);
+    font-size: clamp(44px, 4.4vw, 104px);
     line-height: 1.12;
   }
 
   .small {
     font-size: 16px;
-    text-align: right;
   }
 }
 
