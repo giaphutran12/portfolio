@@ -15,6 +15,8 @@ export interface Table {
   reach: number
   /** Its own body, from the head to the tail. */
   body: readonly Point[]
+  /** How big it is, 1 on a desktop. All its distances go with that. */
+  size: number
 }
 
 /** One way to a piece of food: fly on a little, then one turn, then the bite. */
@@ -54,10 +56,12 @@ interface Flown {
   track: Point[]
 }
 
-const GAITS: readonly Gait[] = [
+const GAITS = [
   { speed: 370, radius: 158, price: 0 },
   { speed: 250, radius: 108, price: 0.35 },
-]
+] as const satisfies readonly Gait[]
+/** How much slower a smaller one flies. */
+const SLOWER = 0.75
 const WAITS = [0, 0.15, 0.3, 0.5, 0.75, 1.05, 1.4, 1.8, 2.3] as const
 const SWINGS = [0, 0.6] as const
 const SIDES = [1, -1] as const
@@ -90,12 +94,24 @@ const LUNGE = 0.5
 /** Food lies in the air for a moment before it looks up. */
 const NOTICES = 0.2
 
-const middleOf = (crumb: Crumb, crumbs: readonly Crumb[]): Point => {
+/** The same animal, smaller, turns in a smaller circle and flies slower. */
+const paced = ({ speed, radius, price }: Gait, size: number): Gait => ({
+  speed: speed * size ** SLOWER,
+  radius: radius * size,
+  price,
+})
+
+const middleOf = (
+  crumb: Crumb,
+  crumbs: readonly Crumb[],
+  size: number
+): Point => {
   let x = 0
   let y = 0
   let count = 0
   for (const other of crumbs) {
-    if (Math.hypot(other.x - crumb.x, other.y - crumb.y) > HANDFUL) continue
+    if (Math.hypot(other.x - crumb.x, other.y - crumb.y) > HANDFUL * size)
+      continue
     x += other.x
     y += other.y
     count += 1
@@ -104,20 +120,26 @@ const middleOf = (crumb: Crumb, crumbs: readonly Crumb[]): Point => {
 }
 
 /** What a piece costs at a glance: how far, and how far round. */
-function glance({ x, y }: Point, heading: number, crumb: Point): number {
+function glance(
+  { x, y }: Point,
+  heading: number,
+  crumb: Point,
+  size: number
+): number {
   const far = Math.hypot(crumb.x - x, crumb.y - y)
   const way = Math.atan2(crumb.y - y, crumb.x - x)
   const turn = Math.abs(turnBetween(heading, way))
-  return far / 370 + turn * 0.45 + rise(300, 60, far) * turn * 0.5
+  const { speed } = paced(GAITS[0], size)
+  return far / speed + turn * 0.45 + rise(300, 60, far / size) * turn * 0.5
 }
 
 /** The pieces worth a thought: one of each handful, the handiest first. */
-function handy({ crumbs, motion }: Table): Crumb[] {
-  const cost = (crumb: Crumb) => glance(motion, motion.heading, crumb)
+function handy({ crumbs, motion, size }: Table): Crumb[] {
+  const cost = (crumb: Crumb) => glance(motion, motion.heading, crumb, size)
   const kept: Crumb[] = []
   for (const crumb of crumbs.toSorted((a, b) => cost(a) - cost(b))) {
     const isNear = kept.some(
-      ({ x, y }) => Math.hypot(crumb.x - x, crumb.y - y) < HANDFUL * 0.7
+      ({ x, y }) => Math.hypot(crumb.x - x, crumb.y - y) < HANDFUL * size * 0.7
     )
     if (!isNear) kept.push(crumb)
     if (kept.length === MOST_CHOICES) break
@@ -240,10 +262,11 @@ export class Feeding {
     table: Table,
     crumbs: readonly Crumb[]
   ): Course | null {
-    const { motion, neck } = table
-    const food = middleOf(plan.crumb, crumbs)
+    const { motion, neck, size } = table
+    const food = middleOf(plan.crumb, crumbs, size)
     const far =
-      Math.hypot(plan.crumb.x - motion.x, plan.crumb.y - motion.y) - neck
+      (Math.hypot(plan.crumb.x - motion.x, plan.crumb.y - motion.y) - neck) /
+      size
     const near = rise(300, 160, far)
     const lunges = rise(130, 40, far)
     const course = steer(plan, motion, food, plan.age, plan.from)
@@ -265,7 +288,7 @@ export class Feeding {
     const flown: Flown[] = []
     let own: Flown | null = null
     for (const crumb of handy(table)) {
-      for (const gait of GAITS) {
+      for (const gait of GAITS.map((one) => paced(one, table.size))) {
         for (const side of SIDES) {
           for (const wait of WAITS) {
             for (const swing of wait >= 0.3 ? SWINGS : [0]) {
@@ -286,7 +309,7 @@ export class Feeding {
     let best: Flown | null = null
     for (const one of flown.slice(0, MOST_TESTED)) {
       if (best && one.cost >= best.cost) break
-      const cost = one.cost + ringCost(one.track, table.body)
+      const cost = one.cost + ringCost(one.track, table.body, table.size)
       if (!best || cost < best.cost) best = { ...one, cost }
     }
     if (own && best && held && best.cost > own.cost * LOYAL) return null
@@ -295,9 +318,9 @@ export class Feeding {
 
   /** Flies one way ahead of time. Null when it does not end in a bite. */
   private imagine(way: Way, crumb: Crumb, table: Table): Flown | null {
-    const { view, carried, neck, reach, crumbs } = table
+    const { view, carried, neck, reach, crumbs, size } = table
     const motion = { ...table.motion }
-    const start = middleOf(crumb, crumbs)
+    const start = middleOf(crumb, crumbs, size)
     const from = motion.heading
     const track: Point[] = [{ x: motion.x, y: motion.y }]
     let { turned, low, high } = this
@@ -344,7 +367,11 @@ export class Feeding {
   }
 
   /** What the rest of the meal costs from there, nearest piece first. */
-  private after(eaten: Crumb, end: Motion, { crumbs, reach }: Table): number {
+  private after(
+    eaten: Crumb,
+    end: Motion,
+    { crumbs, reach, size }: Table
+  ): number {
     const left = crumbs.filter(
       (crumb) =>
         crumb !== eaten &&
@@ -356,7 +383,7 @@ export class Feeding {
       let least = Number.POSITIVE_INFINITY
       let next = 0
       for (const [i, crumb] of left.entries()) {
-        const price = glance({ x, y }, heading, crumb)
+        const price = glance({ x, y }, heading, crumb, size)
         if (price < least) {
           least = price
           next = i
@@ -410,12 +437,17 @@ function steer(
  * Dear when the way crosses the body, or itself, so soon that it closes a small
  * ring. The smaller the ring, the dearer.
  */
-function ringCost(track: readonly Point[], body: readonly Point[]): number {
+function ringCost(
+  track: readonly Point[],
+  body: readonly Point[],
+  size: number
+): number {
+  const ring = RING * size
   const line: Point[] = []
   for (let i = track.length - 1; i > 0; i -= 3) line.push(track[i] as Point)
   const flown = line.length
   for (let i = 0; i < body.length; i += 5) line.push(body[i] as Point)
-  let least = RING
+  let least = ring
   for (let i = 1; i < flown; i++) {
     const a = line[i - 1] as Point
     const b = line[i] as Point
@@ -428,7 +460,7 @@ function ringCost(track: readonly Point[], body: readonly Point[]): number {
       if (k > i + 2 && crosses(a, b, c, d)) least = far
     }
   }
-  return least < RING ? 1.2 + 8 * (1 - least / RING) : 0
+  return least < ring ? 1.2 + 8 * (1 - least / ring) : 0
 }
 
 export function crosses(a: Point, b: Point, c: Point, d: Point): boolean {

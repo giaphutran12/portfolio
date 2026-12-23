@@ -10,9 +10,9 @@ const quiet = {
   streak: () => undefined,
 }
 
-function flying() {
-  const view = { width: 1440, height: 810, top: TOP }
-  const world = new World(view, quiet, { seed: 4, most: 0 })
+function flying({ width, height } = { width: 1440, height: 810 }, seed = 4) {
+  const view = { width, height, top: TOP }
+  const world = new World(view, quiet, { seed, most: 0 })
   world.river.lay({
     width: view.width,
     height: 100_000,
@@ -91,3 +91,21 @@ test('a leg that moves along the body never jumps to a new direction', () => {
   }
   expect(most).toBeLessThan(5)
 })
+
+test('on a phone every tap is eaten, wherever it lands', () => {
+  const screen = { width: 360, height: 780 }
+  const times: number[] = []
+  for (let seed = 1; seed <= 14; seed++) {
+    const world = flying(screen, seed)
+    world.feed(
+      screen.width * (0.15 + 0.05 * ((seed * 37) % 14)),
+      world.view.top + screen.height * (0.25 + 0.036 * ((seed * 23) % 14))
+    )
+    let time = 0
+    for (; world.bites === 0 && time < 8; time += TICK) world.tick(TOP)
+    expect(world.bites).toBe(1)
+    times.push(time)
+  }
+  times.sort((a, b) => a - b)
+  expect(times[7]).toBeLessThan(2.6)
+}, 60_000)

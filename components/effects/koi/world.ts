@@ -28,6 +28,8 @@ const MOST_CRUMBS = 9
 /** Its size over the page, against its size in the finished pose. */
 const AFTERWARDS = 0.31
 const CRUISE = 330
+/** One unit of its body on a desktop, where its feeding was tuned. */
+const DESKTOP_UNIT = 38.5
 /** How quickly the picture follows the scroll, a second. */
 const FOLLOWING = 9
 /** And how much of the story may pass in a second, however fast one scrolls. */
@@ -999,6 +1001,7 @@ export class World {
       neck: Math.hypot(mouth.x - flight.x, mouth.y - flight.y),
       reach,
       body: line,
+      size: Math.min(1, unit / DESKTOP_UNIT),
     })
   }
 

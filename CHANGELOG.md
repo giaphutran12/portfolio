@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - Pictures further on load right after the first screen.
 
 ### Fixed
+- On a phone the dragon hunted with the turning circle of a desktop, and often never reached the food. His circle follows his size now.
 - A leg jumped by up to 26° when its place on the body passed from one piece of the spine to the next.
 - On a phone the tail hung over Baldwin's face.
 - The tip of the tail folded over when one flicked back hard on a phone.
