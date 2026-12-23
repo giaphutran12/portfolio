@@ -93,9 +93,13 @@ of it has grown.
 | `figure.ts`, `anatomy.ts`, `strands.ts` | The one body: its line, legs and head, and everything soft that hangs on it. |
 | `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | How the koi swims: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
 | `flight.ts`, `ride.ts` | The dragon over the page, and a designed path for the ending. |
+| `feeding.ts` | How the dragon reaches food: it plans one approach and never circles. |
 | `room.ts` | Where the page is empty, and how to stay there. |
 | `river.ts`, `water.ts`, `water-shaders.ts` | How fast the water runs, and its strokes, foam and spray. |
-| `pond.ts`, `pond-shaders.ts` | Puts it all on one canvas: the surface that bends things, words, films, photos. |
+| `pond.ts`, `pond-shaders.ts` | Puts it all on one canvas: the travelling wave, loose ink, bodies and their shadow. |
+| `lens.ts`, `lens-tubes.ts`, `lens-shaders.ts` | Bodies as solid lenses: two small maps of where the page is bent. |
+| `print-shaders.ts` | Words, thin lines, films and photos, seen through the lens, in whichever ink can be read. |
+| `words.ts`, `rules.ts` | Finds the text blocks and the thin lines of the page, and takes pictures of the text. |
 | `graphics.ts`, `brush.ts` | Small WebGL helpers, and the brush: bristles and wet wash in one texture, worked out once. |
 | `judge.ts` | Watches frame times, asks for less detail, prints numbers. |
 
@@ -124,7 +128,8 @@ All sizes are in pixels of a sheet 2688 by 1520.
   and the same picture on the way back.
 - To look at any moment from close by, build `lib/scripts/beast-bench/look.ts`
   with `bun build`, call `load(head, leg)` with the bytes of the two files, then
-  `show({ at, width, height })`. The still for reduced motion is `at: 0.915`.
+  `show({ at, width, height })`. With
+  `air: { roll, yaw, nod }` it shows the head in flight. The still for reduced motion is `at: 0.915`.
 
 ### How it moves
 
@@ -137,11 +142,18 @@ All sizes are in pixels of a sheet 2688 by 1520.
   of a second. Time only adds breath: tail beats, swinging mane, water that pulls
   the fins down.
 - Over the page the dragon's head has weight. It turns at most 2.5 radians a second
-  (`FASTEST_TURN`), by the shorter side, and its back stays up: food behind it is
-  reached in a curve, never by a flip.
+  (`FASTEST_TURN`), by the shorter side, and its back stays up.
+- The head has its own roll (`face` in `flight.ts`), faster than that of the body, and
+  the neck takes up the difference. `FACE` says how it is held, so the reader sees an
+  eye and the open jaw. A test allows a third of a second without an eye in view.
+- Food is reached by a plan (`feeding.ts`). It flies a few dozen approaches ahead of
+  time through the same `fly` step that moves it, throws out every one that would
+  turn more than 240 degrees one way, makes small rings of its own body dear, and
+  flies the best to the end. Food inside its turning circle is passed and taken on
+  one wide turn back. Food out of the window is let go.
 - `room.ts` maps where words, pictures and the people of the footer stand. The
-  dragon steers through the empty parts. Where it still crosses words its ink is
-  held back (`Calm` in `pond.ts`), and it passes behind the people of the last picture.
+  dragon steers through the empty parts. Where it does
+  cross words it keeps its full ink: the words give way.
 - The world is the page. Scrolling moves the window, never a body.
 - The same seed gives the same life. Steps are fixed.
 
@@ -163,12 +175,28 @@ All sizes are in pixels of a sheet 2688 by 1520.
 Near a body, a block of text gets `data-under-water`, which makes its letters
 transparent, and the canvas draws the same letters in the same place, bent. The
 real text stays in the page: it can be selected, read aloud, clicked and indexed.
-Words always stay on top. Films and photos near a body are drawn into the canvas
-from their own element, bent like the words, while they play.
+Thin lines (borders) work the same way with `data-under-lens-top` and `-bottom`.
 
-The two photos near the end (`components/ui/water-photo`) bend the same way. The pond
-only knows playing films, so each photo has a hidden video that plays the photo
-itself: no second effect, no extra file.
+Three things bend the page. All are in page pixels and say where to look instead
+(`lensAt` in `lens-shaders.ts`):
+
+| Map | What |
+|-----|------|
+| `wrap` | The round skin. Letters under a body lie on the tube: larger along the middle, squeezed at the edges, carried along with the scales. It is zero at the edge, so no stroke is ever cut. |
+| `pull` | The page close by, drawn a little toward the body. It closes behind it in about 0.8 s. |
+| `waves` | The travelling wave. A click sends out one ring, a body sends out fine crests along both flanks (`CREST` in `life.ts`). High waves are pressed, so ten clicks do not add up. |
+
+- The body is always at full strength. Nothing fades it, and nothing is laid behind
+  words. On its paint the letters take the colour of the ground (`print`); only
+  scales within 2 px of a stroke make room.
+- Letters are drawn at twice the sharpness of the screen, and stand on the same
+  pixels as the browser's own (`layoutGrid` in `words.ts`).
+- The ground of a light section is its real background colour, read from the page.
+- Films (two at a time) and photos (eight) are drawn into the canvas from their own
+  element, only where they are bent. A body covers them; they bend beside it.
+
+The two photos near the end (`components/ui/water-photo`) each have a hidden video
+that plays the photo itself.
 
 - `data-floats`: marks photos, films and buttons, so bodies bend them or keep off.
 - `data-tone="light"`: a cream section, so ink is black there.
@@ -227,7 +255,7 @@ the fallen cross upright, and Baldwin raising his hand.
   the page, so there is no edge.
 - Only opacity and transform move. Reduced motion: the flame stands still
   and the scene changes only between visits.
-- The pond lies over it, but the dragon keeps off the people and passes behind them
+- The pond lies over it, but the dragon steers beside the people
   (`peopleIn` in `components/effects/koi/life.ts`). Every scene must keep them in the
   left half.
 

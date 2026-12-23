@@ -22,3 +22,12 @@
 :global([data-under-water]) *::selection {
   background-color: rgb(200 169 126 / 0.45);
 }
+
+/* Thin lines that the pond draws itself, bent round a body. */
+:global(html [data-under-lens-top][data-under-lens-top]) {
+  border-top-color: transparent;
+}
+
+:global(html [data-under-lens-bottom][data-under-lens-bottom]) {
+  border-bottom-color: transparent;
+}

@@ -32,7 +32,9 @@ export interface View {
 /** The bar of the page lies over the top of the window. */
 const HEADER = 60
 const EDGE = 90
-const EDGE_COST = 2.2
+const EDGE_COST = 6
+/** The face is so far before the neck, which is the place that flies. */
+const FACE = 56
 
 /** 0 well inside the window, more and more the farther out of it. */
 function beyond({ width, height, top }: View, x: number, y: number): number {
@@ -142,7 +144,16 @@ export class Room {
         heading += clamp(turnBetween(heading, aim), -most, most)
         x += Math.cos(heading) * step
         y += Math.sin(heading) * step
-        const worst = Math.max(this.at(x, y), view ? beyond(view, x, y) : 0)
+        const worst = Math.max(
+          this.at(x, y),
+          view
+            ? beyond(
+                view,
+                x + Math.cos(heading) * FACE,
+                y + Math.sin(heading) * FACE
+              )
+            : 0
+        )
         cost += worst * (0.62 - 0.03 * i)
       }
       if (cost < least) {

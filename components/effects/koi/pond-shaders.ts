@@ -88,7 +88,7 @@ void main() {
   color = vec4(min(ink, 1.6), 0.0, 0.0, 1.0);
 }`
 
-/** Where the page must stay quiet: words, films, buttons. */
+/** Where the water must stay quiet: words, films, buttons. Never a body. */
 export const QUIET_VERTEX = `
 layout(location = 0) in vec2 grid;
 layout(location = 1) in vec4 box;
@@ -97,10 +97,10 @@ uniform vec2 size;
 out vec2 place;
 flat out vec2 half_;
 flat out float soft;
-flat out vec2 amount;
+flat out float amount;
 void main() {
   soft = more.x;
-  amount = more.yz;
+  amount = more.y;
   half_ = box.zw;
   place = vec2(grid.x * 2.0 - 1.0, grid.y) * (box.zw + soft);
   vec2 share = (box.xy + place) / size;
@@ -111,14 +111,14 @@ export const QUIET_FRAGMENT = `
 in vec2 place;
 flat in vec2 half_;
 flat in float soft;
-flat in vec2 amount;
+flat in float amount;
 out vec4 color;
 void main() {
   vec2 out_ = max(abs(place) - half_, 0.0);
-  color = vec4(amount * smoothstep(1.0, 0.0, length(out_) / soft), 0.0, 1.0);
+  color = vec4(amount * smoothstep(1.0, 0.0, length(out_) / soft), 0.0, 0.0, 1.0);
 }`
 
-const FLOATS = `
+export const FLOATS = `
 uniform vec4 floats[${MOST_FLOATS}];
 uniform float corners[${MOST_FLOATS}];
 float open(vec2 place) {
@@ -134,7 +134,7 @@ float open(vec2 place) {
 }`
 
 /** Loose ink, torn into wisps: how much of it covers this spot. */
-const WISPS = `
+export const WISPS = `
 float inkLeft(sampler2D trace, sampler2D brush, vec2 uv, vec2 page, vec2 size, float clock) {
   float plain = texture(trace, uv).r;
   float broad = textureLod(trace, uv, 0.0).r;
@@ -150,10 +150,34 @@ float inkLeft(sampler2D trace, sampler2D brush, vec2 uv, vec2 page, vec2 size, f
   return ink * mix(0.35, 1.5, smoothstep(0.30, 0.72, vein));
 }`
 
-const INKS = `
-vec3 groundAt(float paper) { return mix(vec3(0.039, 0.039, 0.031), vec3(0.937, 0.906, 0.847), paper); }
+export const INKS = `
+/** The real colour of every light section: cream is not the only one. */
+uniform vec3 grounds[4];
+vec3 groundAt(float y) {
+  vec3 ground = vec3(0.039, 0.039, 0.031);
+  for (int i = 0; i < 4; i++) {
+    float inside = clamp(y - bands[i].x + 0.5, 0.0, 1.0) * clamp(bands[i].y - y + 0.5, 0.0, 1.0);
+    ground = mix(ground, grounds[i], inside);
+  }
+  return ground;
+}
 vec3 inkAt(float paper) { return mix(vec3(0.965, 0.945, 0.902), vec3(0.047, 0.043, 0.039), paper); }
 const vec3 RED = vec3(0.86, 0.13, 0.08);`
+
+/** The soft shadow of the bodies on the page: its colour, and how much. */
+export const SHADE = `
+uniform vec2 shade;
+uniform float shadeSoft;
+vec4 shadeAt(sampler2D ink, vec2 uv, vec2 size, float paper) {
+  vec2 from = uv - vec2(shade.x, -shade.y) / size;
+  vec2 wide = exp2(shadeSoft) * 0.9 / vec2(textureSize(ink, 0));
+  float dark = 0.25 * (textureLod(ink, from + wide * vec2(1.0, 0.4), shadeSoft).a
+    + textureLod(ink, from + wide * vec2(-0.4, 1.0), shadeSoft).a
+    + textureLod(ink, from + wide * vec2(-1.0, -0.4), shadeSoft).a
+    + textureLod(ink, from + wide * vec2(0.4, -1.0), shadeSoft).a);
+  dark *= dark * (3.0 - 2.0 * dark);
+  return vec4(mix(vec3(0.0), vec3(0.23, 0.17, 0.11), paper), dark * mix(0.5, 0.20, paper));
+}`
 
 /** Everything together, laid over the page. */
 export const COMPOSE = `
@@ -166,156 +190,61 @@ uniform sampler2D quiet;
 uniform sampler2D brush;
 uniform vec2 size;
 uniform float top;
-uniform vec2 shade;
-uniform float shadeSoft;
 out vec4 color;
 uniform float clock;
-uniform float loud;
-uniform float shy;
+uniform float tidy;
 ${PAPER}
 ${FLOATS}
 ${INKS}
 ${WISPS}
+${SHADE}
 vec4 under(vec4 below, vec3 paint, float a) {
   return vec4(paint * a, a) + below * (1.0 - a);
 }
 void main() {
   vec2 place = vec2(uv.x, 1.0 - uv.y) * size;
+  vec2 page = vec2(place.x, place.y + top);
+  vec2 fall = vec2(shade.x, -shade.y) / size;
+  vec2 wave = texture(waves, uv).xy;
+  vec4 w = texture(water, uv + vec2(-wave.x, wave.y) * 0.7 / size);
+  /** Most of the page is empty: nothing to work out there. */
+  float any = textureLod(ink, uv, 3.0).a + textureLod(ink, uv - fall, shadeSoft + 1.0).a + w.a;
+  float left = inkLeft(trace, brush, uv, page, size, clock);
+  if (any + left < 0.003) { color = vec4(0.0); return; }
   float free = open(place);
   if (free <= 0.0) { color = vec4(0.0); return; }
-  float paper = paperAt(place.y + top);
-  vec3 ground = groundAt(paper), pen = inkAt(paper);
-  vec2 page = vec2(place.x, place.y + top);
+  float paper = paperAt(page.y);
+  vec3 ground = groundAt(page.y), pen = inkAt(paper);
   vec4 grain = texture(brush, page / 900.0);
   float fine = texture(brush, page / 310.0).b;
-  vec2 wave = texture(waves, uv).xy;
-  vec2 bent = vec2(-wave.x, wave.y) / size;
 
   vec4 result = vec4(0.0);
-  vec2 calm = texture(quiet, uv).rg;
-  float hush = (1.0 - 0.93 * calm.r * (1.0 - loud)) * (1.0 - paper);
-  float behind = calm.g * shy;
-  hush *= 1.0 - behind;
-  vec4 w = texture(water, uv + bent * 0.7);
+  float calm = texture(quiet, uv).r;
+  float hush = (1.0 - 0.93 * calm) * (1.0 - paper);
   if (w.a > 0.004) {
     float tone = w.r / w.a;
     tone = clamp(tone + (fine - 0.5) * 0.22 * tone * (1.0 - tone), 0.0, 1.0);
     result = under(result, mix(ground, pen, tone), w.a * hush);
   }
 
-  float left = inkLeft(trace, brush, uv, page, size, clock) * (1.0 - behind * (1.0 - loud));
+  left *= 1.0 - tidy * calm;
   if (left > 0.004) {
     float wash = smoothstep(0.03, 0.55, left + (fine - 0.5) * 0.10);
     float heart = smoothstep(0.40, 0.75, left + (grain.r - 0.5) * 0.35);
     result = under(result, mix(ground, pen, mix(0.42, 1.0, heart)), clamp(wash * 0.62 + heart * 0.38, 0.0, 1.0));
   }
 
-  if (shadeSoft > 0.0) {
-    vec2 fall = vec2(shade.x, -shade.y) / size;
-    float dark = textureLod(ink, uv - fall, shadeSoft).a;
-    result = under(result, mix(vec3(0.0), vec3(0.23, 0.17, 0.11), paper), dark * mix(0.5, 0.26, paper) * (1.0 - behind));
-  }
+  vec4 fallen = shadeAt(ink, uv, size, paper);
+  result = under(result, fallen.rgb, fallen.a);
 
   vec2 jitter = (vec2(grain.b, fine) - 0.5) * 2.2 / size;
-  vec4 s = texture(ink, uv + jitter) * (1.0 - behind);
+  vec4 s = texture(ink, uv + jitter);
   if (s.a > 0.004) {
     float tone = s.r / s.a, red = s.g / s.a;
     tone = clamp(tone + (fine - 0.5) * mix(0.55, 1.2, paper) * tone * (1.0 - tone), 0.0, 1.0);
     tone = mix(smoothstep(0.10, 0.80, tone), tone, paper);
     float a = smoothstep(0.10, 0.90, s.a + (fine - 0.5) * 0.3 * (1.0 - s.a));
-    a = mix(a, s.a, step(0.01, behind));
     result = under(result, mix(mix(ground, pen, tone), RED, red), a);
   }
   color = result * free;
-}`
-
-/** A film or a photo, seen through the moving surface. Clear where nothing moves. */
-export const FILM = `
-in vec2 place;
-in vec2 local;
-uniform sampler2D film;
-uniform sampler2D waves;
-uniform vec2 size;
-uniform vec4 box;
-uniform vec2 crop;
-uniform vec2 lean;
-uniform float corner;
-out vec4 color;
-void main() {
-  vec2 uv = vec2(place.x, size.y - place.y) / size;
-  vec2 wave = texture(waves, uv).xy * 1.25;
-  float strength = length(wave);
-  float moved = smoothstep(0.15, 0.7, strength);
-  if (moved <= 0.0) discard;
-  vec2 inside = min(place - box.xy, box.xy + box.zw - place);
-  wave *= smoothstep(0.7, 2.6, strength) * smoothstep(0.0, 34.0, min(inside.x, inside.y));
-  vec2 q = abs(place - box.xy - box.zw * 0.5) - box.zw * 0.5 + corner;
-  float far = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
-  float a = smoothstep(0.5, -0.5, far) * moved;
-  vec2 from = clamp(local - wave / box.zw, 0.0, 1.0);
-  vec3 seen = texture(film, from * crop + (1.0 - crop) * lean).rgb;
-  float glint = dot(wave, vec2(-0.5, -0.8)) * 0.012;
-  color = vec4(clamp(seen + glint, 0.0, 1.0), 1.0) * a;
-}`
-
-export const BOX_VERTEX = `
-uniform vec2 size;
-uniform vec4 box;
-out vec2 place;
-out vec2 local;
-void main() {
-  local = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  place = box.xy + local * box.zw;
-  gl_Position = vec4(place / size * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
-}`
-
-/**
- * The words, bent by the surface. Over a body they take the colour of the
- * ground, so they stay readable on white and on black skin alike.
- */
-export const WORDS = `
-in vec2 place;
-in vec2 local;
-uniform sampler2D words;
-uniform sampler2D waves;
-uniform sampler2D ink;
-uniform sampler2D trace;
-uniform sampler2D brush;
-uniform float clock;
-uniform vec2 size;
-uniform vec4 box;
-uniform float top;
-uniform float bend;
-uniform float blur;
-uniform float veil;
-uniform sampler2D quiet;
-uniform float shy;
-out vec4 color;
-${PAPER}
-${FLOATS}
-${INKS}
-${WISPS}
-void main() {
-  float free = open(place);
-  if (free <= 0.0) { color = vec4(0.0); return; }
-  vec2 uv = vec2(place.x, size.y - place.y) / size;
-  vec2 from = local - texture(waves, uv).xy * bend / box.zw;
-  vec4 letter = texture(words, from);
-  float shown = 1.0 - texture(quiet, uv).g * shy;
-  vec4 s = textureLod(ink, uv, 0.0) * shown;
-  float soft = textureLod(ink, uv, mix(0.0, 2.0, veil)).a * shown;
-  float body = s.a;
-  float over = 0.0;
-  float paper = paperAt(place.y + top);
-  vec3 ground = groundAt(paper), pen = inkAt(paper);
-  float covered = body * over * (1.0 - veil);
-  vec3 paint = letter.a > 0.004 ? letter.rgb / letter.a : pen;
-  float left = inkLeft(trace, brush, uv, vec2(place.x, place.y + top), size, clock);
-  float swap = smoothstep(0.40, 0.62, left) * (1.0 - body);
-  vec3 seen = mix(paint, ground, swap);
-  float near = textureLod(words, from, mix(max(blur - 0.6, 0.0), blur + 1.4, veil)).a;
-  float halo = smoothstep(0.01, mix(0.13, 0.14, veil), near) * max(soft, body) * 0.95;
-  float a = letter.a * (1.0 - covered);
-  vec4 back = vec4(ground, 1.0) * halo * (1.0 - covered);
-  color = (vec4(seen * a, a) + back * (1.0 - a)) * free;
 }`

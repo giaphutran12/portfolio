@@ -32,7 +32,60 @@ export interface Course {
   drive?: number
   /** Where it looks, on the page. */
   look?: { x: number; y: number }
+  /** The turn still to make, when it must go round on one side. */
+  off?: number
+  /** The circle it turns on, in pixels, if not the smallest. */
+  radius?: number
+  /** 1 keeps to the course exactly, 0 sways about it. */
+  steady?: number
 }
+
+/** Where something flies, and how. */
+export interface Motion {
+  x: number
+  y: number
+  heading: number
+  spin: number
+  speed: number
+}
+
+/**
+ * One moment of flight: it has weight, so it leans into a turn and builds up
+ * speed. Used to fly, and to think ahead about how a flight would go.
+ */
+export function fly(
+  motion: Motion,
+  seconds: number,
+  {
+    off,
+    speed,
+    radius,
+    drive = 0,
+  }: { off: number; speed: number; radius: number; drive?: number }
+) {
+  const fastest = Math.min(FASTEST_TURN, motion.speed / radius)
+  const wanted = clamp(off * 2.8, -fastest, fastest)
+  const slew = FASTEST_TURN * seconds * 3.6
+  motion.spin += clamp(wanted - motion.spin, -slew, slew)
+  motion.heading += motion.spin * seconds
+  const push = clamp((speed - motion.speed) * 1.9, -1100, 1500) + drive
+  motion.speed = clamp(motion.speed + push * seconds, 90, 2600)
+  motion.x += Math.cos(motion.heading) * motion.speed * seconds
+  motion.y += Math.sin(motion.heading) * motion.speed * seconds
+}
+
+/**
+ * How the head is held in the air, so that the reader sees a face: turned
+ * toward them, a little up, the jaw open. `roll` is a view from the side.
+ */
+const FACE = { roll: 1.62, yaw: 0.5, nod: 0.3, lift: 0.62, jaw: 0.55 } as const
+/** The head rolls over faster than the body: nobody looks at its top for long. */
+export const FASTEST_FACE = 3.5
+const FACE_PULL = 60
+/** The neck takes up the difference between head and body over this share. */
+const NECK = 0.2
+/** How the track home holds the head, where it takes over again. */
+const AT_HOME = { yaw: 0.24, nod: 0.3 } as const
 
 /** How much smaller the far end of the body looks when it flies. */
 const airNear = (share: number) => mix(1, 0.36, rise(0.04, 1, share))
@@ -55,6 +108,9 @@ export class Flight {
   speed = 200
   roll = UPRIGHT
   private rolling = 0
+  /** The roll of the head itself, ahead of the body. */
+  face = UPRIGHT
+  private facing = 0
   /** 1 when it flies left with its back up, -1 to the right. */
   private flank = 1
   private flankAge = 0
@@ -66,6 +122,7 @@ export class Flight {
   private jaw = 0
   private yaw = 0
   private nod = 0
+  private lift = 0
   /** 0 the sizes it had on the rail, 1 those of free flight. */
   airy = 1
   /** On its way back to the rail: it takes the sizes from there again. */
@@ -107,6 +164,11 @@ export class Flight {
     this.speed = speed
     this.roll = neck.roll - turns
     this.rolling = 0
+    this.face = this.roll
+    this.facing = 0
+    this.yaw = this.figure.head.yaw / (Math.sin(this.face) || 1)
+    this.nod = this.figure.head.nod
+    this.lift = 0
     this.spin = 0
     this.since = 0
     this.turning = 0
@@ -155,42 +217,41 @@ export class Flight {
 
   step(seconds: number, course: Course) {
     this.clock += seconds
+    const loose = 1 - (course.steady ?? 0)
     const waver = this.waver.step(seconds) * 0.2
     const wave =
       Math.sin(this.clock * mix(1.3, 2, clamp(this.speed / 900))) * 0.26
-    const off = this.turnTo(course.heading + waver + wave)
-    const fastest = Math.min(FASTEST_TURN, this.speed / this.radius)
-    const wanted = clamp(off * 2.8, -fastest, fastest)
-    const slew = FASTEST_TURN * seconds * 3.6
-    this.spin += clamp(wanted - this.spin, -slew, slew)
-    this.heading += this.spin * seconds
-
-    const effort = (course.speed - this.speed) * 1.9
-    const push = clamp(effort, -1100, 1500) + (course.drive ?? 0)
-    this.speed = clamp(this.speed + push * seconds, 90, 2600)
-    this.x += Math.cos(this.heading) * this.speed * seconds
-    this.y += Math.sin(this.heading) * this.speed * seconds
+    const sway = (waver + wave) * loose
+    fly(this, seconds, {
+      off: course.off ?? this.turnTo(course.heading + sway),
+      speed: course.speed,
+      radius: Math.max(course.radius ?? 0, this.radius),
+      drive: course.drive ?? 0,
+    })
     this.z += (0 - this.z) * Math.min(1, seconds * 1.4)
     this.ending(seconds, course)
   }
 
-  private ending(seconds: number, { jaw = 0.12, look }: Partial<Course>) {
+  private ending(seconds: number, { jaw = FACE.jaw, look }: Partial<Course>) {
     this.bank(seconds)
     this.remember(this.speed * seconds)
     this.jaw += (jaw - this.jaw) * Math.min(1, seconds * 6)
     this.airy = clamp(this.airy + (this.isHoming ? -seconds : seconds) / 2.6)
-    let yaw = 0.22 * this.flank
-    let nod = 0.12
+    const held = this.isHoming ? AT_HOME : FACE
+    let yaw: number = held.yaw
+    let nod: number = held.nod
     if (look) {
       const off = turnBetween(
         this.heading,
         Math.atan2(look.y - this.y, look.x - this.x)
       )
-      if (Math.abs(off) < 1.6) nod += clamp(off * this.flank, -0.5, 0.5) * 0.7
-      yaw *= 0.6
+      if (Math.abs(off) < 1.6) nod += clamp(off * this.flank, -0.5, 0.5) * 0.5
+      yaw *= 0.85
     }
     this.yaw += (yaw - this.yaw) * Math.min(1, seconds * 3)
     this.nod += (nod - this.nod) * Math.min(1, seconds * 3)
+    const lift = this.isHoming ? 0 : FACE.lift
+    this.lift += (lift - this.lift) * Math.min(1, seconds * 3)
   }
 
   /** Starts along a designed path. */
@@ -232,9 +293,9 @@ export class Flight {
   /** Back up: it rolls over slowly when it has flown the other way a while. */
   private bank(seconds: number) {
     const across = -Math.cos(this.heading)
-    const isOther = Math.sign(across) !== this.flank && Math.abs(across) > 0.4
+    const isOther = Math.sign(across) !== this.flank && Math.abs(across) > 0.3
     this.flankAge = isOther ? this.flankAge + seconds : 0
-    if (this.flankAge > 0.3) {
+    if (this.flankAge > 0.1) {
       this.flank = Math.sign(across)
       this.flankAge = 0
     }
@@ -247,6 +308,16 @@ export class Flight {
       FASTEST_ROLL
     )
     this.roll += this.rolling * seconds
+    /** Homeward the head lies as the body does, as on the track. */
+    const upright = this.isHoming ? this.roll : this.flank * FACE.roll
+    const turn =
+      (upright - this.face) * FACE_PULL - this.facing * 2 * Math.sqrt(FACE_PULL)
+    this.facing = clamp(
+      this.facing + turn * seconds,
+      -FASTEST_FACE,
+      FASTEST_FACE
+    )
+    this.face += this.facing * seconds
   }
 
   /** Notes the way in even strides, so distance along the track is true. */
@@ -324,7 +395,7 @@ export class Flight {
       spot.x = here.x + (dy / size) * wave
       spot.y = here.y - (dx / size) * wave
       spot.z = here.z - share * 60 * airy
-      spot.roll = here.roll
+      spot.roll = here.roll + (this.face - this.roll) * rise(NECK, 0, share)
       spot.near = near
       spot.lost = 0
       last = here
@@ -337,9 +408,21 @@ export class Flight {
       steer: 0,
       pace: clamp(0.3 + Math.abs(this.spin) * 0.25 + speed / 2400),
       rush: clamp(speed / 1000, 0.25, 1),
-      look: { yaw: this.yaw, nod: this.nod },
+      look: this.gaze,
     }
     figure.follow(seconds, bearing)
+  }
+
+  /**
+   * The face looks at the reader. While the head rolls over its back it looks
+   * up as well, so its eyes stay in view as long as they can.
+   */
+  private get gaze() {
+    const over = Math.max(0, Math.cos(this.face))
+    return {
+      yaw: this.yaw * Math.sin(this.face),
+      nod: this.nod + this.lift * over,
+    }
   }
 
   shift(dx: number, dy: number) {

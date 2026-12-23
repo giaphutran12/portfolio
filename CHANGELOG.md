@@ -8,9 +8,12 @@ All notable changes to this project will be documented in this file.
 - One animal from top to bottom. The koi of the first screen climbs the fall itself and grows into the dragon: longer whiskers, antler buds, a longer body, legs out of the fins, a mane, red eyes. Nothing is swapped in or faded over, and scrolling back undoes every step.
 - One brush for both: flat cream paint, torn dry edges, a few broken black marks. No grey shading and no drawn scales.
 - The dragon has real depth. Head and leg are meshes, the body is one tube on one spine, and it coils like a train on a track, so each loop passes in front of or behind the last.
-- After the change the dragon stays with the reader to the end of the page. It bends films and photos while they play, and passes behind the people of the last picture.
+- After the change the dragon stays with the reader to the end of the page. It keeps beside the people of the last picture.
 - New waterfall in the same brush: a few long dry strokes and spray at the foot. The koi swims against the water all the way. The other fish are swept down, only the leader climbs.
-- Feeding: it turns to food in one smooth curve, also when the food is right behind it. The head never flips.
+- Feeding: the dragon plans one approach to its food and never circles. The head never flips.
+- Koi and dragon are solid lenses. Letters, thin lines, films and photos bend round them, as finely as under a click, and letters on a body change to the ink that can be read. The body keeps its full strength over words.
+- On the way down the page the dragon turns its face to the reader: eye, open jaw, antlers. When it changes sides its head rolls over in a moment and looks up as it does.
+- The koi keeps its face until the snout has grown. The antlers begin as two buds, and all four legs start small as the fins shrink.
 - The still picture for visitors without motion or graphics is the new dragon.
 
 ### Added
@@ -19,6 +22,9 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - The page no longer freezes while the pond opens. Shaders compile in the background and the rest is done in small slices.
 - On phones and small windows the dragon could fail to arrive after a jump down the page.
+- Still pictures, such as Skyward's, bend too. Before, only playing films did.
+- Gaps and letters over the gold section are gold, not cream.
+- Footer links are bent like all other words.
 
 ### Removed
 - The second dragon version and the switch between the two, the rocks and the lightning.

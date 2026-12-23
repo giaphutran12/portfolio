@@ -1,5 +1,6 @@
 import { DRAGON, KOI } from './beast/growth'
 import { type Beast, fitOf, makeBeast, Scene } from './beast/scene'
+import { Feeding } from './feeding'
 import { type Course, Flight } from './flight'
 import { clamp, mix, type Point, rise, turnBetween } from './numbers'
 import { type Dice, makeDice } from './random'
@@ -29,7 +30,7 @@ const FASTEST_STORY = 0.85
 /** So many windows before the fall the koi gets ready for it. */
 const APPROACH = 1.3
 /** The dragon moves along with the window by this share. */
-const GRIP = 0.94
+const GRIP = 0.985
 /** Seconds out of the window, after which it comes in from the edge again. */
 const MOST_UNSEEN = 0.1
 const LOOPS = 1.96
@@ -98,6 +99,7 @@ export class World {
   readonly leader: Swimmer
   readonly scene: Scene
   readonly flight: Flight
+  readonly feeding = new Feeding()
   others: Swimmer[] = []
   crumbs: Crumb[] = []
   view: View
@@ -596,7 +598,7 @@ export class World {
     for (let i = 0; i < GOALS; i++) {
       const spot = {
         x: view.width * mix(0.1, 0.9, dice()),
-        y: mix(view.top + view.height * 0.16, low, dice()),
+        y: mix(view.top + view.height * 0.27, low, dice()),
       }
       const far = Math.hypot(spot.x - flight.x, spot.y - flight.y)
       const way = Math.atan2(spot.y - flight.y, spot.x - flight.x)
@@ -614,30 +616,39 @@ export class World {
     return best
   }
 
-  /** Food in the air: it turns round to it in one curve, and snaps. */
+  /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
   private snap(): Course | null {
-    const { crumbs, flight, view, leader } = this
+    const { crumbs, flight, view, leader, feeding, pace } = this
     const { mouth } = flight
-    const { unit } = leader.figure
-    if (this.eatHere(mouth, unit * 1.3 + 14)) this.goal = null
-    let best: Crumb | null = null
-    let least = view.width * 2
-    for (const crumb of crumbs) {
-      if (crumb.isEaten || crumb.age < 0.2) continue
-      const far = Math.hypot(crumb.x - mouth.x, crumb.y - mouth.y)
-      if (far < least) {
-        least = far
-        best = crumb
-      }
+    const { unit, line } = leader.figure
+    const reach = unit * 1.3 + 14
+    if (this.eatHere(mouth, reach)) {
+      this.goal = null
+      feeding.bit()
     }
-    if (!best) return null
-    const heading = flight.toward(best.x, best.y)
-    const off = Math.abs(turnBetween(flight.heading, heading))
-    return {
-      heading,
-      speed: mix(560, 260, rise(0.5, 1.6, off)) * Math.max(0.75, this.fit),
-      jaw: rise(320, 80, least) * 0.9 + 0.1,
-      look: best,
+    this.drawIn(mouth, reach)
+    return feeding.course(TICK, {
+      motion: flight,
+      crumbs,
+      view,
+      carried: pace * GRIP,
+      neck: Math.hypot(mouth.x - flight.x, mouth.y - flight.y),
+      reach,
+      body: line,
+    })
+  }
+
+  /** Crumbs just before the open jaws are drawn in with the air. */
+  private drawIn(mouth: Point, reach: number) {
+    const { flight } = this
+    for (const crumb of this.crumbs) {
+      const dx = mouth.x - crumb.x
+      const dy = mouth.y - crumb.y
+      const far = Math.hypot(dx, dy) || 1
+      const ahead = Math.cos(turnBetween(flight.heading, Math.atan2(-dy, -dx)))
+      const pull = rise(reach * 2.1, reach, far) * clamp(ahead * 2)
+      crumb.x += (dx / far) * pull * 240 * TICK
+      crumb.y += (dy / far) * pull * 240 * TICK
     }
   }
 

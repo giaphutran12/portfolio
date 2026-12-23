@@ -75,8 +75,9 @@ export interface HeadPose {
   /** 0 shut, 1 as wide as it was modelled. */
   jaw: number
   late: Vec
-  /** How far it is lifted against the neck, in radians. */
+  /** How far it is lifted and turned against the neck, in radians. */
   nod: number
+  yaw: number
 }
 
 /** Numbers for the soft parts, written into a sheet. */
@@ -189,6 +190,7 @@ export class Figure {
       jaw: 0,
       late: [0, 0, 0],
       nod: 0,
+      yaw: 0,
     }
   }
 
@@ -292,6 +294,7 @@ export class Figure {
     head.frame = turned(turned(base, 'up', yaw), 'side', nod)
     head.frame.unit *= mix(1, size, growth.skull)
     head.nod = nod
+    head.yaw = yaw
     head.jaw = bearing.jaw
     this.dragHair(seconds)
     this.bendFur(seconds)

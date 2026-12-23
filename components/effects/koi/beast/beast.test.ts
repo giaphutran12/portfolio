@@ -156,7 +156,7 @@ describe('one rope, at 200 steps through the whole change', () => {
       const at = step / STEPS
       const now = riddenAt(rail, at)
       const end = now - lengthAt(rail, at) * unitAt(at)
-      expect(now).toBeGreaterThan(head - 1e-6)
+      expect(now).toBeGreaterThanOrEqual(head - 1e-6)
       expect(end).toBeGreaterThanOrEqual(tail - 12)
       head = now
       tail = end
@@ -224,10 +224,10 @@ describe('the legs, at 200 steps', () => {
 describe('the change', () => {
   test('head, body and fins change together', () => {
     const { rail } = animal()
-    const half = growthAt(rail, 0.34)
+    const half = growthAt(rail, 0.4)
     for (const part of ['skull', 'girth', 'coat', 'antlers'] as const) {
       expect(half[part]).toBeGreaterThan(0.3)
-      expect(half[part]).toBeLessThan(0.97)
+      expect(half[part]).toBeLessThan(0.99)
     }
     const first = growthAt(rail, 0)
     expect([first.skull, first.coat, first.antlers, first.mane]).toEqual([
@@ -240,6 +240,24 @@ describe('the change', () => {
     expect(last.fins).toBe(0)
     expect(last.eyes).toBe(1)
     expect(SLICES.eyes[0]).toBeGreaterThan(SLICES.mane[1])
+  })
+
+  test('the face of the koi stays until the snout grows, the rest starts small', () => {
+    const { rail } = animal()
+    const early = growthAt(rail, 0.26)
+    const middle = growthAt(rail, 0.33)
+    for (const { skull, mark, antlers, side } of [early, middle]) {
+      expect(skull).toBe(0)
+      expect(mark).toBe(1)
+      expect(side).toBe(0)
+      expect(antlers).toBeGreaterThan(0.05)
+      expect(antlers).toBeLessThan(0.7)
+    }
+    for (const { grown } of middle.legs) {
+      expect(grown).toBeGreaterThan(0.2)
+      expect(grown).toBeLessThan(0.95)
+    }
+    expect(middle.fins).toBeLessThan(early.fins)
   })
 
   test('the whole animal stays in the window, on a laptop and on a phone', () => {

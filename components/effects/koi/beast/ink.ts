@@ -202,6 +202,8 @@ void main() {
   vec3 start = root * SCALE, long_ = reach_ * SCALE;
   made = start + long_;
   float skull = grow.x;
+  /** On the koi, seen from above, the buds lean forward and out. */
+  if (kind > 0.5 && kind < 1.5) long_ *= mix(vec3(-1.0, 1.0, 1.45), vec3(1.0), skull);
   float more = kind < 0.5 ? 1.0 : (kind < 1.5 ? grow.y : grow.z);
   vec3 spot = mix(fish, start, skull) + long_ * more * (kind < 0.5 ? skull : 1.0);
   vec3 n = normalize(mix(koiWay.xyz, way.xyz, clamp(skull * 1.4 - 0.2, 0.0, 1.0)));
@@ -276,7 +278,7 @@ void main() {
   float red = fire * smoothstep(1.06, 0.94, ball);
 
   float noise = stroke(vec2(fish.x * 0.5 + 0.3, around * 0.3)).g;
-  float ink = mix(koi, dragon, spread_(skull, noise));
+  float ink = mix(koi, dragon, spread_(min(1.0, skull * 2.2), noise));
   float dab = length(vec2(fish.x - 0.40, fish.z) / vec2(0.265, 0.225));
   dab += (dry - 0.5) * 0.34;
   ink *= 1.0 - step(0.02, mark) * smoothstep(mark, mark - 0.10, dab) * step(0.0, fish.y);

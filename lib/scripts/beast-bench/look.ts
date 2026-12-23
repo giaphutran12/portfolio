@@ -1,3 +1,4 @@
+import { DRAGON } from '@/components/effects/koi/beast/growth'
 import { Painter } from '@/components/effects/koi/beast/painter'
 import { makeBeast, Scene } from '@/components/effects/koi/beast/scene'
 import { unpackShape } from '@/components/effects/koi/beast/shapes'
@@ -41,6 +42,14 @@ interface Ask {
   nod?: number
   size?: number
   only?: number[]
+  /** Flying over the page instead: how its head is turned, in radians. */
+  air?: {
+    roll: number
+    yaw: number
+    nod: number
+    heading?: number
+    jaw?: number
+  }
 }
 
 let painter: Painter | null = null
@@ -48,6 +57,43 @@ const lay = new Shader(gl, SCREEN, INK)
 const { rail, seats, legs } = makeBeast()
 const figure = new Figure(3.4, 1.12, { legs, seats })
 const scene = new Scene(rail, figure)
+
+/** The finished dragon in flight, its head in the middle of the picture. */
+function fly(air: NonNullable<Ask['air']>, width: number, height: number) {
+  const { roll, yaw, nod, heading = Math.PI, jaw = 0.5 } = air
+  figure.growth = { ...DRAGON }
+  figure.scale = width / 700
+  const way = { x: Math.cos(heading), y: Math.sin(heading) }
+  const start = {
+    x: width / 2 - way.x * figure.unit * 0.4,
+    y: height / 2 - way.y * figure.unit * 0.4,
+  }
+  for (const [i, spot] of figure.line.entries()) {
+    const far = (i / (figure.line.length - 1)) * figure.length * 0.7
+    const bend = Math.sin(far / (figure.unit * 5)) * figure.unit * 1.2
+    Object.assign(spot, {
+      x: start.x - way.x * far - way.y * bend,
+      y: start.y - way.y * far + way.x * bend,
+      z: 0,
+      roll,
+      near: 1,
+      lost: 0,
+    })
+  }
+  figure.settle()
+  for (let i = 0; i < 40; i++) {
+    figure.follow(1 / 60, {
+      heading,
+      lift: 0,
+      jaw,
+      spread: 0.4,
+      steer: 0,
+      pace: 0.5,
+      rush: 0.4,
+      look: { yaw, nod },
+    })
+  }
+}
 
 const open = async (bytes: number[]) =>
   unpackShape(
@@ -79,6 +125,7 @@ Object.assign(window, {
     nod,
     size,
     only,
+    air,
   }: Ask) => {
     if (!painter) return 'not loaded'
     canvas.width = width
@@ -94,6 +141,7 @@ Object.assign(window, {
       scene.pose(at, 1 / 60, { top: 0 })
     }
     scene.pose(at, 0, { top: 0 })
+    if (air) fly(air, width, height)
     painter.only = only ?? null
     painter.resize(width, height, 4)
     painter.record([figure], true)

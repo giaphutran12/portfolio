@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Body } from './body'
-import { FASTEST_ROLL, FASTEST_TURN } from './flight'
+import { FASTEST_FACE, FASTEST_TURN } from './flight'
 import { rise, sample, turnBetween } from './numbers'
 import { noteProgress, onKoiProgress, skipProgress } from './progress'
 import { bell, makeDice, Wander } from './random'
@@ -442,6 +442,42 @@ describe('the dragon stays with the reader', () => {
   })
 })
 
+describe('the face on the way down', () => {
+  test.each([
+    [1440, 900, 0],
+    [1440, 900, 300],
+    [1440, 900, 900],
+    [390, 844, 0],
+    [390, 844, 300],
+  ])('in a window of %d by %d at %d px/s it is hardly ever seen from above', (width, height, pace) => {
+    const world = worldAt(AFTER + 60, 4, { width, height })
+    beatsOf(world, 3, () => AFTER + 60)
+    let spell = 0
+    let ticks = 0
+    let shown = 0
+    const { figure } = world.leader
+    let { roll } = figure.line[0] ?? { roll: 0 }
+    beatsOf(
+      world,
+      pace === 0 ? 40 : 9000 / pace,
+      (time) => AFTER + 60 + time * pace,
+      () => {
+        const { up, side } = figure.head.frame
+        /** Tipped farther than this, the brow hides both eyes. */
+        spell = up[2] > 0.45 ? spell + TICK : 0
+        expect(spell).toBeLessThan(0.36)
+        expect(up[2]).toBeGreaterThan(-0.6)
+        ticks += 1
+        if (Math.abs(side[2]) > 0.6) shown += 1
+        const now = figure.line[0]?.roll ?? 0
+        expect(Math.abs(now - roll)).toBeLessThan(FASTEST_FACE * TICK + 1e-6)
+        roll = now
+      }
+    )
+    expect(shown / ticks).toBeGreaterThan(0.8)
+  })
+})
+
 describe('feeding', () => {
   const directions = Array.from({ length: 24 }, (_, i) => i * 15)
 
@@ -503,7 +539,7 @@ describe('feeding', () => {
     const { turn, flip, roll } = feedFrom(world, way, 360, 9)
     const mostTurn = degrees(FASTEST_TURN) * TICK
     expect(turn).toBeLessThanOrEqual(mostTurn + 0.01)
-    expect(roll).toBeLessThanOrEqual(degrees(FASTEST_ROLL) * TICK + 0.01)
+    expect(roll).toBeLessThanOrEqual(degrees(FASTEST_FACE) * TICK + 0.01)
     expect(flip).toBeLessThan(5.5)
     expect(world.bites).toBe(1)
   })
