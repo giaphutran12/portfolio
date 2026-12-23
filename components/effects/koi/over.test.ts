@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { makeBeast } from './beast/scene'
 import { type Figure, SAMPLES } from './figure'
-import { type Stage, TICK, World } from './world'
+import { type Stage, TICK } from './stage'
+import { World } from './world'
 
 const SPAN = { start: 9940, travel: 7200 }
 const FAR = SPAN.start + SPAN.travel + 5000

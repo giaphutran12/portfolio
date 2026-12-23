@@ -18,6 +18,7 @@ import {
   type Push,
 } from './pond'
 import { findRules, putUnder, type Rule, ruleBox } from './rules'
+import { type Stage, TICK } from './stage'
 import type { Swimmer } from './swimmer'
 import type { FallView } from './water'
 import {
@@ -28,7 +29,7 @@ import {
   WordPictures,
   type Words,
 } from './words'
-import { type Stage, TICK, World } from './world'
+import { World } from './world'
 
 const SMALL_SCREEN = 800
 /** Pixels of the canvas for one of the page, at most. */
@@ -433,7 +434,7 @@ export class PondLife {
     return { size: [width, height] as const, top }
   }
 
-  private cast(): { swimmers: Swimmer[]; figures: Figure[] } {
+  private cast(): { swimmers: readonly Swimmer[]; figures: Figure[] } {
     const { leader, others, beat } = this.world
     const swimmers = beat === 'swim' ? [leader, ...others] : others
     return {

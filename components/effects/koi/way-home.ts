@@ -1,0 +1,98 @@
+import type { Scene } from './beast/scene'
+import type { Flight } from './flight'
+import { roundWay } from './homeward'
+import { clamp, mix, rise } from './numbers'
+import { Ride } from './ride'
+import type { Vec } from './sculpt/clay'
+import { TICK } from './stage'
+
+/** Quickest way home, in pixels a second. */
+const FASTEST_HOME = 4900
+/** On this share of the way home it comes down to the depth of the rail. */
+const SINKS = 0.55
+/** Its turns on the way home, against the tightest bend of a dive. */
+const HOMEWARD = 1.7
+
+const level = ([x, y]: Vec): Vec => [x, y, 0]
+
+/** The reader goes back up: he flies onto his track, and along it. */
+export class WayHome {
+  private readonly flight: Flight
+  private readonly scene: Scene
+  /** The designed way of the flight home. */
+  private ride: Ride | null = null
+  private near: readonly number[] = []
+  /** The share of the ride after which he is on the rail. */
+  private from = 0
+  /** How near he was when he set out for home. */
+  private nearAtStart = 1
+
+  constructor(flight: Flight, scene: Scene) {
+    this.flight = flight
+    this.scene = scene
+  }
+
+  /** Lays the way in the window as it is now. False when there is none. */
+  begin(top: number): boolean {
+    const { flight, scene } = this
+    const way = scene.wayHome(top)
+    this.near = way.map(({ near }) => near)
+    const track = way.map(({ x, y, z }): Vec => [x, y, z])
+    const [first, second] = track
+    if (!(first && second)) return false
+    const [x, y] = first
+    const heading = Math.atan2(second[1] - y, second[0] - x)
+    const wide = flight.tightest * HOMEWARD
+    const there = roundWay(flight, { x, y, heading }, wide)
+    const flat = new Ride([flight.spot, ...there, ...track.map(level)])
+    this.from = 1 - new Ride(track.map(level)).length / flat.length
+    this.ride = new Ride(this.sinking([flight.spot, ...there, ...track]))
+    /** Out of a dive it may come far faster than it can follow its track. */
+    flight.speed = Math.min(flight.speed, FASTEST_HOME)
+    flight.mount(scene.lastScale)
+    this.nearAtStart = flight.nearHere
+    return true
+  }
+
+  /** The window moves, and the way with it. */
+  shift(along: number) {
+    this.flight.shift(0, along)
+    this.ride?.shift(0, along)
+  }
+
+  /** From the height it flies at into the depth of the rail, little by little. */
+  private sinking(way: readonly Vec[]): Vec[] {
+    const from = this.flight.z
+    let far = 0
+    const passed = way.map(([x, y], i) => {
+      const [lastX, lastY] = way[i - 1] ?? [x, y]
+      far += Math.hypot(x - lastX, y - lastY)
+      return far
+    })
+    return way.map(([x, y, z], i): Vec => {
+      const share = rise(0, SINKS, (passed[i] ?? 0) / far)
+      return [x, y, mix(from, z, share)]
+    })
+  }
+
+  /** True once he is on the rail again and the scene goes on, backwards. */
+  follow(at: number): boolean {
+    const { flight, ride, near, from } = this
+    if (!ride) return false
+    /** The farther the reader is ahead, the more it hurries. */
+    const hurry = rise(0.95, 0.5, at)
+    const share = flight.follow(TICK, ride, {
+      speed: mix(3400, FASTEST_HOME, hurry),
+      eager: mix(3, 16, hurry),
+      jaw: 0.3,
+      nimble: mix(3.2, 11, hurry),
+    })
+    const place = clamp((share - from) / (1 - from)) * (near.length - 1)
+    /** The far loops are small, so it flies away and is as small as they are. */
+    const away = rise(0, from, share)
+    flight.airy = Math.min(flight.airy, 1 - away)
+    flight.nearNow = mix(this.nearAtStart, near[Math.round(place)] ?? 1, away)
+    flight.isOnRail = share > from && share < 1
+    return share >= 1
+  }
+}

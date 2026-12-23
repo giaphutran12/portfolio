@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { ClimbingWorld, spanOf } from './climbing-world'
 import { River } from './river'
-import { type Beat, TICK } from './world'
+import { TICK } from './stage'
+import type { Beat } from './world'
 
 const SCREEN = { width: 1440, height: 900 }
 const PAGE = 30_000

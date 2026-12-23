@@ -17,9 +17,9 @@ import * as shaders from './pond-shaders'
 import * as prints from './print-shaders'
 import type { River } from './river'
 import type { Rule } from './rules'
+import type { Morsel } from './stage'
 import { type FallView, Water } from './water'
 import type { Box, Words } from './words'
-import type { Morsel } from './world'
 
 const WAVE_CELL = 7
 const TRACE_CELL = 2.4

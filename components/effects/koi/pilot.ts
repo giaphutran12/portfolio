@@ -1,0 +1,376 @@
+import { Brushwork } from './brushwork'
+import { type Dive, Lag } from './dive'
+import { Feeding } from './feeding'
+import { type Course, DIVE_TURN, type Flight } from './flight'
+import type { Meal } from './meal'
+import { clamp, mix, type Point, rise, turnBetween } from './numbers'
+import type { Dice } from './random'
+import type { Room, View } from './room'
+import { type Stage, TICK } from './stage'
+import type { Swimmer } from './swimmer'
+import type { Box } from './words'
+
+export const CRUISE = 330
+/** One unit of its body on a desktop, where its feeding was tuned. */
+const DESKTOP_UNIT = 38.5
+/** The dragon moves along with the window by this share. */
+const GRIP = 0.985
+/** He may lag behind the window by this share of its height, never more. */
+const SLACK = 0.16
+/** Pixels between its face and the edge of the window, whatever happens. */
+export const MARGIN = 44
+/** At rest it wanders on its own, and only the neck is held, this far in. */
+const LOOSE = 6
+/** Seconds without scrolling, after which it is at rest. */
+export const RESTS = 1.5
+/** Quickest it is pushed back in from there, in pixels a tick. */
+export const PUSH = 60
+/** It dives as fast as the reader goes, but never slower than this. */
+const LEAST_DIVE = 330
+const GOALS = 36
+/** The jaws close on what is so near to the teeth, in units of the head. */
+const BITES = 0.42
+/** Fastest he is lifted off the people of a picture, pixels a second. */
+const LIFTS = 260
+/** The bar of the page lies over the top of the window. */
+export const HEADER = 60
+const UP = -Math.PI / 2
+const DOWN = Math.PI / 2
+
+/** What he sees from up there: the page, the reader and the food. */
+export interface Sky {
+  readonly view: View
+  readonly room: Room
+  readonly leader: Swimmer
+  readonly dive: Dive
+  readonly meal: Meal
+  readonly stage: Stage
+  readonly dice: Dice
+  /** How big a creature is on this screen. */
+  readonly fit: number
+  readonly gaze: Point | null
+  readonly words: Point | null
+  readonly people: Box | null
+  readonly floor: number
+  /** How fast the reader moves down the page. */
+  pace: number
+  /** Seconds since the reader last scrolled. */
+  readonly still: number
+  /** How far the window moved in this tick. */
+  readonly moved: number
+  /** The reader jumped in this very tick. */
+  readonly hasLeapt: boolean
+}
+
+/** Flies the dragon over the page: where to, how fast, and never out of sight. */
+export class Pilot {
+  private readonly sky: Sky
+  private readonly flight: Flight
+  private readonly feeding = new Feeding()
+  private readonly brushwork = new Brushwork()
+  private readonly air = new Lag()
+  private goal: Point | null = null
+  private goalAge = 0
+  /** How fast the head moves through the window in a dive, pixels a second. */
+  private glide = 0
+  private wasDiving = false
+  /** How fast he is lifted off the people right now, pixels a second. */
+  private lifting = 0
+  /** It comes in from the edge, and nothing holds it inside yet. */
+  private isEntering = false
+
+  constructor(sky: Sky, flight: Flight) {
+    this.sky = sky
+    this.flight = flight
+  }
+
+  /** A new flight begins right where he is. */
+  takeOff() {
+    this.goal = null
+  }
+
+  /** He is not over the page any more. */
+  land() {
+    this.wasDiving = false
+  }
+
+  /** He comes in over the edge, where the page is empty. */
+  comeIn(isUp: boolean) {
+    const { flight, sky } = this
+    const { view, room, dice } = sky
+    const y = isUp ? view.top + view.height + 40 : view.top - 40
+    const inside = isUp ? -1 : 1
+    const spots = Array.from({ length: 9 }, (_, i) => {
+      const x = view.width * mix(0.1, 0.9, i / 8)
+      const cost = room.along([
+        { x, y },
+        { x, y: y + inside * view.height * 0.5 },
+      ])
+      return { x, cost: cost + 0.12 * dice() }
+    })
+    const [best] = spots.toSorted((a, b) => a.cost - b.cost)
+    const x = best?.x ?? view.width / 2
+    const lean = x < view.width / 2 ? 0.35 : -0.35
+    const heading = isUp ? UP + lean : DOWN - lean
+    flight.enter(x, y, heading, Math.max(620, CRUISE))
+    this.goal = null
+    /** It needs a moment to come in from the edge. */
+    this.isEntering = true
+  }
+
+  /** One tick over the page. */
+  fly() {
+    const { dive } = this.sky
+    if (dive.isOn) this.plunge()
+    else if (dive.braking > 0) this.brake()
+    else this.cruise()
+    this.keepIn()
+  }
+
+  /** The usual flight: over the page, softly along with the window. */
+  private cruise() {
+    const { flight, air, sky } = this
+    const { view, moved } = sky
+    if (this.wasDiving) {
+      this.wasDiving = false
+      sky.pace = moved / TICK
+      air.settle(moved)
+    }
+    const along = sky.hasLeapt
+      ? moved
+      : air.follow(moved, view.height * SLACK) * GRIP
+    this.follow(along)
+    flight.step(TICK, this.roam())
+    this.clearPeople()
+  }
+
+  /**
+   * On a tall window the people stand right across it. His head keeps off them,
+   * but a body that has just come in can still hang there. It is lifted off.
+   */
+  private clearPeople() {
+    const { flight, sky } = this
+    const { leader, people, view } = sky
+    let over = 0
+    if (people && people.width > view.width * 0.9) {
+      const low = Math.min(view.top + view.height, people.top + people.height)
+      for (const { x, y } of leader.figure.line) {
+        if (x > 0 && x < view.width && y > view.top && y < low) {
+          over = Math.max(over, y - people.top)
+        }
+      }
+    }
+    const room = flight.y - view.top - HEADER - MARGIN
+    const wanted = clamp(Math.min(over, room) * 2.4, 0, LIFTS)
+    this.lifting += (wanted - this.lifting) * TICK * 5
+    if (this.lifting > 0.5) this.follow(-this.lifting * TICK)
+  }
+
+  /** It moves with the window, and so does the place it is on its way to. */
+  follow(along: number) {
+    if (along === 0) return
+    this.flight.shift(0, along)
+    if (this.goal) this.goal.y += along
+  }
+
+  /**
+   * The page runs fast, and the dragon with it: head first, straight up or
+   * straight down, the way the reader goes. It lives in the window now. The head flies
+   * as fast as the page runs and the air takes the body back by the same amount,
+   * so the head stays where it can be seen and the body streams out straight
+   * behind it.
+   */
+  private plunge() {
+    const { flight, sky } = this
+    const { dive, view, moved } = sky
+    const { way, power } = dive
+    if (!this.wasDiving) {
+      this.wasDiving = true
+      this.glide = Math.sin(flight.heading) * way * flight.speed
+    }
+    const ahead = clamp(Math.sin(flight.heading) * way)
+    const inward = flight.x < view.width / 2 ? 1 : -1
+    flight.plunge(TICK, {
+      heading: way * DOWN,
+      speed: mix(
+        flight.tightest * DIVE_TURN,
+        Math.max(dive.speed, LEAST_DIVE),
+        ahead ** 12
+      ),
+      nimble: DIVE_TURN,
+      keen: 14,
+      eager: 28,
+      stretch: mix(0.45, 1, power),
+      side: Math.sin(flight.heading) > 0 ? -inward : inward,
+      jaw: 0.25,
+    })
+    this.follow(moved)
+    const fast = Math.sin(flight.heading) * way * flight.speed
+    /** Where it would be if the air took back all of this tick. */
+    const place = flight.y - way * Math.max(0, fast) * TICK
+    const left = (view.top + dive.placeIn(view.height) - place) * way
+    this.glide += (clamp(left * 9, -500, 3600) - this.glide) * 0.5
+    const slip = Math.max(0, fast - this.glide) * TICK
+    if (slip > 0) {
+      flight.shift(
+        -Math.cos(flight.heading) * slip,
+        -Math.sin(flight.heading) * slip
+      )
+    }
+  }
+
+  /** The page stops: one easy curve, out of the dive and into its usual way. */
+  private brake() {
+    const { flight, sky } = this
+    const { dive, moved } = sky
+    if (this.wasDiving && this.goalAge >= 0) {
+      this.goal = this.nextGoal(0.7)
+      this.goalAge = -1
+    }
+    this.follow(moved)
+    const cruise = CRUISE * Math.max(0.7, sky.fit)
+    const { x, y } = this.goal ?? flight
+    const left = dive.braking
+    flight.plunge(TICK, {
+      heading: Math.atan2(y - flight.y, x - flight.x),
+      speed: cruise,
+      nimble: mix(2.4, 5, rise(0, 0.3, left)),
+      keen: 9,
+      eager: 9,
+      stretch: 0,
+      side: Math.sign(flight.spin) || 1,
+      jaw: 0.4,
+    })
+    this.glide += (cruise - this.glide) * 0.2
+    const slip = Math.max(0, flight.speed - this.glide) * TICK
+    flight.shift(
+      -Math.cos(flight.heading) * slip,
+      -Math.sin(flight.heading) * slip
+    )
+  }
+
+  /** The last word: the head is inside the window, with a margin. */
+  private keepIn() {
+    const { flight, sky } = this
+    const { view, leader, dive } = sky
+    const isResting = sky.still > RESTS
+    const margin = isResting ? LOOSE : MARGIN
+    /** Turning round in a dive, it would slip under the bar of the page. */
+    const roof = dive.isBusy ? HEADER + MARGIN / 2 : margin
+    const face = isResting ? 0 : leader.figure.unit * 1.5
+    const fx = flight.x + Math.cos(flight.heading) * face
+    const fy = flight.y + Math.sin(flight.heading) * face
+    const back = (a: number, b: number, low: number, high: number) =>
+      Math.max(0, low - Math.min(a, b)) - Math.max(0, Math.max(a, b) - high)
+    const dx = back(flight.x, fx, margin, view.width - margin)
+    const low = view.top + view.height - margin
+    const dy = back(flight.y, fy, view.top + roof, low)
+    if (dx === 0 && dy === 0) {
+      this.isEntering = false
+      return
+    }
+    if (this.isEntering && !dive.isOn) return
+    this.isEntering = false
+    flight.shift(clamp(dx, -PUSH, PUSH), clamp(dy, -PUSH, PUSH))
+  }
+
+  /** Wind runs along its flanks when it is fast. */
+  wind() {
+    const { flight, sky } = this
+    const { view, stage, dice } = sky
+    const fast = rise(560, 1300, flight.speed)
+    if (dice() > TICK * 22 * fast) return
+    const side = (dice() - 0.5) * 260 * sky.fit
+    const back = dice() * 420
+    const { heading } = flight
+    const x = flight.x - Math.cos(heading) * back - Math.sin(heading) * side
+    const y = flight.y - Math.sin(heading) * back + Math.cos(heading) * side
+    if (y < view.top - 100 || y > view.top + view.height + 100) return
+    stage.streak(x, y, heading, mix(60, 190, dice()) * mix(0.6, 1, fast))
+  }
+
+  /** Over the page: food first, else long curves through the window. */
+  private roam(): Course {
+    const { flight, sky } = this
+    const { view, pace, gaze } = sky
+    const food = this.snap()
+    if (food) return food
+    const look = gaze ? { look: gaze } : {}
+    this.goal = this.brushwork.ahead(flight, view, TICK, sky)
+    this.goalAge = 0
+    const wish = Math.atan2(this.goal.y - flight.y, this.goal.x - flight.x)
+    const vx = Math.cos(wish)
+    const vy = Math.sin(wish) + clamp(pace / 2400, -0.35, 0.35)
+    return {
+      heading: sky.room.steer(
+        flight,
+        Math.atan2(vy, vx),
+        flight.speed / flight.radius
+      ),
+      steady: 0.6,
+      speed:
+        CRUISE * Math.max(0.7, sky.fit) * this.brushwork.tempo +
+        Math.min(90, Math.abs(pace) * 0.1),
+      ...look,
+    }
+  }
+
+  /** Of many places in the window, one over empty paper and well ahead. */
+  private nextGoal(dear = 0.22): Point {
+    const { flight, sky } = this
+    const { view, room, dice } = sky
+    const low =
+      view.top +
+      clamp(
+        sky.floor - view.top + view.height * 0.4,
+        view.height * 0.55,
+        view.height * 0.84
+      )
+    let best = { x: view.width / 2, y: view.top + view.height / 2 }
+    let least = Number.POSITIVE_INFINITY
+    for (let i = 0; i < GOALS; i++) {
+      const spot = {
+        x: view.width * mix(0.1, 0.9, dice()),
+        y: mix(view.top + view.height * 0.27, low, dice()),
+      }
+      const far = Math.hypot(spot.x - flight.x, spot.y - flight.y)
+      const way = Math.atan2(spot.y - flight.y, spot.x - flight.x)
+      const turn = Math.abs(turnBetween(flight.heading, way))
+      const cost =
+        room.at(spot.x, spot.y) +
+        room.along([flight, spot]) * 1.6 +
+        turn * dear +
+        rise(view.width * 0.45, view.width * 0.15, far) * 1.4
+      if (cost < least) {
+        least = cost
+        best = spot
+      }
+    }
+    return best
+  }
+
+  /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
+  private snap(): Course | null {
+    const { flight, feeding, sky } = this
+    const { meal, view, leader, pace } = sky
+    const { mouth } = flight
+    const { unit, line } = leader.figure
+    const reach = unit * 1.3 + 14
+    if (meal.eatAt(flight.maw, unit * BITES + 6)) {
+      this.goal = null
+      feeding.bit()
+      flight.eat()
+    }
+    meal.drawIn(flight.maw, flight.heading, reach)
+    return feeding.course(TICK, {
+      motion: flight,
+      crumbs: meal.crumbs,
+      view,
+      carried: pace * GRIP,
+      neck: Math.hypot(mouth.x - flight.x, mouth.y - flight.y),
+      reach,
+      body: line,
+      size: Math.min(1, unit / DESKTOP_UNIT),
+    })
+  }
+}

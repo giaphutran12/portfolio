@@ -3,7 +3,8 @@ import { makeBeast } from './beast/scene'
 import { Lag } from './dive'
 import { DIVE_TURN, FASTEST_TURN } from './flight'
 import { type Point, turnBetween } from './numbers'
-import { type Beat, type Stage, TICK, World } from './world'
+import { type Stage, TICK } from './stage'
+import { type Beat, World } from './world'
 
 const SCREEN = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }
