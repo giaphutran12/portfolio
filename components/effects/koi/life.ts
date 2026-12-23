@@ -283,6 +283,10 @@ export class PondLife {
       }
     })
     const people = peopleIn(document.querySelector('footer [role="img"]'))
+    world.people = people && {
+      ...people,
+      top: world.wet(people.top + scrollY),
+    }
     const crowd = people
       ? [
           {
@@ -566,6 +570,8 @@ export class PondLife {
   }
 
   private isHidden({ element }: Words) {
+    /** Links that are not open yet have a place, but nothing to show. */
+    if (element.closest('[inert]')) return true
     return this.lids.hides(element, element.getBoundingClientRect())
   }
 

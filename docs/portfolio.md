@@ -267,7 +267,10 @@ sweeps through the middle, and the line drifts, so it never flies a ring. At
 "Let's connect" the eight moves onto the words, and it flies faster and right across
 them. Those words are a button: the contact links open under them, and the footer
 has the same list (`contactLinks`). Where its way crosses its own body the head
-rises over it (`over.ts`). The two legs of a pair sit at one place and row together.
+rises over it (`over.ts`). The two legs of a pair sit at one place and row together. Beyond
+the words it stays with the reader over the footer: `life.ts` measures `floor`, where
+the last picture begins, and `peopleIn`, the part of it that must stay free. Clicks
+in the footer never feed.
 
 ### One background at a time
 

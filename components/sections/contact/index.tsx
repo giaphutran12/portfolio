@@ -34,7 +34,7 @@ export function Contact() {
       <ul
         id="contact-links"
         className={s.links}
-        data-floats
+        inert={!isOpen}
         data-open={isOpen || undefined}
       >
         {contactLinks.map(({ label, href }) => (

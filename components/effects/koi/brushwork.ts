@@ -1,5 +1,6 @@
-import { mix, type Point, turnBetween } from './numbers'
+import { clamp, mix, type Point, turnBetween } from './numbers'
 import type { View } from './room'
+import type { Box } from './words'
 
 /** How the flight fills the window: shares of its width and height. */
 const FILLS = { width: 0.38, height: 0.31, middle: 0.54 } as const
@@ -18,8 +19,27 @@ const STORM = { sweep: 1.7, hang: 1.05 } as const
 /** Those words draw it in while they stand in this part of the window. */
 const NEAR_WORDS = [0.12, 0.88] as const
 
-/** The words it circles, by their middle. */
-export type Lure = Point
+/** What calls for another place in the window than its middle. */
+export interface Calls {
+  /** The last words, by their middle: it storms round them. */
+  words: Point | null
+  /** People of a picture, whom it leaves in peace. */
+  people: Box | null
+}
+
+/** The part of the window it draws in, in shares of the window. */
+interface Field {
+  x: number
+  y: number
+  wide: number
+  high: number
+}
+
+const WHOLE: Field = { x: 0.5, y: FILLS.middle, wide: 1, high: 1 }
+/** People count once so much of the window is theirs, in height or width. */
+const LEAST_PEOPLE = 0.18
+/** It always keeps so much of the window for itself. */
+const LEAST_FIELD = 0.34
 
 interface Flyer extends Point {
   heading: number
@@ -34,30 +54,31 @@ interface Flyer extends Point {
 export class Brushwork {
   private along: number | null = null
   private clock = 0
-  /** 0 anywhere on the page, 1 round the last words, and where they are. */
+  /** 0 anywhere on the page, 1 round the last words. */
   private caught = 0
-  private lure: Point = { x: 0.5, y: FILLS.middle }
+  private readonly field: Field = { ...WHOLE }
 
   /** The spot of the line at an angle of the whole figure. */
   private spotAt(angle: number, view: View): Point {
-    const { clock } = this
+    const { clock, field } = this
     const long = Math.sin(angle)
     const short = Math.sin(angle * 2 + 0.55 * Math.sin(clock * DRIFT * 2.7))
     const loop = 0.8 + 0.2 * Math.sin(angle + clock * BREATH)
     const lean = 0.3 * Math.sin(clock * DRIFT)
-    const isTall = view.height > view.width
+    const isTall = view.height * field.high > view.width * field.wide
     const across = isTall ? short : long * loop
     const down = isTall ? long * loop : short
     return {
       x:
         view.width *
-        (mix(0.5, this.lure.x, this.caught) +
-          FILLS.width * (across + (isTall ? 0 : lean * down * 0.4))),
+        (field.x +
+          FILLS.width *
+            field.wide *
+            (across + (isTall ? 0 : lean * down * 0.4))),
       y:
         view.top +
         view.height *
-          (mix(FILLS.middle, this.lure.y, this.caught) +
-            FILLS.height * (down + lean * across * 0.5)),
+          (field.y + FILLS.height * field.high * (down + lean * across * 0.5)),
     }
   }
 
@@ -96,12 +117,36 @@ export class Brushwork {
     return best
   }
 
-  /** Its line moves over to the words slowly, so the flight never breaks. */
-  private near(words: Lure | null, view: View, seconds: number) {
+  /** Where it may draw now: round the words, beside the people, or anywhere. */
+  private fieldFor({ words, people }: Calls, view: View): Field {
     const y = words ? (words.y - view.top) / view.height : -1
+    if (words && y > NEAR_WORDS[0] && y < NEAR_WORDS[1]) {
+      return { ...WHOLE, x: words.x / view.width, y }
+    }
+    if (!people) return WHOLE
+    const top = clamp((people.top - view.top) / view.height)
+    const low = clamp((people.top + people.height - view.top) / view.height)
+    if (low - top < LEAST_PEOPLE) return WHOLE
+    const right = (people.left + people.width) / view.width
+    if (right < 0.9) {
+      const wide = Math.max(LEAST_FIELD, 1 - right)
+      return { ...WHOLE, x: 1 - wide / 2, wide }
+    }
+    const high = Math.max(LEAST_FIELD, top, 1 - low)
+    return { ...WHOLE, y: top >= 1 - low ? high / 2 : 1 - high / 2, high }
+  }
+
+  /** Its line moves over there slowly, so the flight never breaks. */
+  private moveField(calls: Calls, view: View, seconds: number) {
+    const { field } = this
+    const wanted = this.fieldFor(calls, view)
+    const share = Math.min(1, seconds * 1.6)
+    for (const side of ['x', 'y', 'wide', 'high'] as const) {
+      field[side] += (wanted[side] - field[side]) * share
+    }
+    const y = calls.words ? (calls.words.y - view.top) / view.height : -1
     const isNear = y > NEAR_WORDS[0] && y < NEAR_WORDS[1]
-    if (words && isNear) this.lure = { x: words.x / view.width, y }
-    this.caught += ((isNear ? 1 : 0) - this.caught) * Math.min(1, seconds * 1.6)
+    this.caught += ((isNear ? 1 : 0) - this.caught) * share
   }
 
   /** The next spot to fly to. It keeps ahead of the flyer. */
@@ -109,10 +154,10 @@ export class Brushwork {
     flyer: Flyer,
     view: View,
     seconds: number,
-    words: Lure | null = null
+    calls: Calls = { words: null, people: null }
   ): Point {
     this.clock += seconds
-    this.near(words, view, seconds)
+    this.moveField(calls, view, seconds)
     const lead = flyer.radius * LEAD
     let along = this.along ?? this.join(flyer, view)
     let spot = this.spotAt(along, view)

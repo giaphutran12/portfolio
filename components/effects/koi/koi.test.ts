@@ -493,6 +493,36 @@ describe('the dragon stays with the reader', () => {
     expect(fast / ticks).toBeGreaterThan(0.6)
   })
 
+  test.each([
+    [1440, 810],
+    [360, 780],
+  ])('in the last picture, %d wide, his head keeps off the people', (width, height) => {
+    const end = AFTER + 6000
+    const world = worldAt(end - 3000, 4, { width, height })
+    const top = world.wet(end)
+    const isPhone = width < 800
+    world.people = isPhone
+      ? { left: 0, top: top + height / 2, width, height: height / 2 }
+      : { left: 0, top, width: width / 2, height }
+    beatsOf(world, 1.5, (time) => end - 3000 + time * 2000)
+    beatsOf(world, 4, () => end)
+    let over = 0
+    let ticks = 0
+    beatsOf(
+      world,
+      40,
+      () => end,
+      ({ flight }) => {
+        ticks++
+        const isOver = isPhone
+          ? flight.y > top + height * 0.6
+          : flight.x < width * 0.4
+        if (isOver) over++
+      }
+    )
+    expect(over / ticks).toBeLessThan(0.1)
+  })
+
   test('back up he flies home onto his track, and the story runs back', () => {
     const world = worldAt(AFTER + 900)
     beatsOf(world, 3, () => AFTER + 900)
