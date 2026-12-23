@@ -427,9 +427,9 @@ export class Pilot {
     if (meal.eatAt(flight.maw, unit * BITES + 6)) {
       this.goal = null
       feeding.bit()
-      flight.eat(meal.crumbs.some(({ isEaten }) => !isEaten))
+      flight.bite.start(meal.crumbs.some(({ isEaten }) => !isEaten))
     }
-    flight.strike = this.strikeAt(maw)
+    flight.bite.strike = this.strikeAt(maw)
     return feeding.course(TICK, {
       motion: flight,
       crumbs: meal.crumbs,

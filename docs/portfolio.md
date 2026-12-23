@@ -132,9 +132,13 @@ of it has grown.
 | `air.ts` | The wind once he is out of the water: air on a grid of about 760 cells over the window that flows round his body. 0.06 ms a tick. Hair, whiskers and fur read it where they are. |
 | `swimmer.ts`, `body.ts`, `rhythm.ts`, `trail.ts` | How the koi swims: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
 | `flight.ts`, `ride.ts` | The dragon over the page, and a designed path for the ending. |
+| `bite.ts` | One meal in the air: jaws, leap, shake, toss, chewing, the lump in the throat. |
+| `layout.ts` | Where words, pictures, people, river and fall stand on the page. |
+| `floats.ts` | The films, photos and buttons that lie on the water. |
+| `boxes.ts` | Boxes round a body, and where its skin stirs the water. |
 | `dive.ts` | When the page runs so fast that the dragon dives along, which way, and how far anything may lag behind the window. |
 | `brushwork.ts`, `over.ts` | The line the dragon draws when nothing calls it, and how it rolls over its own body. |
-| `feeding.ts` | How the dragon reaches food: it plans one approach, leaps at the end and never circles. All its distances are for a desktop and follow the size of the animal (`size`). The bite itself (jaws, chewing, the lump in the throat) is `eat` in `flight.ts`. |
+| `feeding.ts` | How the dragon reaches food: it plans one approach, leaps at the end and never circles. All its distances are for a desktop and follow the size of the animal (`size`). The bite itself is `bite.ts`. |
 | `room.ts` | Where the page is empty, and how to stay there. |
 | `river.ts`, `water.ts`, `water-shaders.ts` | How fast the water runs, and its strokes, foam and spray. |
 | `pond.ts`, `pond-shaders.ts` | Puts it all on one canvas: the travelling wave, loose ink, bodies and their shadow. |

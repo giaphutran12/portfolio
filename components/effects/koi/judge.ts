@@ -36,7 +36,11 @@ export class Judge {
     if (this.frames.length < FRAMES) return
     const mean = this.frames.reduce((sum, ms) => sum + ms, 0) / FRAMES
     this.frames = []
-    if (mean < SLOW_FRAME) return
+    /** One slow moment now and then is no reason to give up. */
+    if (mean < SLOW_FRAME) {
+      this.step = 0
+      return
+    }
     this.step += 1
     this.onSlow(this.step, mean)
   }
