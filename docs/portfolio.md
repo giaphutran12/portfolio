@@ -157,7 +157,7 @@ All sizes are in pixels of a sheet 2688 by 1520.
   cross words it keeps its full ink: the words give way.
 - The world is the page, and at reading speed the dragon goes along with the window
   softly (`Lag` in `dive.ts`): a little late, and never more than 16 % of its height.
-- Above 1800 px a second (`STARTS`) it lives in the window instead. It turns in one
+- Above 550 px a second (`STARTS`) it lives in the window instead. It turns in one
   tight bend, at most 13 radians a second (`DIVE_TURN`), and goes in one straight
   vertical line, head first, the way the reader goes, up or down alike. The head is at
   63 to 73 % of the height going down and 37 to 28 % going up. It flies as fast as the
