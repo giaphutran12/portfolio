@@ -1,4 +1,4 @@
-const PADDING = 44
+export const PADDING = 44
 const SHARPEST = 2
 const UNDER_WATER = 'data-under-water'
 
@@ -18,6 +18,8 @@ export interface Words {
   signature: string
   blur: number
   isUnder: boolean
+  /** Each line of letters, from the top left corner of the block. */
+  lines: Box[]
   /** The size of the picture in CSS pixels, before any scaling. */
   size: { width: number; height: number } | null
 }
@@ -55,7 +57,31 @@ export function findWords(root: HTMLElement): Words[] {
       blur: 3,
       isUnder: false,
       size: null,
+      lines: linesOf(element),
     }))
+}
+
+/** Where the letters really are. A block is often much wider than its text. */
+function linesOf(element: HTMLElement): Box[] {
+  const home = element.getBoundingClientRect()
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  const lines: Box[] = []
+  for (const { left, top, width, height } of range.getClientRects()) {
+    if (width < 2) continue
+    const line = lines.find(
+      (other) => Math.abs(other.top - (top - home.top)) < height * 0.5
+    )
+    const x = left - home.left
+    if (!line) {
+      lines.push({ left: x, top: top - home.top, width, height })
+      continue
+    }
+    const right = Math.max(line.left + line.width, x + width)
+    line.left = Math.min(line.left, x)
+    line.width = right - line.left
+  }
+  return lines
 }
 
 function signatureOf(element: HTMLElement): string {
@@ -190,15 +216,34 @@ export class WordPictures {
   private canvas = document.createElement('canvas')
   context: CanvasRenderingContext2D | null
 
+  private canTake = true
+
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
     this.context = this.canvas.getContext('2d')
   }
 
-  /** Puts a block under water. Returns false when it cannot be drawn. */
+  /** A new frame begins: one new picture may be taken in it. */
+  turn() {
+    this.canTake = true
+  }
+
+  /** Takes a picture ahead of time, when this frame has none to take. */
+  prepare(words: Words) {
+    if (!this.canTake || words.texture) return
+    this.canTake = false
+    if (this.take(words)) words.signature = signatureOf(words.element)
+  }
+
+  /**
+   * Puts a block under water. Returns false when it cannot be drawn now. New
+   * pictures cost time, so there is only one in each frame.
+   */
   sink(words: Words): boolean {
     const signature = signatureOf(words.element)
     if (!(words.texture && words.signature === signature)) {
+      if (!(this.canTake || words.isUnder)) return false
+      this.canTake = false
       if (!this.take(words)) return false
       words.signature = signature
     }

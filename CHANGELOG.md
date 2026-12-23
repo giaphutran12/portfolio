@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.0.0] - 2026-12-23
+
+### Added
+- A waterfall halfway down the page. The page holds still there and the scroll tells the legend: the koi climbs against the current, slips back, leaps, lightning strikes its tail, and it turns into the dragon step by step. Scrolling back undoes every step.
+- The dragon is one unbroken body on one spine, with four jointed legs, scales and belly plates that stay on the skin, a fin, antlers, mane and long whiskers. Its head follows the pointer a little.
+- The dragon flies down the page with the reader, behind words and pictures, and ends in a burst of ink round "Let's connect". Scrolling back up brings it out of the ink again.
+- Clicks and taps drop food. The fish race for it, and a bite in the fall gives the climbing koi a kick.
+- Films that play bend with the water when something passes over them.
+- A still picture of the dragon for visitors without motion or graphics.
+
+### Changed
+- New koi, sculpted and painted in ink by code: black on cream, white on black.
+- New movement. The koi really swim: muscles, weight and the push of the water. Scrolling no longer drags them.
+- Smoke and wireframe only at the top. The smoke sinks into mist and then only water is left.
+
 ## [0.5.0.0] - 2026-12-23
 
 ### Added

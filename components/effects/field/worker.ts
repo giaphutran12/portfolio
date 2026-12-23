@@ -20,5 +20,5 @@ self.addEventListener('message', ({ data }: MessageEvent<FieldMessage>) => {
   else if (data.type === 'scroll') field?.scroll(data.by)
   else if (data.type === 'swimmers') field?.setSwimmers(data.swimmers)
   else if (data.type === 'bodies') field?.setBodies(data.bodies)
-  else field?.setMood(data.lively, data.isVisible)
+  else field?.setMood(data.leaving, data.isVisible)
 })

@@ -27,6 +27,7 @@ export type FieldMessage =
   | { type: 'scroll'; by: number }
   | { type: 'bodies'; bodies: readonly Body[] }
   | { type: 'swimmers'; swimmers: readonly SwimmerSpot[] }
-  | { type: 'mood'; lively: number; isVisible: boolean }
+  /** `leaving` is 0 at the top of the page, 1 a screen further down. */
+  | { type: 'mood'; leaving: number; isVisible: boolean }
 
 export type FieldReport = { type: 'renderer'; name: string }

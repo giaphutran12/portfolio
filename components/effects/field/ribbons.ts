@@ -45,6 +45,7 @@ in float heat;
 in vec2 place;
 uniform sampler2D smoke;
 uniform float ratio;
+uniform float strength;
 out vec4 color;
 void main() {
   float reach = 0.5 + 0.35 * heat + 1.0 / ratio;
@@ -52,7 +53,7 @@ void main() {
   vec2 lit = texture(smoke, vec2(place.x, 1.0 - place.y)).xy;
   float glow = clamp(heat * 0.55 + lit.x * 0.25 + lit.y * 0.6, 0.0, 1.0);
   vec3 tone = mix(vec3(0.784, 0.663, 0.494), vec3(0.92, 0.77, 0.55), glow);
-  float alpha = edge * mix(0.2, 0.46, glow);
+  float alpha = edge * mix(0.2, 0.46, glow) * strength;
   color = vec4(tone * alpha, alpha);
 }`
 
@@ -91,7 +92,8 @@ export class Ribbons {
   paint(
     wireframe: Wireframe,
     smoke: Target,
-    size: { width: number; height: number; ratio: number }
+    size: { width: number; height: number; ratio: number },
+    strength: number
   ) {
     const { gl } = this
     const points = wireframe.vertices.length / STRIDE
@@ -102,6 +104,7 @@ export class Ribbons {
       smoke,
       size: [size.width, size.height],
       ratio: size.ratio,
+      strength,
     })
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, CORNERS, points - 3)
     gl.bindVertexArray(this.empty)
