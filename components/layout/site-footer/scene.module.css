@@ -1,4 +1,4 @@
-/* The king sits on the left. A narrow window keeps him and his empty chair. */
+/* Every scene stands on the left. A narrow window keeps it and lets the dark go. */
 .stage {
   position: relative;
   aspect-ratio: 4 / 5;
@@ -13,10 +13,12 @@
   height: 100%;
   aspect-ratio: 16 / 9;
   background-size: cover;
+  opacity: 0;
+  transition: opacity 2.5s ease-in-out;
 }
 
-.stage[data-loads-pictures] .picture {
-  background-image: url("/footer/chess.avif");
+.picture[data-shown] {
+  opacity: 1;
 }
 
 .flame,
@@ -29,13 +31,10 @@
   left: 28.83%;
   width: 1.953%;
   height: 4.236%;
+  background-image: url("/footer/flame.webp");
   background-size: 100% 100%;
   transform-origin: 48% 96%;
   animation: flicker 3.7s ease-in-out infinite;
-}
-
-.stage[data-loads-pictures] .flame {
-  background-image: url("/footer/flame.webp");
 }
 
 .glow {
