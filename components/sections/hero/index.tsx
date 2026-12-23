@@ -10,8 +10,8 @@ export function Hero() {
       </h1>
       <div className={s.intro}>
         <p className={s.role}>{person.role}</p>
-        <p className={s.now}>{person.now}</p>
-        <p className={s.now}>{person.before}</p>
+        <p className={`${s.now} text-balance`}>{person.now}</p>
+        <p className={`${s.now} text-balance`}>{person.before}</p>
       </div>
     </section>
   )
