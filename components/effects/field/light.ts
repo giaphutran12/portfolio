@@ -4,7 +4,13 @@ import { FULL_SCREEN, fill, Program, type Target } from './gl'
  * The brightest any channel of the background may get, 0 to 1. Cream words keep
  * a contrast of 4.5 to 1 over it.
  */
-export const BRIGHTEST = 0.4
+export const BRIGHTEST = 0.34
+
+/**
+ * The thin wet lines on a ripple may be brighter. They are two pixels wide and
+ * pass, and the large name keeps 3 to 1 over them.
+ */
+export const LINE = 0.5
 
 /** Pixels below the navigation bar where the ink begins, and where it is full. */
 const CLEAR = 24
@@ -51,11 +57,15 @@ void main() {
   float lit = max(facing - 0.022, 0.0);
   float shade = max(-facing, 0.0);
   float sheen = lit / (lit + 0.13);
-  float glint = smoothstep(0.035, 0.17, lit);
+  float steep = length(slope);
+  float line = exp(-pow((facing - 0.075) / 0.013, 2.0)) * 0.55;
+  line += exp(-pow((facing - 0.19) / 0.03, 2.0));
+  line += exp(-pow((facing + 0.12) / 0.016, 2.0)) * 0.35;
+  line *= smoothstep(0.05, 0.12, steep) * mix(0.4, 1.0, open);
   float gather = clamp(skin.z * 3.0, -0.5, 1.0);
 
   vec3 cream = vec3(0.95, 0.85, 0.69), gold = vec3(0.784, 0.663, 0.494);
-  vec3 seen = gold * sheen * 0.34 + cream * glint * 0.85;
+  vec3 seen = gold * sheen * 0.30;
   seen += gold * (shade / (shade + 0.2)) * 0.12;
   seen += cream * skin.w * 0.22;
 
@@ -68,6 +78,7 @@ void main() {
 
   float most = max(max(seen.r, max(seen.g, seen.b)), 1e-4);
   seen *= ${BRIGHTEST} * (1.0 - exp(-most / ${BRIGHTEST})) / most;
+  seen = mix(seen, cream * ${LINE}, clamp(line, 0.0, 1.0) * water);
   seen = max(seen + (noise(gl_FragCoord.xy) - 0.5) / 255.0, 0.0);
   color = vec4(seen, max(seen.r, max(seen.g, seen.b)));
 }`

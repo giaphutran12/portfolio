@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Program } from './gl'
 import { dropMark, FINGER, KOI, wakeOf } from './hand'
-import { BRIGHTEST } from './light'
+import { BRIGHTEST, LINE } from './light'
 import { Finger, type Piece, type Point, shareOut } from './stroke'
 import { pullFor, rowsFor, STEP } from './surface'
 
@@ -162,6 +162,8 @@ test('cream words stay readable over the brightest ripple', () => {
   const words = of(0xe8 / 255, 0xe3 / 255, 0xd9 / 255)
   const water = of(BRIGHTEST, BRIGHTEST, BRIGHTEST)
   expect((words + 0.05) / (water + 0.05)).toBeGreaterThanOrEqual(4.5)
+  const line = of(LINE, LINE, LINE)
+  expect((words + 0.05) / (line + 0.05)).toBeGreaterThanOrEqual(3)
 })
 
 describe('compiling', () => {
