@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { makeBeast, Scene } from './beast/scene'
 import { Figure } from './figure'
-import { TICK, World } from './world'
+import { TICK } from './stage'
+import { World } from './world'
 
 const TOP = 40_000
 const quiet = {
@@ -46,7 +47,7 @@ describe('the bite', () => {
 
     let last = world.food[0]
     let gap = 0
-    while (world.mouthful) {
+    while (world.meal.mouthful) {
       const { x, y } = flight.maw
       last = world.food[0] ?? last
       gap = Math.hypot((last?.x ?? 0) - x, (last?.y ?? 0) - y)
@@ -111,3 +112,20 @@ test('on a phone every tap is eaten, wherever it lands', () => {
   times.sort((a, b) => a - b)
   expect(times[7]).toBeLessThan(2.6)
 }, 60_000)
+
+test('what he has eaten never hangs in the air', () => {
+  const flick = flying()
+  flick.feed(flick.flight.maw.x, flick.flight.maw.y)
+  while (!flick.meal.mouthful) flick.tick(TOP)
+  for (let i = 1; i <= 30; i++) flick.tick(TOP - i * 120)
+  expect(flick.meal.mouthful).toBeNull()
+
+  const climb = flying()
+  climb.start(1000 + 2000 * 0.2)
+  expect(climb.beat).toBe('scene')
+  const [x, y] = climb.leader.figure.head.frame.at
+  climb.feed(x, y)
+  for (let i = 0; i < 5; i++) climb.tick(1400)
+  expect(climb.bites).toBe(1)
+  expect(climb.food).toHaveLength(0)
+})

@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { crosses } from './feeding'
 import { type Point, turnBetween } from './numbers'
-import { type Stage, TICK, World } from './world'
+import { type Stage, TICK } from './stage'
+import { World } from './world'
 
 const SCREEN = { width: 1440, height: 900 }
 const SPAN = { start: 9940, travel: 7200 }

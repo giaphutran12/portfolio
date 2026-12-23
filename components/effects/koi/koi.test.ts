@@ -7,8 +7,9 @@ import { bell, makeDice, Wander } from './random'
 import { Ride } from './ride'
 import { River } from './river'
 import { Room } from './room'
+import { type Stage, TICK } from './stage'
 import { Trail } from './trail'
-import { type Beat, type Stage, TICK, World } from './world'
+import { type Beat, World } from './world'
 
 const SCREEN = { width: 1440, height: 900 }
 /** The page holds still here while the scene plays. */

@@ -1,6 +1,7 @@
 import { TUNE } from '@/components/effects/koi/body'
 import { clamp } from '@/components/effects/koi/numbers'
-import { type Stage, TICK, World } from '@/components/effects/koi/world'
+import { type Stage, TICK } from '@/components/effects/koi/stage'
+import { World } from '@/components/effects/koi/world'
 
 /**
  * One swimmer on a bare canvas: its line, its way, and the push of the water

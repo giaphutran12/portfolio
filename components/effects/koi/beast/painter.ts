@@ -32,7 +32,7 @@ import {
 } from '@/components/effects/koi/figure'
 import { breathe, type Texture } from '@/components/effects/koi/graphics'
 import { chance, mix } from '@/components/effects/koi/numbers'
-import type { Morsel } from '@/components/effects/koi/world'
+import type { Morsel } from '@/components/effects/koi/stage'
 import * as ink from './ink'
 import type { Shape } from './shapes'
 import { BONES } from './skeleton'

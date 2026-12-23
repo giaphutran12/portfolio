@@ -1,35 +1,29 @@
 import { DRAGON, KOI } from './beast/growth'
 import { type Beast, fitOf, makeBeast, Scene } from './beast/scene'
-import { riddenAt } from './beast/story'
-import { Brushwork } from './brushwork'
 import { Dive, Lag, SLIP } from './dive'
-import { Feeding } from './feeding'
-import { type Course, DIVE_TURN, Flight, JAWS_CLOSE } from './flight'
-import { roundWay } from './homeward'
-import { clamp, mix, type Point, rise, turnBetween } from './numbers'
+import { Flight } from './flight'
+import { Meal } from './meal'
+import { clamp, mix, type Point, rise } from './numbers'
+import { CRUISE, HEADER, MARGIN, Pilot, PUSH, RESTS } from './pilot'
 import { type Dice, makeDice } from './random'
-import { Ride } from './ride'
 import { River } from './river'
 import { Room, type View } from './room'
-import type { Vec } from './sculpt/clay'
+import { Shoal } from './shoal'
+import { type Morsel, type Stage, TICK } from './stage'
+import { inStride } from './stride'
 import {
   type Character,
   type Crumb,
-  characterOf,
   type Pool,
   type Rush,
   Swimmer,
 } from './swimmer'
+import { WayHome } from './way-home'
 import type { Box } from './words'
 
 const PART = 1 / 120
-export const TICK = 1 / 60
-const MOST_CRUMBS = 9
 /** Its size over the page, against its size in the finished pose. */
 const AFTERWARDS = 0.31
-const CRUISE = 330
-/** One unit of its body on a desktop, where its feeding was tuned. */
-const DESKTOP_UNIT = 38.5
 /** How quickly the picture follows the scroll, a second. */
 const FOLLOWING = 9
 /** And how much of the story may pass in a second, however fast one scrolls. */
@@ -38,38 +32,16 @@ const FASTEST_STORY = 0.85
 const LATE_STEP = 0.012
 /** So many windows before the fall the koi gets ready for it. */
 const APPROACH = 1.3
-/** The dragon moves along with the window by this share. */
-const GRIP = 0.985
-/** It may lag behind the window by this share of its height, never more. */
-const SLACK = { water: 0.15, air: 0.16 } as const
-/** Pixels between its face and the edge of the window, whatever happens. */
-const MARGIN = 44
-/** At rest it wanders on its own, and only the neck is held, this far in. */
-const LOOSE = 6
-/** Quickest way home, in pixels a second. */
-const FASTEST_HOME = 4900
-/** On this share of the way home it comes down to the depth of the rail. */
-const SINKS = 0.55
-/** Its turns on the way home, against the tightest bend of a dive. */
-const HOMEWARD = 1.7
-/** Seconds without scrolling, after which it is at rest. */
-const RESTS = 1.5
+/** The koi may lag behind the window by this share of its height, never more. */
+const SLACK = 0.15
 /** The same for the koi and the sides of the window, which are softer. */
 const LED = 12
-/** Quickest it is pushed back in from there, in pixels a tick. */
-const PUSH = 60
 /** In the water, going up: from here on down the window takes it along. */
 const TAKEN_ALONG = [0.62, 0.8] as const
 /** The same on a page that climbs, where up is the way of the whole story. */
 const CLIMBS_ALONG = [0.4, 0.56] as const
 /** The koi heeds no faster water than this, or it would swim off the top. */
 const HEEDS = 1300
-/** Farthest the head goes in a tick of the story, in pixels of the window. */
-const STRIDE = 86
-/** Most of its way onto the rail that it makes in one tick. */
-const JOINING = 0.029
-/** The same after the reader jumped somewhere else, not scrolled. */
-const LEAP = 170
 /**
  * More than this in one tick is no wheel but a link or a reload: so many windows
  * and at least so many pixels. The first tick of a hard flick is 1100 px.
@@ -78,23 +50,11 @@ const JUMP = 3
 const LEAST_JUMP = 2800
 /** Most the koi changes its size in one tick. */
 const GROWS = 0.04
-/** It dives as fast as the reader goes, but never slower than this. */
-const LEAST_DIVE = 330
 /** Seconds out of the window, after which it comes in from the edge again. */
 const MOST_UNSEEN = 0.1
-const GOALS = 36
-/** The jaws close on what is so near to the teeth, in units of the head. */
-const BITES = 0.42
 /** So far into the story he is a dragon, and wants what dragons eat. */
 const GROWN = 0.5
-/** Fastest he is lifted off the people of a picture, pixels a second. */
-const LIFTS = 260
-/** The bar of the page lies over the top of the window. */
-const HEADER = 60
 const UP = -Math.PI / 2
-const DOWN = Math.PI / 2
-
-const level = ([x, y]: Vec): Vec => [x, y, 0]
 
 /** What the one animal is doing. In `scene` the scroll moves it. */
 export type Beat = 'swim' | 'scene' | 'fly' | 'home'
@@ -104,31 +64,6 @@ export interface Span {
   start: number
   /** How far the reader scrolls while it holds still. */
   travel: number
-}
-
-/** What the world asks of the painter: thrown water, ink, rings. */
-/** A piece of food for the painter. */
-export interface Morsel extends Point {
-  size: number
-  seed: number
-  kind: Crumb['kind']
-}
-
-export interface Stage {
-  splash: (
-    x: number,
-    y: number,
-    plan: {
-      count: number
-      force: number
-      wide?: number
-      up?: number
-      size?: number
-    }
-  ) => void
-  ring: (x: number, y: number, force: number) => void
-  /** A stroke of wind. */
-  streak: (x: number, y: number, way: number, reach: number) => void
 }
 
 const LEADER: Character = {
@@ -156,9 +91,10 @@ export class World {
   readonly leader: Swimmer
   readonly scene: Scene
   readonly flight: Flight
-  readonly feeding = new Feeding()
-  others: Swimmer[] = []
-  crumbs: Crumb[] = []
+  readonly meal: Meal
+  private readonly shoal: Shoal
+  private readonly pilot: Pilot
+  private readonly wayHome: WayHome
   view: View
   span: Span | null = null
   /** How much of the scene is behind the reader, 0 to 1, smoothed. */
@@ -169,7 +105,6 @@ export class World {
   beat: Beat = 'swim'
   /** Seconds in this beat. */
   age = 0
-  bites = 0
   /** Where the reader points, on the page, or null. */
   gaze: Point | null = null
   /** The last words of the page. It flies hard round them, and over them. */
@@ -185,30 +120,20 @@ export class World {
   /** Whether the page runs so fast that the dragon dives along with it. */
   readonly dive = new Dive()
   /** How far the window moved in this tick, in the water. */
-  private moved = 0
+  moved = 0
   private readonly water = new Lag()
-  private readonly air = new Lag()
-  /** How fast the head moves through the window in a dive, pixels a second. */
-  private glide = 0
-  private wasDiving = false
   /** The reader jumped instead of scrolling, so the story has to leap. */
   private isLeaping = false
   /** It jumped in this very tick. */
-  private hasLeapt = false
-  private stage: Stage
-  private dice: Dice
-  private spawned = 0
-  private jumped = false
-  private still = 0
-  private goal: Point | null = null
-  private goalAge = 0
-  /** The designed way of the flight home. */
-  ride: Ride | null = null
-  homeNear: readonly number[] = []
-  /** The share of the ride after which it is on the rail. */
-  private homeFrom = 0
-  /** How near it was when it set out for home. */
-  private nearAtStart = 1
+  hasLeapt = false
+  readonly stage: Stage
+  readonly dice: Dice
+  /** A body was put down somewhere else, out of view. */
+  jumped = false
+  /** Seconds since the reader last scrolled. */
+  still = 0
+  isLate = false
+  private unseen = 0
   private readonly fullLength: number
 
   constructor(
@@ -229,6 +154,10 @@ export class World {
     this.leader = new Swimmer(LEADER, { ...AT_REST }, { legs, seats })
     this.scene = new Scene(rail, this.leader.figure)
     this.flight = new Flight(this.leader.figure)
+    this.meal = new Meal(stage, this.dice)
+    this.shoal = new Shoal(this)
+    this.pilot = new Pilot(this, this.flight)
+    this.wayHome = new WayHome(this.flight, this.scene)
   }
 
   // ------------------------------------------------------------ page and water
@@ -268,7 +197,7 @@ export class World {
     for (let i = 0; i < 8; i++) leader.step(PART, this.pool())
     leader.pose(TICK)
     if (at >= 0) this.enterScene(clamp(at))
-    this.stock(true)
+    this.shoal.stock(this.wanted(), true)
   }
 
   /** True when the animal flies over the page. */
@@ -284,7 +213,7 @@ export class World {
   }
 
   private go(beat: Beat) {
-    if (beat !== 'fly') this.wasDiving = false
+    if (beat !== 'fly') this.pilot.land()
     this.beat = beat
     this.age = 0
   }
@@ -292,23 +221,8 @@ export class World {
   /** `y` is a height in the water. */
   feed(x: number, y: number) {
     if (y > this.floor) return
-    this.crumbs = this.crumbs.filter(({ isEaten }) => !isEaten)
-    if (this.crumbs.length >= MOST_CRUMBS) this.crumbs.shift()
-    this.crumbs.push({
-      x,
-      y,
-      vx: (this.dice() - 0.5) * 12,
-      vy: 0,
-      age: 0,
-      isEaten: false,
-      seed: this.dice(),
-      kind:
-        this.isAir || (this.beat === 'scene' && this.at > GROWN)
-          ? 'pearl'
-          : 'grain',
-    })
-    this.stage.splash(x, y, { count: 5, force: 130, wide: 3 })
-    this.stage.ring(x, y, 1)
+    const isDragon = this.isAir || (this.beat === 'scene' && this.at > GROWN)
+    this.meal.drop({ x, y }, isDragon ? 'pearl' : 'grain')
   }
 
   /** One sixtieth of a second. `scroll` is where the reader is now. */
@@ -333,33 +247,24 @@ export class World {
     /** Scrolling down is the river running faster. Everything in it goes along. */
     const isSwimming = this.beat === 'swim'
     const flood = isSwimming && !isJump ? Math.max(0, scrolled) : 0
-    this.carried = this.water.follow(flood, view.height * SLACK.water)
+    this.carried = this.water.follow(flood, view.height * SLACK)
     if (!isSwimming || scrolled < 0) {
       this.water.settle(0)
       this.carried = 0
     }
 
-    this.moveCrumbs()
-    this.stock(false)
+    this.meal.drift(this.view, this)
+    this.shoal.stock(this.wanted(), false)
     this.lead(scroll)
-    const pool = this.pool()
+    if (this.isAir) this.meal.chew(this.flight.maw)
+    else this.meal.mouthful = null
+    this.shoal.step(this.carried, this.nearness > 0)
     for (const fish of this.others) {
-      fish.figure.scale = this.fit
-      fish.carry(this.carried + this.sweep(fish))
-      for (let i = 0; i < 2; i++) fish.step(PART, pool)
-      fish.pose(TICK)
-      if (fish.ate) this.bite(fish, fish.ate)
+      if (fish.ate) this.meal.taken(fish, fish.ate)
     }
   }
 
-  /** Only one koi climbs the fall. The water takes the others down with it. */
-  private sweep(fish: Swimmer): number {
-    fish.swept = fish.isTired && this.nearness > 0 ? fish.swept + TICK : 0
-    const speed = Math.min(1.5, fish.swept * 1.7) * this.view.height
-    return speed * TICK
-  }
-
-  private pool(): Pool {
+  pool(): Pool {
     const { leader, river, crumbs, rush, view, pace } = this
     const isSwimming = this.beat === 'swim'
     return {
@@ -373,31 +278,6 @@ export class World {
     }
   }
 
-  private moveCrumbs() {
-    const { view } = this
-    const flow = { x: 0, y: 0 }
-    const slow = this.isAir ? 0 : 0.5
-    for (const crumb of this.crumbs) {
-      crumb.age += TICK
-      this.river.flowAt(crumb.x, crumb.y, flow)
-      crumb.vx += (flow.x * slow - crumb.vx) * TICK * 1.6
-      crumb.vy += (26 + flow.y * slow - crumb.vy) * TICK * 1.6
-      crumb.x += crumb.vx * TICK
-      crumb.y += crumb.vy * TICK + this.carried
-    }
-    const low = view.top + view.height * 1.15
-    this.crumbs = this.crumbs.filter(
-      ({ isEaten, y, age }) => !isEaten && y < low && age < 20
-    )
-  }
-
-  private bite(fish: Swimmer, crumb: Crumb) {
-    this.bites += 1
-    fish.ate = null
-    this.stage.splash(crumb.x, crumb.y, { count: 9, force: 210, wide: 6 })
-    this.stage.ring(crumb.x, crumb.y, 1.6)
-  }
-
   private lead(scroll: number) {
     if (this.beat === 'swim') this.swim(scroll)
     else if (this.beat === 'scene') this.playScene(scroll)
@@ -407,7 +287,7 @@ export class World {
   // ------------------------------------------------------------- in the water
 
   /** Creatures fit the screen: about half the size on a phone. */
-  private get fit(): number {
+  get fit(): number {
     return clamp(this.view.width / 1150, 0.5, 1.15)
   }
 
@@ -450,7 +330,7 @@ export class World {
     for (let i = 0; i < 2; i++) leader.step(PART, pool)
     this.keepKoiIn()
     leader.pose(TICK)
-    if (leader.ate) this.bite(leader, leader.ate)
+    if (leader.ate) this.meal.taken(leader, leader.ate)
     if (at >= 0) this.enterScene(this.isOutOfSight() ? clamp(at) : 0)
   }
 
@@ -497,7 +377,7 @@ export class World {
   }
 
   /** An outrun fish comes in again from below, nose up, against the water. */
-  private catchUp(fish: Swimmer) {
+  catchUp(fish: Swimmer) {
     const { river, dice, view } = this
     const flow = { x: 0, y: 0 }
     const isLeader = fish === this.leader
@@ -535,7 +415,10 @@ export class World {
     const left = goal - this.at
     const least = this.isLate ? Math.min(Math.abs(left), LATE_STEP) : 0
     const wanted = Math.sign(left) * Math.max(Math.abs(step), least)
-    this.at += this.inStride(clamp(wanted, -most, most))
+    this.at += inStride(scene, this.at, {
+      step: clamp(wanted, -most, most),
+      isLeaping: this.isLeaping,
+    })
     if (Math.abs(goal - this.at) < 1e-5) this.at = goal
     if (Math.abs(goal - this.at) < 0.01) this.isLeaping = false
     const look = gaze
@@ -568,82 +451,29 @@ export class World {
         size: 0.8,
       })
     }
-    this.eatHere({ x, y }, leader.figure.unit * 1.4)
-  }
-
-  /** Where the story has the head at a moment, in pixels of the window. */
-  private headAt(at: number): Point {
-    const { scene } = this
-    const { rail, place, window: size } = scene
-    const shot = scene.shotAt(at)
-    rail.read(riddenAt(rail, at), place)
-    return {
-      x: (place.x - shot.x) * shot.zoom + size.width / 2,
-      y: (place.y - shot.y) * shot.zoom + size.height / 2,
+    if (this.meal.eatAt({ x, y }, leader.figure.unit * 1.4)) {
+      stage.splash(x, y, { count: 9, force: 210, wide: 6 })
+      stage.ring(x, y, 1.6)
     }
-  }
-
-  /** So much of a step in the story that the head does not leap. */
-  private inStride(step: number): number {
-    /** While it still comes onto the rail, that moves the head as well. */
-    const joins = this.scene.headOff * JOINING
-    const most = this.isLeaping ? LEAP : Math.max(STRIDE / 3, STRIDE - joins)
-    const from = this.headAt(this.at)
-    let share = 1
-    for (let round = 0; round < 16; round++) {
-      const to = this.headAt(this.at + step * share)
-      const far = Math.hypot(to.x - from.x, to.y - from.y)
-      if (far <= most) break
-      share *= (most / far) * 0.98
-    }
-    return step * share
   }
 
   /** Food as it is drawn: what floats about, and what is between its jaws. */
   get food(): Morsel[] {
-    const { crumbs, mouthful, leader, fit } = this
-    const pearl = Math.max(9, leader.figure.unit * 0.3)
-    const seen = crumbs.filter(({ isEaten }) => !isEaten)
-    if (mouthful) seen.push(mouthful)
-    return seen.map((crumb) => ({
-      x: crumb.x,
-      y: crumb.y,
-      seed: crumb.seed,
-      kind: crumb.kind,
-      size:
-        (crumb.kind === 'pearl' ? pearl : 5 * Math.max(0.8, fit)) *
-        (crumb === mouthful ? 1 : rise(0, 0.22, crumb.age)),
-    }))
+    const { meal, leader, fit } = this
+    return meal.served({ unit: leader.figure.unit, fit })
   }
 
-  private eatHere({ x, y }: Point, reach: number): boolean {
-    let hasEaten = false
-    for (const crumb of this.crumbs) {
-      if (crumb.isEaten || Math.hypot(crumb.x - x, crumb.y - y) > reach)
-        continue
-      crumb.isEaten = true
-      hasEaten = true
-      this.bites += 1
-      this.mouthful = { ...crumb, age: 0 }
-    }
-    return hasEaten
+  get crumbs(): readonly Crumb[] {
+    return this.meal.crumbs
   }
 
-  /** What lies between its jaws, until they have closed over it. */
-  mouthful: Crumb | null = null
+  get bites(): number {
+    return this.meal.bites
+  }
 
-  private chew() {
-    const { mouthful, flight } = this
-    if (!mouthful) return
-    mouthful.age += TICK
-    const { x, y } = flight.maw
-    const share = clamp((mouthful.age / JAWS_CLOSE) * 1.8) ** 0.7
-    mouthful.x = mix(mouthful.x, x, share)
-    mouthful.y = mix(mouthful.y, y, share)
-    if (mouthful.age < JAWS_CLOSE) return
-    this.stage.splash(x, y, { count: 12, force: 260, wide: 6 })
-    this.stage.ring(x, y, 1.6)
-    this.mouthful = null
+  /** The koi beside the one animal. */
+  get others(): readonly Swimmer[] {
+    return this.shoal.fish
   }
 
   // ------------------------------------------------------------------- flight
@@ -660,41 +490,24 @@ export class World {
     this.flight.isHoming = false
     this.flight.isOnRail = false
     this.flight.nearNow = 1
-    this.goal = null
+    this.pilot.takeOff()
     this.isLate = false
     this.go('fly')
   }
 
   /** The reader jumped past the fall, or left it behind. It comes in flying. */
   private flyIn() {
-    const { flight, view, leader, pace, room, dice } = this
+    const { flight, leader, pace } = this
     const { figure } = leader
     figure.growth = { ...DRAGON, length: this.fullLength }
     figure.scale = this.airScale
     const isUp = pace < (this.climbs ? 60 : -60)
-    const y = isUp ? view.top + view.height + 40 : view.top - 40
-    const inside = isUp ? -1 : 1
-    const spots = Array.from({ length: 9 }, (_, i) => {
-      const x = view.width * mix(0.1, 0.9, i / 8)
-      const cost = room.along([
-        { x, y },
-        { x, y: y + inside * view.height * 0.5 },
-      ])
-      return { x, cost: cost + 0.12 * dice() }
-    })
-    const [best] = spots.toSorted((a, b) => a.cost - b.cost)
-    const x = best?.x ?? view.width / 2
-    const lean = x < view.width / 2 ? 0.35 : -0.35
-    const heading = isUp ? UP + lean : DOWN - lean
-    flight.enter(x, y, heading, Math.max(620, CRUISE))
+    this.pilot.comeIn(isUp)
     flight.isHoming = false
     flight.isOnRail = false
     flight.nearNow = 1
-    this.goal = null
     this.jumped = true
-    /** It needs a moment to come in from the edge. */
     this.unseen = -1
-    this.isEntering = true
     this.go('fly')
   }
 
@@ -705,8 +518,8 @@ export class World {
     const wasHome = this.beat === 'home'
     if (at < 1 && !wasHome) {
       /** The way home is laid in the window as it is now. */
-      this.follow(this.moved)
-      this.goHome()
+      this.pilot.follow(this.moved)
+      if (this.wayHome.begin(view.top)) this.go('home')
     }
     if (at >= 1 && this.beat === 'home') this.takeOffAgain()
     figure.growth = { ...DRAGON, length: this.fullLength }
@@ -717,23 +530,22 @@ export class World {
     this.leader.figure.air.over(view)
     if (this.beat === 'home') {
       if (wasHome && this.moved !== 0) {
-        flight.shift(0, this.moved)
-        this.ride?.shift(0, this.moved)
+        this.wayHome.shift(this.moved)
       }
       if (at < 0 && this.isOutOfSight()) {
         this.backToKoi()
         return
       }
-      if (this.flyHome(at)) return
+      if (this.wayHome.follow(at)) {
+        this.enterScene(1)
+        return
+      }
     } else {
-      if (this.dive.isOn) this.plunge()
-      else if (this.dive.braking > 0) this.brake()
-      else this.cruise()
-      this.keepIn()
+      this.pilot.fly()
     }
     flight.pose(TICK)
     if (this.beat === 'fly') this.findAgain()
-    this.wind(view)
+    this.pilot.wind()
   }
 
   /** Only when the window itself changed can it be out of it for long. */
@@ -743,157 +555,6 @@ export class World {
     this.flyIn()
     this.flight.pose(TICK)
   }
-
-  /** The usual flight: over the page, softly along with the window. */
-  private cruise() {
-    const { flight, view, air, moved } = this
-    if (this.wasDiving) {
-      this.wasDiving = false
-      this.pace = moved / TICK
-      air.settle(moved)
-    }
-    const along = this.hasLeapt
-      ? moved
-      : air.follow(moved, view.height * SLACK.air) * GRIP
-    this.follow(along)
-    flight.step(TICK, this.roam())
-    this.clearPeople()
-    this.chew()
-  }
-
-  /**
-   * On a tall window the people stand right across it. His head keeps off them,
-   * but a body that has just come in can still hang there. It is lifted off.
-   */
-  private clearPeople() {
-    const { flight, leader, people, view } = this
-    let over = 0
-    if (people && people.width > view.width * 0.9) {
-      const low = Math.min(view.top + view.height, people.top + people.height)
-      for (const { x, y } of leader.figure.line) {
-        if (x > 0 && x < view.width && y > view.top && y < low) {
-          over = Math.max(over, y - people.top)
-        }
-      }
-    }
-    const room = flight.y - view.top - HEADER - MARGIN
-    const wanted = clamp(Math.min(over, room) * 2.4, 0, LIFTS)
-    this.lifting += (wanted - this.lifting) * TICK * 5
-    if (this.lifting > 0.5) this.follow(-this.lifting * TICK)
-  }
-
-  /** How fast he is lifted off the people right now, pixels a second. */
-  private lifting = 0
-
-  /** It moves with the window, and so does the place it is on its way to. */
-  private follow(along: number) {
-    if (along === 0) return
-    this.flight.shift(0, along)
-    if (this.goal) this.goal.y += along
-  }
-
-  /**
-   * The page runs fast, and the dragon with it: head first, straight up or
-   * straight down, the way the reader goes. It lives in the window now. The head flies as fast as the page runs
-   * and the air takes the body back by the same amount, so the head stays where
-   * it can be seen and the body streams out straight behind it.
-   */
-  private plunge() {
-    const { dive, flight, view, moved } = this
-    const { way, power } = dive
-    if (!this.wasDiving) {
-      this.wasDiving = true
-      this.glide = Math.sin(flight.heading) * way * flight.speed
-    }
-    const ahead = clamp(Math.sin(flight.heading) * way)
-    const inward = flight.x < view.width / 2 ? 1 : -1
-    flight.plunge(TICK, {
-      heading: way * DOWN,
-      speed: mix(
-        flight.tightest * DIVE_TURN,
-        Math.max(dive.speed, LEAST_DIVE),
-        ahead ** 12
-      ),
-      nimble: DIVE_TURN,
-      keen: 14,
-      eager: 28,
-      stretch: mix(0.45, 1, power),
-      side: Math.sin(flight.heading) > 0 ? -inward : inward,
-      jaw: 0.25,
-    })
-    this.follow(moved)
-    const fast = Math.sin(flight.heading) * way * flight.speed
-    /** Where it would be if the air took back all of this tick. */
-    const place = flight.y - way * Math.max(0, fast) * TICK
-    const left = (view.top + dive.placeIn(view.height) - place) * way
-    this.glide += (clamp(left * 9, -500, 3600) - this.glide) * 0.5
-    const slip = Math.max(0, fast - this.glide) * TICK
-    if (slip > 0) {
-      flight.shift(
-        -Math.cos(flight.heading) * slip,
-        -Math.sin(flight.heading) * slip
-      )
-    }
-  }
-
-  /** The page stops: one easy curve, out of the dive and into its usual way. */
-  private brake() {
-    const { dive, flight, moved } = this
-    if (this.wasDiving && this.goalAge >= 0) {
-      this.goal = this.nextGoal(0.7)
-      this.goalAge = -1
-    }
-    this.follow(moved)
-    const cruise = CRUISE * Math.max(0.7, this.fit)
-    const { x, y } = this.goal ?? flight
-    const left = dive.braking
-    flight.plunge(TICK, {
-      heading: Math.atan2(y - flight.y, x - flight.x),
-      speed: cruise,
-      nimble: mix(2.4, 5, rise(0, 0.3, left)),
-      keen: 9,
-      eager: 9,
-      stretch: 0,
-      side: Math.sign(flight.spin) || 1,
-      jaw: 0.4,
-    })
-    this.glide += (cruise - this.glide) * 0.2
-    const slip = Math.max(0, flight.speed - this.glide) * TICK
-    flight.shift(
-      -Math.cos(flight.heading) * slip,
-      -Math.sin(flight.heading) * slip
-    )
-  }
-
-  /** The last word: the head is inside the window, with a margin. */
-  private keepIn() {
-    const { flight, view, leader } = this
-    const isResting = this.still > RESTS
-    const margin = isResting ? LOOSE : MARGIN
-    /** Turning round in a dive, it would slip under the bar of the page. */
-    const roof = this.dive.isBusy ? HEADER + MARGIN / 2 : margin
-    const face = isResting ? 0 : leader.figure.unit * 1.5
-    const fx = flight.x + Math.cos(flight.heading) * face
-    const fy = flight.y + Math.sin(flight.heading) * face
-    const back = (a: number, b: number, low: number, high: number) =>
-      Math.max(0, low - Math.min(a, b)) - Math.max(0, Math.max(a, b) - high)
-    const dx = back(flight.x, fx, margin, view.width - margin)
-    const low = view.top + view.height - margin
-    const dy = back(flight.y, fy, view.top + roof, low)
-    if (dx === 0 && dy === 0) {
-      this.isEntering = false
-      return
-    }
-    if (this.isEntering && !this.dive.isOn) return
-    this.isEntering = false
-    flight.shift(clamp(dx, -PUSH, PUSH), clamp(dy, -PUSH, PUSH))
-  }
-
-  private readonly brushwork = new Brushwork()
-  private unseen = 0
-  /** It comes in from the edge, and nothing holds it inside yet. */
-  private isEntering = false
-  isLate = false
 
   private isOutOfSight(): boolean {
     const { view, leader } = this
@@ -907,186 +568,11 @@ export class World {
     )
   }
 
-  /** Wind runs along its flanks when it is fast. */
-  private wind(view: View) {
-    const { flight, stage, dice } = this
-    const fast = rise(560, 1300, flight.speed)
-    if (dice() > TICK * 22 * fast) return
-    const side = (dice() - 0.5) * 260 * this.fit
-    const back = dice() * 420
-    const { heading } = flight
-    const x = flight.x - Math.cos(heading) * back - Math.sin(heading) * side
-    const y = flight.y - Math.sin(heading) * back + Math.cos(heading) * side
-    if (y < view.top - 100 || y > view.top + view.height + 100) return
-    stage.streak(x, y, heading, mix(60, 190, dice()) * mix(0.6, 1, fast))
-  }
-
-  /** Over the page: food first, else long curves through the window. */
-  private roam(): Course {
-    const { flight, view, pace } = this
-    const food = this.snap()
-    if (food) return food
-    const { gaze } = this
-    const look = gaze ? { look: gaze } : {}
-    this.goal = this.brushwork.ahead(flight, view, TICK, this)
-    this.goalAge = 0
-    const wish = Math.atan2(this.goal.y - flight.y, this.goal.x - flight.x)
-    const vx = Math.cos(wish)
-    const vy = Math.sin(wish) + clamp(pace / 2400, -0.35, 0.35)
-    return {
-      heading: this.room.steer(
-        flight,
-        Math.atan2(vy, vx),
-        flight.speed / flight.radius
-      ),
-      steady: 0.6,
-      speed:
-        CRUISE * Math.max(0.7, this.fit) * this.brushwork.tempo +
-        Math.min(90, Math.abs(pace) * 0.1),
-      ...look,
-    }
-  }
-
-  /** Of many places in the window, one over empty paper and well ahead. */
-  private nextGoal(dear = 0.22): Point {
-    const { view, flight, room, dice } = this
-    const low =
-      view.top +
-      clamp(
-        this.floor - view.top + view.height * 0.4,
-        view.height * 0.55,
-        view.height * 0.84
-      )
-    let best = { x: view.width / 2, y: view.top + view.height / 2 }
-    let least = Number.POSITIVE_INFINITY
-    for (let i = 0; i < GOALS; i++) {
-      const spot = {
-        x: view.width * mix(0.1, 0.9, dice()),
-        y: mix(view.top + view.height * 0.27, low, dice()),
-      }
-      const far = Math.hypot(spot.x - flight.x, spot.y - flight.y)
-      const way = Math.atan2(spot.y - flight.y, spot.x - flight.x)
-      const turn = Math.abs(turnBetween(flight.heading, way))
-      const cost =
-        room.at(spot.x, spot.y) +
-        room.along([flight, spot]) * 1.6 +
-        turn * dear +
-        rise(view.width * 0.45, view.width * 0.15, far) * 1.4
-      if (cost < least) {
-        least = cost
-        best = spot
-      }
-    }
-    return best
-  }
-
-  /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
-  private snap(): Course | null {
-    const { crumbs, flight, view, leader, feeding, pace } = this
-    const { mouth } = flight
-    const { unit, line } = leader.figure
-    const reach = unit * 1.3 + 14
-    if (this.eatHere(flight.maw, unit * BITES + 6)) {
-      this.goal = null
-      feeding.bit()
-      flight.eat()
-    }
-    this.drawIn(flight.maw, reach)
-    return feeding.course(TICK, {
-      motion: flight,
-      crumbs,
-      view,
-      carried: pace * GRIP,
-      neck: Math.hypot(mouth.x - flight.x, mouth.y - flight.y),
-      reach,
-      body: line,
-      size: Math.min(1, unit / DESKTOP_UNIT),
-    })
-  }
-
-  /** Crumbs just before the open jaws are drawn in with the air. */
-  private drawIn(mouth: Point, reach: number) {
-    const { flight } = this
-    for (const crumb of this.crumbs) {
-      const dx = mouth.x - crumb.x
-      const dy = mouth.y - crumb.y
-      const far = Math.hypot(dx, dy) || 1
-      const ahead = Math.cos(turnBetween(flight.heading, Math.atan2(-dy, -dx)))
-      const pull = rise(reach * 2.1, reach, far) * clamp(ahead * 2)
-      const close = rise(reach, reach * 0.5, far)
-      const step = Math.min(far, (240 * pull + 520 * close) * TICK)
-      crumb.x += (dx / far) * step
-      crumb.y += (dy / far) * step
-    }
-  }
-
   // --------------------------------------------------- the last words, and home
-
-  /** The reader goes back up: it flies onto its track, and along it. */
-  private goHome() {
-    const { flight, scene, view } = this
-    const way = scene.wayHome(view.top)
-    this.homeNear = way.map(({ near }) => near)
-    const track = way.map(({ x, y, z }): Vec => [x, y, z])
-    const [first, second] = track
-    if (!(first && second)) return
-    const [x, y] = first
-    const heading = Math.atan2(second[1] - y, second[0] - x)
-    const wide = flight.tightest * HOMEWARD
-    const there = roundWay(flight, { x, y, heading }, wide)
-    const flat = new Ride([flight.spot, ...there, ...track.map(level)])
-    this.homeFrom = 1 - new Ride(track.map(level)).length / flat.length
-    this.ride = new Ride(this.sinking([flight.spot, ...there, ...track]))
-    /** Out of a dive it may come far faster than it can follow its track. */
-    flight.speed = Math.min(flight.speed, FASTEST_HOME)
-    flight.mount(scene.lastScale)
-    this.nearAtStart = flight.nearHere
-    this.go('home')
-  }
-
-  /** From the height it flies at into the depth of the rail, little by little. */
-  private sinking(way: readonly Vec[]): Vec[] {
-    const from = this.flight.z
-    let far = 0
-    const passed = way.map(([x, y], i) => {
-      const [lastX, lastY] = way[i - 1] ?? [x, y]
-      far += Math.hypot(x - lastX, y - lastY)
-      return far
-    })
-    return way.map(([x, y, z], i): Vec => {
-      const share = rise(0, SINKS, (passed[i] ?? 0) / far)
-      return [x, y, mix(from, z, share)]
-    })
-  }
-
-  /** True once it is on the rail again and the scene goes on, backwards. */
-  private flyHome(at: number): boolean {
-    const { flight, ride, homeNear, homeFrom } = this
-    if (!ride) return false
-    /** The farther the reader is ahead, the more it hurries. */
-    const hurry = rise(0.95, 0.5, at)
-    const share = flight.follow(TICK, ride, {
-      speed: mix(3400, FASTEST_HOME, hurry),
-      eager: mix(3, 16, hurry),
-      jaw: 0.3,
-      nimble: mix(3.2, 11, hurry),
-    })
-    const near =
-      clamp((share - homeFrom) / (1 - homeFrom)) * (homeNear.length - 1)
-    /** The far loops are small, so it flies away and is as small as they are. */
-    const away = rise(0, homeFrom, share)
-    flight.airy = Math.min(flight.airy, 1 - away)
-    const there = homeNear[Math.round(near)] ?? 1
-    flight.nearNow = mix(this.nearAtStart, there, away)
-    flight.isOnRail = share > homeFrom && share < 1
-    if (share < 1) return false
-    this.enterScene(1)
-    return true
-  }
 
   private takeOffAgain() {
     this.flight.dismount()
-    this.goal = null
+    this.pilot.takeOff()
     this.go('fly')
   }
 
@@ -1110,39 +596,6 @@ export class World {
       : view.top
     if (gone < view.height * 0.7) return Math.min(1, most)
     return most
-  }
-
-  private stock(isStart: boolean) {
-    const { others, view, dice, river } = this
-    const wanted = this.wanted()
-    if (others.length < wanted) {
-      this.spawned += 1
-      const fish = new Swimmer(characterOf(5, this.spawned), {
-        x: mix(0.12, 0.88, dice()),
-        y: mix(0.25, 0.82, dice()),
-      })
-      fish.figure.scale = this.fit
-      others.push(fish)
-      if (isStart) {
-        const flow = { x: 0, y: 0 }
-        const x = view.width * 0.16
-        const y = view.top + view.height * 0.7
-        river.flowAt(x, y, flow)
-        fish.place(x, y, UP + 0.6, fish.length * 0.5, flow)
-        this.jumped = true
-      } else this.catchUp(fish)
-    }
-    const pool = this.pool()
-    for (const [i, fish] of others.entries()) {
-      fish.isTired = i >= wanted
-      if (fish.outOfView(TICK, pool) < 0.3) continue
-      if (i >= wanted) {
-        others.splice(i, 1)
-        this.jumped = true
-        break
-      }
-      this.catchUp(fish)
-    }
   }
 
   /** For the bench and the logs. */

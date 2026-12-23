@@ -119,7 +119,12 @@ of it has grown.
 | `index.tsx`, `run.ts` | Start and stop, food by click or tap. The code is only downloaded after the gold lines report real graphics (`field/signal.ts`). |
 | `progress.ts` | `onKoiProgress(listener)`: how far loading is, 0 to 1. Reaches 1 at once for visitors who get no pond. |
 | `life.ts` | Joins the world to the page: words, films, sections, what is wet, how much detail. Makes the falls section long while the pond is open. |
-| `world.ts` | The whole story, with no page in it, so tests can run it. A `beat` says what the animal is doing: `swim`, `scene`, `fly`, `rush`, `home`. |
+| `world.ts` | The whole story, with no page in it, so tests can run it. A `beat` says what the animal is doing: `swim`, `scene`, `fly`, `home`. It holds the state and hands each part to the file below that owns it. |
+| `stage.ts` | One tick, and what the world asks of the painter. |
+| `pilot.ts` | Flies the dragon over the page: cruise, dive, brake, stay in the window, off the people. |
+| `way-home.ts`, `stride.ts` | His flight back onto the track, and how far the story may move in a tick. |
+| `meal.ts` | All the food: dropped, drifting, between the jaws, gone. |
+| `shoal.ts` | The other koi, how many and where. |
 | `beast/` | The change, the coil, and how the animal is painted. See below. |
 | `climbing-world.ts` | The same story when the reader comes to the fall from below. `spanOf` gives it a `travel` below 0. |
 | `lids.ts` | Which words are behind a headline that waits under the bar. |
