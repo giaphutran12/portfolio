@@ -16,13 +16,42 @@ interface UseWebGLRectOptions {
   visible?: boolean
 }
 
+type MeasuredRect = Rect &
+  Required<Pick<Rect, 'top' | 'left' | 'width' | 'height'>>
+
+export const isMeasured = (rect: Rect): rect is MeasuredRect =>
+  rect.top !== undefined &&
+  rect.left !== undefined &&
+  rect.width !== undefined &&
+  rect.height !== undefined
+
+interface Scrolled {
+  scroll: number
+  size: { width: number; height: number }
+  moved: ReturnType<ReturnType<typeof useTransform>>
+}
+
+function follow(
+  transform: WebGLTransform,
+  { top, left, width, height }: MeasuredRect,
+  { scroll, size, moved: { translate, scale } }: Scrolled
+) {
+  const { position } = transform
+  transform.isVisible =
+    scroll > top - size.height + translate.y &&
+    scroll < top + translate.y + height
+
+  position.x = -size.width / 2 + (left + width / 2)
+  position.y = size.height / 2 - (top + height / 2) + scroll - translate.y
+  transform.scale.x = width * scale.x
+  transform.scale.y = height * scale.y
+}
+
 export function useWebGLRect(
   rect: Rect,
   onUpdate?: (transform: WebGLTransform) => void,
-  options: UseWebGLRectOptions = {}
+  { visible = true }: UseWebGLRectOptions = {}
 ) {
-  const { visible = true } = options
-
   const size = useThree((state) => state.size)
   const lenis = useLenis()
   const getTransform = useTransform()
@@ -35,31 +64,10 @@ export function useWebGLRect(
   })
 
   const handleUpdate = useEffectEvent(() => {
-    if (!visible) return
+    if (!(visible && isMeasured(rect))) return
 
-    const { translate, scale } = getTransform()
     const scroll = lenis ? Math.floor(lenis.scroll) : window.scrollY
-    const transform = transformRef.current
-
-    if (
-      rect.top === undefined ||
-      rect.height === undefined ||
-      rect.left === undefined ||
-      rect.width === undefined
-    ) {
-      return
-    }
-
-    transform.isVisible =
-      scroll > rect.top - size.height + translate.y &&
-      scroll < rect.top + translate.y + rect.height
-
-    transform.position.x = -size.width / 2 + (rect.left + rect.width / 2)
-    transform.position.y =
-      size.height / 2 - (rect.top + rect.height / 2) + scroll - translate.y
-    transform.scale.x = rect.width * scale.x
-    transform.scale.y = rect.height * scale.y
-
+    follow(transformRef.current, rect, { scroll, size, moved: getTransform() })
     onUpdate?.(transformRef.current)
   })
 
@@ -78,9 +86,5 @@ export function useWebGLRect(
     }
   }, [lenis])
 
-  function get() {
-    return transformRef.current
-  }
-
-  return get
+  return () => transformRef.current
 }

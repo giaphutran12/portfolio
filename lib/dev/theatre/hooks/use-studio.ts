@@ -10,12 +10,12 @@ export function useStudio() {
   const { studio: hasStudio } = useOrchestra()
 
   useEffect(() => {
-    if (hasStudio && !studioPackage) {
-      import('@theatre/studio').then((pkg) => {
-        studioPackage = pkg.default
-        setStudio(pkg.default)
-      })
-    }
+    if (!hasStudio || studioPackage) return
+
+    import('@theatre/studio').then((pkg) => {
+      studioPackage = pkg.default
+      setStudio(pkg.default)
+    })
   }, [hasStudio])
 
   return studio
@@ -29,19 +29,14 @@ export function useStudioCurrentObject() {
   >(null)
 
   useEffect(() => {
-    if (studio) {
-      const unsubscribe = studio.onSelectionChange((v) => {
-        const object = v.filter(
-          ({ type }) => type === 'Theatre_SheetObject_PublicAPI'
-        )[0]
+    if (!studio) return
 
-        setCurrentObjectAddress(object?.address ?? null)
-      })
-
-      return unsubscribe
-    }
-
-    return undefined
+    return studio.onSelectionChange((selection) => {
+      const object = selection.find(
+        ({ type }) => type === 'Theatre_SheetObject_PublicAPI'
+      )
+      setCurrentObjectAddress(object?.address ?? null)
+    })
   }, [studio])
 
   return currentObjectAddress

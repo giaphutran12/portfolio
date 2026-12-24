@@ -23,8 +23,8 @@ import { generateSanityMetadata } from '@/utils/metadata'
 | `fetch` | `fetchWithTimeout`, `fetchJSON` |
 | `strings` | `slugify`, `mergeRefs`, `capitalizeFirstLetter` |
 | `metadata` | `generatePageMetadata`, `generateSanityMetadata` |
-| `validation` | `emailSchema`, `phoneSchema`, `sanityEnvSchema`, `shopifyEnvSchema`, `hubspotEnvSchema`, `mailchimpEnvSchema`, `turnstileEnvSchema`, `analyticsEnvSchema`, `coreEnvSchema`, `parseFormData`, `zodToValidator` |
-| `rate-limit` | `rateLimit`, `getClientIP`, `rateLimiters` |
+| `validation` | `emailSchema`, `phoneSchema`, `sanityEnvSchema`, `shopifyEnvSchema`, `hubspotEnvSchema`, `mailchimpEnvSchema`, `turnstileEnvSchema`, `analyticsEnvSchema`, `coreEnvSchema`, `parseFormData`, `fieldErrorsOf`, `zodToValidator` |
+| `rate-limit` | `rateLimit`, `rateLimitCaller`, `getClientIP`, `rateLimiters` |
 | `context` | `createStandardContext`, `useStandardContext` |
 
 ## Common Patterns
@@ -66,6 +66,7 @@ Zod-based validation utilities for environment variables, form data, and shared 
 | `analyticsEnvSchema` | Validates Analytics env vars |
 | `coreEnvSchema` | Validates core env vars (BASE_URL) |
 | `parseFormData` | Parse FormData against a Zod schema, returns `FormState` on error |
+| `fieldErrorsOf` | First message per field of a Zod error |
 | `zodToValidator` | Bridge Zod schemas to form hook's `(string) => boolean` validators |
 
 ### Rate Limit (`rate-limit.ts`)
@@ -75,6 +76,7 @@ In-memory rate limiter for server actions and API routes.
 | Export | Description |
 |--------|-------------|
 | `rateLimit` | Check if request should be rate limited |
+| `rateLimitCaller` | The same check, keyed by action and the caller's IP |
 | `getClientIP` | Extract client IP from request headers |
 | `rateLimiters` | Pre-configured limits: `strict` (5/min), `standard` (20/min), `relaxed` (60/min) |
 

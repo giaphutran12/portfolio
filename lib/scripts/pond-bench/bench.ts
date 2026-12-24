@@ -126,14 +126,13 @@ function strokeLine(points: readonly (readonly [number, number])[]) {
   pen.stroke()
 }
 
-function drawBody(top: number) {
+function drawSpine(top: number) {
   const { mainAnimal, isFlying, flight } = world
   const spots = isFlying
     ? flight.animalBody.spine
     : mainAnimal.swimmingBody.links
-  const { girths } = isFlying
-    ? { girths: 46 }
-    : { girths: mainAnimal.length * 0.115 }
+  const girth = isFlying ? 46 : mainAnimal.length * 0.115
+
   pen.lineCap = 'round'
   pen.strokeStyle = '#f0e8da'
   for (const [i, spot] of spots.entries()) {
@@ -141,16 +140,18 @@ function drawBody(top: number) {
     if (!next) break
     const share = i / spots.length
     const slim = Math.sin(clamp(0.18 + share * 0.86) * Math.PI) ** 0.8
-    pen.lineWidth = isPlain ? 3 : Math.max(2, girths * 2 * slim)
+    pen.lineWidth = isPlain ? 3 : Math.max(2, girth * 2 * slim)
     strokeLine([
       [spot.x, spot.y - top],
       [next.x, next.y - top],
     ])
   }
-  if (!hasArrows || isFlying) return
+}
+
+function drawPulls(top: number) {
   pen.strokeStyle = '#d0402a'
   pen.lineWidth = 1.5
-  for (const { x, y, fx, fy } of mainAnimal.swimmingBody.pulls) {
+  for (const { x, y, fx, fy } of world.mainAnimal.swimmingBody.pulls) {
     strokeLine([
       [x, y - top],
       [x + fx * 0.05, y - top + fy * 0.05],
@@ -158,20 +159,30 @@ function drawBody(top: number) {
   }
 }
 
-function measure() {
-  const { mainAnimal, facts, isFlying } = world
-  const speed = Math.hypot(facts.vx, facts.vy)
-  if (isFlying) return `dragon ${speed.toFixed(0)} px/s`
+function noteTail(speed: number) {
+  const { mainAnimal, facts } = world
   const last = mainAnimal.swimmingBody.links.at(-1)
-  const middle = mainAnimal.middle
+  const { middle } = mainAnimal
   if (last && speed > 5) {
     const aside =
       ((last.x - middle.x) * -facts.vy + (last.y - middle.y) * facts.vx) / speed
     tail.push({ t: time, aside })
   }
   while (tail[0] && tail[0].t < time - 1.5) tail.shift()
+}
+
+function tailSweep() {
   const sides = tail.map(({ aside }) => aside)
-  const sweep = Math.max(0, ...sides) - Math.min(0, ...sides)
+  return Math.max(0, ...sides) - Math.min(0, ...sides)
+}
+
+function measure() {
+  const { mainAnimal, facts, isFlying } = world
+  const speed = Math.hypot(facts.vx, facts.vy)
+  if (isFlying) return `dragon ${speed.toFixed(0)} px/s`
+
+  noteTail(speed)
+  const sweep = tailSweep()
   const { rate } = mainAnimal.beatNow
   return [
     `${speed.toFixed(0)} px/s`,
@@ -184,34 +195,57 @@ function measure() {
 
 let last = performance.now()
 let owed = 0
-function frame(now: number) {
-  requestAnimationFrame(frame)
+
+function tick() {
+  time += TICK
+  world.tick(START + trace(time))
+  const { x, y } = world.facts
+  way.push([x, y])
+  if (way.length > 1400) way.shift()
+}
+
+function catchUp(now: number) {
   owed = Math.min(owed + (now - last) / 1000, TICK * 5)
   last = now
   while (owed >= TICK) {
     owed -= TICK
-    time += TICK
-    world.tick(START + trace(time))
-    const { x, y } = world.facts
-    way.push([x, y])
-    if (way.length > 1400) way.shift()
+    tick()
   }
-  const { top } = world.view
+}
+
+function clearCanvas() {
   const ratio = devicePixelRatio
   canvas.width = innerWidth * ratio
   canvas.height = innerHeight * ratio
   pen.scale(ratio, ratio)
   pen.fillStyle = '#0a0a08'
   pen.fillRect(0, 0, innerWidth, innerHeight)
+}
+
+function drawWay(top: number) {
   pen.strokeStyle = 'rgb(200 169 126 / 0.55)'
   pen.lineWidth = 1.5
   strokeLine(way.map(([x, y]) => [x, y - top] as const))
+}
+
+function drawFood(top: number) {
   for (const { x, y, isEaten } of world.foodPieces) {
     if (isEaten) continue
     pen.fillStyle = '#d0402a'
     pen.fillRect(x - 3, y - top - 3, 6, 6)
   }
-  drawBody(top)
+}
+
+function frame(now: number) {
+  requestAnimationFrame(frame)
+  catchUp(now)
+
+  const { top } = world.view
+  clearCanvas()
+  drawWay(top)
+  drawFood(top)
+  drawSpine(top)
+  if (hasArrows && !world.isFlying) drawPulls(top)
   readout.textContent = `${world.activity}   ${measure()}`
 }
 requestAnimationFrame(frame)

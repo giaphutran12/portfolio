@@ -101,33 +101,27 @@ export const coreEnvSchema = z.object({
   }),
 })
 
+export function fieldErrorsOf({ issues }: z.ZodError): Record<string, string> {
+  const fieldErrors: Record<string, string> = {}
+  for (const { path, message } of issues) {
+    const field = path.join('.')
+    if (field && !fieldErrors[field]) fieldErrors[field] = message
+  }
+  return fieldErrors
+}
+
 export function parseFormData<T>(
   schema: z.ZodType<T>,
   formData: FormData
 ): FormState<T> | { success: true; data: T } {
-  const raw: Record<string, unknown> = {}
-  for (const [key, value] of formData.entries()) {
-    raw[key] = value
+  const result = schema.safeParse(Object.fromEntries(formData.entries()))
+  if (result.success) return { success: true, data: result.data }
+
+  return {
+    status: 400,
+    message: 'Validation failed',
+    fieldErrors: fieldErrorsOf(result.error),
   }
-
-  const result = schema.safeParse(raw)
-
-  if (!result.success) {
-    const fieldErrors: Record<string, string> = {}
-    for (const issue of result.error.issues) {
-      const path = issue.path.join('.')
-      if (path && !fieldErrors[path]) {
-        fieldErrors[path] = issue.message
-      }
-    }
-    return {
-      status: 400,
-      message: 'Validation failed',
-      fieldErrors,
-    }
-  }
-
-  return { success: true, data: result.data }
 }
 
 export function zodToValidator(schema: z.ZodType): (value: string) => boolean {

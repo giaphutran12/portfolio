@@ -22,6 +22,19 @@ function resolveHref(documentType?: string, slug?: string): string | undefined {
   }
 }
 
+const locationOf = (documentType: 'page' | 'article', untitled: string) =>
+  defineLocations({
+    select: { title: 'title', slug: 'slug.current' },
+    resolve: (doc) => ({
+      locations: [
+        {
+          title: doc?.title || untitled,
+          href: resolveHref(documentType, doc?.slug)!,
+        },
+      ],
+    }),
+  })
+
 export default defineConfig({
   basePath: '/studio',
   projectId,
@@ -41,34 +54,8 @@ export default defineConfig({
           },
         ]),
         locations: {
-          page: defineLocations({
-            select: {
-              title: 'title',
-              slug: 'slug.current',
-            },
-            resolve: (doc) => ({
-              locations: [
-                {
-                  title: doc?.title || 'Untitled Page',
-                  href: resolveHref('page', doc?.slug)!,
-                },
-              ],
-            }),
-          }),
-          article: defineLocations({
-            select: {
-              title: 'title',
-              slug: 'slug.current',
-            },
-            resolve: (doc) => ({
-              locations: [
-                {
-                  title: doc?.title || 'Untitled Article',
-                  href: resolveHref('article', doc?.slug)!,
-                },
-              ],
-            }),
-          }),
+          page: locationOf('page', 'Untitled Page'),
+          article: locationOf('article', 'Untitled Article'),
         },
       },
       previewUrl: {

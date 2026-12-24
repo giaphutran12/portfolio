@@ -51,73 +51,72 @@ const columnUtilityMap = {
   'inset-y': 'inset-block',
 }
 
-function scaleUtility(name: string, properties: string | string[]) {
-  const propertiesArray = Array.isArray(properties) ? properties : [properties]
-  const utility = `@utility dr-${name}-* {
-	${propertiesArray
-    .map(
-      (property) =>
-        `${property}: calc((--value(integer) * 100) / var(--device-width) * 1vw);`
-    )
-    .join('\n')}
-}`
-
-  const autoCompleteUtility = `@utility dr-${name}-px {
-	${propertiesArray
-    .map((property) => `${property}: calc(100 / var(--device-width) * 1vw);`)
-    .join('\n')}
-}`
-
-  const negatedUtility = utility
-    .replace('@utility ', '@utility -')
-    .replace('--value(integer) * 100', '--value(integer) * -100')
-
-  const negatedAutoCompleteUtility = autoCompleteUtility
-    .replace('@utility ', '@utility -')
-    .replace('100', '-100')
-
-  return `${utility}\n${autoCompleteUtility}\n${negatedUtility}\n${negatedAutoCompleteUtility}`
+interface Scale {
+  suffix: string
+  value: string
+  negative: string
 }
 
-function columnScaleUtility(name: string, properties: string | string[]) {
-  const propertiesArray = Array.isArray(properties) ? properties : [properties]
-  const utility = `@utility dr-${name}-col-* {
-	${propertiesArray
-    .map(
-      (property) =>
-        `${property}: calc((--value(integer) * var(--column-width)) + ((--value(integer) - 1) * var(--gap)));`
-    )
-    .join('\n')}
-}`
+const PIXEL_SCALES: Scale[] = [
+  {
+    suffix: '*',
+    value: 'calc((--value(integer) * 100) / var(--device-width) * 1vw)',
+    negative: 'calc((--value(integer) * -100) / var(--device-width) * 1vw)',
+  },
+  {
+    suffix: 'px',
+    value: 'calc(100 / var(--device-width) * 1vw)',
+    negative: 'calc(-100 / var(--device-width) * 1vw)',
+  },
+]
 
-  const autoCompleteUtility = `@utility dr-${name}-col-value {
-	${propertiesArray
-    .map(
-      (property) =>
-        `${property}: calc((value * var(--column-width)) + ((value - 1) * var(--gap)));`
-    )
-    .join('\n')}
-}`
+const COLUMN_SCALES: Scale[] = [
+  {
+    suffix: 'col-*',
+    value:
+      'calc((--value(integer) * var(--column-width)) + ((--value(integer) - 1) * var(--gap)))',
+    negative:
+      'calc((--value(integer) * -1 * var(--column-width)) + ((--value(integer) - 1) * var(--gap)))',
+  },
+  {
+    suffix: 'col-value',
+    value: 'calc((value * var(--column-width)) + ((value - 1) * var(--gap)))',
+    negative:
+      'calc((-value * var(--column-width)) + ((value - 1) * var(--gap)))',
+  },
+]
 
-  const negatedUtility = utility
-    .replace('@utility ', '@utility -')
-    .replace('--value(integer)', '--value(integer) * -1')
+type UtilityMap = Record<string, string | string[]>
 
-  const negatedAutoCompleteUtility = autoCompleteUtility
-    .replace('@utility ', '@utility -')
-    .replace('value', '-value')
-
-  return `${utility}\n${autoCompleteUtility}\n${negatedUtility}\n${negatedAutoCompleteUtility}`
+function utility(name: string, properties: string | string[], value: string) {
+  const lines = [properties].flat().map((property) => `${property}: ${value};`)
+  return `@utility ${name} {\n\t${lines.join('\n')}\n}`
 }
+
+const utilitiesFor = (
+  name: string,
+  properties: string | string[],
+  scales: Scale[]
+) =>
+  [
+    ...scales.map(({ suffix, value }) =>
+      utility(`dr-${name}-${suffix}`, properties, value)
+    ),
+    ...scales.map(({ suffix, negative }) =>
+      utility(`-dr-${name}-${suffix}`, properties, negative)
+    ),
+  ].join('\n')
+
+const everyUtility = (utilities: UtilityMap, scales: Scale[]) =>
+  Object.entries(utilities)
+    .map(([name, properties]) => utilitiesFor(name, properties, scales))
+    .join('\n\n')
 
 export function generateScale() {
-  const scale = Object.entries({ ...scaleUtilityMap, ...columnUtilityMap })
-    .map(([name, property]) => scaleUtility(name, property))
-    .join('\n\n')
+  const pixels = { ...scaleUtilityMap, ...columnUtilityMap }
 
-  const columnScale = Object.entries(columnUtilityMap)
-    .map(([name, property]) => columnScaleUtility(name, property))
-    .join('\n\n')
+  return `/** Custom function utilities **/
+${everyUtility(pixels, PIXEL_SCALES)}
 
-  return `/** Custom function utilities **/\n${scale}\n\n${columnScale}`
+${everyUtility(columnUtilityMap, COLUMN_SCALES)}`
 }

@@ -7,14 +7,8 @@ import { useDraftModeEnvironment } from 'next-sanity/hooks'
 export function DisableDraftMode() {
   const environment = useDraftModeEnvironment()
   const pathname = usePathname()
-
-  if (environment !== 'live' && environment !== 'unknown') {
-    return null
-  }
-
-  if (pathname.startsWith('/studio')) {
-    return null
-  }
+  const isDrafting = environment === 'live' || environment === 'unknown'
+  if (!isDrafting || pathname.startsWith('/studio')) return null
 
   return (
     <Link

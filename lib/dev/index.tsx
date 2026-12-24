@@ -24,20 +24,18 @@ const Minimap = dynamic(
   { ssr: false }
 )
 
+function useRootClass(name: string, isOn: boolean | undefined) {
+  useEffect(() => {
+    document.documentElement.classList.toggle(name, Boolean(isOn))
+  }, [name, isOn])
+}
+
 export function OrchestraTools() {
   const { stats, grid, studio, dev, minimap, screenshot } = useOrchestra()
+  useRootClass('dev', dev)
+  useRootClass('screenshot', screenshot)
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dev', Boolean(dev))
-  }, [dev])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('screenshot', Boolean(screenshot))
-  }, [screenshot])
-
-  if (process.env.NODE_ENV !== 'development') {
-    return null
-  }
+  if (process.env.NODE_ENV !== 'development') return null
 
   return (
     <>
@@ -53,15 +51,13 @@ export function OrchestraTools() {
 export function useOrchestra() {
   const [state, setState] = useState<Record<string, boolean>>({})
 
-  useEffect(() => {
-    return Orchestra.subscribe(
-      (state) => state,
-      (state) => setState(state),
-      {
+  useEffect(
+    () =>
+      Orchestra.subscribe((state) => state, setState, {
         fireImmediately: true,
-      }
-    )
-  }, [])
+      }),
+    []
+  )
 
   return state
 }

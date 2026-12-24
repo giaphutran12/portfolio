@@ -2,7 +2,7 @@ import { useTexture } from '@react-three/drei'
 import type { Rect } from 'hamo'
 import { useEffect, useRef, useState } from 'react'
 import { LinearFilter, type Mesh, MeshBasicMaterial } from 'three'
-import { useWebGLRect } from '@/webgl/hooks/use-webgl-rect'
+import { isMeasured, useWebGLRect } from '@/webgl/hooks/use-webgl-rect'
 
 type WebGLImageProps = {
   src: string | undefined
@@ -10,24 +10,11 @@ type WebGLImageProps = {
   visible?: boolean
 }
 
-function isRectValid(rect: Rect): boolean {
-  return (
-    rect.width !== undefined &&
-    rect.height !== undefined &&
-    rect.top !== undefined &&
-    rect.left !== undefined
-  )
-}
-
 export function WebGLImage({ src, rect, visible = true }: WebGLImageProps) {
   const meshRef = useRef<Mesh>(null!)
   const [material] = useState(() => new MeshBasicMaterial())
 
-  useEffect(() => {
-    return () => {
-      material.dispose()
-    }
-  }, [material])
+  useEffect(() => () => material.dispose(), [material])
 
   useTexture(src || '', (texture) => {
     if (!src) return
@@ -39,25 +26,19 @@ export function WebGLImage({ src, rect, visible = true }: WebGLImageProps) {
     material.needsUpdate = true
   })
 
-  const rectIsValid = isRectValid(rect)
+  const isReady = isMeasured(rect)
 
   useWebGLRect(
     rect,
-    ({
-      position,
-      scale,
-    }: {
-      position: { x: number; y: number; z: number }
-      scale: { x: number; y: number; z: number }
-    }) => {
-      meshRef.current.position.set(position.x, position.y, position.z)
-      meshRef.current.scale.set(scale.x, scale.y, scale.z)
+    ({ position, scale }) => {
+      meshRef.current.position.copy(position)
+      meshRef.current.scale.copy(scale)
       meshRef.current.updateMatrix()
     },
-    { visible: visible && rectIsValid }
+    { visible: visible && isReady }
   )
 
-  if (!rectIsValid) return null
+  if (!isReady) return null
 
   return (
     <mesh ref={meshRef} matrixAutoUpdate={false}>

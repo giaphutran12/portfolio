@@ -32,6 +32,20 @@ export interface RateLimitResult {
   resetIn: number
 }
 
+function openWindow(
+  identifier: string,
+  { limit, windowSeconds }: RateLimitConfig,
+  now: number
+): RateLimitResult {
+  store.set(identifier, { count: 1, resetTime: now + windowSeconds * 1000 })
+  return {
+    success: true,
+    limit,
+    remaining: limit - 1,
+    resetIn: windowSeconds,
+  }
+}
+
 export function rateLimit(
   identifier: string,
   config: RateLimitConfig
@@ -39,63 +53,37 @@ export function rateLimit(
   cleanup()
 
   const now = Date.now()
-  const windowMs = config.windowSeconds * 1000
   const entry = store.get(identifier)
-
   if (!entry || now > entry.resetTime) {
-    store.set(identifier, {
-      count: 1,
-      resetTime: now + windowMs,
-    })
-    return {
-      success: true,
-      limit: config.limit,
-      remaining: config.limit - 1,
-      resetIn: config.windowSeconds,
-    }
+    return openWindow(identifier, config, now)
   }
 
-  const remaining = config.limit - entry.count - 1
-  const resetIn = Math.ceil((entry.resetTime - now) / 1000)
-
-  if (entry.count >= config.limit) {
-    return {
-      success: false,
-      limit: config.limit,
-      remaining: 0,
-      resetIn,
-    }
-  }
-
-  entry.count++
-
+  const success = entry.count < config.limit
+  if (success) entry.count++
   return {
-    success: true,
+    success,
     limit: config.limit,
-    remaining: Math.max(0, remaining),
-    resetIn,
+    remaining: Math.max(0, config.limit - entry.count),
+    resetIn: Math.ceil((entry.resetTime - now) / 1000),
   }
 }
 
-export function getClientIP(request: Request): string {
-  const headers = request.headers
+export function rateLimitCaller(
+  action: string,
+  headers: Pick<Headers, 'get'>,
+  config: RateLimitConfig
+): RateLimitResult {
+  const ip = headers.get('x-forwarded-for')?.split(',')[0] || 'unknown'
+  return rateLimit(`${action}:${ip}`, config)
+}
 
+export function getClientIP({ headers }: Request): string {
   const forwardedFor = headers.get('x-forwarded-for')
-  if (forwardedFor) {
-    return forwardedFor.split(',')[0]?.trim() || 'unknown'
-  }
+  if (forwardedFor) return forwardedFor.split(',')[0]?.trim() || 'unknown'
 
-  const cfConnectingIP = headers.get('cf-connecting-ip')
-  if (cfConnectingIP) {
-    return cfConnectingIP
-  }
-
-  const realIP = headers.get('x-real-ip')
-  if (realIP) {
-    return realIP
-  }
-
-  return 'unknown'
+  return (
+    headers.get('cf-connecting-ip') || headers.get('x-real-ip') || 'unknown'
+  )
 }
 
 export const rateLimiters = {

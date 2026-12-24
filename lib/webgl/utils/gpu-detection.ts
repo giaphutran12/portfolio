@@ -8,69 +8,59 @@ export type GPUCapability = {
   isLowPower: boolean
 }
 
+const NO_GPU: GPUCapability = {
+  hasWebGPU: false,
+  hasWebGL2: false,
+  hasWebGL1: false,
+  hasGPU: false,
+  preferredRenderer: 'none',
+  dpr: 1,
+  isLowPower: false,
+}
+
 let cachedCapability: GPUCapability | null = null
 
-export function detectGPUCapability(): GPUCapability {
-  if (cachedCapability) {
-    return cachedCapability
-  }
-
-  if (typeof window === 'undefined') {
-    return {
-      hasWebGPU: false,
-      hasWebGL2: false,
-      hasWebGL1: false,
-      hasGPU: false,
-      preferredRenderer: 'none',
-      dpr: 1,
-      isLowPower: false,
-    }
-  }
-
-  const hasWebGPU = 'gpu' in navigator
-
-  let hasWebGL2 = false
+const opensContext = (...names: string[]) => {
   try {
     const canvas = document.createElement('canvas')
-    hasWebGL2 = !!canvas.getContext('webgl2')
+    return names.some((name) => canvas.getContext(name) !== null)
   } catch {
-    hasWebGL2 = false
+    return false
   }
+}
 
-  let hasWebGL1 = false
-  try {
-    const canvas = document.createElement('canvas')
-    hasWebGL1 = !!(
-      canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
-    )
-  } catch {
-    hasWebGL1 = false
-  }
+function bestRenderer(
+  hasWebGPU: boolean,
+  hasWebGL2: boolean,
+  hasWebGL1: boolean
+): GPUCapability['preferredRenderer'] {
+  if (hasWebGPU) return 'webgpu'
+  if (hasWebGL2) return 'webgl2'
+  return hasWebGL1 ? 'webgl1' : 'none'
+}
 
-  let preferredRenderer: GPUCapability['preferredRenderer'] = 'none'
-  if (hasWebGPU) {
-    preferredRenderer = 'webgpu'
-  } else if (hasWebGL2) {
-    preferredRenderer = 'webgl2'
-  } else if (hasWebGL1) {
-    preferredRenderer = 'webgl1'
-  }
+function measureCapability(): GPUCapability {
+  const hasWebGPU = isWebGPUAvailable()
+  const hasWebGL2 = opensContext('webgl2')
+  const hasWebGL1 = opensContext('webgl', 'experimental-webgl')
+  const preferredRenderer = bestRenderer(hasWebGPU, hasWebGL2, hasWebGL1)
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2)
-  const isLowPower = window.matchMedia(
-    '(any-pointer: coarse) and (hover: none)'
-  ).matches
-
-  cachedCapability = {
+  return {
     hasWebGPU,
     hasWebGL2,
     hasWebGL1,
-    hasGPU: hasWebGPU || hasWebGL2 || hasWebGL1,
+    hasGPU: preferredRenderer !== 'none',
     preferredRenderer,
-    dpr,
-    isLowPower,
+    dpr: Math.min(window.devicePixelRatio || 1, 2),
+    isLowPower: window.matchMedia('(any-pointer: coarse) and (hover: none)')
+      .matches,
   }
+}
 
+export function detectGPUCapability(): GPUCapability {
+  if (typeof window === 'undefined') return NO_GPU
+
+  cachedCapability ??= measureCapability()
   return cachedCapability
 }
 
@@ -87,19 +77,14 @@ export async function initWebGPU(): Promise<{
   adapter: GPUAdapter
   device: GPUDevice
 } | null> {
-  if (!isWebGPUAvailable()) {
-    return null
-  }
+  if (!isWebGPUAvailable()) return null
 
   try {
     const adapter = await navigator.gpu.requestAdapter()
-    if (!adapter) {
-      console.warn('WebGPU: No adapter found, falling back to WebGL')
-      return null
-    }
+    if (adapter) return { adapter, device: await adapter.requestDevice() }
 
-    const device = await adapter.requestDevice()
-    return { adapter, device }
+    console.warn('WebGPU: No adapter found, falling back to WebGL')
+    return null
   } catch (error) {
     console.warn('WebGPU initialization failed, falling back to WebGL:', error)
     return null

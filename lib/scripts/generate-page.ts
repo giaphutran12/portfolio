@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import * as p from '@clack/prompts'
+import { orQuit } from './prompts'
 import { createDir } from './utils'
 
 interface PageOptions {
@@ -16,25 +17,23 @@ export interface PageConfig {
   options: PageOptions
 }
 
-export const promptPageConfig = async (): Promise<PageConfig> => {
-  const name = await p.text({
+const CANCELLED = 'Page generation cancelled'
+
+const validatePageName = (value: string | undefined) => {
+  if (!value) return 'Page name is required'
+  if (/^[a-zA-Z][a-zA-Z0-9-_]*$/.test(value)) return undefined
+  return 'Page name must start with a letter and contain only letters, numbers, hyphens, and underscores'
+}
+
+const askName = () =>
+  p.text({
     message: 'What should the page be called?',
     placeholder: 'about, contact, products',
-    validate: (value) => {
-      if (!value) return 'Page name is required'
-      if (!/^[a-zA-Z][a-zA-Z0-9-_]*$/.test(value)) {
-        return 'Page name must start with a letter and contain only letters, numbers, hyphens, and underscores'
-      }
-      return undefined
-    },
+    validate: validatePageName,
   })
 
-  if (p.isCancel(name)) {
-    p.cancel('Page generation cancelled')
-    process.exit(0)
-  }
-
-  const theme = await p.select({
+const askTheme = () =>
+  p.select({
     message: 'Choose a theme for the page',
     options: [
       { value: 'dark', label: 'Dark (default)', hint: 'Standard dark theme' },
@@ -44,12 +43,8 @@ export const promptPageConfig = async (): Promise<PageConfig> => {
     initialValue: 'dark',
   })
 
-  if (p.isCancel(theme)) {
-    p.cancel('Page generation cancelled')
-    process.exit(0)
-  }
-
-  const integrations = await p.multiselect({
+const askIntegrations = () =>
+  p.multiselect({
     message: 'Which integrations should this page use?',
     options: [
       { value: 'webgl', label: 'WebGL Canvas', hint: 'Enable 3D graphics' },
@@ -59,20 +54,14 @@ export const promptPageConfig = async (): Promise<PageConfig> => {
     required: false,
   })
 
-  if (p.isCancel(integrations)) {
-    p.cancel('Page generation cancelled')
-    process.exit(0)
-  }
+const askCss = () =>
+  p.confirm({ message: 'Include a CSS module file?', initialValue: false })
 
-  const includeCss = await p.confirm({
-    message: 'Include a CSS module file?',
-    initialValue: false,
-  })
-
-  if (p.isCancel(includeCss)) {
-    p.cancel('Page generation cancelled')
-    process.exit(0)
-  }
+export const promptPageConfig = async (): Promise<PageConfig> => {
+  const name = orQuit(await askName(), CANCELLED)
+  const theme = orQuit(await askTheme(), CANCELLED)
+  const integrations = orQuit(await askIntegrations(), CANCELLED)
+  const css = orQuit(await askCss(), CANCELLED)
 
   return {
     name,
@@ -81,169 +70,98 @@ export const promptPageConfig = async (): Promise<PageConfig> => {
       webgl: integrations.includes('webgl'),
       sanity: integrations.includes('sanity'),
       shopify: integrations.includes('shopify'),
-      css: includeCss,
+      css,
     },
   }
 }
 
-const generatePageContent = (
-  pageName: string,
-  options: PageOptions
-): string => {
+const NOT_CONFIGURED_IMPORT = `import { NotConfigured } from '@/components/ui/not-configured'`
+
+const SANITY_IMPORTS = [
+  `import { isSanityConfigured } from '@/lib/integrations/check-integration'`,
+  `import { sanityFetch } from 'next-sanity/live'`,
+  `import { pageQuery } from '@/lib/integrations/sanity/queries'`,
+  `import type { Page } from '@/lib/integrations/sanity/sanity.types'`,
+  `import { generateSanityMetadata } from '@/lib/utils/metadata'`,
+]
+
+const SHOPIFY_IMPORTS = [
+  `import { isShopifyConfigured } from '@/lib/integrations/check-integration'`,
+  `import { Cart } from '@/lib/integrations/shopify/cart'`,
+]
+
+const importsFor = ({ sanity, shopify }: PageOptions) =>
+  [
+    `import type { Metadata } from 'next'`,
+    `import { Wrapper } from '@/components/layout/wrapper'`,
+    ...(sanity || shopify ? [NOT_CONFIGURED_IMPORT] : []),
+    ...(sanity ? SANITY_IMPORTS : []),
+    ...(shopify ? SHOPIFY_IMPORTS : []),
+  ].join('\n')
+
+const guardFor = (integration: 'Sanity' | 'Shopify', theme: string) =>
+  `  if (!is${integration}Configured()) {
+    return (
+      <Wrapper theme="${theme}">
+        <NotConfigured integration="${integration}" />
+      </Wrapper>
+    )
+  }`
+
+const fetchFor = (pageName: string) => `  const { data } = await sanityFetch({
+    query: pageQuery,
+    params: { slug: '${pageName}' },
+  })`
+
+const indented = (text: string) => text.replace(/^/gm, '  ')
+
+const sectionFor = (title: string) => `      <section className="dr-py-100">
+        <div className="container">
+          <h1>${title}</h1>
+        </div>
+      </section>`
+
+const inCart = (section: string) => `      <Cart>
+${indented(section)}
+      </Cart>`
+
+const bodyFor = (pageName: string, title: string, options: PageOptions) => {
   const { webgl, sanity, shopify, theme = 'dark' } = options
-
-  const title = pageName.charAt(0).toUpperCase() + pageName.slice(1)
-
-  const imports: string[] = []
-  imports.push(`import type { Metadata } from 'next'`)
-  imports.push(`import { Wrapper } from '@/components/layout/wrapper'`)
-
-  if (sanity || shopify) {
-    imports.push(
-      `import { NotConfigured } from '@/components/ui/not-configured'`
-    )
-  }
-
-  if (sanity) {
-    imports.push(
-      `import { isSanityConfigured } from '@/lib/integrations/check-integration'`
-    )
-    imports.push(`import { sanityFetch } from 'next-sanity/live'`)
-    imports.push(
-      `import { pageQuery } from '@/lib/integrations/sanity/queries'`
-    )
-    imports.push(
-      `import type { Page } from '@/lib/integrations/sanity/sanity.types'`
-    )
-    imports.push(
-      `import { generateSanityMetadata } from '@/lib/utils/metadata'`
-    )
-  }
-
-  if (shopify) {
-    imports.push(
-      `import { isShopifyConfigured } from '@/lib/integrations/check-integration'`
-    )
-    imports.push(`import { Cart } from '@/lib/integrations/shopify/cart'`)
-  }
-
-  const wrapperProps: string[] = [`theme="${theme}"`]
-  if (webgl) {
-    wrapperProps.push('webgl')
-  }
-
-  let componentBody: string
-
-  if (sanity && shopify) {
-    componentBody = `  if (!isSanityConfigured()) {
-    return (
-      <Wrapper theme="${theme}">
-        <NotConfigured integration="Sanity" />
-      </Wrapper>
-    )
-  }
-
-  if (!isShopifyConfigured()) {
-    return (
-      <Wrapper theme="${theme}">
-        <NotConfigured integration="Shopify" />
-      </Wrapper>
-    )
-  }
-
-  const { data } = await sanityFetch({
-    query: pageQuery,
-    params: { slug: '${pageName}' },
-  })
-
-  return (
-    <Wrapper ${wrapperProps.join(' ')}>
-      <Cart>
-        <section className="dr-py-100">
-          <div className="container">
-            <h1>${title}</h1>
-          </div>
-        </section>
-      </Cart>
+  const section = sectionFor(title)
+  const page = `  return (
+    <Wrapper theme="${theme}"${webgl ? ' webgl' : ''}>
+${shopify ? inCart(section) : section}
     </Wrapper>
   )`
-  } else if (sanity) {
-    componentBody = `  if (!isSanityConfigured()) {
-    return (
-      <Wrapper theme="${theme}">
-        <NotConfigured integration="Sanity" />
-      </Wrapper>
-    )
-  }
 
-  const { data } = await sanityFetch({
-    query: pageQuery,
-    params: { slug: '${pageName}' },
-  })
+  return [
+    ...(sanity ? [guardFor('Sanity', theme)] : []),
+    ...(shopify ? [guardFor('Shopify', theme)] : []),
+    ...(sanity ? [fetchFor(pageName)] : []),
+    page,
+  ].join('\n\n')
+}
 
-  return (
-    <Wrapper ${wrapperProps.join(' ')}>
-      <section className="dr-py-100">
-        <div className="container">
-          <h1>${title}</h1>
-        </div>
-      </section>
-    </Wrapper>
-  )`
-  } else if (shopify) {
-    componentBody = `  if (!isShopifyConfigured()) {
-    return (
-      <Wrapper theme="${theme}">
-        <NotConfigured integration="Shopify" />
-      </Wrapper>
-    )
-  }
+const staticMetadata = (title: string) => `
+export const metadata: Metadata = {
+  title: '${title}',
+  description: '${title} page description',
+}`
 
-  return (
-    <Wrapper ${wrapperProps.join(' ')}>
-      <Cart>
-        <section className="dr-py-100">
-          <div className="container">
-            <h1>${title}</h1>
-          </div>
-        </section>
-      </Cart>
-    </Wrapper>
-  )`
-  } else {
-    componentBody = `  return (
-    <Wrapper ${wrapperProps.join(' ')}>
-      <section className="dr-py-100">
-        <div className="container">
-          <h1>${title}</h1>
-        </div>
-      </section>
-    </Wrapper>
-  )`
-  }
+const fallbackMetadata = (title: string) => `{
+    return {
+      title: '${title}',
+      description: '${title} page description',
+    }
+  }`
 
-  let metadataExport: string
-  if (sanity) {
-    metadataExport = `
+const sanityMetadata = (pageName: string, title: string) => `
 export async function generateMetadata(): Promise<Metadata> {
-  if (!isSanityConfigured()) {
-    return {
-      title: '${title}',
-      description: '${title} page description',
-    }
-  }
+  if (!isSanityConfigured()) ${fallbackMetadata(title)}
 
-  const { data } = await sanityFetch({
-    query: pageQuery,
-    params: { slug: '${pageName}' },
-  })
+${fetchFor(pageName)}
 
-  if (!data) {
-    return {
-      title: '${title}',
-      description: '${title} page description',
-    }
-  }
+  if (!data) ${fallbackMetadata(title)}
 
   return generateSanityMetadata({
     document: data,
@@ -251,80 +169,64 @@ export async function generateMetadata(): Promise<Metadata> {
     type: 'website',
   })
 }`
-  } else {
-    metadataExport = `
-export const metadata: Metadata = {
-  title: '${title}',
-  description: '${title} page description',
-}`
-  }
 
-  const isAsync = sanity || shopify
+const generatePageContent = (pageName: string, options: PageOptions) => {
+  const { sanity, shopify } = options
+  const title = pageName.charAt(0).toUpperCase() + pageName.slice(1)
+  const metadata = sanity
+    ? sanityMetadata(pageName, title)
+    : staticMetadata(title)
 
-  return `${imports.join('\n')}
-${metadataExport}
+  return `${importsFor(options)}
+${metadata}
 
-export default ${isAsync ? 'async ' : ''}function ${title}Page() {
-${componentBody}
+export default ${sanity || shopify ? 'async ' : ''}function ${title}Page() {
+${bodyFor(pageName, title, options)}
 }
 `
+}
+
+const writePage = async (pageName: string, options: PageOptions) => {
+  const pageDir = `app/${pageName}`
+  await createDir(`${pageDir}/_components`)
+  await Bun.write(`${pageDir}/_components/.gitkeep`, '')
+  await Bun.write(`${pageDir}/page.tsx`, generatePageContent(pageName, options))
+  if (options.css) {
+    await Bun.write(`${pageDir}/${pageName}.module.css`, '.container {\n}\n')
+  }
+}
+
+const announcePage = (pageName: string, { css, sanity }: PageOptions) => {
+  const pageDir = `app/${pageName}`
+  p.log.success(`Generated files:`)
+  p.log.message(`  📄 ${pageDir}/page.tsx`)
+  p.log.message(`  📁 ${pageDir}/_components/`)
+  if (css) p.log.message(`  🎨 ${pageDir}/${pageName}.module.css`)
+
+  const steps = [
+    `Customize ${pageDir}/page.tsx`,
+    ...(sanity
+      ? [`Create a "${pageName}" page in Sanity Studio at /studio`]
+      : []),
+    `Add components to ${pageDir}/_components/`,
+    `Visit /${pageName} to see your page`,
+  ].map((step, i) => `${i + 1}. ${step}`)
+  p.note(`Next steps:\n  ${steps.join('\n  ')}`)
 }
 
 export const createPage = async (
   pageName: string,
   options: PageOptions
 ): Promise<void> => {
-  const s = p.spinner()
+  const spinner = p.spinner()
 
   try {
-    const pageDir = `app/${pageName}`
-    const componentsDir = `${pageDir}/_components`
-
-    s.start(`Creating page structure for "${pageName}"`)
-
-    await createDir(pageDir)
-
-    await createDir(componentsDir)
-
-    await Bun.write(`${componentsDir}/.gitkeep`, '')
-
-    const pageContent = generatePageContent(pageName, options)
-    await Bun.write(`${pageDir}/page.tsx`, pageContent)
-
-    if (options.css) {
-      const cssContent = `.container {
-}
-`
-      await Bun.write(`${pageDir}/${pageName}.module.css`, cssContent)
-    }
-
-    s.stop(`Page "${pageName}" generated successfully!`)
-
-    p.log.success(`Generated files:`)
-    p.log.message(`  📄 ${pageDir}/page.tsx`)
-    p.log.message(`  📁 ${componentsDir}/`)
-    if (options.css) {
-      p.log.message(`  🎨 ${pageDir}/${pageName}.module.css`)
-    }
-
-    const nextSteps = [`1. Customize ${pageDir}/page.tsx`]
-
-    if (options.sanity) {
-      nextSteps.push(
-        `2. Create a "${pageName}" page in Sanity Studio at /studio`
-      )
-    }
-
-    nextSteps.push(
-      `${nextSteps.length + 1}. Add components to ${componentsDir}/`
-    )
-    nextSteps.push(
-      `${nextSteps.length + 1}. Visit /${pageName} to see your page`
-    )
-
-    p.note(`Next steps:\n  ${nextSteps.join('\n  ')}`)
+    spinner.start(`Creating page structure for "${pageName}"`)
+    await writePage(pageName, options)
+    spinner.stop(`Page "${pageName}" generated successfully!`)
+    announcePage(pageName, options)
   } catch (error) {
-    s.stop(`Failed to generate page "${pageName}"`)
+    spinner.stop(`Failed to generate page "${pageName}"`)
     throw error
   }
 }

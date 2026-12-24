@@ -47,199 +47,144 @@ const endpoint = `${process.env.SHOPIFY_STORE_DOMAIN || ''}${SHOPIFY_GRAPHQL_API
 const key = process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN || ''
 const domain = process.env.SHOPIFY_STORE_DOMAIN || ''
 
-export async function shopifyFetch<T = Record<string, unknown>>({
+function describeFailure(cause: unknown, query: string) {
+  if (cause instanceof Error && cause.name === 'AbortError') {
+    console.log('Shopify request aborted (cache expired or timeout)')
+  }
+
+  const reason = cause instanceof Error ? cause.message : 'Unknown error'
+  const error = new Error(`Shopify fetch failed: ${reason}`)
+  error.cause = { originalError: cause, query }
+  return error
+}
+
+function sendQuery({
   cache = 'force-cache',
   headers: customHeaders,
   query,
   tags,
   variables,
-}: ShopifyFetchOptions): Promise<ShopifyResponse<T>> {
+}: ShopifyFetchOptions) {
+  const signal = cacheSignal()
+
+  return fetchWithTimeout(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Shopify-Storefront-Access-Token': key,
+      ...customHeaders,
+    },
+    body: JSON.stringify({
+      ...(query && { query }),
+      ...(variables && { variables }),
+    }),
+    cache,
+    timeout: 10000,
+    ...(signal && { signal: signal as AbortSignal }),
+    ...(tags && { next: { tags } }),
+  })
+}
+
+export async function shopifyFetch<T = Record<string, unknown>>(
+  options: ShopifyFetchOptions
+): Promise<ShopifyResponse<T>> {
   try {
-    const signal = cacheSignal()
-
-    const result = await fetchWithTimeout(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Shopify-Storefront-Access-Token': key,
-        ...customHeaders,
-      },
-      body: JSON.stringify({
-        ...(query && { query }),
-        ...(variables && { variables }),
-      }),
-      cache,
-      timeout: 10000,
-      ...(signal && { signal: signal as AbortSignal }),
-      ...(tags && { next: { tags } }),
-    })
-
-    const body = (await result.json()) as {
-      data: T
-      errors?: Array<{ message: string }>
-    }
-
+    const response = await sendQuery(options)
+    const body = (await response.json()) as ShopifyResponse<T>['body']
     if (body.errors) {
       throw new Error(body.errors[0]?.message ?? 'Unknown Shopify API error')
     }
 
-    return {
-      status: result.status,
-      body,
-    }
-  } catch (e) {
-    if (e instanceof Error && e.name === 'AbortError') {
-      console.log('Shopify request aborted (cache expired or timeout)')
-    }
-
-    const message = e instanceof Error ? e.message : 'Unknown error'
-    const error = new Error(`Shopify fetch failed: ${message}`)
-    error.cause = { originalError: e, query }
-    throw error
+    return { status: response.status, body }
+  } catch (error) {
+    throw describeFailure(error, options.query)
   }
 }
 
-const removeEdgesAndNodes = <T>(array: EdgeNode<T>): T[] => {
-  return array.edges.map((edge) => edge?.node)
-}
+const nodesOf = <T>({ edges }: EdgeNode<T>): T[] =>
+  edges.map((edge) => edge?.node)
 
-const reshapeCart = (cart: ShopifyCart): Cart => {
-  const totalTaxAmount = cart.cost?.totalTaxAmount || {
-    amount: '0.0',
-    currencyCode: 'USD',
-  }
-
-  return {
-    ...cart,
-    cost: {
-      ...cart.cost,
-      totalTaxAmount,
+const reshapeCart = (cart: ShopifyCart): Cart => ({
+  ...cart,
+  cost: {
+    ...cart.cost,
+    totalTaxAmount: cart.cost?.totalTaxAmount || {
+      amount: '0.0',
+      currencyCode: 'USD',
     },
-    lines: removeEdgesAndNodes(cart.lines) as Cart['lines'],
-  }
-}
+  },
+  lines: nodesOf(cart.lines) as Cart['lines'],
+})
 
 const reshapeCollection = (
   collection: Collection | null
-): Collection | undefined => {
-  if (!collection) {
-    return undefined
-  }
+): Collection | undefined =>
+  collection
+    ? { ...collection, path: `/search/${collection.handle}` }
+    : undefined
 
-  return {
-    ...collection,
-    path: `/search/${collection.handle}`,
-  }
-}
+const reshapeCollections = (collections: (Collection | null)[]) =>
+  collections.flatMap((collection) => reshapeCollection(collection) ?? [])
 
-const reshapeCollections = (
-  collections: (Collection | null)[]
-): Collection[] => {
-  const reshapedCollections: Collection[] = []
-
-  for (const collection of collections) {
-    if (collection) {
-      const reshapedCollection = reshapeCollection(collection)
-
-      if (reshapedCollection) {
-        reshapedCollections.push(reshapedCollection)
-      }
-    }
-  }
-
-  return reshapedCollections
-}
+const fileNameOf = (url: string) => url.match(/.*\/(.*)\..*/)?.[1] || 'product'
 
 const reshapeImages = (
   images: EdgeNode<ShopifyImage>,
   productTitle: string
-): Image[] => {
-  const flattened = removeEdgesAndNodes(images)
+): Image[] =>
+  nodesOf(images).map((image) => ({
+    ...image,
+    altText: image.altText || `${productTitle} - ${fileNameOf(image.url)}`,
+  }))
 
-  return flattened.map((image) => {
-    const filename = image.url.match(/.*\/(.*)\..*/)?.[1] || 'product'
-    return {
-      ...image,
-      altText: image.altText || `${productTitle} - ${filename}`,
-    }
+const reshapeProduct = ({
+  images,
+  variants,
+  ...rest
+}: ShopifyProduct): Product => ({
+  ...rest,
+  images: reshapeImages(images, rest.title),
+  variants: nodesOf(variants) as ProductVariant[],
+})
+
+const isListed = (product: ShopifyProduct | null): product is ShopifyProduct =>
+  !!product && !product.tags.includes(HIDDEN_PRODUCT_TAG)
+
+const reshapeProducts = (products: (ShopifyProduct | null)[]): Product[] =>
+  products.filter(isListed).map(reshapeProduct)
+
+async function changeCart<Change extends string>(
+  change: Change,
+  query: string,
+  variables?: Record<string, unknown>
+): Promise<Cart> {
+  const { body } = await shopifyFetch<Record<Change, { cart: ShopifyCart }>>({
+    query,
+    ...(variables && { variables }),
+    cache: 'no-store',
   })
-}
-
-const reshapeProduct = (
-  product: ShopifyProduct | null,
-  filterHiddenProducts = true
-): Product | undefined => {
-  if (
-    !product ||
-    (filterHiddenProducts && product.tags.includes(HIDDEN_PRODUCT_TAG))
-  ) {
-    return undefined
-  }
-
-  const { images, variants, ...rest } = product
-
-  return {
-    ...rest,
-    images: reshapeImages(images, product.title),
-    variants: removeEdgesAndNodes(variants) as ProductVariant[],
-  }
-}
-
-const reshapeProducts = (products: (ShopifyProduct | null)[]): Product[] => {
-  const reshapedProducts: Product[] = []
-
-  for (const product of products) {
-    if (product) {
-      const reshapedProduct = reshapeProduct(product)
-
-      if (reshapedProduct) {
-        reshapedProducts.push(reshapedProduct)
-      }
-    }
-  }
-
-  return reshapedProducts
+  return reshapeCart(body.data[change].cart)
 }
 
 export async function createCart(): Promise<Cart> {
-  const res = await shopifyFetch<{ cartCreate: { cart: ShopifyCart } }>({
-    query: createCartMutation,
-    cache: 'no-store',
-  })
-
-  return reshapeCart(res.body.data.cartCreate.cart)
+  return changeCart('cartCreate', createCartMutation)
 }
 
 export async function addToCart(
   cartId: string,
   lines: CartLineInput[] = []
 ): Promise<Cart> {
-  const res = await shopifyFetch<{ cartLinesAdd: { cart: ShopifyCart } }>({
-    query: addToCartMutation,
-    variables: {
-      cartId,
-      lines,
-    },
-    cache: 'no-store',
-  })
-
-  return reshapeCart(res.body.data.cartLinesAdd.cart)
+  return changeCart('cartLinesAdd', addToCartMutation, { cartId, lines })
 }
 
 export async function removeFromCart(
   cartId: string,
   lineIds: string[] = []
 ): Promise<Cart> {
-  const res = await shopifyFetch<{ cartLinesRemove: { cart: ShopifyCart } }>({
-    query: removeFromCartMutation,
-    variables: {
-      cartId,
-      lineIds,
-    },
-    cache: 'no-store',
+  return changeCart('cartLinesRemove', removeFromCartMutation, {
+    cartId,
+    lineIds,
   })
-
-  return reshapeCart(res.body.data.cartLinesRemove.cart)
 }
 
 interface CartLineUpdateInput {
@@ -252,45 +197,28 @@ export async function updateCart(
   cartId: string,
   lines: CartLineUpdateInput[] = []
 ): Promise<Cart> {
-  const res = await shopifyFetch<{ cartLinesUpdate: { cart: ShopifyCart } }>({
-    query: editCartItemsMutation,
-    variables: {
-      cartId,
-      lines,
-    },
-    cache: 'no-store',
-  })
-
-  return reshapeCart(res.body.data.cartLinesUpdate.cart)
+  return changeCart('cartLinesUpdate', editCartItemsMutation, { cartId, lines })
 }
 
 export async function getCart(cartId: string): Promise<Cart | undefined> {
-  const res = await shopifyFetch<{ cart: ShopifyCart | null }>({
+  const { body } = await shopifyFetch<{ cart: ShopifyCart | null }>({
     query: getCartQuery,
     variables: { cartId },
     tags: [TAGS.cart],
     cache: 'no-store',
   })
-
-  if (!res.body.data.cart) {
-    return undefined
-  }
-
-  return reshapeCart(res.body.data.cart)
+  return body.data.cart ? reshapeCart(body.data.cart) : undefined
 }
 
 export async function getCollection(
   handle: string
 ): Promise<Collection | undefined> {
-  const res = await shopifyFetch<{ collection: Collection | null }>({
+  const { body } = await shopifyFetch<{ collection: Collection | null }>({
     query: getCollectionQuery,
     tags: [TAGS.collections],
-    variables: {
-      handle,
-    },
+    variables: { handle },
   })
-
-  return reshapeCollection(res.body.data.collection)
+  return reshapeCollection(body.data.collection)
 }
 
 interface GetCollectionProductsOptions {
@@ -304,7 +232,7 @@ export async function getCollectionProducts({
   reverse,
   sortKey,
 }: GetCollectionProductsOptions): Promise<Product[]> {
-  const res = await shopifyFetch<{
+  const { body } = await shopifyFetch<{
     collection: { products: EdgeNode<ShopifyProduct> } | null
   }>({
     query: getCollectionProductsQuery,
@@ -316,39 +244,33 @@ export async function getCollectionProducts({
       sortKey: sortKey === 'CREATED_AT' ? 'CREATED' : sortKey,
     },
   })
-
-  if (!res.body.data.collection) {
+  if (!body.data.collection) {
     console.log(`No collection found for \`${collection}\``)
     return []
   }
 
-  return reshapeProducts(removeEdgesAndNodes(res.body.data.collection.products))
+  return reshapeProducts(nodesOf(body.data.collection.products))
 }
 
+const everyProduct = (): Collection => ({
+  handle: '',
+  title: 'All',
+  description: 'All products',
+  seo: { title: 'All', description: 'All products' },
+  path: '/search',
+  updatedAt: new Date().toISOString(),
+})
+
 export async function getCollections(): Promise<Collection[]> {
-  const res = await shopifyFetch<{ collections: EdgeNode<Collection> }>({
+  const { body } = await shopifyFetch<{ collections: EdgeNode<Collection> }>({
     query: getCollectionsQuery,
     tags: [TAGS.collections],
   })
-  const shopifyCollections = removeEdgesAndNodes(res.body.data.collections)
-  const collections: Collection[] = [
-    {
-      handle: '',
-      title: 'All',
-      description: 'All products',
-      seo: {
-        title: 'All',
-        description: 'All products',
-      },
-      path: '/search',
-      updatedAt: new Date().toISOString(),
-    },
-    ...reshapeCollections(shopifyCollections).filter(
-      (collection) => !collection.handle.startsWith('hidden')
-    ),
+  const collections = reshapeCollections(nodesOf(body.data.collections))
+  return [
+    everyProduct(),
+    ...collections.filter(({ handle }) => !handle.startsWith('hidden')),
   ]
-
-  return collections
 }
 
 interface MenuItem {
@@ -356,43 +278,37 @@ interface MenuItem {
   path: string
 }
 
+const pathOf = (url: string) =>
+  url
+    .replace(domain, '')
+    .replace('/collections', '/search')
+    .replace('/pages', '')
+
 export async function getMenu(handle: string): Promise<MenuItem[]> {
-  const res = await shopifyFetch<{
+  const { body } = await shopifyFetch<{
     menu: { items: Array<{ title: string; url: string }> } | null
   }>({
     query: getMenuQuery,
     tags: [TAGS.collections],
-    variables: {
-      handle,
-    },
+    variables: { handle },
   })
-
-  return (
-    res.body.data.menu?.items.map((item) => ({
-      title: item.title,
-      path: item.url
-        .replace(domain, '')
-        .replace('/collections', '/search')
-        .replace('/pages', ''),
-    })) || []
-  )
+  const items = body.data.menu?.items ?? []
+  return items.map(({ title, url }) => ({ title, path: pathOf(url) }))
 }
 
 export async function getPage(handle: string): Promise<unknown> {
-  const res = await shopifyFetch<{ pageByHandle: unknown }>({
+  const { body } = await shopifyFetch<{ pageByHandle: unknown }>({
     query: getPageQuery,
     variables: { handle },
   })
-
-  return res.body.data.pageByHandle
+  return body.data.pageByHandle
 }
 
 export async function getPages(): Promise<unknown[]> {
-  const res = await shopifyFetch<{ pages: EdgeNode<unknown> }>({
+  const { body } = await shopifyFetch<{ pages: EdgeNode<unknown> }>({
     query: getPagesQuery,
   })
-
-  return removeEdgesAndNodes(res.body.data.pages)
+  return nodesOf(body.data.pages)
 }
 
 export async function getProduct({
@@ -401,31 +317,26 @@ export async function getProduct({
 }: { handle: string; id?: string } | { id: string; handle?: string }): Promise<
   Product | undefined
 > {
-  const res = await shopifyFetch<{ product: ShopifyProduct | null }>({
+  const { body } = await shopifyFetch<{ product: ShopifyProduct | null }>({
     query: getProductQuery,
     tags: [TAGS.products],
     cache: 'no-store',
-    variables: {
-      handle,
-      id,
-    },
+    variables: { handle, id },
   })
-
-  return reshapeProduct(res.body.data.product, false)
+  return body.data.product ? reshapeProduct(body.data.product) : undefined
 }
 
 export async function getProductRecommendations(
   productId: string
 ): Promise<Product[]> {
-  const res = await shopifyFetch<{ productRecommendations: ShopifyProduct[] }>({
+  const { body } = await shopifyFetch<{
+    productRecommendations: ShopifyProduct[]
+  }>({
     query: getProductRecommendationsQuery,
     tags: [TAGS.products],
-    variables: {
-      productId,
-    },
+    variables: { productId },
   })
-
-  return reshapeProducts(res.body.data.productRecommendations)
+  return reshapeProducts(body.data.productRecommendations)
 }
 
 interface GetProductsOptions {
@@ -439,52 +350,34 @@ export async function getProducts({
   reverse,
   sortKey,
 }: GetProductsOptions): Promise<Product[]> {
-  const res = await shopifyFetch<{ products: EdgeNode<ShopifyProduct> }>({
+  const { body } = await shopifyFetch<{ products: EdgeNode<ShopifyProduct> }>({
     query: getProductsQuery,
     tags: [TAGS.products],
-    variables: {
-      query,
-      reverse,
-      sortKey,
-    },
+    variables: { query, reverse, sortKey },
   })
-
-  return reshapeProducts(removeEdgesAndNodes(res.body.data.products))
+  return reshapeProducts(nodesOf(body.data.products))
 }
 
-export async function revalidate(req: NextRequest): Promise<NextResponse> {
-  const collectionWebhooks = [
-    'collections/create',
-    'collections/delete',
-    'collections/update',
-  ]
-  const productWebhooks = [
-    'products/create',
-    'products/delete',
-    'products/update',
-  ]
-  const headersList = await headers()
-  const topic = headersList.get('x-shopify-topic') || 'unknown'
-  const secret = req.nextUrl.searchParams.get('secret')
-  const isCollectionUpdate = collectionWebhooks.includes(topic)
-  const isProductUpdate = productWebhooks.includes(topic)
+const WEBHOOK_TAGS = new Map<string | null, string>([
+  ['collections/create', TAGS.collections],
+  ['collections/delete', TAGS.collections],
+  ['collections/update', TAGS.collections],
+  ['products/create', TAGS.products],
+  ['products/delete', TAGS.products],
+  ['products/update', TAGS.products],
+])
 
+export async function revalidate(req: NextRequest): Promise<NextResponse> {
+  const caller = await headers()
+  const secret = req.nextUrl.searchParams.get('secret')
   if (!secret || secret !== process.env.SHOPIFY_REVALIDATION_SECRET) {
     console.error('Invalid revalidation secret.')
     return NextResponse.json({ status: 200 })
   }
 
-  if (!(isCollectionUpdate || isProductUpdate)) {
-    return NextResponse.json({ status: 200 })
-  }
+  const tag = WEBHOOK_TAGS.get(caller.get('x-shopify-topic'))
+  if (!tag) return NextResponse.json({ status: 200 })
 
-  if (isCollectionUpdate) {
-    revalidateTag(TAGS.collections, {})
-  }
-
-  if (isProductUpdate) {
-    revalidateTag(TAGS.products, {})
-  }
-
+  revalidateTag(tag, {})
   return NextResponse.json({ status: 200, revalidated: true, now: Date.now() })
 }

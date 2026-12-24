@@ -8,6 +8,13 @@ import { useCartContext } from '../cart-context'
 import { useCartModal } from '../modal'
 import s from './add-to-cart.module.css'
 
+function buttonText(product: Product, variant: ProductVariant | undefined) {
+  if (variant) {
+    return `ADD TO CART — $${Number(variant.price?.amount).toFixed(2)}`
+  }
+  return product?.availableForSale ? 'Select a size' : 'Coming Soon'
+}
+
 interface AddToCartProps {
   product: Product
   variant?: ProductVariant
@@ -26,25 +33,13 @@ export function AddToCart({
   const { openCart } = useCartModal()
   const router = useRouter()
 
-  let buttonState = 'Coming Soon'
-
-  if (variant) {
-    buttonState = `ADD TO CART — $${Number(variant?.price?.amount).toFixed(2)}`
-  } else if (product?.availableForSale) {
-    buttonState = 'Select a size'
-  }
-
   async function formAction() {
     setTimeout(() => {
       addCartItem(variant, product, quantity)
       openCart()
     }, 0)
 
-    await addItem(null, {
-      variantId: variant?.id || '',
-      quantity,
-    })
-
+    await addItem(null, { variantId: variant?.id || '', quantity })
     router.refresh()
   }
 
@@ -55,7 +50,7 @@ export function AddToCart({
         className={cn(s.cta, !variant && s.disable)}
         aria-label="Add to cart"
       >
-        {buttonState}
+        {buttonText(product, variant)}
       </button>
     </form>
   )

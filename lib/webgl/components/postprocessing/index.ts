@@ -1,66 +1,59 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { CopyPass, EffectComposer, RenderPass } from 'postprocessing'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { HalfFloatType } from 'three'
 
-export function PostProcessing() {
-  console.log('WebGL: PostProcessing enabled')
+const WIDEST_SHARP_SCREEN = 2048
 
+function useComposer() {
   const gl = useThree((state) => state.gl)
   const viewport = useThree((state) => state.viewport)
-  const camera = useThree((state) => state.camera)
-  const scene = useThree((state) => state.scene)
-  const setDpr = useThree((state) => state.setDpr)
-  const size = useThree((state) => state.size)
-
-  const isWebgl2 = gl.capabilities.isWebGL2
-  const dpr = viewport.dpr
-  const maxSamples = gl.capabilities.maxSamples
-  const needsAA = dpr < 2
+  const { isWebGL2, maxSamples } = gl.capabilities
+  const needsSmoothing = isWebGL2 && viewport.dpr < 2
 
   const [composer] = useState(
     () =>
       new EffectComposer(gl, {
-        multisampling: isWebgl2 && needsAA ? maxSamples : 0,
+        multisampling: needsSmoothing ? maxSamples : 0,
         frameBufferType: HalfFloatType,
       })
   )
+  return composer
+}
 
-  const renderPassRef = useRef<RenderPass | null>(null)
-  const copyPassRef = useRef<CopyPass | null>(null)
+function usePasses(composer: EffectComposer) {
+  const camera = useThree((state) => state.camera)
+  const scene = useThree((state) => state.scene)
 
   useEffect(() => {
-    const renderPass = new RenderPass(scene, camera)
-    const copyPass = new CopyPass()
-    renderPassRef.current = renderPass
-    copyPassRef.current = copyPass
-
-    composer.addPass(renderPass)
-    composer.addPass(copyPass)
+    const passes = [new RenderPass(scene, camera), new CopyPass()]
+    for (const pass of passes) composer.addPass(pass)
 
     return () => {
-      composer.removePass(renderPass)
-      composer.removePass(copyPass)
-      renderPass.dispose()
-      copyPass.dispose()
+      for (const pass of passes) composer.removePass(pass)
+      for (const pass of passes) pass.dispose()
     }
   }, [composer, scene, camera])
+}
+
+function useScreenSize(composer: EffectComposer) {
+  const setDpr = useThree((state) => state.setDpr)
+  const size = useThree((state) => state.size)
 
   useEffect(() => {
-    return () => {
-      composer.dispose()
-    }
-  }, [composer])
-
-  useEffect(() => {
-    const initialDpr = Math.min(window.devicePixelRatio, 2)
-
-    const dpr = size.width <= 2048 ? initialDpr : 1
-    setDpr(dpr)
-
+    const isWide = size.width > WIDEST_SHARP_SCREEN
+    setDpr(isWide ? 1 : Math.min(window.devicePixelRatio, 2))
     composer.setSize(size.width, size.height)
   }, [composer, size, setDpr])
+}
 
+export function PostProcessing() {
+  console.log('WebGL: PostProcessing enabled')
+
+  const composer = useComposer()
+  usePasses(composer)
+  useEffect(() => () => composer.dispose(), [composer])
+  useScreenSize(composer)
   useFrame((_, deltaTime) => {
     composer.render(deltaTime)
   }, Number.POSITIVE_INFINITY)

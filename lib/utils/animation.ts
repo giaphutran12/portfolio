@@ -30,9 +30,14 @@ export interface FromToOptions {
   ) => void
 }
 
-export type FromToValue =
-  | number
-  | Record<string, number | ((index: number) => number)>
+type AnimatedValue = number | ((index: number) => number)
+
+export type FromToValue = number | Record<string, AnimatedValue>
+
+const valueAt = (source: FromToValue, key: string, index: number) => {
+  const value = typeof source === 'object' ? source[key] : source
+  return (typeof value === 'function' ? value(index) : value) ?? 0
+}
 
 export function fromTo(
   entries:
@@ -49,43 +54,24 @@ export function fromTo(
 ): void {
   if (!entries) return
 
-  const {
-    stagger: staggerAmount = 0,
-    ease: easeName = 'linear',
-    render,
-  } = options
+  const { stagger: gap = 0, ease: easeName = 'linear', render } = options
   const keys = typeof from === 'object' ? Object.keys(from) : ['value']
   const elements = Array.isArray(entries) ? entries : [entries]
 
   for (const [index, element] of elements.entries()) {
-    const staggeredProgress = stagger(
-      index,
-      elements.length,
-      progress,
-      staggerAmount
-    )
-
-    const easedProgress = ease(staggeredProgress, easeName)
-
+    const eased = ease(stagger(index, elements.length, progress, gap), easeName)
     const values = Object.fromEntries(
-      keys.map((key) => {
-        const fromPreValue = typeof from === 'object' ? from[key] : from
-        const toPreValue = typeof to === 'object' ? to[key] : to
-
-        const fromValue =
-          typeof fromPreValue === 'function'
-            ? fromPreValue(index)
-            : fromPreValue
-        const toValue =
-          typeof toPreValue === 'function' ? toPreValue(index) : toPreValue
-
-        return [
-          key,
-          mapRange(0, 1, easedProgress, fromValue ?? 0, toValue ?? 0),
-        ]
-      })
+      keys.map((key) => [
+        key,
+        mapRange(
+          0,
+          1,
+          eased,
+          valueAt(from, key, index),
+          valueAt(to, key, index)
+        ),
+      ])
     )
-
     if (render && element) render(element, values)
   }
 }

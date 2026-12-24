@@ -11,49 +11,40 @@ if (typeof window !== 'undefined') {
   studio = require('@theatre/studio').default
 }
 
-function initializeStudio() {
-  if (studio) {
-    studio.initialize()
-    studio.ui.restore()
-    console.log('Theatre: Studio initialized')
-  }
+function openStudio() {
+  if (!studio) return
+
+  studio.initialize()
+  studio.ui.restore()
+  console.log('Theatre: Studio initialized')
+}
+
+function closeStudio() {
+  studio?.ui.hide()
+}
+
+function downloadProject() {
+  const id = window.THEATRE_PROJECT_ID
+  if (!(studio && id)) return
+
+  const json = JSON.stringify(studio.createContentOfSaveFile(id))
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(
+    new File([json], 'config.json', { type: 'application/json' })
+  )
+  link.download = `${id}-${new Date().toISOString().slice(0, 19)}`
+  link.click()
 }
 
 export function Studio() {
   useEffect(() => {
-    initializeStudio()
-
-    return () => {
-      if (studio) {
-        studio.ui.hide()
-      }
-    }
+    openStudio()
+    return closeStudio
   }, [])
 
   return (
     <div className={s.studio}>
-      <button
-        type="button"
-        onClick={() => {
-          if (!studio) return
-
-          const id = window.THEATRE_PROJECT_ID
-          if (!id) return
-
-          const json = studio.createContentOfSaveFile(id)
-
-          const file = new File([JSON.stringify(json)], 'config.json', {
-            type: 'application/json',
-          })
-          const url = URL.createObjectURL(file)
-          const a = document.createElement('a')
-          a.href = url
-          const title = `${id}-${new Date().toISOString().slice(0, 19)}`
-          a.download = title
-          a.click()
-        }}
-        className={s.save}
-      >
+      <button type="button" onClick={downloadProject} className={s.save}>
         💾
       </button>
     </div>

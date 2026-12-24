@@ -61,14 +61,64 @@ export interface HubSpotFormResult {
   error?: string
 }
 
-async function hubspotFormApi(id: string | null | undefined) {
+const withoutTags = (html: string) => html.replace(/<[^>]*>/g, '')
+
+const isPlainText = (type: string) => type === 'phone' || type === 'email'
+
+const inputOf = (field: HubSpotFormField) => ({
+  name: field.name || '',
+  label: field.label || '',
+  placeholder: field.placeholder || 'placeHolder',
+  required: field.required,
+  hubspotType: isPlainText(field.fieldType)
+    ? 'single_line_text'
+    : field.fieldType,
+  type: field.fieldType || '',
+  hidden: field.hidden,
+  helpText: field.helpText || '',
+  options: field.options?.map((option) => option.label) ?? [],
+})
+
+function legalConsentOf(options: HubSpotLegalConsentOptions | undefined) {
+  const checkbox = options?.communicationsCheckboxes?.[0]
+  if (!checkbox) return { required: false }
+
+  return {
+    required: true,
+    subscriptionTypeId: checkbox.subscriptionTypeId,
+    label: withoutTags(checkbox.label),
+    disclaimer: [
+      withoutTags(options.privacyText || ''),
+      withoutTags(options.consentToProcessText || ''),
+    ],
+  }
+}
+
+function parseForm(id: string, form: HubspotFormResponse): HubSpotParsedForm {
+  const { type, value } = form.configuration.postSubmitAction
+
+  return {
+    portalId: process.env.NEXT_PUBLIC_HUBSPOT_PORTAL_ID,
+    id,
+    inputs: form.fieldGroups.map(({ fields }) =>
+      inputOf(fields[0] as HubSpotFormField)
+    ),
+    submitButton: { text: form.displayOptions.submitButtonText || 'LFG' },
+    legalConsent: legalConsentOf(
+      form.legalConsentOptions as HubSpotLegalConsentOptions
+    ),
+    actions: { redirect: type === 'redirect_url', redirectValue: value },
+  }
+}
+
+async function fetchForm(id: string | null | undefined) {
   if (!id) {
     throw new Error(
       'HubSpot form ID is not configured. Set NEXT_HUBSPOT_FORM_ID in your environment variables.'
     )
   }
 
-  const resp = await fetchWithTimeout(
+  const response = await fetchWithTimeout(
     `https://api.hubapi.com/marketing/v3/forms/${id}`,
     {
       headers: {
@@ -78,75 +128,10 @@ async function hubspotFormApi(id: string | null | undefined) {
       timeout: 8000,
     }
   )
-  if (!resp.ok) {
-    throw new Error(`Failed to fetch form data: ${resp.status}`)
+  if (!response.ok) {
+    throw new Error(`Failed to fetch form data: ${response.status}`)
   }
-  const response = (await resp.json()) as HubspotFormResponse
-  return apiParser(id, response)
-}
-
-function apiParser(id: string | null, data: HubspotFormResponse) {
-  const typeSetter = (type: string) => {
-    switch (type) {
-      case 'phone':
-        return 'single_line_text'
-      case 'email':
-        return 'single_line_text'
-      default:
-        return type
-    }
-  }
-
-  const legalConsentOptions =
-    (data?.legalConsentOptions as HubSpotLegalConsentOptions)
-      ?.communicationsCheckboxes || null
-
-  const removeHTML = (htmlText: string) => htmlText.replace(/<[^>]*>/g, '')
-
-  return {
-    portalId: process.env.NEXT_PUBLIC_HUBSPOT_PORTAL_ID,
-    id: id,
-    inputs: data.fieldGroups.map((item) => {
-      const flatData = item.fields[0] as HubSpotFormField
-      return {
-        name: flatData?.name || '',
-        label: flatData?.label || '',
-        placeholder: flatData?.placeholder || 'placeHolder',
-        required: flatData?.required,
-        hubspotType: typeSetter(flatData.fieldType),
-        type: flatData.fieldType || '',
-        hidden: flatData.hidden,
-        helpText: flatData?.helpText || '',
-        options: flatData.options
-          ? flatData.options.map((option) => option.label)
-          : [],
-      }
-    }),
-    submitButton: {
-      text: data.displayOptions.submitButtonText || 'LFG',
-    },
-    legalConsent: legalConsentOptions?.[0]
-      ? {
-          required: true,
-          subscriptionTypeId: legalConsentOptions[0].subscriptionTypeId,
-          label: removeHTML(legalConsentOptions[0].label),
-          disclaimer: [
-            removeHTML(
-              (data.legalConsentOptions as HubSpotLegalConsentOptions)
-                .privacyText || ''
-            ),
-            removeHTML(
-              (data.legalConsentOptions as HubSpotLegalConsentOptions)
-                .consentToProcessText || ''
-            ),
-          ],
-        }
-      : { required: false },
-    actions: {
-      redirect: data.configuration.postSubmitAction.type === 'redirect_url',
-      redirectValue: data.configuration.postSubmitAction.value,
-    },
-  }
+  return parseForm(id, (await response.json()) as HubspotFormResponse)
 }
 
 type GetFormSuccess = { form: HubSpotParsedForm; error?: never }
@@ -158,16 +143,10 @@ export async function getForm(
   handler?: (result: GetFormSuccess) => Promise<void>
 ): Promise<GetFormResult> {
   try {
-    const result: GetFormSuccess = {
-      form: await hubspotFormApi(formId),
-    }
-
+    const result: GetFormSuccess = { form: await fetchForm(formId) }
     await handler?.(result)
     return result
-  } catch (err) {
-    if (err instanceof Error) {
-      return { error: err.message }
-    }
-    return { error: 'Unknown error' }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Unknown error' }
   }
 }

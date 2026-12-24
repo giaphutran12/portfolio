@@ -1,14 +1,9 @@
 'use client'
 
-import { OrthographicCamera } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import cn from 'clsx'
-import { Suspense, useContext } from 'react'
-import { SheetProvider } from '@/lib/dev/theatre'
-import { FlowmapProvider } from '@/webgl/components/flowmap-provider'
-import { PostProcessing } from '@/webgl/components/postprocessing'
-import { Preload } from '@/webgl/components/preload'
-import { RAF } from '@/webgl/components/raf'
+import { useContext } from 'react'
+import { SCENE_CANVAS, Scene } from '@/webgl/components/scene'
 import { CanvasContext } from './'
 import s from './webgl.module.css'
 
@@ -28,13 +23,12 @@ export function WebGLCanvas({
 }: WebGLCanvasProps) {
   const { WebGLTunnel, DOMTunnel } = useContext(CanvasContext)
 
-  if (!(WebGLTunnel && DOMTunnel)) {
-    return null
-  }
+  if (!(WebGLTunnel && DOMTunnel)) return null
 
   return (
     <div className={cn(s.webgl, className)} {...props}>
       <Canvas
+        {...SCENE_CANVAS}
         gl={{
           precision: 'highp',
           powerPreference: 'high-performance',
@@ -43,32 +37,14 @@ export function WebGLCanvas({
           ...(postprocessing && { stencil: false, depth: false }),
         }}
         dpr={[1, 2]}
-        orthographic
-        frameloop="never"
-        linear
-        flat
         eventSource={document.documentElement}
-        eventPrefix="client"
-        resize={{ scroll: false, debounce: 500 }}
         style={{ pointerEvents: 'all' }}
       >
-        <SheetProvider id="webgl">
-          <OrthographicCamera
-            makeDefault
-            position={[0, 0, 5000]}
-            near={0.001}
-            far={10000}
-            zoom={1}
-          />
-          <RAF render={render} />
-          <FlowmapProvider>
-            {postprocessing && <PostProcessing />}
-            <Suspense>
-              <WebGLTunnel.Out />
-            </Suspense>
-          </FlowmapProvider>
-          <Preload />
-        </SheetProvider>
+        <Scene
+          render={render}
+          postprocessing={postprocessing}
+          Content={WebGLTunnel.Out}
+        />
       </Canvas>
       <DOMTunnel.Out />
     </div>

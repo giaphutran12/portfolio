@@ -16,6 +16,44 @@ import {
 
 const TheatreProjectContext = createContext<IProject | undefined>(undefined)
 
+async function fetchProject(id: string, config: string) {
+  const response = await fetch(config)
+  return getProject(id, { state: await response.json() })
+}
+
+function useTheatreProject(id: string, config: string) {
+  const [project, setProject] = useState<IProject>()
+  const isLoadingRef = useRef(false)
+
+  useEffect(() => {
+    if (!project) return
+
+    isLoadingRef.current = false
+    window.THEATRE_PROJECT_ID = project.address.projectId
+    console.log(`Theatre: project ${id} loaded`)
+  }, [project, id])
+
+  useLayoutEffect(() => {
+    const showWhenReady = (loaded: IProject) =>
+      loaded.ready.then(() => setProject(loaded))
+
+    if (!config) {
+      showWhenReady(getProject(id))
+      return
+    }
+    if (isLoadingRef.current) return
+
+    console.log(`Theatre: project ${id} loading...`)
+    isLoadingRef.current = true
+    fetchProject(id, config).then((loaded) => {
+      if (loaded.isReady) setProject(loaded)
+      else showWhenReady(loaded)
+    })
+  }, [config, id])
+
+  return project
+}
+
 type TheatreProjectProviderProps = {
   id: string
   config: string
@@ -26,44 +64,7 @@ export function TheatreProjectProvider({
   id,
   config,
 }: PropsWithChildren<TheatreProjectProviderProps>) {
-  const [project, setproject] = useState<IProject>()
-  const isLoadingRef = useRef(false)
-
-  useEffect(() => {
-    if (project) {
-      isLoadingRef.current = false
-      window.THEATRE_PROJECT_ID = project.address.projectId
-      console.log(`Theatre: project ${id} loaded`)
-    }
-  }, [project, id])
-
-  useLayoutEffect(() => {
-    if (config) {
-      if (!isLoadingRef.current) {
-        console.log(`Theatre: project ${id} loading...`)
-        isLoadingRef.current = true
-        fetch(config)
-          .then((response) => response.json())
-          .then((state) => {
-            const project = getProject(id, { state })
-
-            if (project.isReady) {
-              setproject(project)
-            } else {
-              project.ready.then(() => {
-                setproject(project)
-              })
-            }
-          })
-      }
-    } else {
-      const project = getProject(id)
-
-      project.ready.then(() => {
-        setproject(project)
-      })
-    }
-  }, [config, id])
+  const project = useTheatreProject(id, config)
 
   return (
     <TheatreProjectContext.Provider value={project}>
@@ -82,12 +83,10 @@ export function useSheet(sheetId?: string, instanceId?: string) {
   const project = useCurrentProject()
   const currentSheet = useContext(SheetContext)
 
-  const sheet = useMemo(
+  return useMemo(
     () => (sheetId ? project?.sheet(sheetId, instanceId) : currentSheet),
     [project, sheetId, instanceId, currentSheet]
   )
-
-  return sheet
 }
 
 export function useSheetDuration(sheet: ISheet) {
@@ -96,11 +95,9 @@ export function useSheetDuration(sheet: ISheet) {
   useEffect(() => {
     if (!sheet) return
 
-    const unsubscribe = onChange(sheet.sequence.pointer.length, (duration) => {
-      setDuration(duration)
-    })
-
-    return unsubscribe
+    return onChange(sheet.sequence.pointer.length, (length) =>
+      setDuration(length)
+    )
   }, [sheet])
 
   return duration

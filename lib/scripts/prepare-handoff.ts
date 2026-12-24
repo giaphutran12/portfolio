@@ -2,6 +2,7 @@
 
 import * as p from '@clack/prompts'
 import { getConfiguredIntegrations } from '@/integrations/check-integration'
+import { orQuit, quit, runScript, showProgress } from './prompts'
 import {
   parseCliFlags,
   pathExists,
@@ -10,562 +11,428 @@ import {
   resolvePath,
 } from './utils'
 
-interface HandoffOptions {
-  dryRun: boolean
-  projectName: string
-  removeExamples: boolean
-  swapReadme: boolean
-  removeBranding: boolean
-  updatePackageJson: boolean
-  cleanupEnvVars: boolean
+const CANCELLED = 'Handoff cancelled'
+
+const BRANDING_FILES = [
+  'components/ui/darkroom.svg',
+  'public/opengraph-image.jpg',
+  'public/twitter-image.jpg',
+  'app/opengraph-image.jpg',
+  'app/twitter-image.jpg',
+  'app/apple-icon.png',
+  'app/icon.svg',
+]
+
+const ALWAYS_KEPT_VARS = [
+  /^NEXT_PUBLIC_BASE_URL$/,
+  /^NEXT_PUBLIC_GOOGLE_/,
+  /^NEXT_PUBLIC_FACEBOOK_/,
+  /^CLOUDFLARE_/,
+  /^SOURCE_MAPS$/,
+]
+
+const INTEGRATION_VARS: Record<string, RegExp[]> = {
+  Sanity: [/^NEXT_PUBLIC_SANITY_/, /^SANITY_/],
+  Shopify: [/^SHOPIFY_/],
+  HubSpot: [/^HUBSPOT_/, /^NEXT_PUBLIC_HUBSPOT_/],
+  Mailchimp: [/^MAILCHIMP_/],
 }
 
-const removeBrandingAssets = async (dryRun: boolean): Promise<boolean> => {
-  const brandingFiles = [
-    'components/ui/darkroom.svg',
-    'public/opengraph-image.jpg',
-    'public/twitter-image.jpg',
-    'app/opengraph-image.jpg',
-    'app/twitter-image.jpg',
-    'app/apple-icon.png',
-    'app/icon.svg',
+const ACTIONS = {
+  removeBranding: {
+    label: 'Remove Satūs branding',
+    hint: 'Remove logos, default images, and Satūs references',
+  },
+  updatePackageJson: {
+    label: 'Update package.json',
+    hint: 'Update name and description for the project',
+  },
+  cleanupEnvVars: {
+    label: 'Clean environment variables',
+    hint: 'Remove unused integration env vars from .env.example',
+  },
+  removeExamples: {
+    label: 'Remove example pages',
+    hint: 'Removes app/(examples)/ directory',
+  },
+  swapReadme: {
+    label: 'Swap README',
+    hint: 'Replace README.md with production version',
+  },
+  generateInventory: {
+    label: 'Generate inventory',
+    hint: 'Create component and page inventory',
+  },
+  generateChecklist: {
+    label: 'Generate checklist',
+    hint: 'Create deployment checklist',
+  },
+}
+
+type Action = keyof typeof ACTIONS
+
+const orReportFailure = async (task: string, work: () => Promise<boolean>) => {
+  try {
+    return await work()
+  } catch (error) {
+    p.log.error(`Failed to ${task}: ${error}`)
+    return false
+  }
+}
+
+const removeBranding = async (dryRun: boolean) => {
+  let hasRemoved = false
+  for (const file of BRANDING_FILES) {
+    if (await removeFile(file, dryRun)) hasRemoved = true
+  }
+  return hasRemoved
+}
+
+const slugOf = (projectName: string) =>
+  projectName
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+
+const updatePackageJson = async (projectName: string, dryRun: boolean) => {
+  const path = resolvePath('package.json')
+  const pkg = await Bun.file(path).json()
+  const name = slugOf(projectName)
+  const description = `${projectName} - Built with Next.js`
+  if (pkg.name === name && pkg.description === description) return false
+
+  Object.assign(pkg, { name, description })
+  if (!dryRun) await Bun.write(path, `${JSON.stringify(pkg, null, 2)}\n`)
+  return true
+}
+
+const cleanupEnvVars = async (dryRun: boolean) => {
+  const path = resolvePath('.env.example')
+  if (!(await pathExists(path))) return false
+
+  const keptVars = [
+    ...ALWAYS_KEPT_VARS,
+    ...getConfiguredIntegrations().flatMap(
+      (name) => INTEGRATION_VARS[name] ?? []
+    ),
   ]
-
-  let removedCount = 0
-
-  for (const file of brandingFiles) {
-    if (await removeFile(file, dryRun)) {
-      removedCount++
-    }
+  const isKept = (line: string) => {
+    const text = line.trim()
+    if (!text || text.startsWith('#')) return true
+    const [name = ''] = text.split('=')
+    return keptVars.some((pattern) => pattern.test(name))
   }
 
-  return removedCount > 0
+  const content = await Bun.file(path).text()
+  const cleaned = content.split('\n').filter(isKept).join('\n')
+  if (cleaned === content) return false
+
+  if (!dryRun) await Bun.write(path, cleaned)
+  return true
 }
 
-const updatePackageJson = async (
-  projectName: string,
-  dryRun: boolean
-): Promise<boolean> => {
-  try {
-    const pkgPath = resolvePath('package.json')
-    const pkg = await Bun.file(pkgPath).json()
-
-    const slug = projectName
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '')
-
-    const updates: Record<string, string> = {
-      name: slug,
-      description: `${projectName} - Built with Next.js`,
-    }
-
-    let hasChanges = false
-    for (const [key, value] of Object.entries(updates)) {
-      if (pkg[key] !== value) {
-        pkg[key] = value
-        hasChanges = true
-      }
-    }
-
-    if (hasChanges && !dryRun) {
-      await Bun.write(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`)
-    }
-
-    return hasChanges
-  } catch (error) {
-    p.log.error(`Failed to update package.json: ${error}`)
+const swapReadme = async (projectName: string, dryRun: boolean) => {
+  const production = resolvePath('PROD-README.md')
+  const readme = resolvePath('README.md')
+  if (!(await pathExists(production))) {
+    p.log.warn('PROD-README.md not found, skipping README swap')
     return false
   }
-}
 
-const cleanupEnvVars = async (dryRun: boolean): Promise<boolean> => {
-  try {
-    const envExamplePath = resolvePath('.env.example')
+  const content = (await Bun.file(production).text())
+    .replace(/\[PROJECT NAME\]/g, projectName)
+    .replace(/\[your-domain\.com\]/g, 'your-domain.com')
+  if (dryRun) return true
 
-    if (!(await pathExists(envExamplePath))) {
-      return false
-    }
-
-    const configuredIntegrations = getConfiguredIntegrations()
-    const content = await Bun.file(envExamplePath).text()
-
-    const keepPatterns: Record<string, RegExp[]> = {
-      Sanity: [/^NEXT_PUBLIC_SANITY_/, /^SANITY_/],
-      Shopify: [/^SHOPIFY_/],
-      HubSpot: [/^HUBSPOT_/, /^NEXT_PUBLIC_HUBSPOT_/],
-      Mailchimp: [/^MAILCHIMP_/],
-    }
-
-    const alwaysKeep = [
-      /^NEXT_PUBLIC_BASE_URL$/,
-      /^NEXT_PUBLIC_GOOGLE_/,
-      /^NEXT_PUBLIC_FACEBOOK_/,
-      /^CLOUDFLARE_/,
-      /^SOURCE_MAPS$/,
-    ]
-
-    const lines = content.split('\n')
-    const filteredLines: string[] = []
-
-    for (const line of lines) {
-      const trimmed = line.trim()
-      if (!trimmed || trimmed.startsWith('#')) {
-        filteredLines.push(line)
-        continue
-      }
-
-      let shouldKeep = false
-      const varName = trimmed.split('=')[0] ?? ''
-
-      for (const pattern of alwaysKeep) {
-        if (pattern.test(varName)) {
-          shouldKeep = true
-          break
-        }
-      }
-
-      if (!shouldKeep) {
-        for (const integration of configuredIntegrations) {
-          const patterns = keepPatterns[integration]
-          if (patterns) {
-            for (const pattern of patterns) {
-              if (pattern.test(varName)) {
-                shouldKeep = true
-                break
-              }
-            }
-            if (shouldKeep) break
-          }
-        }
-      }
-
-      if (shouldKeep) {
-        filteredLines.push(line)
-      }
-    }
-
-    const newContent = filteredLines.join('\n')
-
-    if (newContent !== content && !dryRun) {
-      await Bun.write(envExamplePath, newContent)
-    }
-
-    return newContent !== content
-  } catch (error) {
-    p.log.error(`Failed to cleanup environment variables: ${error}`)
-    return false
-  }
-}
-
-const swapReadme = async (
-  projectName: string,
-  dryRun: boolean
-): Promise<boolean> => {
-  try {
-    const prodReadmePath = resolvePath('PROD-README.md')
-    const readmePath = resolvePath('README.md')
-
-    if (!(await pathExists(prodReadmePath))) {
-      p.log.warn('PROD-README.md not found, skipping README swap')
-      return false
-    }
-
-    let content = await Bun.file(prodReadmePath).text()
-
-    content = content.replace(/\[PROJECT NAME\]/g, projectName)
-    content = content.replace(/\[your-domain\.com\]/g, 'your-domain.com')
-
-    if (!dryRun) {
-      const originalReadme = await Bun.file(readmePath).text()
-      await Bun.write(resolvePath('README.original.md'), originalReadme)
-
-      await Bun.write(readmePath, content)
-
-      await removeFile('PROD-README.md')
-    }
-
-    return true
-  } catch (error) {
-    p.log.error(`Failed to swap README: ${error}`)
-    return false
-  }
-}
-
-const generateInventory = async (dryRun: boolean): Promise<string> => {
-  const inventory: string[] = []
-
-  inventory.push('# Component Inventory')
-  inventory.push('')
-  inventory.push(`Generated: ${new Date().toISOString().split('T')[0]}`)
-  inventory.push('')
-
-  const integrations = getConfiguredIntegrations()
-  inventory.push('## Active Integrations')
-  inventory.push('')
-  if (integrations.length > 0) {
-    for (const integration of integrations) {
-      inventory.push(`- ${integration}`)
-    }
-  } else {
-    inventory.push('- None configured')
-  }
-  inventory.push('')
-
-  inventory.push('## UI Components')
-  inventory.push('')
-  try {
-    const uiComponents = await Array.fromAsync(
-      new Bun.Glob('*/index.tsx').scan({
-        cwd: resolvePath('components/ui'),
-      })
-    )
-    for (const comp of uiComponents.sort()) {
-      const name = comp.replace('/index.tsx', '')
-      inventory.push(`- \`${name}\``)
-    }
-  } catch {
-    inventory.push('- Could not scan components')
-  }
-  inventory.push('')
-
-  inventory.push('## Layout Components')
-  inventory.push('')
-  try {
-    const layoutComponents = await Array.fromAsync(
-      new Bun.Glob('*/index.tsx').scan({
-        cwd: resolvePath('components/layout'),
-      })
-    )
-    for (const comp of layoutComponents.sort()) {
-      const name = comp.replace('/index.tsx', '')
-      inventory.push(`- \`${name}\``)
-    }
-  } catch {
-    inventory.push('- Could not scan layout components')
-  }
-  inventory.push('')
-
-  inventory.push('## Effect Components')
-  inventory.push('')
-  try {
-    const effectComponents = await Array.fromAsync(
-      new Bun.Glob('*/index.tsx').scan({
-        cwd: resolvePath('components/effects'),
-      })
-    )
-    for (const comp of effectComponents.sort()) {
-      const name = comp.replace('/index.tsx', '')
-      inventory.push(`- \`${name}\``)
-    }
-  } catch {
-    inventory.push('- Could not scan effect components')
-  }
-  inventory.push('')
-
-  inventory.push('## Pages')
-  inventory.push('')
-  try {
-    const pages = await Array.fromAsync(
-      new Bun.Glob('**/page.tsx').scan({
-        cwd: resolvePath('app'),
-      })
-    )
-    for (const page of pages.sort()) {
-      const route = page.replace('/page.tsx', '').replace('page.tsx', '/')
-      if (!route.includes('(examples)')) {
-        inventory.push(`- \`/${route}\``)
-      }
-    }
-  } catch {
-    inventory.push('- Could not scan pages')
-  }
-
-  const content = inventory.join('\n')
-
-  if (!dryRun) {
-    await Bun.write(resolvePath('INVENTORY.md'), content)
-  }
-
-  return content
-}
-
-const generateChecklist = async (
-  projectName: string,
-  dryRun: boolean
-): Promise<string> => {
-  const integrations = getConfiguredIntegrations()
-
-  const checklist: string[] = []
-
-  checklist.push(`# ${projectName} - Deployment Checklist`)
-  checklist.push('')
-  checklist.push(`Generated: ${new Date().toISOString().split('T')[0]}`)
-  checklist.push('')
-
-  checklist.push('## Pre-Deployment')
-  checklist.push('')
-  checklist.push(
-    '- [ ] All environment variables configured in hosting platform'
+  await Bun.write(
+    resolvePath('README.original.md'),
+    await Bun.file(readme).text()
   )
-  checklist.push('- [ ] Custom domain configured')
-  checklist.push('- [ ] SSL certificate active')
-  checklist.push('- [ ] Build passes without errors (`bun run build`)')
-  checklist.push('- [ ] TypeScript passes without errors (`bun typecheck`)')
-  checklist.push('')
-
-  if (integrations.includes('Sanity')) {
-    checklist.push('## Sanity CMS')
-    checklist.push('')
-    checklist.push('- [ ] Production dataset selected')
-    checklist.push('- [ ] CORS origins configured for production domain')
-    checklist.push('- [ ] Webhook configured for revalidation')
-    checklist.push('  - URL: `https://your-domain.com/api/revalidate`')
-    checklist.push('- [ ] API tokens rotated for production')
-    checklist.push('')
-  }
-
-  if (integrations.includes('Shopify')) {
-    checklist.push('## Shopify')
-    checklist.push('')
-    checklist.push('- [ ] Storefront API access token configured')
-    checklist.push('- [ ] Webhooks configured for product/collection updates')
-    checklist.push('- [ ] Test checkout flow in production')
-    checklist.push('')
-  }
-
-  if (integrations.includes('HubSpot')) {
-    checklist.push('## HubSpot')
-    checklist.push('')
-    checklist.push('- [ ] API access token configured')
-    checklist.push('- [ ] Form IDs updated for production forms')
-    checklist.push('- [ ] Test form submissions')
-    checklist.push('')
-  }
-
-  checklist.push('## Performance')
-  checklist.push('')
-  checklist.push('- [ ] Lighthouse score > 90 for Performance')
-  checklist.push('- [ ] Lighthouse score > 90 for Accessibility')
-  checklist.push('- [ ] Images optimized and using next/image')
-  checklist.push('- [ ] No console errors in production')
-  checklist.push('')
-
-  checklist.push('## SEO')
-  checklist.push('')
-  checklist.push('- [ ] Meta titles and descriptions set for all pages')
-  checklist.push('- [ ] Open Graph images configured')
-  checklist.push('- [ ] robots.txt configured correctly')
-  checklist.push('- [ ] sitemap.xml generating correctly')
-  checklist.push('- [ ] Canonical URLs set')
-  checklist.push('')
-
-  checklist.push('## Analytics')
-  checklist.push('')
-  checklist.push('- [ ] Google Analytics or Tag Manager configured')
-  checklist.push('- [ ] Cookie consent implemented (if required)')
-  checklist.push('- [ ] Privacy policy page exists')
-  checklist.push('')
-
-  checklist.push('## Post-Deployment')
-  checklist.push('')
-  checklist.push('- [ ] Verify all pages load correctly')
-  checklist.push('- [ ] Test all forms and interactions')
-  checklist.push('- [ ] Verify analytics receiving data')
-  checklist.push('- [ ] Test on mobile devices')
-  checklist.push('- [ ] Test in different browsers')
-  checklist.push('')
-
-  const content = checklist.join('\n')
-
-  if (!dryRun) {
-    await Bun.write(resolvePath('DEPLOYMENT-CHECKLIST.md'), content)
-  }
-
-  return content
+  await Bun.write(readme, content)
+  await removeFile('PROD-README.md')
+  return true
 }
 
-const runHandoff = async (options: HandoffOptions): Promise<void> => {
-  const {
-    dryRun,
-    projectName,
-    removeExamples,
-    swapReadme: doSwapReadme,
-    removeBranding: doRemoveBranding,
-    updatePackageJson: doUpdatePackageJson,
-    cleanupEnvVars: doCleanupEnvVars,
-  } = options
+const section = (title: string, lines: string[]) => [
+  `## ${title}`,
+  '',
+  ...lines,
+]
 
-  const s = p.spinner()
+const todo = (title: string, tasks: string[]) =>
+  section(title, [...tasks.map((task) => `- [ ] ${task}`), ''])
 
-  if (doRemoveBranding) {
-    s.start('Removing Satūs branding...')
-    const removed = await removeBrandingAssets(dryRun)
-    s.stop(removed ? 'Removed branding assets' : 'No branding assets to remove')
+const generatedToday = () =>
+  `Generated: ${new Date().toISOString().split('T')[0]}`
+
+const listFiles = async (
+  folder: string,
+  pattern: string,
+  lineFor: (file: string) => string,
+  kind: string
+) => {
+  try {
+    const cwd = resolvePath(folder)
+    const files = await Array.fromAsync(new Bun.Glob(pattern).scan({ cwd }))
+    return files.sort().map(lineFor)
+  } catch {
+    return [`- Could not scan ${kind}`]
   }
+}
 
-  if (doUpdatePackageJson) {
-    s.start('Updating package.json...')
-    const updated = await updatePackageJson(projectName, dryRun)
-    s.stop(updated ? 'Updated package.json' : 'No package.json changes needed')
+const listComponents = (folder: string, kind: string) =>
+  listFiles(
+    `components/${folder}`,
+    '*/index.tsx',
+    (file) => `- \`${file.replace('/index.tsx', '')}\``,
+    kind
+  )
+
+const listPages = async () => {
+  const pages = await listFiles(
+    'app',
+    '**/page.tsx',
+    (file) =>
+      `- \`/${file.replace('/page.tsx', '').replace('page.tsx', '/')}\``,
+    'pages'
+  )
+  return pages.filter((line) => !line.includes('(examples)'))
+}
+
+const generateInventory = async (dryRun: boolean) => {
+  const integrations = getConfiguredIntegrations().map((name) => `- ${name}`)
+  const active = integrations.length > 0 ? integrations : ['- None configured']
+  const ui = await listComponents('ui', 'components')
+  const layout = await listComponents('layout', 'layout components')
+  const effects = await listComponents('effects', 'effect components')
+
+  const inventory = [
+    '# Component Inventory',
+    '',
+    generatedToday(),
+    '',
+    ...section('Active Integrations', [...active, '']),
+    ...section('UI Components', [...ui, '']),
+    ...section('Layout Components', [...layout, '']),
+    ...section('Effect Components', [...effects, '']),
+    ...section('Pages', await listPages()),
+  ]
+  if (!dryRun) {
+    await Bun.write(resolvePath('INVENTORY.md'), inventory.join('\n'))
   }
+}
 
-  if (doCleanupEnvVars) {
-    s.start('Cleaning up environment variables...')
-    const cleaned = await cleanupEnvVars(dryRun)
-    s.stop(
-      cleaned ? 'Cleaned up environment variables' : 'No env vars to clean'
+const PRE_DEPLOYMENT = todo('Pre-Deployment', [
+  'All environment variables configured in hosting platform',
+  'Custom domain configured',
+  'SSL certificate active',
+  'Build passes without errors (`bun run build`)',
+  'TypeScript passes without errors (`bun typecheck`)',
+])
+
+const INTEGRATION_TODOS = {
+  Sanity: todo('Sanity CMS', [
+    'Production dataset selected',
+    'CORS origins configured for production domain',
+    'Webhook configured for revalidation\n  - URL: `https://your-domain.com/api/revalidate`',
+    'API tokens rotated for production',
+  ]),
+  Shopify: todo('Shopify', [
+    'Storefront API access token configured',
+    'Webhooks configured for product/collection updates',
+    'Test checkout flow in production',
+  ]),
+  HubSpot: todo('HubSpot', [
+    'API access token configured',
+    'Form IDs updated for production forms',
+    'Test form submissions',
+  ]),
+}
+
+const LAUNCH_TODOS = [
+  ...todo('Performance', [
+    'Lighthouse score > 90 for Performance',
+    'Lighthouse score > 90 for Accessibility',
+    'Images optimized and using next/image',
+    'No console errors in production',
+  ]),
+  ...todo('SEO', [
+    'Meta titles and descriptions set for all pages',
+    'Open Graph images configured',
+    'robots.txt configured correctly',
+    'sitemap.xml generating correctly',
+    'Canonical URLs set',
+  ]),
+  ...todo('Analytics', [
+    'Google Analytics or Tag Manager configured',
+    'Cookie consent implemented (if required)',
+    'Privacy policy page exists',
+  ]),
+  ...todo('Post-Deployment', [
+    'Verify all pages load correctly',
+    'Test all forms and interactions',
+    'Verify analytics receiving data',
+    'Test on mobile devices',
+    'Test in different browsers',
+  ]),
+]
+
+const generateChecklist = async (projectName: string, dryRun: boolean) => {
+  const integrations = getConfiguredIntegrations()
+  const checklist = [
+    `# ${projectName} - Deployment Checklist`,
+    '',
+    generatedToday(),
+    '',
+    ...PRE_DEPLOYMENT,
+    ...Object.entries(INTEGRATION_TODOS).flatMap(([name, tasks]) =>
+      integrations.includes(name) ? tasks : []
+    ),
+    ...LAUNCH_TODOS,
+  ]
+  if (!dryRun) {
+    await Bun.write(
+      resolvePath('DEPLOYMENT-CHECKLIST.md'),
+      checklist.join('\n')
+    )
+  }
+}
+
+interface Step {
+  action: Action
+  title: string
+  work: () => Promise<boolean>
+  done: string
+  skipped: string
+}
+
+const stepsFor = (projectName: string, dryRun: boolean): Step[] => [
+  {
+    action: 'removeBranding',
+    title: 'Removing Satūs branding...',
+    work: () => removeBranding(dryRun),
+    done: 'Removed branding assets',
+    skipped: 'No branding assets to remove',
+  },
+  {
+    action: 'updatePackageJson',
+    title: 'Updating package.json...',
+    work: () =>
+      orReportFailure('update package.json', () =>
+        updatePackageJson(projectName, dryRun)
+      ),
+    done: 'Updated package.json',
+    skipped: 'No package.json changes needed',
+  },
+  {
+    action: 'cleanupEnvVars',
+    title: 'Cleaning up environment variables...',
+    work: () =>
+      orReportFailure('cleanup environment variables', () =>
+        cleanupEnvVars(dryRun)
+      ),
+    done: 'Cleaned up environment variables',
+    skipped: 'No env vars to clean',
+  },
+  {
+    action: 'removeExamples',
+    title: 'Removing example pages...',
+    work: () => removeDir('app/(examples)', dryRun),
+    done: 'Removed example pages',
+    skipped: 'No example pages to remove',
+  },
+  {
+    action: 'swapReadme',
+    title: 'Swapping README...',
+    work: () =>
+      orReportFailure('swap README', () => swapReadme(projectName, dryRun)),
+    done: 'README swapped with production version',
+    skipped: 'README swap skipped',
+  },
+]
+
+const runHandoff = async (
+  projectName: string,
+  actions: Action[],
+  dryRun: boolean
+) => {
+  for (const step of stepsFor(projectName, dryRun)) {
+    if (!actions.includes(step.action)) continue
+    await showProgress(step.title, step.work, (hasChanged) =>
+      hasChanged ? step.done : step.skipped
     )
   }
 
-  if (removeExamples) {
-    s.start('Removing example pages...')
-    const removed = await removeDir('app/(examples)', dryRun)
-    s.stop(removed ? 'Removed example pages' : 'No example pages to remove')
+  await showProgress(
+    'Generating component inventory...',
+    () => generateInventory(dryRun),
+    () => 'Component inventory generated'
+  )
+  await showProgress(
+    'Generating deployment checklist...',
+    () => generateChecklist(projectName, dryRun),
+    () => 'Deployment checklist generated'
+  )
+}
+
+const askProjectName = () =>
+  p.text({
+    message: 'What is the project name?',
+    placeholder: 'My Project',
+    validate: (value) => (value ? undefined : 'Project name is required'),
+  })
+
+const askActions = () => {
+  const names = Object.keys(ACTIONS) as Action[]
+  return p.multiselect({
+    message: 'What would you like to do?',
+    options: names.map((value) => ({ value, ...ACTIONS[value] })),
+    initialValues: names,
+  })
+}
+
+const sayGoodbye = (dryRun: boolean) => {
+  if (dryRun) {
+    p.outro('Dry run complete. Run without --dry-run to apply changes.')
+    return
   }
 
-  if (doSwapReadme) {
-    s.start('Swapping README...')
-    const swapped = await swapReadme(projectName, dryRun)
-    s.stop(
-      swapped ? 'README swapped with production version' : 'README swap skipped'
-    )
-  }
-
-  s.start('Generating component inventory...')
-  await generateInventory(dryRun)
-  s.stop('Component inventory generated')
-
-  s.start('Generating deployment checklist...')
-  await generateChecklist(projectName, dryRun)
-  s.stop('Deployment checklist generated')
+  p.note(
+    'Generated files:\n' +
+      '  - INVENTORY.md (component list)\n' +
+      '  - DEPLOYMENT-CHECKLIST.md (launch tasks)\n' +
+      '  - README.original.md (backup)\n\n' +
+      'Next steps:\n' +
+      '  1. Review generated files\n' +
+      '  2. Update README with project-specific info\n' +
+      '  3. Complete the deployment checklist\n' +
+      '  4. Push to client repository',
+    'Handoff complete!'
+  )
+  p.outro('Ready for client delivery!')
 }
 
 const main = async (): Promise<void> => {
   const { dryRun } = parseCliFlags()
 
   console.clear()
-
   p.intro('Satūs Client Handoff')
+  if (dryRun) p.log.warn('Dry run mode - no files will be modified')
 
-  if (dryRun) {
-    p.log.warn('Dry run mode - no files will be modified')
-  }
-
-  const projectName = await p.text({
-    message: 'What is the project name?',
-    placeholder: 'My Project',
-    validate: (value) => {
-      if (!value) return 'Project name is required'
-      return undefined
-    },
-  })
-
-  if (p.isCancel(projectName)) {
-    p.cancel('Handoff cancelled')
-    process.exit(0)
-  }
-
-  const actions = await p.multiselect({
-    message: 'What would you like to do?',
-    options: [
-      {
-        value: 'removeBranding',
-        label: 'Remove Satūs branding',
-        hint: 'Remove logos, default images, and Satūs references',
-      },
-      {
-        value: 'updatePackageJson',
-        label: 'Update package.json',
-        hint: 'Update name and description for the project',
-      },
-      {
-        value: 'cleanupEnvVars',
-        label: 'Clean environment variables',
-        hint: 'Remove unused integration env vars from .env.example',
-      },
-      {
-        value: 'removeExamples',
-        label: 'Remove example pages',
-        hint: 'Removes app/(examples)/ directory',
-      },
-      {
-        value: 'swapReadme',
-        label: 'Swap README',
-        hint: 'Replace README.md with production version',
-      },
-      {
-        value: 'generateInventory',
-        label: 'Generate inventory',
-        hint: 'Create component and page inventory',
-      },
-      {
-        value: 'generateChecklist',
-        label: 'Generate checklist',
-        hint: 'Create deployment checklist',
-      },
-    ],
-    initialValues: [
-      'removeBranding',
-      'updatePackageJson',
-      'cleanupEnvVars',
-      'removeExamples',
-      'swapReadme',
-      'generateInventory',
-      'generateChecklist',
-    ],
-  })
-
-  if (p.isCancel(actions)) {
-    p.cancel('Handoff cancelled')
-    process.exit(0)
-  }
-
+  const projectName = orQuit(await askProjectName(), CANCELLED)
+  const actions = orQuit(await askActions(), CANCELLED)
   p.log.step('Summary:')
   p.log.message(`  Project: ${projectName}`)
-  p.log.message(`  Actions: ${(actions as string[]).join(', ')}`)
+  p.log.message(`  Actions: ${actions.join(', ')}`)
 
-  const proceed = await p.confirm({
-    message: dryRun ? 'Preview changes?' : 'Proceed with handoff preparation?',
-  })
+  const message = dryRun
+    ? 'Preview changes?'
+    : 'Proceed with handoff preparation?'
+  if (!orQuit(await p.confirm({ message }), CANCELLED)) quit(CANCELLED)
 
-  if (p.isCancel(proceed) || !proceed) {
-    p.cancel('Handoff cancelled')
-    process.exit(0)
-  }
-
-  const actionsArray = actions as string[]
-  await runHandoff({
-    dryRun,
-    projectName: projectName as string,
-    removeExamples: actionsArray.includes('removeExamples'),
-    swapReadme: actionsArray.includes('swapReadme'),
-    removeBranding: actionsArray.includes('removeBranding'),
-    updatePackageJson: actionsArray.includes('updatePackageJson'),
-    cleanupEnvVars: actionsArray.includes('cleanupEnvVars'),
-  })
-
-  if (dryRun) {
-    p.outro('Dry run complete. Run without --dry-run to apply changes.')
-  } else {
-    p.note(
-      'Generated files:\n' +
-        '  - INVENTORY.md (component list)\n' +
-        '  - DEPLOYMENT-CHECKLIST.md (launch tasks)\n' +
-        '  - README.original.md (backup)\n\n' +
-        'Next steps:\n' +
-        '  1. Review generated files\n' +
-        '  2. Update README with project-specific info\n' +
-        '  3. Complete the deployment checklist\n' +
-        '  4. Push to client repository',
-      'Handoff complete!'
-    )
-    p.outro('Ready for client delivery!')
-  }
+  await runHandoff(projectName, actions, dryRun)
+  sayGoodbye(dryRun)
 }
 
-main().catch((err) => {
-  p.log.error(`Handoff failed: ${err.message}`)
-  process.exit(1)
-})
+runScript(main, 'Handoff failed')
