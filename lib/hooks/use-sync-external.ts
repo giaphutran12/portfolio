@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { KEEPS_STILL, prefersStillness } from '@/lib/climb-start'
 
 export { useMediaQuery } from 'hamo'
 
@@ -53,16 +54,10 @@ export function usePreferredColorScheme(): 'light' | 'dark' {
   )
 }
 
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-
 function subscribeToReducedMotion(callback: () => void) {
-  const mql = window.matchMedia(REDUCED_MOTION_QUERY)
+  const mql = window.matchMedia(KEEPS_STILL)
   mql.addEventListener('change', callback)
   return () => mql.removeEventListener('change', callback)
-}
-
-function getReducedMotionSnapshot(): boolean {
-  return window.matchMedia(REDUCED_MOTION_QUERY).matches
 }
 
 function getReducedMotionServerSnapshot(): boolean {
@@ -72,7 +67,7 @@ function getReducedMotionServerSnapshot(): boolean {
 export function usePreferredReducedMotion(): boolean {
   return useSyncExternalStore(
     subscribeToReducedMotion,
-    getReducedMotionSnapshot,
+    prefersStillness,
     getReducedMotionServerSnapshot
   )
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Image } from '@/components/ui/image'
 import type { AvatarLook, Post } from './feed-posts'
 
@@ -22,70 +23,58 @@ export function Icon({ name }: { name: IconName }) {
   )
 }
 
-function Figure({ shape, front, extra = '#111' }: AvatarLook) {
-  if (shape === 'person') {
-    return (
-      <>
-        <path d="M4 40c0-9 7-13 16-13s16 4 16 13Z" fill={extra} />
-        <circle cx="20" cy="18" r="8.5" fill={front} />
-        <path
-          d="M10.5 18C9 7 16 6 20 6s11 1 9.5 12c-2-5-5-6-9.5-6s-7.5 1-9.5 6Z"
-          fill={extra}
-        />
-      </>
-    )
-  }
-  if (shape === 'cat') {
-    return (
-      <g fill={front}>
-        <path d="m9 21 1-13 8 6h4l8-6 1 13c0 7-5 11-11 11S9 28 9 21Z" />
-        <g fill="#111">
-          <circle cx="15.5" cy="21" r="1.7" />
-          <circle cx="24.5" cy="21" r="1.7" />
-          <path d="m18.5 25 1.5 1.6 1.5-1.6Z" />
-        </g>
+const FIGURES: Record<AvatarLook['shape'], (look: AvatarLook) => ReactNode> = {
+  person: ({ front, extra = '#111' }) => (
+    <>
+      <path d="M4 40c0-9 7-13 16-13s16 4 16 13Z" fill={extra} />
+      <circle cx="20" cy="18" r="8.5" fill={front} />
+      <path
+        d="M10.5 18C9 7 16 6 20 6s11 1 9.5 12c-2-5-5-6-9.5-6s-7.5 1-9.5 6Z"
+        fill={extra}
+      />
+    </>
+  ),
+  cat: ({ front }) => (
+    <g fill={front}>
+      <path d="m9 21 1-13 8 6h4l8-6 1 13c0 7-5 11-11 11S9 28 9 21Z" />
+      <g fill="#111">
+        <circle cx="15.5" cy="21" r="1.7" />
+        <circle cx="24.5" cy="21" r="1.7" />
+        <path d="m18.5 25 1.5 1.6 1.5-1.6Z" />
       </g>
-    )
-  }
-  if (shape === 'sun') {
-    return (
-      <g fill={front} stroke={front} strokeWidth="2.6" strokeLinecap="round">
-        <circle cx="20" cy="20" r="6.5" />
-        <path d="M20 6v4m0 20v4M6 20h4m20 0h4M10 10l3 3m14 14 3 3m0-20-3 3M13 27l-3 3" />
+    </g>
+  ),
+  sun: ({ front }) => (
+    <g fill={front} stroke={front} strokeWidth="2.6" strokeLinecap="round">
+      <circle cx="20" cy="20" r="6.5" />
+      <path d="M20 6v4m0 20v4M6 20h4m20 0h4M10 10l3 3m14 14 3 3m0-20-3 3M13 27l-3 3" />
+    </g>
+  ),
+  leaf: ({ front }) => (
+    <>
+      <path d="M9 31C7 15 17 8 32 8c1 15-6 25-23 23Z" fill={front} />
+      <path d="M7 34 24 16" stroke="#0b3d24" strokeWidth="2" fill="none" />
+    </>
+  ),
+  mug: ({ front }) => (
+    <g fill="none" stroke={front} strokeWidth="2.6">
+      <path d="M10 16h16v10a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6Z" fill={front} />
+      <path d="M26 19h2a4 4 0 0 1 0 8h-2M15 7c-2 2 2 3 0 5m6-5c-2 2 2 3 0 5" />
+    </g>
+  ),
+  robot: ({ front }) => (
+    <g fill={front}>
+      <rect x="9" y="13" width="22" height="17" rx="5" />
+      <path d="M19 7h2v6h-2Z" />
+      <circle cx="20" cy="7" r="2.5" />
+      <g fill="#111">
+        <circle cx="15.5" cy="20.5" r="2.2" />
+        <circle cx="24.5" cy="20.5" r="2.2" />
+        <path d="M15 25.5h10v1.6H15Z" />
       </g>
-    )
-  }
-  if (shape === 'leaf') {
-    return (
-      <>
-        <path d="M9 31C7 15 17 8 32 8c1 15-6 25-23 23Z" fill={front} />
-        <path d="M7 34 24 16" stroke="#0b3d24" strokeWidth="2" fill="none" />
-      </>
-    )
-  }
-  if (shape === 'mug') {
-    return (
-      <g fill="none" stroke={front} strokeWidth="2.6">
-        <path d="M10 16h16v10a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6Z" fill={front} />
-        <path d="M26 19h2a4 4 0 0 1 0 8h-2M15 7c-2 2 2 3 0 5m6-5c-2 2 2 3 0 5" />
-      </g>
-    )
-  }
-  if (shape === 'robot') {
-    return (
-      <g fill={front}>
-        <rect x="9" y="13" width="22" height="17" rx="5" />
-        <path d="M19 7h2v6h-2Z" />
-        <circle cx="20" cy="7" r="2.5" />
-        <g fill="#111">
-          <circle cx="15.5" cy="20.5" r="2.2" />
-          <circle cx="24.5" cy="20.5" r="2.2" />
-          <path d="M15 25.5h10v1.6H15Z" />
-        </g>
-      </g>
-    )
-  }
-  return (
+    </g>
+  ),
+  planet: ({ front }) => (
     <>
       <circle cx="20" cy="20" r="8.5" fill={front} />
       <ellipse
@@ -99,14 +88,14 @@ function Figure({ shape, front, extra = '#111' }: AvatarLook) {
         transform="rotate(-22 20 20)"
       />
     </>
-  )
+  ),
 }
 
 export function Avatar({ look }: { look: AvatarLook }) {
   return (
     <svg viewBox="0 0 40 40" aria-hidden="true">
       <rect width="40" height="40" fill={look.back} />
-      <Figure {...look} />
+      {FIGURES[look.shape](look)}
     </svg>
   )
 }

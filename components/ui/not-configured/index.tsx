@@ -2,14 +2,6 @@ import cn from 'clsx'
 import { Link } from '@/components/ui/link'
 import s from './not-configured.module.css'
 
-interface NotConfiguredProps {
-  integration: string
-  description?: string
-  docsUrl?: string
-  envVars?: string[]
-  className?: string
-}
-
 const INTEGRATION_INFO: Record<
   string,
   { description: string; docsUrl: string; envVars: string[] }
@@ -44,53 +36,61 @@ const INTEGRATION_INFO: Record<
   },
 }
 
+function SetupSteps({ envVars }: { envVars: readonly string[] }) {
+  return (
+    <ol className={s.steps}>
+      <li>
+        Copy <code>.env.example</code> to <code>.env.local</code>
+      </li>
+      <li>
+        Add the following environment variables:
+        {envVars.length > 0 && (
+          <ul className={s.envList}>
+            {envVars.map((envVar) => (
+              <li key={envVar}>
+                <code>{envVar}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+      <li>Restart the development server</li>
+    </ol>
+  )
+}
+
+interface NotConfiguredProps {
+  integration: string
+  description?: string
+  docsUrl?: string
+  envVars?: string[]
+  className?: string
+}
+
 export function NotConfigured({
   integration,
-  description,
-  docsUrl,
-  envVars,
   className,
+  ...given
 }: NotConfiguredProps) {
   const info = INTEGRATION_INFO[integration]
-  const finalDescription = description || info?.description
-  const finalDocsUrl = docsUrl || info?.docsUrl
-  const finalEnvVars = envVars || info?.envVars || []
+  const description = given.description || info?.description
+  const docsUrl = given.docsUrl || info?.docsUrl
+  const envVars = given.envVars || info?.envVars || []
 
   return (
     <div className={cn(s.container, className)}>
       <div className={s.icon}>⚙️</div>
       <h1 className={s.title}>{integration} Not Configured</h1>
-
-      {finalDescription && <p className={s.description}>{finalDescription}</p>}
-
+      {description && <p className={s.description}>{description}</p>}
       <div className={s.instructions}>
         <h2 className={s.subtitle}>Setup Instructions</h2>
-        <ol className={s.steps}>
-          <li>
-            Copy <code>.env.example</code> to <code>.env.local</code>
-          </li>
-          <li>
-            Add the following environment variables:
-            {finalEnvVars.length > 0 && (
-              <ul className={s.envList}>
-                {finalEnvVars.map((envVar) => (
-                  <li key={envVar}>
-                    <code>{envVar}</code>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-          <li>Restart the development server</li>
-        </ol>
-
-        {finalDocsUrl && (
+        <SetupSteps envVars={envVars} />
+        {docsUrl && (
           <p className={s.docs}>
-            <Link href={finalDocsUrl}>View {integration} Documentation →</Link>
+            <Link href={docsUrl}>View {integration} Documentation →</Link>
           </p>
         )}
       </div>
-
       <div className={s.hint}>
         <strong>Hint:</strong> Run <code>bun run setup:project</code> to remove
         unused integrations.

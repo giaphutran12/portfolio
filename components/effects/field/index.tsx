@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { prefersStillness } from '@/lib/climb-start'
 import s from './field.module.css'
 import { type Layer, StillLayer } from './layer'
 import { LiveLayer } from './live-layer'
@@ -22,9 +23,6 @@ function whenQuiet(run: () => void) {
   return () => gone.abort()
 }
 
-const isStill = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
 const canUseWorker = () =>
   typeof Worker !== 'undefined' &&
   'transferControlToOffscreen' in HTMLCanvasElement.prototype
@@ -37,7 +35,7 @@ export function Field() {
     if (!layer) return
     let drawing: Layer | undefined
     const cancel = whenQuiet(() => {
-      const isLive = !isStill() && canUseWorker()
+      const isLive = !prefersStillness() && canUseWorker()
       if (!isLive) announce(false)
       drawing = isLive ? new LiveLayer(layer) : new StillLayer(layer)
     })

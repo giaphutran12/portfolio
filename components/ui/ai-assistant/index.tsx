@@ -3,37 +3,42 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
 import { journey } from '@/lib/climb'
+import { prefersStillness } from '@/lib/climb-start'
 import { Eye, type EyeSpot } from './eye'
 
 const loadChat = () => import('./chat').then((mod) => mod.Chat)
 const Chat = dynamic(loadChat, { ssr: false })
 
 const LEAVES_HERO_AT = 0.6
+const APPEARS_AFTER_MS = 1200
 
-export function AiAssistant() {
-  const [isReady, setIsReady] = useState(false)
-  const [isArriving, setIsArriving] = useState(false)
+type Entrance = 'hidden' | 'arriving' | 'settled'
+type Conversation = 'unopened' | 'open' | 'closed'
+
+const spotNow = (): EyeSpot =>
+  journey() > window.innerHeight * LEAVES_HERO_AT ? 'edge' : 'hero'
+
+const entranceNow = (): Entrance =>
+  !prefersStillness() && journey() < 1 ? 'arriving' : 'settled'
+
+function preloadChat() {
+  loadChat().catch(() => {
+    console.warn('[chat] could not preload the chat panel')
+  })
+}
+
+function useEntrance() {
+  const [entrance, setEntrance] = useState<Entrance>('hidden')
   const [spot, setSpot] = useState<EyeSpot>('hero')
-  const [isOpen, setIsOpen] = useState(false)
-  const [wasOpened, setWasOpened] = useState(false)
-  const eyeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const isStill = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches
-
-    const updateSpot = () => {
-      setSpot(journey() > window.innerHeight * LEAVES_HERO_AT ? 'edge' : 'hero')
-    }
-
+    const updateSpot = () => setSpot(spotNow())
     const appear = () => {
       updateSpot()
-      setIsArriving(!isStill && journey() < 1)
-      setIsReady(true)
+      setEntrance(entranceNow())
     }
 
-    const timer = window.setTimeout(appear, 1200)
+    const timer = window.setTimeout(appear, APPEARS_AFTER_MS)
     window.addEventListener('scroll', updateSpot, { passive: true })
     return () => {
       window.clearTimeout(timer)
@@ -41,33 +46,35 @@ export function AiAssistant() {
     }
   }, [])
 
-  const open = () => {
-    setWasOpened(true)
-    setIsOpen(true)
-  }
+  return { entrance, spot }
+}
+
+export function AiAssistant() {
+  const { entrance, spot } = useEntrance()
+  const [conversation, setConversation] = useState<Conversation>('unopened')
+  const eyeRef = useRef<HTMLButtonElement>(null)
+  const isOpen = conversation === 'open'
+
+  const open = () => setConversation('open')
 
   const close = () => {
-    setIsOpen(false)
+    setConversation('closed')
     eyeRef.current?.focus({ preventScroll: true })
   }
 
-  if (!isReady) return null
+  if (entrance === 'hidden') return null
 
   return (
     <>
       <Eye
         ref={eyeRef}
         spot={spot}
-        isArriving={isArriving}
+        isArriving={entrance === 'arriving'}
         isChatOpen={isOpen}
         onClick={isOpen ? close : open}
-        onApproach={() => {
-          loadChat().catch(() => {
-            console.warn('[chat] could not preload the chat panel')
-          })
-        }}
+        onApproach={preloadChat}
       />
-      {wasOpened && <Chat isOpen={isOpen} onClose={close} />}
+      {conversation !== 'unopened' && <Chat isOpen={isOpen} onClose={close} />}
     </>
   )
 }

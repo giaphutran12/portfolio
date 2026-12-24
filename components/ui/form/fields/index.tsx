@@ -2,13 +2,28 @@
 
 import { Field } from '@base-ui/react/field'
 import cn from 'clsx'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useFormContext } from '..'
 import s from './fields.module.css'
 
-type InputFieldProps = {
+interface FieldLabelProps {
+  label: string | undefined
+  className: string | undefined
+  required?: boolean
+}
+
+function FieldLabel({ label, className, required }: FieldLabelProps) {
+  if (!label) return null
+  return (
+    <Field.Label {...(className && { className })}>
+      {label}
+      {required && <span aria-hidden="true"> *</span>}
+    </Field.Label>
+  )
+}
+
+interface FieldProps {
   className?: string
-  type?: 'text' | 'email' | 'password' | 'number' | 'tel' | 'url' | 'search'
   id: string
   name?: string
   label?: string
@@ -18,20 +33,20 @@ type InputFieldProps = {
   idx: number
 }
 
-export function InputField({
+type FieldFrameProps = Pick<
+  FieldProps,
+  'className' | 'label' | 'required' | 'disabled' | 'idx'
+> & { children: ReactNode }
+
+function FieldFrame({
   className,
-  type = 'text',
-  id,
-  name,
   label,
-  placeholder,
   required = false,
   disabled = false,
   idx,
-}: InputFieldProps) {
-  const { state, actions } = useFormContext()
-  const { errors, isActive } = state
-  const { register } = actions
+  children,
+}: FieldFrameProps) {
+  const { errors, isActive } = useFormContext().state
   const error = errors[idx]
 
   return (
@@ -44,22 +59,8 @@ export function InputField({
       )}
       disabled={disabled}
     >
-      {label && (
-        <Field.Label {...(s.label && { className: s.label })}>
-          {label}
-          {required && <span aria-hidden="true"> *</span>}
-        </Field.Label>
-      )}
-      <Field.Control
-        type={type}
-        id={id}
-        name={name ?? id}
-        required={required}
-        placeholder={placeholder}
-        {...(s.input && { className: s.input })}
-        {...register(idx)}
-        render={<input />}
-      />
+      <FieldLabel label={label} className={s.label} required={required} />
+      {children}
       {error?.state && error.message && (
         <Field.Error {...(s.errorMessage && { className: s.errorMessage })}>
           {error.message}
@@ -69,68 +70,58 @@ export function InputField({
   )
 }
 
-type TextareaFieldProps = {
-  className?: string
-  id: string
-  name?: string
-  label?: string
-  placeholder?: string
-  required?: boolean
-  disabled?: boolean
+interface InputFieldProps extends FieldProps {
+  type?: 'text' | 'email' | 'password' | 'number' | 'tel' | 'url' | 'search'
+}
+
+export function InputField({
+  type = 'text',
+  id,
+  name = id,
+  placeholder,
+  ...frame
+}: InputFieldProps) {
+  const { register } = useFormContext().actions
+  return (
+    <FieldFrame {...frame}>
+      <Field.Control
+        type={type}
+        id={id}
+        name={name}
+        required={frame.required ?? false}
+        placeholder={placeholder}
+        {...(s.input && { className: s.input })}
+        {...register(frame.idx)}
+        render={<input />}
+      />
+    </FieldFrame>
+  )
+}
+
+interface TextareaFieldProps extends FieldProps {
   rows?: number
-  idx: number
 }
 
 export function TextareaField({
-  className,
   id,
-  name,
-  label,
+  name = id,
   placeholder,
-  required = false,
-  disabled = false,
   rows = 4,
-  idx,
+  ...frame
 }: TextareaFieldProps) {
-  const { state, actions } = useFormContext()
-  const { errors, isActive } = state
-  const { register } = actions
-  const error = errors[idx]
-  const reg = register(idx)
-
+  const { register } = useFormContext().actions
   return (
-    <Field.Root
-      className={cn(
-        s.field,
-        isActive[idx] && s.active,
-        error?.state && s.error,
-        className
-      )}
-      disabled={disabled}
-    >
-      {label && (
-        <Field.Label {...(s.label && { className: s.label })}>
-          {label}
-          {required && <span aria-hidden="true"> *</span>}
-        </Field.Label>
-      )}
+    <FieldFrame {...frame}>
       <textarea
         id={id}
-        name={name ?? id}
-        required={required}
+        name={name}
+        required={frame.required ?? false}
         placeholder={placeholder}
         rows={rows}
         className={s.textarea}
-        ref={reg.ref}
-        onChange={reg.onChange}
-        onBlur={reg.onBlur}
+        {...register(frame.idx)}
       />
-      {error?.state && error.message && (
-        <Field.Error {...(s.errorMessage && { className: s.errorMessage })}>
-          {error.message}
-        </Field.Error>
-      )}
-    </Field.Root>
+    </FieldFrame>
   )
 }
 
@@ -149,8 +140,7 @@ export function CheckboxesField({
   name = 'interests',
   label = 'Select topics of interest',
 }: CheckboxesFieldProps) {
-  const { actions } = useFormContext()
-  const { register } = actions
+  const { register } = useFormContext().actions
   const [selected, setSelected] = useState<string[]>(['all'])
 
   const handleToggle = (value: string) => {
@@ -159,25 +149,15 @@ export function CheckboxesField({
     )
   }
 
-  const reg = register(idx)
-
   return (
-    <Field.Root
-      {...(cn(s.field, s.checkboxGroup, className) && {
-        className: cn(s.field, s.checkboxGroup, className),
-      })}
-    >
-      {label && (
-        <Field.Label {...(s.groupLabel && { className: s.groupLabel })}>
-          {label}
-        </Field.Label>
-      )}
+    <Field.Root className={cn(s.field, s.checkboxGroup, className)}>
+      <FieldLabel label={label} className={s.groupLabel} />
       <input
         type="hidden"
         name={name}
         id="hidden"
         value={JSON.stringify(selected)}
-        ref={reg.ref}
+        ref={register(idx).ref}
       />
       <div className={s.options}>
         {options.map(({ label, value }) => (
@@ -195,36 +175,25 @@ export function CheckboxesField({
   )
 }
 
+interface SelectorProps<T> {
+  props: Omit<T, 'className' | 'idx'>
+  className?: string
+  idx: number
+}
+
 export const InputSelector = {
   inputType: ({
     props,
-    className,
+    className = '',
     idx,
-  }: {
-    props: Omit<InputFieldProps, 'className' | 'idx'>
-    className?: string
-    idx: number
-  }) => {
-    return (
-      <InputField {...props} idx={idx} key={idx} className={className ?? ''} />
-    )
-  },
+  }: SelectorProps<InputFieldProps>) => (
+    <InputField {...props} idx={idx} key={idx} className={className} />
+  ),
   multipleOption: ({
     props,
-    className,
+    className = '',
     idx,
-  }: {
-    props: Omit<CheckboxesFieldProps, 'className' | 'idx'>
-    className?: string
-    idx: number
-  }) => {
-    return (
-      <CheckboxesField
-        {...props}
-        idx={idx}
-        key={idx}
-        className={className ?? ''}
-      />
-    )
-  },
+  }: SelectorProps<CheckboxesFieldProps>) => (
+    <CheckboxesField {...props} idx={idx} key={idx} className={className} />
+  ),
 }

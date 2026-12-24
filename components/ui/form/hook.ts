@@ -1,7 +1,9 @@
 import {
-  type ChangeEventHandler,
-  type FocusEventHandler,
+  type ChangeEvent,
+  type Dispatch,
+  type FocusEvent,
   type FormEvent,
+  type SetStateAction,
   useActionState,
   useRef,
   useState,
@@ -16,6 +18,85 @@ import type {
   UseFormReturn,
 } from './types'
 
+type TextInput = HTMLInputElement | HTMLTextAreaElement
+
+const NO_ERROR: FieldError = { state: false, message: '' }
+
+const validators: Record<string, (value: string) => boolean> = {
+  email: zodToValidator(emailSchema),
+  phone: zodToValidator(phoneSchema),
+}
+
+export function addValidator(id: string, fn: (value: string) => boolean) {
+  validators[id] = fn
+}
+
+const typeOf = (input: TextInput) =>
+  input instanceof HTMLInputElement ? input.type : 'textarea'
+
+const isHidden = (input: TextInput) =>
+  input.id === 'hidden' || typeOf(input) === 'hidden'
+
+function accepts(input: TextInput, value: string): boolean {
+  const validator = validators[input.id] || validators[typeOf(input)]
+  if (validator) return value !== '' && validator(value)
+  return value !== '' || !input.required
+}
+
+function errorOf(input: TextInput, value: string): FieldError {
+  if (accepts(input, value)) return NO_ERROR
+  return { state: value !== '', message: `Invalid ${input.id || input.name}` }
+}
+
+function setAt<T>(
+  set: Dispatch<SetStateAction<T[]>>,
+  index: number,
+  value: NoInfer<T>
+) {
+  set((prev) => {
+    const next = [...prev]
+    next[index] = value
+    return next
+  })
+}
+
+function useInputs(validatesOnBlur: boolean) {
+  const [isActive, setIsActive] = useState<boolean[]>([])
+  const [isValid, setIsValid] = useState<boolean[]>([])
+  const [errors, setErrors] = useState<FieldError[]>([])
+  const inputsRef = useRef<(TextInput | null)[]>([])
+
+  const initialize = (index: number, input: TextInput) => {
+    setAt(setIsActive, index, false)
+    setAt(setIsValid, index, isHidden(input))
+    setAt(setErrors, index, NO_ERROR)
+  }
+
+  const validate = (index: number, value: string) => {
+    const input = inputsRef.current[index]
+    if (!input) return
+    setAt(setIsValid, index, accepts(input, value))
+    setAt(setErrors, index, errorOf(input, value))
+  }
+
+  const register = (index: number) => ({
+    ref: (input: TextInput | null) => {
+      const isNew = !inputsRef.current[index]
+      inputsRef.current[index] = input
+      if (input && isNew) initialize(index, input)
+    },
+    onChange: ({ target }: ChangeEvent<TextInput>) => {
+      setAt(setIsActive, index, target.value.length > 0)
+      if (!validatesOnBlur) validate(index, target.value)
+    },
+    onBlur: ({ target }: FocusEvent<TextInput>) => {
+      if (validatesOnBlur) validate(index, target.value)
+    },
+  })
+
+  return { register, isActive, isValid, errors }
+}
+
 export function useForm<T = unknown>({
   action,
   initialState = null,
@@ -27,141 +108,24 @@ export function useForm<T = unknown>({
     initialState as FormState<unknown> | null
   )
   const [isPending, startTransition] = useTransition()
-  const [isActive, setIsActive] = useState<boolean[]>([])
-  const [isValid, setIsValid] = useState<boolean[]>([])
-  const [errors, setErrors] = useState<FieldError[]>([])
-  const inputsRefs = useRef<(HTMLInputElement | HTMLTextAreaElement | null)[]>(
-    []
-  )
-  const registeredCount = useRef(0)
-
-  function initializeInput(
-    index: number,
-    input: HTMLInputElement | HTMLTextAreaElement | null
-  ) {
-    setIsActive((prev) => {
-      const next = [...prev]
-      next[index] = false
-      return next
-    })
-    setIsValid((prev) => {
-      const next = [...prev]
-      const isHidden =
-        input?.id === 'hidden' ||
-        (input instanceof HTMLInputElement && input.type === 'hidden')
-      next[index] = isHidden
-      return next
-    })
-    setErrors((prev) => {
-      const next = [...prev]
-      next[index] = { state: false, message: '' }
-      return next
-    })
-  }
+  const inputs = useInputs(onBlur)
+  const { isValid, errors } = inputs
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
-    if (formId) {
-      formData.append('formId', formId)
-    }
-
+    if (formId) formData.append('formId', formId)
     startTransition(async () => {
       await formAction(formData)
     })
   }
 
-  function setToActiveInput(value: string, index: number) {
-    setIsActive((prev) => {
-      const next = [...prev]
-      next[index] = value.length > 0
-      return next
-    })
-  }
-
-  function validate(value: string, index: number) {
-    const element = inputsRefs.current[index]
-    if (!element) return
-
-    const elementType =
-      element instanceof HTMLInputElement ? element.type : 'textarea'
-    const validator = validators[element.id] || validators[elementType]
-
-    const isRequired = element.required
-    let isValidValue: boolean
-
-    if (validator) {
-      isValidValue = value === '' ? false : validator(value)
-    } else {
-      isValidValue = value !== '' || !isRequired
-    }
-
-    setIsValid((prev) => {
-      const next = [...prev]
-      next[index] = isValidValue
-      return next
-    })
-
-    setErrors((prev) => {
-      const next = [...prev]
-      next[index] = {
-        state: !isValidValue && value !== '',
-        message: isValidValue ? '' : `Invalid ${element.id || element.name}`,
-      }
-      return next
-    })
-  }
-
-  function register(index: number) {
-    return {
-      ref: (node: HTMLInputElement | HTMLTextAreaElement | null) => {
-        const isNewRegistration = !inputsRefs.current[index] && node
-        inputsRefs.current[index] = node
-        if (isNewRegistration) {
-          registeredCount.current++
-          initializeInput(index, node)
-        }
-      },
-      onChange: ({
-        target,
-      }: Parameters<
-        ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement>
-      >[0]) => {
-        setToActiveInput(target.value, index)
-        if (!onBlur) {
-          validate(target.value, index)
-        }
-      },
-      onBlur: ({
-        target,
-      }: Parameters<
-        FocusEventHandler<HTMLInputElement | HTMLTextAreaElement>
-      >[0]) => {
-        if (onBlur) {
-          validate(target.value, index)
-        }
-      },
-    }
-  }
-
   return {
+    ...inputs,
     formState: formState as FormState<T> | null,
     formAction,
     onSubmit,
-    register,
-    isActive,
-    isValid,
     isPending,
     isReady: isValid.every(Boolean) && errors.every(({ state }) => !state),
-    errors,
   }
-}
-
-const validators: Record<string, (value: string) => boolean> = {
-  email: zodToValidator(emailSchema),
-  phone: zodToValidator(phoneSchema),
-}
-
-export function addValidator(id: string, fn: (value: string) => boolean) {
-  validators[id] = fn
 }

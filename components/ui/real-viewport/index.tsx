@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react'
 import { mutate } from '@/utils/raf'
 
 export type ViewportValues = {
@@ -11,158 +11,99 @@ export type ViewportValues = {
   scrollbarWidth: number
 }
 
-let viewportState: ViewportValues = {
+const RESIZE_REST_MS = 100
+const NOT_MEASURED: ViewportValues = {
   vw: 0,
   dvh: 0,
   svh: 0,
   lvh: 0,
   scrollbarWidth: 0,
 }
+const MEASURED = [
+  ['vw', '--vw'],
+  ['dvh', '--dvh'],
+  ['svh', '--svh'],
+  ['scrollbarWidth', '--scrollbar-width'],
+] as const
 
+let viewport = NOT_MEASURED
 const listeners = new Set<() => void>()
-
-function emitChange() {
-  for (const listener of listeners) {
-    listener()
-  }
-}
 
 function subscribe(callback: () => void) {
   listeners.add(callback)
   return () => listeners.delete(callback)
 }
 
-function getSnapshot(): ViewportValues {
-  return viewportState
-}
-
-function getServerSnapshot(): ViewportValues {
-  return {
-    vw: 0,
-    dvh: 0,
-    svh: 0,
-    lvh: 0,
-    scrollbarWidth: 0,
-  }
-}
-
-let cachedScrollbarWidth: number | null = null
-
-function getScrollbarWidth(): number {
-  if (cachedScrollbarWidth !== null) {
-    return cachedScrollbarWidth
-  }
-
+function measureScrollbar(): number {
   const outer = document.createElement('div')
+  const inner = document.createElement('div')
   outer.style.visibility = 'hidden'
   outer.style.overflow = 'scroll'
   document.body.appendChild(outer)
-
-  const inner = document.createElement('div')
   outer.appendChild(inner)
-
-  const scrollbarWidth = outer.offsetWidth - inner.offsetWidth
+  const width = outer.offsetWidth - inner.offsetWidth
   outer.remove()
+  return width
+}
 
-  cachedScrollbarWidth = scrollbarWidth
-  return scrollbarWidth
+let scrollbarWidth: number | undefined
+
+function measureViewport(): ViewportValues {
+  const { offsetWidth, clientHeight } = document.documentElement
+  scrollbarWidth ??= measureScrollbar()
+  return {
+    vw: offsetWidth * 0.01,
+    dvh: window.innerHeight * 0.01,
+    svh: clientHeight * 0.01,
+    lvh: 1,
+    scrollbarWidth,
+  }
+}
+
+function writeViewport(next: ViewportValues) {
+  const { style } = document.documentElement
+  for (const [name, property] of MEASURED) {
+    style.setProperty(property, `${Math.round(next[name] * 100) / 100}px`)
+  }
+  style.setProperty('--lvh', '1vh')
 }
 
 function updateViewport() {
   mutate(() => {
-    const vw = document.documentElement.offsetWidth * 0.01
-    const dvh = window.innerHeight * 0.01
-    const svh = document.documentElement.clientHeight * 0.01
-    const lvh = 1
-    const scrollbarWidth = getScrollbarWidth()
-
-    document.documentElement.style.setProperty(
-      '--vw',
-      `${Math.round(vw * 100) / 100}px`
-    )
-    document.documentElement.style.setProperty(
-      '--dvh',
-      `${Math.round(dvh * 100) / 100}px`
-    )
-    document.documentElement.style.setProperty(
-      '--svh',
-      `${Math.round(svh * 100) / 100}px`
-    )
-    document.documentElement.style.setProperty('--lvh', '1vh')
-    document.documentElement.style.setProperty(
-      '--scrollbar-width',
-      `${Math.round(scrollbarWidth * 100) / 100}px`
-    )
-
-    const newState: ViewportValues = { vw, dvh, svh, lvh, scrollbarWidth }
-
-    if (
-      viewportState.vw !== vw ||
-      viewportState.dvh !== dvh ||
-      viewportState.svh !== svh ||
-      viewportState.scrollbarWidth !== scrollbarWidth
-    ) {
-      viewportState = newState
-      emitChange()
-    }
+    const next = measureViewport()
+    writeViewport(next)
+    if (MEASURED.every(([name]) => viewport[name] === next[name])) return
+    viewport = next
+    for (const listener of listeners) listener()
   })
 }
 
-function debounce<T extends (...args: unknown[]) => void>(
-  fn: T,
-  delay: number
-): T {
-  let timeoutId: ReturnType<typeof setTimeout> | null = null
-  return ((...args: unknown[]) => {
-    if (timeoutId) clearTimeout(timeoutId)
-    timeoutId = setTimeout(() => fn(...args), delay)
-  }) as T
-}
+let resizeRest: ReturnType<typeof setTimeout> | undefined
 
-const debouncedUpdateViewport = debounce(updateViewport, 100)
+function updateAfterResize() {
+  clearTimeout(resizeRest)
+  resizeRest = setTimeout(updateViewport, RESIZE_REST_MS)
+}
 
 export function useViewport(): ViewportValues
 export function useViewport<T>(selector: (state: ViewportValues) => T): T
 export function useViewport<T>(
   selector?: (state: ViewportValues) => T
 ): ViewportValues | T {
-  const selectorRef = useRef(selector)
-  const resultRef = useRef<T | ViewportValues | undefined>(undefined)
-  const stateRef = useRef<ViewportValues | undefined>(undefined)
+  const lastRef = useRef<{ state: ViewportValues; result: ViewportValues | T }>(
+    null
+  )
+  const select = (state: ViewportValues) => (selector ? selector(state) : state)
 
-  selectorRef.current = selector
-
-  const getSnapshotWithSelector = (): T | ViewportValues => {
-    const nextState = getSnapshot()
-
-    if (!selectorRef.current) {
-      return nextState
+  const readSelected = () => {
+    if (lastRef.current?.state !== viewport) {
+      lastRef.current = { state: viewport, result: select(viewport) }
     }
-
-    if (stateRef.current === nextState && resultRef.current !== undefined) {
-      return resultRef.current
-    }
-
-    const nextResult = selectorRef.current(nextState)
-
-    if (Object.is(resultRef.current, nextResult)) {
-      return resultRef.current as T
-    }
-
-    stateRef.current = nextState
-    resultRef.current = nextResult
-    return nextResult
+    return lastRef.current.result
   }
 
-  const getServerSnapshotWithSelector = (): T | ViewportValues => {
-    const state = getServerSnapshot()
-    return selectorRef.current ? selectorRef.current(state) : state
-  }
-
-  return useSyncExternalStore(
-    subscribe,
-    getSnapshotWithSelector,
-    getServerSnapshotWithSelector
+  return useSyncExternalStore(subscribe, readSelected, () =>
+    select(NOT_MEASURED)
   )
 }
 
@@ -170,15 +111,11 @@ export function useRealViewport(): ViewportValues {
   return useViewport()
 }
 
-export function RealViewport({ children }: { children?: React.ReactNode }) {
+export function RealViewport({ children }: { children?: ReactNode }) {
   useEffect(() => {
     updateViewport()
-
-    window.addEventListener('resize', debouncedUpdateViewport, false)
-
-    return () => {
-      window.removeEventListener('resize', debouncedUpdateViewport, false)
-    }
+    window.addEventListener('resize', updateAfterResize, false)
+    return () => window.removeEventListener('resize', updateAfterResize, false)
   }, [])
 
   return children ?? null

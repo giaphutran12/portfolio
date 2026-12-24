@@ -1,7 +1,7 @@
 import cn from 'clsx'
 import type { CSSProperties } from 'react'
 import s from './feed.module.css'
-import { Avatar, Icon, Picture } from './feed-art'
+import { Avatar, Icon, type IconName, Picture } from './feed-art'
 import { KEPT, placesOf } from './feed-places'
 import { type Post, posts } from './feed-posts'
 
@@ -13,22 +13,78 @@ const STAGES = [
   'Selection',
 ] as const
 
-function FeedPost({ post }: { post: Post }) {
+function VerifiedBadge() {
+  return (
+    <svg className={s.badge} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m12 1 3 2.3 3.7-.2 1.2 3.5 3 2.2L21.8 12l1.1 3.2-3 2.2-1.2 3.5-3.7-.2L12 23l-3-2.3-3.7.2-1.2-3.5-3-2.2L2.2 12 1.1 8.8l3-2.2 1.2-3.5 3.7.2Z" />
+      <path d="m7.5 12.3 3 3 6-6.3" />
+    </svg>
+  )
+}
+
+function Author({ post }: { post: Post }) {
+  return (
+    <p className={s.author}>
+      <b>{post.name}</b>
+      {post.isVerified && <VerifiedBadge />}
+      <span className={s.handle}>@{post.handle}</span>
+      <span className={s.time}>· {post.time}</span>
+    </p>
+  )
+}
+
+interface CountProps {
+  icon: IconName
+  count: string
+  className?: string
+}
+
+function Count({ icon, count, className }: CountProps) {
+  return (
+    <span className={className}>
+      <Icon name={icon} />
+      {count}
+    </span>
+  )
+}
+
+function Actions({ post }: { post: Post }) {
   const [replies, reposts, likes, views] = post.counts
+  return (
+    <p className={s.actions}>
+      <Count icon="reply" count={replies} />
+      <Count icon="repost" count={reposts} />
+      <Count
+        icon="like"
+        count={likes}
+        className={cn(post.isLiked && s.isLiked)}
+      />
+      <Count icon="views" count={views} />
+      <span className={s.last}>
+        <Icon name="save" />
+        <Icon name="share" />
+      </span>
+    </p>
+  )
+}
+
+function FeedPost({ post }: { post: Post }) {
+  const { filtered, lines, rank = 0 } = post
+  const isBelowTheCut = rank > KEPT
   const style = {
     ...placesOf(post),
-    '--wide-lines': post.lines[0],
-    '--narrow-lines': post.lines[1],
+    '--wide-lines': lines[0],
+    '--narrow-lines': lines[1],
   } as CSSProperties
 
   return (
     <li
       className={cn(
         s.place,
-        post.filtered && s.isFiltered,
-        (post.rank ?? 0) > KEPT && s.isBelowTheCut
+        filtered && s.isFiltered,
+        isBelowTheCut && s.isBelowTheCut
       )}
-      data-step={post.filtered?.step}
+      data-step={filtered?.step}
       style={style}
     >
       <div className={s.post}>
@@ -36,47 +92,16 @@ function FeedPost({ post }: { post: Post }) {
           <Avatar look={post.avatar} />
         </span>
         <div className={s.body}>
-          <p className={s.author}>
-            <b>{post.name}</b>
-            {post.isVerified && (
-              <svg className={s.badge} viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 1 3 2.3 3.7-.2 1.2 3.5 3 2.2L21.8 12l1.1 3.2-3 2.2-1.2 3.5-3.7-.2L12 23l-3-2.3-3.7.2-1.2-3.5-3-2.2L2.2 12 1.1 8.8l3-2.2 1.2-3.5 3.7.2Z" />
-                <path d="m7.5 12.3 3 3 6-6.3" />
-              </svg>
-            )}
-            <span className={s.handle}>@{post.handle}</span>
-            <span className={s.time}>· {post.time}</span>
-          </p>
+          <Author post={post} />
           <p className={s.words}>{post.text}</p>
           {post.picture && (
             <div className={s.picture}>
               <Picture of={post.picture} />
             </div>
           )}
-          <p className={s.actions}>
-            <span>
-              <Icon name="reply" />
-              {replies}
-            </span>
-            <span>
-              <Icon name="repost" />
-              {reposts}
-            </span>
-            <span className={cn(post.isLiked && s.isLiked)}>
-              <Icon name="like" />
-              {likes}
-            </span>
-            <span>
-              <Icon name="views" />
-              {views}
-            </span>
-            <span className={s.last}>
-              <Icon name="save" />
-              <Icon name="share" />
-            </span>
-          </p>
+          <Actions post={post} />
         </div>
-        {post.filtered && <span className={s.why}>{post.filtered.why}</span>}
+        {filtered && <span className={s.why}>{filtered.why}</span>}
       </div>
     </li>
   )

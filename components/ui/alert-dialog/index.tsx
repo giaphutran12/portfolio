@@ -2,85 +2,13 @@
 
 import { AlertDialog as BaseAlertDialog } from '@base-ui/react/alert-dialog'
 import cn from 'clsx'
-import type { ComponentProps, ReactNode } from 'react'
+import {
+  type ComponentProps,
+  cloneElement,
+  isValidElement,
+  type ReactNode,
+} from 'react'
 import s from './alert-dialog.module.css'
-
-type AlertDialogProps = {
-  trigger: ReactNode
-  title: string
-  description?: string
-  confirmLabel?: string
-  cancelLabel?: string
-  onConfirm?: () => void
-  onCancel?: () => void
-  destructive?: boolean
-  className?: string
-}
-
-function AlertDialog({
-  trigger,
-  title,
-  description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
-  onConfirm,
-  onCancel,
-  destructive = false,
-  className,
-}: AlertDialogProps) {
-  return (
-    <BaseAlertDialog.Root>
-      <BaseAlertDialog.Trigger
-        render={(props) => {
-          if (
-            typeof trigger === 'object' &&
-            trigger !== null &&
-            'type' in trigger
-          ) {
-            const triggerEl = trigger as React.ReactElement<
-              Record<string, unknown>
-            >
-            return <triggerEl.type {...triggerEl.props} {...props} />
-          }
-          return <button {...props}>{trigger}</button>
-        }}
-      />
-      <BaseAlertDialog.Portal>
-        <BaseAlertDialog.Backdrop
-          {...(s.backdrop && { className: s.backdrop })}
-        />
-        <BaseAlertDialog.Popup
-          {...(cn(s.popup, className) && { className: cn(s.popup, className) })}
-        >
-          <BaseAlertDialog.Title {...(s.title && { className: s.title })}>
-            {title}
-          </BaseAlertDialog.Title>
-          {description && (
-            <BaseAlertDialog.Description
-              {...(s.description && { className: s.description })}
-            >
-              {description}
-            </BaseAlertDialog.Description>
-          )}
-          <div className={s.actions}>
-            <BaseAlertDialog.Close
-              {...(s.cancel && { className: s.cancel })}
-              onClick={onCancel}
-            >
-              {cancelLabel}
-            </BaseAlertDialog.Close>
-            <BaseAlertDialog.Close
-              className={cn(s.confirm, destructive && s.destructive)}
-              onClick={onConfirm}
-            >
-              {confirmLabel}
-            </BaseAlertDialog.Close>
-          </div>
-        </BaseAlertDialog.Popup>
-      </BaseAlertDialog.Portal>
-    </BaseAlertDialog.Root>
-  )
-}
 
 const Root = BaseAlertDialog.Root
 const Trigger = BaseAlertDialog.Trigger
@@ -118,6 +46,61 @@ const Description = ({
 )
 
 const Close = BaseAlertDialog.Close
+
+function renderTrigger(trigger: ReactNode, props: ComponentProps<'button'>) {
+  if (isValidElement<Record<string, unknown>>(trigger)) {
+    return cloneElement(trigger, { ...props })
+  }
+  return <button {...props}>{trigger}</button>
+}
+
+type AlertDialogProps = {
+  trigger: ReactNode
+  title: string
+  description?: string
+  confirmLabel?: string
+  cancelLabel?: string
+  onConfirm?: () => void
+  onCancel?: () => void
+  destructive?: boolean
+  className?: string
+}
+
+function AlertDialog({
+  trigger,
+  title,
+  description,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  onConfirm,
+  onCancel,
+  destructive = false,
+  className,
+}: AlertDialogProps) {
+  return (
+    <Root>
+      <Trigger render={(props) => renderTrigger(trigger, props)} />
+      <Portal>
+        <Backdrop />
+        <Popup {...(className && { className })}>
+          <Title>{title}</Title>
+          {description && <Description>{description}</Description>}
+          <div className={s.actions}>
+            <Close className={cn(s.cancel)} onClick={onCancel}>
+              {cancelLabel}
+            </Close>
+            <Close
+              className={cn(s.confirm, destructive && s.destructive)}
+              onClick={onConfirm}
+            >
+              {confirmLabel}
+            </Close>
+          </div>
+        </Popup>
+      </Portal>
+    </Root>
+  )
+}
 
 AlertDialog.Root = Root
 AlertDialog.Trigger = Trigger

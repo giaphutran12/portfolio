@@ -6,6 +6,29 @@ import type { Project } from '@/lib/content/portfolio'
 import { ProjectLinks } from './project-links'
 import s from './projects.module.css'
 
+const SMALL_SIZES = '(max-width: 639px) 100vw, (max-width: 1179px) 50vw, 340px'
+const WIDE_SIZES = '(max-width: 899px) 100vw, 800px'
+
+function Words({ project }: { project: Project }) {
+  return (
+    <div className={s.rowWords}>
+      <h3 className={s.rowName}>{project.name}</h3>
+      <div className={s.rowBody}>
+        <p className={s.rowSummary}>
+          <Emphasis text={project.summary} />
+        </p>
+        {project.details.map((detail) => (
+          <p key={detail}>
+            <Emphasis text={detail} />
+          </p>
+        ))}
+        {project.date && <p>{project.date}</p>}
+        <ProjectLinks project={project} />
+      </div>
+    </div>
+  )
+}
+
 interface ProjectRowProps {
   project: Project
   isSmall?: boolean
@@ -22,32 +45,14 @@ export function ProjectRow({ project, isSmall = false }: ProjectRowProps) {
       poster={media.poster}
       hasSound={media.hasSound}
       isCompact={isSmall}
-      sizes={
-        isSmall
-          ? '(max-width: 639px) 100vw, (max-width: 1179px) 50vw, 340px'
-          : '(max-width: 899px) 100vw, 800px'
-      }
+      sizes={isSmall ? SMALL_SIZES : WIDE_SIZES}
     />
   )
 
   return (
     <article className={cn(s.row, isSmall && s.isSmall)}>
       {isSmall && clip}
-      <div className={s.rowWords}>
-        <h3 className={s.rowName}>{project.name}</h3>
-        <div className={s.rowBody}>
-          <p className={s.rowSummary}>
-            <Emphasis text={project.summary} />
-          </p>
-          {project.details.map((detail) => (
-            <p key={detail}>
-              <Emphasis text={detail} />
-            </p>
-          ))}
-          {project.date && <p>{project.date}</p>}
-          <ProjectLinks project={project} />
-        </div>
-      </div>
+      <Words project={project} />
       {!isSmall && clip}
     </article>
   )

@@ -44,17 +44,8 @@ export function useThemeLegacy(): ThemeContextLegacyType {
   }
 }
 
-export function Theme({
-  children,
-  theme,
-  global,
-}: {
-  children: React.ReactNode
-  theme: ThemeName
-  global?: boolean
-}) {
+function useCurrentTheme(theme: ThemeName, isGlobal: boolean | undefined) {
   const pathname = usePathname()
-
   const [currentTheme, setCurrentTheme] = useState(theme)
 
   useEffect(() => {
@@ -63,26 +54,32 @@ export function Theme({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: we need to trigger on path change
   useEffect(() => {
-    if (global) {
-      document.documentElement.setAttribute('data-theme', currentTheme)
-    }
-  }, [pathname, currentTheme, global])
+    if (!isGlobal) return
+    document.documentElement.setAttribute('data-theme', currentTheme)
+  }, [pathname, currentTheme, isGlobal])
+
+  return [currentTheme, setCurrentTheme] as const
+}
+
+interface ThemeProps {
+  children: React.ReactNode
+  theme: ThemeName
+  global?: boolean
+}
+
+export function Theme({ children, theme, global }: ThemeProps) {
+  const [name, setTheme] = useCurrentTheme(theme, global)
 
   const contextValue: ThemeContextStandard = {
-    state: {
-      name: currentTheme,
-      theme: themes[currentTheme],
-    },
-    actions: {
-      setTheme: setCurrentTheme,
-    },
+    state: { name, theme: themes[name] },
+    actions: { setTheme },
   }
 
   return (
     <>
       {global && (
         <script>
-          {`document.documentElement.setAttribute('data-theme', '${currentTheme}');`}
+          {`document.documentElement.setAttribute('data-theme', '${name}');`}
         </script>
       )}
       <ThemeContextInternal.Provider value={contextValue}>

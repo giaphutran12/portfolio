@@ -15,7 +15,12 @@ import type {
   SubmitButtonProps,
 } from './types'
 
+const RESET_AFTER_MS = 2000
+
 const FormContext = createContext<FormContextStandard | null>(null)
+
+const hasFailed = (state: FormState | null): state is FormState =>
+  state !== null && state.status >= 400
 
 export function useFormContext(): FormContextStandard {
   const context = useContext(FormContext)
@@ -64,6 +69,25 @@ type FormProviderProps<T> = FormProps<T> & {
   setKey: (key: string | null) => void
 }
 
+function useOutcome<T>(
+  formState: FormState<unknown> | null,
+  {
+    onSuccess,
+    onError,
+    setKey,
+  }: Pick<FormProviderProps<T>, 'onSuccess' | 'onError' | 'setKey'>
+) {
+  useEffect(() => {
+    if (!formState) return
+    if (formState.status === 200) {
+      onSuccess?.(formState as FormState<T>)
+      mutate(() => {
+        setTimeout(() => setKey(crypto.randomUUID()), RESET_AFTER_MS)
+      })
+    } else if (hasFailed(formState)) onError?.(formState as FormState<T>)
+  }, [formState, onSuccess, onError, setKey])
+}
+
 function FormProvider<T = unknown>({
   children,
   setKey,
@@ -74,57 +98,22 @@ function FormProvider<T = unknown>({
   className,
   ...props
 }: FormProviderProps<T>) {
-  const {
-    formAction,
-    onSubmit,
-    formState,
-    isPending,
-    isReady,
-    isActive,
-    isValid,
-    errors,
-    register,
-  } = useForm({
+  const { formAction, onSubmit, register, ...state } = useForm({
     action: action as FormAction<unknown>,
     ...(formId && { formId }),
     initialState: null,
   })
 
-  useEffect(() => {
-    if (!formState) return
-
-    if (formState.status === 200) {
-      onSuccess?.(formState as FormState<T>)
-      mutate(() => {
-        setTimeout(() => {
-          setKey(crypto.randomUUID())
-        }, 2000)
-      })
-    } else if (formState.status >= 400) {
-      onError?.(formState as FormState<T>)
-    }
-  }, [formState, onSuccess, onError, setKey])
-
-  const resetForm = () => {
-    setKey(crypto.randomUUID())
-  }
+  useOutcome<T>(state.formState, {
+    setKey,
+    ...(onSuccess && { onSuccess }),
+    ...(onError && { onError }),
+  })
 
   const contextValue: FormContextStandard = {
-    state: {
-      formState,
-      isPending,
-      isReady,
-      isActive,
-      isValid,
-      errors,
-    },
-    actions: {
-      register,
-      resetForm,
-    },
-    meta: {
-      formId: formId ?? '',
-    },
+    state,
+    actions: { register, resetForm: () => setKey(crypto.randomUUID()) },
+    meta: { formId: formId ?? '' },
   }
 
   return (
@@ -150,42 +139,28 @@ export function SubmitButton({
   errorText = 'Error',
   ...props
 }: SubmitButtonProps) {
-  const { state } = useFormContext()
-  const { isReady, isPending, formState } = state
+  const { isReady, isPending, formState } = useFormContext().state
+  const isSuccess = formState?.status === 200
+  const isError = hasFailed(formState)
+  const isDisabled = !isReady || isPending
   const [buttonText, setButtonText] = useState(defaultText)
 
-  const isSuccess = formState?.status === 200
-  const isError = formState?.status && formState.status >= 400
+  const textNow = () => {
+    if (isSuccess) return successText
+    if (isError) return errorText
+    if (isPending) return pendingText
+    return children?.toString() ?? defaultText
+  }
+  const nextText = textNow()
 
-  useEffect(() => {
-    if (isSuccess) {
-      setButtonText(successText)
-    } else if (isError) {
-      setButtonText(errorText)
-    } else if (isPending) {
-      setButtonText(pendingText)
-    } else {
-      setButtonText(children?.toString() ?? defaultText)
-    }
-  }, [
-    isPending,
-    isSuccess,
-    isError,
-    successText,
-    errorText,
-    pendingText,
-    defaultText,
-    children,
-  ])
+  useEffect(() => setButtonText(nextText), [nextText])
 
   return (
     <button
       type="submit"
-      aria-disabled={!isReady || isPending}
-      onClick={(e) => {
-        if (!isReady || isPending) {
-          e.preventDefault()
-        }
+      aria-disabled={isDisabled}
+      onClick={(event) => {
+        if (isDisabled) event.preventDefault()
       }}
       className={cn(
         className,
@@ -203,16 +178,9 @@ export function SubmitButton({
 }
 
 export function Messages({ className, ...props }: MessagesProps) {
-  const { state } = useFormContext()
-  const { errors, formState } = state
-
-  const allErrors = [
-    ...errors.filter((e) => e.state).map((e) => e.message),
-    ...(formState?.status && formState.status >= 400
-      ? [formState.message]
-      : []),
-  ]
-
+  const { errors, formState } = useFormContext().state
+  const allErrors = errors.filter((e) => e.state).map((e) => e.message)
+  if (hasFailed(formState)) allErrors.push(formState.message)
   if (allErrors.length === 0) return null
 
   return (

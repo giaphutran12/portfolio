@@ -38,36 +38,21 @@ const DEFAULT_TRANSFORM = {
 
 type Transform = typeof DEFAULT_TRANSFORM
 type TransformCallback = (transform: Transform) => void
+type Axes = Transform['translate']
+type SetAxes = (x?: number, y?: number, z?: number) => void
+
 type TransformRef = {
-  setTranslate: (x?: number, y?: number, z?: number) => void
-  setRotate: (x?: number, y?: number, z?: number) => void
-  setScale: (x?: number, y?: number, z?: number) => void
-  setClip: ({
-    top,
-    right,
-    bottom,
-    left,
-  }: {
-    top?: number
-    right?: number
-    bottom?: number
-    left?: number
-  }) => void
+  setTranslate: SetAxes
+  setRotate: SetAxes
+  setScale: SetAxes
+  setClip: (clip: Partial<Transform['clip']>) => void
 }
 
-type TransformContextType = {
+type TransformContextType = Omit<TransformRef, 'setClip'> & {
   getTransform: () => Transform
   addCallback: (callback: TransformCallback) => void
   removeCallback: (callback: TransformCallback) => void
-  setTranslate: (x?: number, y?: number, z?: number) => void
-  setRotate: (x?: number, y?: number, z?: number) => void
-  setScale: (x?: number, y?: number, z?: number) => void
-  setClip: (params?: {
-    top?: number
-    right?: number
-    bottom?: number
-    left?: number
-  }) => void
+  setClip: (clip?: Partial<Transform['clip']>) => void
   setUserData: (key: string | number, value: unknown) => void
 }
 
@@ -82,119 +67,97 @@ export const TransformContext = createContext<TransformContextType>({
   setUserData: () => {},
 })
 
+const added = (a: Axes, b: Axes): Axes => ({
+  x: a.x + b.x,
+  y: a.y + b.y,
+  z: a.z + b.z,
+})
+
+const multiplied = (a: Axes, b: Axes): Axes => ({
+  x: a.x * b.x,
+  y: a.y * b.y,
+  z: a.z * b.z,
+})
+
+function combine(parent: Transform, own: Transform): Transform {
+  const { translate, rotate, scale, clip, userData } = structuredClone(parent)
+  return {
+    translate: added(translate, own.translate),
+    rotate: added(rotate, own.rotate),
+    scale: multiplied(scale, own.scale),
+    clip,
+    userData: { ...own.userData, ...userData },
+  }
+}
+
+function replaceNumbers<T extends Record<string, number>>(old: T, next: T): T {
+  const given = Object.entries(next).filter(([, value]) => !Number.isNaN(value))
+  return { ...old, ...Object.fromEntries(given) }
+}
+
+function useCallbacks() {
+  const callbacksRef = useRef<TransformCallback[]>([])
+
+  return {
+    addCallback: (callback: TransformCallback) => {
+      callbacksRef.current.push(callback)
+    },
+    removeCallback: (callback: TransformCallback) => {
+      callbacksRef.current = callbacksRef.current.filter(
+        (each) => each !== callback
+      )
+    },
+    callAll: (getTransform: () => Transform) => {
+      for (const callback of callbacksRef.current) callback(getTransform())
+    },
+  }
+}
+
 type TransformProviderProps = {
   children: ReactNode
   ref?: Ref<TransformRef>
 }
 
 export function TransformProvider({ children, ref }: TransformProviderProps) {
-  const parentTransformRef = useRef(structuredClone(DEFAULT_TRANSFORM))
-  const transformRef = useRef(structuredClone(DEFAULT_TRANSFORM))
+  const parentRef = useRef(structuredClone(DEFAULT_TRANSFORM))
+  const ownRef = useRef(structuredClone(DEFAULT_TRANSFORM))
+  const { addCallback, removeCallback, callAll } = useCallbacks()
 
-  function getTransform(): Transform {
-    const transform = structuredClone(parentTransformRef.current)
+  const getTransform = () => combine(parentRef.current, ownRef.current)
+  const update = useEffectEvent(() => callAll(getTransform))
 
-    transform.translate.x += transformRef.current.translate.x
-    transform.translate.y += transformRef.current.translate.y
-    transform.translate.z += transformRef.current.translate.z
-
-    transform.rotate.x += transformRef.current.rotate.x
-    transform.rotate.y += transformRef.current.rotate.y
-    transform.rotate.z += transformRef.current.rotate.z
-
-    transform.scale.x *= transformRef.current.scale.x
-    transform.scale.y *= transformRef.current.scale.y
-    transform.scale.z *= transformRef.current.scale.z
-
-    transform.userData = {
-      ...transformRef.current.userData,
-      ...transform.userData,
-    }
-
-    return transform
-  }
-
-  const callbacksRefs = useRef<TransformCallback[]>([])
-
-  function addCallback(callback: TransformCallback) {
-    callbacksRefs.current.push(callback)
-  }
-
-  function removeCallback(callback: TransformCallback) {
-    callbacksRefs.current = callbacksRefs.current.filter(
-      (ref) => ref !== callback
-    )
-  }
-
-  const update = useEffectEvent(() => {
-    for (const callback of callbacksRefs.current) {
-      callback(getTransform())
-    }
-  })
-
-  function setTranslate(x = 0, y = 0, z = 0) {
-    if (!Number.isNaN(x)) transformRef.current.translate.x = Number(x)
-    if (!Number.isNaN(y)) transformRef.current.translate.y = Number(y)
-    if (!Number.isNaN(z)) transformRef.current.translate.z = Number(z)
-
+  const change = (part: Partial<Transform>) => {
+    ownRef.current = { ...ownRef.current, ...part }
     update()
   }
 
-  function setRotate(x = 0, y = 0, z = 0) {
-    if (!Number.isNaN(x)) transformRef.current.rotate.x = Number(x)
-    if (!Number.isNaN(y)) transformRef.current.rotate.y = Number(y)
-    if (!Number.isNaN(z)) transformRef.current.rotate.z = Number(z)
-
-    update()
-  }
-
-  function setScale(x = 1, y = 1, z = 1) {
-    if (!Number.isNaN(x)) transformRef.current.scale.x = Number(x)
-    if (!Number.isNaN(y)) transformRef.current.scale.y = Number(y)
-    if (!Number.isNaN(z)) transformRef.current.scale.z = Number(z)
-
-    update()
-  }
-
-  function setClip({ top = 0, right = 0, bottom = 0, left = 0 } = {}) {
-    if (!Number.isNaN(top)) transformRef.current.clip.top = Number(top)
-    if (!Number.isNaN(right)) transformRef.current.clip.right = Number(right)
-    if (!Number.isNaN(bottom)) transformRef.current.clip.bottom = Number(bottom)
-    if (!Number.isNaN(left)) transformRef.current.clip.left = Number(left)
-
-    update()
-  }
-
-  function setUserData(key: string | number, value: unknown) {
-    transformRef.current.userData[key] = value
-    update()
+  const setters = {
+    setTranslate: (x = 0, y = 0, z = 0) =>
+      change({
+        translate: replaceNumbers(ownRef.current.translate, { x, y, z }),
+      }),
+    setRotate: (x = 0, y = 0, z = 0) =>
+      change({ rotate: replaceNumbers(ownRef.current.rotate, { x, y, z }) }),
+    setScale: (x = 1, y = 1, z = 1) =>
+      change({ scale: replaceNumbers(ownRef.current.scale, { x, y, z }) }),
+    setClip: ({ top = 0, right = 0, bottom = 0, left = 0 } = {}) =>
+      change({
+        clip: replaceNumbers(ownRef.current.clip, { top, right, bottom, left }),
+      }),
+    setUserData: (key: string | number, value: unknown) =>
+      change({ userData: { ...ownRef.current.userData, [key]: value } }),
   }
 
   useTransform((transform) => {
-    parentTransformRef.current = structuredClone(transform)
+    parentRef.current = structuredClone(transform)
     update()
   })
 
-  useImperativeHandle(ref, () => ({
-    setTranslate,
-    setRotate,
-    setScale,
-    setClip,
-    setUserData,
-  }))
+  useImperativeHandle(ref, () => setters)
 
   return (
     <TransformContext
-      value={{
-        getTransform,
-        addCallback,
-        removeCallback,
-        setTranslate,
-        setRotate,
-        setScale,
-        setClip,
-        setUserData,
-      }}
+      value={{ getTransform, addCallback, removeCallback, ...setters }}
     >
       {children}
     </TransformContext>
@@ -212,9 +175,7 @@ export function useTransform(
     if (!callback) return
 
     addCallback(callback)
-    return () => {
-      removeCallback(callback)
-    }
+    return () => removeCallback(callback)
   }, [callback, addCallback, removeCallback, ...deps])
 
   return getTransform

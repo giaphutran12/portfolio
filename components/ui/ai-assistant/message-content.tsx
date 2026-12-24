@@ -9,218 +9,180 @@ type Block =
   | { type: 'list'; items: string[]; ordered: boolean }
   | { type: 'code'; content: string }
 
+interface Taken {
+  block: Block
+  next: number
+}
+
+const FENCE = '```'
 const ORDERED_LIST_PATTERN = /^\d+\.\s+/
 const UNORDERED_LIST_PATTERN = /^[-*]\s+/
 const INLINE_PATTERN =
-  /(\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\))|(\*\*([^*]+)\*\*)|(__([^_\n]+)__)|(`([^`]+)`)|(\*([^*\n]+)\*)|(_([^_\n]+)_)/g
+  /\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)|\*\*([^*]+)\*\*|__([^_\n]+)__|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_/g
+
+const isBlank = (line: string) => !line.trim()
+const isFence = (line: string) => line.startsWith(FENCE)
+const isOrdered = (line: string) => ORDERED_LIST_PATTERN.test(line)
+const isListItem = (line: string) =>
+  isOrdered(line) || UNORDERED_LIST_PATTERN.test(line)
+const isText = (line: string) =>
+  !(isBlank(line) || isFence(line) || isListItem(line))
+
+function takeWhile(
+  lines: readonly string[],
+  from: number,
+  belongs: (line: string) => boolean
+): string[] {
+  const end = lines.findIndex((line, i) => i >= from && !belongs(line))
+  return lines.slice(from, end === -1 ? undefined : end)
+}
+
+function takeCode(lines: readonly string[], fence: number): Taken {
+  const code = takeWhile(lines, fence + 1, (line) => !isFence(line))
+  return {
+    block: { type: 'code', content: code.join('\n') },
+    next: fence + code.length + 2,
+  }
+}
+
+function takeList(lines: readonly string[], from: number): Taken {
+  const ordered = isOrdered(lines[from] ?? '')
+  const bullet = ordered ? ORDERED_LIST_PATTERN : UNORDERED_LIST_PATTERN
+  const found = takeWhile(lines, from, (line) => bullet.test(line))
+  const items = found.map((line) => line.replace(bullet, ''))
+  return { block: { type: 'list', items, ordered }, next: from + items.length }
+}
+
+function takeParagraph(lines: readonly string[], from: number): Taken {
+  const text = takeWhile(lines, from, isText)
+  return {
+    block: { type: 'paragraph', content: text.join('\n') },
+    next: from + text.length,
+  }
+}
+
+function takeBlock(lines: readonly string[], from: number): Taken {
+  const line = lines[from] ?? ''
+  if (isFence(line)) return takeCode(lines, from)
+  if (isListItem(line)) return takeList(lines, from)
+  return takeParagraph(lines, from)
+}
 
 function parseBlocks(content: string): Block[] {
-  const normalized = content.replace(/\r\n/g, '\n').trim()
-  if (!normalized) return []
-
-  const lines = normalized.split('\n')
+  const lines = content.replace(/\r\n/g, '\n').trim().split('\n')
   const blocks: Block[] = []
   let i = 0
-
   while (i < lines.length) {
-    const line = lines[i] ?? ''
-
-    if (!line.trim()) {
+    if (isBlank(lines[i] ?? '')) {
       i += 1
       continue
     }
-
-    if (line.startsWith('```')) {
-      const codeLines: string[] = []
-      i += 1
-
-      while (i < lines.length && !(lines[i] ?? '').startsWith('```')) {
-        codeLines.push(lines[i] ?? '')
-        i += 1
-      }
-
-      if (i < lines.length && (lines[i] ?? '').startsWith('```')) {
-        i += 1
-      }
-
-      blocks.push({ type: 'code', content: codeLines.join('\n') })
-      continue
-    }
-
-    if (ORDERED_LIST_PATTERN.test(line) || UNORDERED_LIST_PATTERN.test(line)) {
-      const ordered = ORDERED_LIST_PATTERN.test(line)
-      const items: string[] = []
-
-      while (i < lines.length) {
-        const current = lines[i] ?? ''
-        if (!current.trim()) break
-
-        if (ordered && ORDERED_LIST_PATTERN.test(current)) {
-          items.push(current.replace(ORDERED_LIST_PATTERN, ''))
-          i += 1
-          continue
-        }
-
-        if (!ordered && UNORDERED_LIST_PATTERN.test(current)) {
-          items.push(current.replace(UNORDERED_LIST_PATTERN, ''))
-          i += 1
-          continue
-        }
-
-        break
-      }
-
-      blocks.push({ type: 'list', items, ordered })
-      continue
-    }
-
-    const paragraphLines = [line]
-    i += 1
-
-    while (i < lines.length) {
-      const current = lines[i] ?? ''
-      if (!current.trim()) break
-      if (current.startsWith('```')) break
-      if (
-        ORDERED_LIST_PATTERN.test(current) ||
-        UNORDERED_LIST_PATTERN.test(current)
-      ) {
-        break
-      }
-
-      paragraphLines.push(current)
-      i += 1
-    }
-
-    blocks.push({ type: 'paragraph', content: paragraphLines.join('\n') })
+    const { block, next } = takeBlock(lines, i)
+    blocks.push(block)
+    i = next
   }
-
   return blocks
+}
+
+function MarkedText({ match }: { match: RegExpExecArray }) {
+  const [, label, href, stars, lines, code, star, line] = match
+  const strong = stars ?? lines
+  const emphasis = star ?? line
+  if (label && href) {
+    return (
+      <Link
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className={s.messageLink}
+      >
+        {renderInline(label)}
+      </Link>
+    )
+  }
+  if (strong) {
+    return <strong className={s.messageStrong}>{renderInline(strong)}</strong>
+  }
+  if (code) return <code className={s.inlineCode}>{code}</code>
+  if (!emphasis) return null
+  return <em className={s.messageEmphasis}>{renderInline(emphasis)}</em>
 }
 
 function renderInline(content: string): ReactNode[] {
   const nodes: ReactNode[] = []
-  let lastIndex = 0
-
+  let cursor = 0
   for (const match of content.matchAll(INLINE_PATTERN)) {
-    const fullMatch = match[0]
-    const start = match.index ?? 0
-
-    if (start > lastIndex) {
-      nodes.push(content.slice(lastIndex, start))
-    }
-
-    if (match[2] && match[3]) {
-      nodes.push(
-        <Link
-          key={`${start}-link`}
-          href={match[3]}
-          target="_blank"
-          rel="noreferrer"
-          className={s.messageLink}
-        >
-          {renderInline(match[2])}
-        </Link>
-      )
-    } else if (match[5]) {
-      nodes.push(
-        <strong key={`${start}-strong-a`} className={s.messageStrong}>
-          {renderInline(match[5])}
-        </strong>
-      )
-    } else if (match[7]) {
-      nodes.push(
-        <strong key={`${start}-strong-b`} className={s.messageStrong}>
-          {renderInline(match[7])}
-        </strong>
-      )
-    } else if (match[9]) {
-      nodes.push(
-        <code key={`${start}-code`} className={s.inlineCode}>
-          {match[9]}
-        </code>
-      )
-    } else if (match[11]) {
-      nodes.push(
-        <em key={`${start}-em-a`} className={s.messageEmphasis}>
-          {renderInline(match[11])}
-        </em>
-      )
-    } else if (match[13]) {
-      nodes.push(
-        <em key={`${start}-em-b`} className={s.messageEmphasis}>
-          {renderInline(match[13])}
-        </em>
-      )
-    }
-
-    lastIndex = start + fullMatch.length
+    if (match.index > cursor) nodes.push(content.slice(cursor, match.index))
+    nodes.push(<MarkedText key={match.index} match={match} />)
+    cursor = match.index + match[0].length
   }
-
-  if (lastIndex < content.length) {
-    nodes.push(content.slice(lastIndex))
-  }
-
+  if (cursor < content.length) nodes.push(content.slice(cursor))
   return nodes
+}
+
+function withKeys<T>(things: readonly T[], nameOf: (thing: T) => string) {
+  const seen = new Map<string, number>()
+  return things.map((thing) => {
+    const name = nameOf(thing)
+    const count = seen.get(name) ?? 0
+    seen.set(name, count + 1)
+    return { key: `${name}-${count}`, thing }
+  })
+}
+
+const asItIs = (text: string) => text
+
+function MessageList({
+  items,
+  ordered,
+}: {
+  items: string[]
+  ordered: boolean
+}) {
+  const ListTag = ordered ? 'ol' : 'ul'
+  return (
+    <ListTag className={s.messageList}>
+      {withKeys(items, asItIs).map(({ key, thing: text }) => (
+        <li key={key}>{renderInline(text)}</li>
+      ))}
+    </ListTag>
+  )
+}
+
+function MessageParagraph({ content }: { content: string }) {
+  return (
+    <p className={s.messageParagraph}>
+      {withKeys(content.split('\n'), asItIs).map(
+        ({ key, thing: line }, index) => (
+          <span key={key}>
+            {index > 0 && <br />}
+            {renderInline(line)}
+          </span>
+        )
+      )}
+    </p>
+  )
+}
+
+function MessageBlock({ block }: { block: Block }) {
+  if (block.type === 'list') return <MessageList {...block} />
+  if (block.type === 'paragraph') return <MessageParagraph {...block} />
+  return (
+    <pre className={s.codeBlock}>
+      <code>{block.content}</code>
+    </pre>
+  )
 }
 
 export function MessageContent({ content }: { content: string }) {
   const blocks = parseBlocks(content)
-
-  if (blocks.length === 0) {
-    return null
-  }
+  if (blocks.length === 0) return null
 
   return (
     <div className={s.messageBody}>
-      {blocks.map((block) => {
-        if (block.type === 'code') {
-          return (
-            <pre key={`code-${block.content}`} className={s.codeBlock}>
-              <code>{block.content}</code>
-            </pre>
-          )
-        }
-
-        if (block.type === 'list') {
-          const ListTag = block.ordered ? 'ol' : 'ul'
-          const listKey = `${block.ordered ? 'ordered' : 'unordered'}-${block.items.join('|')}`
-          const itemCounts = new Map<string, number>()
-
-          return (
-            <ListTag key={listKey} className={s.messageList}>
-              {block.items.map((item) => {
-                const itemCount = itemCounts.get(item) ?? 0
-                itemCounts.set(item, itemCount + 1)
-
-                return (
-                  <li key={`${listKey}-${item}-${itemCount}`}>
-                    {renderInline(item)}
-                  </li>
-                )
-              })}
-            </ListTag>
-          )
-        }
-
-        const lineCounts = new Map<string, number>()
-
-        return (
-          <p key={`paragraph-${block.content}`} className={s.messageParagraph}>
-            {block.content.split('\n').map((line, lineIndex) => {
-              const lineCount = lineCounts.get(line) ?? 0
-              lineCounts.set(line, lineCount + 1)
-
-              return (
-                <span key={`${block.content}-${line}-${lineCount}`}>
-                  {lineIndex > 0 && <br />}
-                  {renderInline(line)}
-                </span>
-              )
-            })}
-          </p>
-        )
-      })}
+      {withKeys(blocks, JSON.stringify).map(({ key, thing: block }) => (
+        <MessageBlock key={key} block={block} />
+      ))}
     </div>
   )
 }

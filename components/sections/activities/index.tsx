@@ -3,6 +3,26 @@ import { WaterPhoto } from '@/components/ui/water-photo'
 import { activities, lifePhotos } from '@/lib/content/portfolio'
 import s from './activities.module.css'
 
+type Activity = (typeof activities)[number]
+
+function PlaceAndTime({ activity }: { activity: Activity }) {
+  const { place, time, url } = activity
+  if (!(place || time)) return null
+  return (
+    <p className={s.place}>
+      {url && place ? (
+        <Link href={url} className={s.link}>
+          {place}
+        </Link>
+      ) : (
+        place
+      )}
+      {place && time && ', '}
+      {time}
+    </p>
+  )
+}
+
 export function Activities() {
   return (
     <section id="other-experience" className={s.activities}>
@@ -11,19 +31,7 @@ export function Activities() {
         {activities.map((activity) => (
           <article key={activity.title} className={s.activity}>
             <h3 className={s.title}>{activity.title}</h3>
-            {(activity.place || activity.time) && (
-              <p className={s.place}>
-                {activity.url && activity.place ? (
-                  <Link href={activity.url} className={s.link}>
-                    {activity.place}
-                  </Link>
-                ) : (
-                  activity.place
-                )}
-                {activity.place && activity.time && ', '}
-                {activity.time}
-              </p>
-            )}
+            <PlaceAndTime activity={activity} />
             {activity.text && <p className={s.text}>{activity.text}</p>}
           </article>
         ))}
