@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { themes } from '@/styles/colors'
+import { themes } from '@/lib/styles/colors'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

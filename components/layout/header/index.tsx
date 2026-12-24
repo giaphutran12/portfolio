@@ -5,7 +5,7 @@ import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import { Link } from '@/components/ui/link'
 import { goTo, journey } from '@/lib/climb'
 import { useStore } from '@/lib/hooks/store'
-import { breakpoints } from '@/styles/config'
+import { breakpoints } from '@/lib/styles/config'
 import s from './header.module.css'
 
 const NAV_LINKS = [

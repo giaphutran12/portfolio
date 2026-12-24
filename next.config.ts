@@ -22,59 +22,6 @@ const nextConfig: NextConfig = {
       fullUrl: true,
     },
   },
-  turbopack: {
-    rules: {
-      '*.svg': {
-        loaders: [
-          {
-            loader: '@svgr/webpack',
-            options: {
-              memo: true,
-              dimensions: false,
-              svgoConfig: {
-                multipass: true,
-                plugins: [
-                  'removeDimensions',
-                  'removeOffCanvasPaths',
-                  'reusePaths',
-                  'removeElementsByAttr',
-                  'removeStyleElement',
-                  'removeScriptElement',
-                  'prefixIds',
-                  'cleanupIds',
-                  {
-                    name: 'cleanupNumericValues',
-                    params: {
-                      floatPrecision: 1,
-                    },
-                  },
-                  {
-                    name: 'convertPathData',
-                    params: {
-                      floatPrecision: 1,
-                    },
-                  },
-                  {
-                    name: 'convertTransform',
-                    params: {
-                      floatPrecision: 1,
-                    },
-                  },
-                  {
-                    name: 'cleanupListOfValues',
-                    params: {
-                      floatPrecision: 1,
-                    },
-                  },
-                ],
-              },
-            },
-          },
-        ],
-        as: '*.js',
-      },
-    },
-  },
   compiler: {
     removeConsole:
       process.env.NODE_ENV === 'production'
@@ -89,38 +36,10 @@ const nextConfig: NextConfig = {
   experimental: {
     taint: true,
     browserDebugInfoInTerminal: true,
-    optimizePackageImports: [
-      '@react-three/drei',
-      '@react-three/fiber',
-      'gsap',
-      'three',
-      'postprocessing',
-      '@base-ui/react',
-      'lenis',
-      'zustand',
-      '@sanity/client',
-      '@sanity/image-url',
-      '@sanity/asset-utils',
-      '@portabletext/react',
-    ],
+    optimizePackageImports: ['three'],
   },
   devIndicators: false,
   images: {
-    dangerouslyAllowSVG: true,
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'assets.darkroom.engineering',
-      },
-      {
-        protocol: 'https',
-        hostname: 'cdn.shopify.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'cdn.sanity.io',
-      },
-    ],
     minimumCacheTTL: 60 * 60 * 24 * 30, // 30 days
     qualities: [90],
     formats: ['image/avif', 'image/webp'],

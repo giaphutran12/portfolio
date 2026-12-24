@@ -40,8 +40,7 @@
     "**/node_modules": true,
     "**/.next": true,
     "**/bun.lock": true,
-    "**/.vercel": true,
-    "**/lib/integrations/sanity/sanity.types.ts": true
+    "**/.vercel": true
   },
 
   // Language-specific formatters

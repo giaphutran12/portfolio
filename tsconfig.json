@@ -31,22 +31,13 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"],
-      "@/hooks/*": ["./lib/hooks/*"],
-      "@/styles/*": ["./lib/styles/*"],
-      "@/integrations/*": ["./lib/integrations/*"],
-      "@/webgl/*": ["./lib/webgl/*"],
-      "@/utils/*": ["./lib/utils/*"],
-      "@/config": ["./lib/styles/config.ts"],
-      "@/dev": ["./lib/dev"],
-      "@/dev/*": ["./lib/dev/*"]
+      "@/*": ["./*"]
     }
   },
   "include": [
     "next-env.d.ts",
     "lib/utils/types.d.ts",
     "lib/utils/css.d.ts",
-    "types/**/*.d.ts",
     "**/*.js",
     "**/*.jsx",
     "**/*.ts",
