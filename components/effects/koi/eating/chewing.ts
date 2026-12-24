@@ -138,7 +138,7 @@ class Mouthful {
 }
 
 /** His meals in the air: what they do to his jaws, his neck and his way. */
-export class Bite {
+export class Chewing {
   private now: Mouthful | null = null
   /** Pieces that are between his jaws and wait for their own chomp. */
   private waiting = 0

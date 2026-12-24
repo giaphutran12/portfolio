@@ -4,7 +4,7 @@ import {
   SPINE_POINTS,
   type SpinePoint,
 } from '@/components/effects/koi/body/animal-body'
-import { Bite, GAPE } from '@/components/effects/koi/eating/chewing'
+import { Chewing, GAPE } from '@/components/effects/koi/eating/chewing'
 import {
   FASTEST_TURN,
   type FlightCourse,
@@ -149,7 +149,7 @@ export class Flight {
   private jaw = 0
   /** 1 while the thin end of the tail is kept from folding. */
   private eased = 0
-  readonly bite = new Bite()
+  readonly chewing = new Chewing()
   private yaw = 0
   private nod = 0
   private lift = 0
@@ -223,7 +223,7 @@ export class Flight {
     this.loose = 0
     this.sized = 0
     this.jaw = this.animalBody.head.jaw
-    this.bite.forget()
+    this.chewing.forget()
     this.leapt = 0
     this.animalBody.lump = null
   }
@@ -363,13 +363,13 @@ export class Flight {
     this.settleFace(seconds, course)
     this.rollOver(seconds)
     this.leap(seconds)
-    this.aside(this.bite.reach(seconds))
+    this.aside(this.chewing.reach(seconds))
     this.remember(this.speed * seconds)
   }
 
   /** He leaps to the side of his back, with the head and the neck alone. */
   private leap(seconds: number) {
-    this.leapt += this.bite.leap(seconds, this.animalBody.unit * this.flank)
+    this.leapt += this.chewing.leap(seconds, this.animalBody.unit * this.flank)
   }
 
   /** Off its way, to the right. */
@@ -380,9 +380,9 @@ export class Flight {
 
   /** Where the food lies that he holds: in his teeth, or tossed up before them. */
   get held(): { x: number; y: number } {
-    const { x, y } = this.maw
+    const { x, y } = this.betweenJaws
     const { ahead, unit } = this.animalBody.head.frame
-    const far = this.bite.ahead * unit
+    const far = this.chewing.ahead * unit
     return { x: x + ahead[0] * far, y: y + ahead[1] * far }
   }
 
@@ -425,12 +425,12 @@ export class Flight {
     this.bank(seconds)
     this.jaw +=
       (jaw - this.jaw) * Math.min(1, seconds * (jaw > this.jaw ? 13 : 6))
-    const meal = this.bite.chew(seconds, { jaw: this.jaw, hungry })
+    const meal = this.chewing.chew(seconds, { jaw: this.jaw, hungry })
     if (meal) {
       this.jaw = meal.jaw
       this.animalBody.lump = meal.lump
     }
-    this.bite.throwHead(seconds)
+    this.chewing.throwHead(seconds)
     this.gape(seconds)
     this.airy = clamp(this.airy + (this.isGoingHome ? -seconds : seconds) / 2.6)
     this.loose = clamp(
@@ -728,7 +728,7 @@ export class Flight {
    */
   private get gaze() {
     const over = Math.max(0, Math.cos(this.face))
-    const { thrown } = this.bite
+    const { thrown } = this.chewing
     return {
       yaw: (this.yaw + thrown.yaw) * Math.sin(this.face),
       nod: this.nod + thrown.nod + this.lift * over + this.gaping,
@@ -766,14 +766,14 @@ export class Flight {
   }
 
   /** Where the jaws are, on the page. */
-  get mouth(): { x: number; y: number } {
+  get jawTips(): { x: number; y: number } {
     const [x, y] = this.animalBody.head.frame.at
     const { ahead, unit } = this.animalBody.head.frame
     return { x: x + ahead[0] * unit * 1.5, y: y + ahead[1] * unit * 1.5 }
   }
 
   /** Between the open jaws, where the teeth meet. */
-  get maw(): { x: number; y: number } {
+  get betweenJaws(): { x: number; y: number } {
     const [x, y] = this.animalBody.head.frame.at
     const { ahead, up, unit } = this.animalBody.head.frame
     return {

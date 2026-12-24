@@ -1,5 +1,5 @@
 import { Dance } from '@/components/effects/koi/dancing/dance'
-import { Feeding } from '@/components/effects/koi/eating/food-planner'
+import { FoodPlanner } from '@/components/effects/koi/eating/food-planner'
 import type { Meal } from '@/components/effects/koi/eating/meal'
 import type { Room } from '@/components/effects/koi/flying/empty-space'
 import { DIVE_TURN, type Flight } from '@/components/effects/koi/flying/flight'
@@ -90,7 +90,7 @@ export interface Sky {
 export class Pilot {
   private readonly sky: Sky
   private readonly flight: Flight
-  private readonly feeding = new Feeding()
+  private readonly foodPlanner = new FoodPlanner()
   private readonly brushwork = new Brushwork()
   private readonly dance: Dance
   private readonly air = new WindowLag()
@@ -317,7 +317,7 @@ export class Pilot {
       x < view.width &&
       y > view.top + HEADER &&
       y < view.top + view.height
-    this.isOut = !isIn(flight.mouth)
+    this.isOut = !isIn(flight.jawTips)
     this.gone =
       this.isOut && !mainAnimal.animalBody.spine.some(isIn)
         ? this.gone + TICK
@@ -384,7 +384,7 @@ export class Pilot {
     }
     const cruise = CRUISE * Math.max(0.7, sky.fit)
     const look = gaze ? { look: gaze } : {}
-    const isDancing = sky.still > DANCES && !flight.bite.isFull
+    const isDancing = sky.still > DANCES && !flight.chewing.isFull
     if (this.gone > 0 || (!isDancing && (this.isOut || this.isLeaving))) {
       this.exit = null
       return this.comeBack(this.gone > 0 ? cruise * HURRY : cruise)
@@ -417,7 +417,7 @@ export class Pilot {
       }
       this.exit = null
     }
-    if (flight.bite.isFull) {
+    if (flight.chewing.isFull) {
       return { heading: this.stay(), speed: cruise * SAVOURS, steady: 1 }
     }
     const goal = this.brushwork.ahead(flight, view, TICK, sky)
@@ -472,7 +472,7 @@ export class Pilot {
     const { unit } = sky.mainAnimal.animalBody
     const cos = Math.cos(flight.heading)
     const sin = Math.sin(flight.heading)
-    for (const { x, y } of sky.meal.crumbs) {
+    for (const { x, y } of sky.meal.foodPieces) {
       const dx = x - maw.x
       const dy = y - maw.y
       const ahead = dx * cos + dy * sin
@@ -490,28 +490,28 @@ export class Pilot {
 
   /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
   private snap(): FlightCourse | null {
-    const { flight, feeding, sky } = this
+    const { flight, foodPlanner, sky } = this
     const { meal, view, mainAnimal, pace } = sky
-    const { mouth, maw, heading } = flight
+    const { jawTips, betweenJaws, heading } = flight
     const { unit, spine } = mainAnimal.animalBody
     const reach = unit * 1.3 + 14
-    const caught = meal.eatAt(flight.maw, unit * BITES + 6)
-    flight.bite.isMore = meal.crumbs.some(({ isEaten }) => !isEaten)
+    const caught = meal.eatAt(flight.betweenJaws, unit * BITES + 6)
+    flight.chewing.isMore = meal.foodPieces.some(({ isEaten }) => !isEaten)
     if (caught > 0) {
       this.exit = null
-      feeding.bit()
-      flight.bite.start(caught)
+      foodPlanner.bit()
+      flight.chewing.start(caught)
     }
-    flight.bite.strike = this.strikeAt(maw)
-    return feeding.course(TICK, {
+    flight.chewing.strike = this.strikeAt(betweenJaws)
+    return foodPlanner.course(TICK, {
       motion: flight,
-      crumbs: meal.crumbs,
+      foodPieces: meal.foodPieces,
       view,
       carried: pace * GRIP,
-      neck: Math.hypot(mouth.x - flight.x, mouth.y - flight.y),
+      neck: Math.hypot(jawTips.x - flight.x, jawTips.y - flight.y),
       aside:
-        (maw.y - flight.y) * Math.cos(heading) -
-        (maw.x - flight.x) * Math.sin(heading),
+        (betweenJaws.y - flight.y) * Math.cos(heading) -
+        (betweenJaws.x - flight.x) * Math.sin(heading),
       isOut: this.isOut,
       reach,
       body: spine,

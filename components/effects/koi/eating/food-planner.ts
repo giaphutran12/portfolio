@@ -4,7 +4,7 @@ import {
   stepFlight,
 } from '@/components/effects/koi/motion/flight-motion'
 
-import type { Crumb } from '@/components/effects/koi/shared/food'
+import type { FoodPiece } from '@/components/effects/koi/shared/food'
 import {
   mix,
   type Point,
@@ -15,9 +15,9 @@ import {
 import { GAPE } from './chewing'
 
 /** What it has to know before it decides how to reach a piece of food. */
-export interface Table {
+export interface FoodSituation {
   motion: Motion
-  crumbs: readonly Crumb[]
+  foodPieces: readonly FoodPiece[]
   view: { width: number; height: number; top: number }
   /** How fast the page carries it along, pixels a second down the page. */
   carried: number
@@ -36,7 +36,7 @@ export interface Table {
 }
 
 /** One way to a piece of food: fly on a little, then one turn, then the bite. */
-interface Way {
+interface Approach {
   side: 1 | -1
   /** Seconds it flies on before it turns. */
   wait: number
@@ -52,8 +52,8 @@ interface Gait {
   price: number
 }
 
-interface Plan extends Way {
-  crumb: Crumb
+interface Plan extends Approach {
+  crumb: FoodPiece
   /** The course it flew when it decided. */
   from: number
   age: number
@@ -64,8 +64,8 @@ interface Plan extends Way {
 }
 
 interface Flown {
-  way: Way
-  crumb: Crumb
+  way: Approach
+  crumb: FoodPiece
   cost: number
   time: number
   end: Motion
@@ -132,8 +132,8 @@ const beside = (
 })
 
 const middleOf = (
-  crumb: Crumb,
-  crumbs: readonly Crumb[],
+  crumb: FoodPiece,
+  crumbs: readonly FoodPiece[],
   size: number
 ): Point => {
   let x = 0
@@ -164,10 +164,10 @@ function glance(
 }
 
 /** The pieces worth a thought: one of each handful, the handiest first. */
-function handy({ crumbs, motion, size }: Table): Crumb[] {
-  const cost = (crumb: Crumb) => glance(motion, motion.heading, crumb, size)
-  const kept: Crumb[] = []
-  for (const crumb of crumbs.toSorted((a, b) => cost(a) - cost(b))) {
+function handy({ foodPieces, motion, size }: FoodSituation): FoodPiece[] {
+  const cost = (crumb: FoodPiece) => glance(motion, motion.heading, crumb, size)
+  const kept: FoodPiece[] = []
+  for (const crumb of foodPieces.toSorted((a, b) => cost(a) - cost(b))) {
     const isNear = kept.some(
       ({ x, y }) => Math.hypot(crumb.x - x, crumb.y - y) < HANDFUL * size * 0.7
     )
@@ -183,7 +183,7 @@ function handy({ crumbs, motion, size }: Table): Crumb[] {
  * and speed, and takes the best one to the end. Food too close beside it is
  * passed, and taken on one wide turn back.
  */
-export class Feeding {
+export class FoodPlanner {
   private plan: Plan | null = null
   /** How far it has turned since the last bite, and the ends of that. */
   private turned = 0
@@ -227,9 +227,9 @@ export class Feeding {
   }
 
   /** The course to the next piece, or null when there is nothing to eat. */
-  course(seconds: number, table: Table): FlightCourse | null {
+  course(seconds: number, table: FoodSituation): FlightCourse | null {
     const { motion, view } = table
-    const crumbs = table.crumbs.filter(
+    const foodPieces = table.foodPieces.filter(
       ({ isEaten, age, y }) =>
         !isEaten &&
         age >= NOTICES &&
@@ -237,15 +237,15 @@ export class Feeding {
         y < view.top + view.height + 60
     )
     this.count(motion.heading)
-    if (table.crumbs.every(({ isEaten }) => isEaten)) this.forget()
-    if (crumbs.length === 0) {
+    if (table.foodPieces.every(({ isEaten }) => isEaten)) this.forget()
+    if (foodPieces.length === 0) {
       this.plan = null
       this.known = 0
       return null
     }
     this.wound *= Math.exp(-seconds / UNWINDS)
-    this.decide(seconds, { ...table, crumbs })
-    const course = this.plan && this.follow(this.plan, table, crumbs)
+    this.decide(seconds, { ...table, foodPieces })
+    const course = this.plan && this.follow(this.plan, table, foodPieces)
     if (course && !this.isTooMuch(course)) {
       this.idle = 0
       return course
@@ -269,20 +269,20 @@ export class Feeding {
     return isOn
   }
 
-  private decide(seconds: number, table: Table) {
-    const { crumbs, motion } = table
+  private decide(seconds: number, table: FoodSituation) {
+    const { foodPieces, motion } = table
     this.rest = Math.max(0, this.rest - seconds)
-    if (this.plan && !crumbs.includes(this.plan.crumb)) this.drop()
+    if (this.plan && !foodPieces.includes(this.plan.crumb)) this.drop()
     const { plan } = this
     if (plan) plan.age += seconds
-    const isNew = crumbs.length > this.known
+    const isNew = foodPieces.length > this.known
     const isLate = plan && plan.age > plan.due + 0.7
     const isPast =
       plan?.isOn &&
       Math.abs(turnBetween(motion.heading, this.wayTo(plan.crumb, table))) > 1.3
     const isStuck = !plan || isLate || isPast
     if (!(isStuck || isNew) || this.rest > 0) return
-    this.known = crumbs.length
+    this.known = foodPieces.length
     this.rest = 0.3
     const best = this.think(table, isStuck ? null : plan)
     if (!best) return
@@ -297,14 +297,14 @@ export class Feeding {
     }
   }
 
-  private wayTo({ x, y }: Point, { motion }: Table): number {
+  private wayTo({ x, y }: Point, { motion }: FoodSituation): number {
     return Math.atan2(y - motion.y, x - motion.x)
   }
 
   private follow(
     plan: Plan,
-    table: Table,
-    crumbs: readonly Crumb[]
+    table: FoodSituation,
+    crumbs: readonly FoodPiece[]
   ): FlightCourse | null {
     const { motion, neck, size, aside } = table
     const food = beside(middleOf(plan.crumb, crumbs, size), motion, aside)
@@ -332,7 +332,7 @@ export class Feeding {
   }
 
   /** The best way to the best first piece. `held` is the plan it has already. */
-  private think(table: Table, held: Plan | null): Flown | null {
+  private think(table: FoodSituation, held: Plan | null): Flown | null {
     const flown: Flown[] = []
     let own: Flown | null = null
     for (const crumb of handy(table)) {
@@ -365,10 +365,14 @@ export class Feeding {
   }
 
   /** Flies one way ahead of time. Null when it does not end in a bite. */
-  private imagine(way: Way, crumb: Crumb, table: Table): Flown | null {
-    const { view, carried, neck, aside, reach, crumbs, size } = table
+  private imagine(
+    way: Approach,
+    crumb: FoodPiece,
+    table: FoodSituation
+  ): Flown | null {
+    const { view, carried, neck, aside, reach, foodPieces, size } = table
     const motion = { ...table.motion }
-    const start = middleOf(crumb, crumbs, size)
+    const start = middleOf(crumb, foodPieces, size)
     const from = motion.heading
     const track: Point[] = [{ x: motion.x, y: motion.y }]
     let { turned, low, high } = this
@@ -419,11 +423,11 @@ export class Feeding {
 
   /** What the rest of the meal costs from there, nearest piece first. */
   private after(
-    eaten: Crumb,
+    eaten: FoodPiece,
     end: Motion,
-    { crumbs, reach, size }: Table
+    { foodPieces, reach, size }: FoodSituation
   ): number {
-    const left = crumbs.filter(
+    const left = foodPieces.filter(
       (crumb) =>
         crumb !== eaten &&
         Math.hypot(crumb.x - eaten.x, crumb.y - eaten.y) > reach
@@ -463,7 +467,7 @@ const straight = (motion: Motion): FlightCourse => ({
  * turn, on the side it chose, even if the other side were shorter.
  */
 function steer(
-  { side, wait, swing, isOn }: Way & { isOn: boolean },
+  { side, wait, swing, isOn }: Approach & { isOn: boolean },
   motion: Motion,
   food: Point,
   age: number,

@@ -3,7 +3,7 @@ import {
   type Bearing,
   SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
-import type { Crumb } from '@/components/effects/koi/shared/food'
+import type { FoodPiece } from '@/components/effects/koi/shared/food'
 import {
   chance,
   clamp,
@@ -54,7 +54,7 @@ export interface Pool {
   /** How fast the screen travels down the page, smoothed. */
   pace: number
   fish: readonly Swimmer[]
-  crumbs: readonly Crumb[]
+  foodPieces: readonly FoodPiece[]
   rush: Rush | null
   /** Something large overhead. */
   shadow: Point | null
@@ -116,7 +116,7 @@ export class Swimmer {
   private wish: SwimCourse = { heading: -Math.PI / 2, speed: 100 }
   order: SwimCourse | null = null
   /** Set for the frame in which it takes a crumb. */
-  ate: Crumb | null = null
+  ate: FoodPiece | null = null
   /** Tired fish let go and are carried off. */
   isTired = false
   /** Seconds since the fall began to take it down with it. */
@@ -433,12 +433,12 @@ export class Swimmer {
 
   /** Sees food ahead sooner than behind, and swims to where it will be. */
   private hunt(seconds: number, pool: Pool): SwimCourse | null {
-    const { crumbs, river, view } = pool
+    const { foodPieces, river, view } = pool
     const { character, length } = this
     const nose = this.nose
-    let best: Crumb | null = null
+    let best: FoodPiece | null = null
     let least = Number.POSITIVE_INFINITY
-    for (const crumb of crumbs) {
+    for (const crumb of foodPieces) {
       if (crumb.isEaten) continue
       const dx = crumb.x - nose.x
       const dy = crumb.y - nose.y

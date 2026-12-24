@@ -372,7 +372,7 @@ export class PondLife {
   private takeDrips(swimmers: readonly Swimmer[]): Drip[] {
     const { drips, world } = this
     this.drips = []
-    for (const crumb of world.crumbs) {
+    for (const crumb of world.foodPieces) {
       if (!crumb.isEaten) drips.push([crumb.x, crumb.y, 7, 0.42])
     }
     for (const { swimmingBody, length } of swimmers) {

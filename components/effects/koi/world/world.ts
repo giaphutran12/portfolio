@@ -17,7 +17,7 @@ import {
 } from '@/components/effects/koi/motion/window-lag'
 import type { Box } from '@/components/effects/koi/shared/box'
 import { TICK } from '@/components/effects/koi/shared/clock'
-import type { Crumb, Morsel } from '@/components/effects/koi/shared/food'
+import type { DrawnFood, FoodPiece } from '@/components/effects/koi/shared/food'
 import {
   clamp,
   mix,
@@ -279,7 +279,7 @@ export class World {
     this.fallScene.size = this.meal.appetite.size
     this.shoal.stock(this.wanted(), false)
     this.moveMainAnimal(scroll)
-    if (this.isFlying) this.meal.chew(this.flight.held, this.flight.bite)
+    if (this.isFlying) this.meal.chew(this.flight.held, this.flight.chewing)
     else this.meal.mouthfuls = []
     this.shoal.step(this.carried, this.nearness > 0)
     for (const fish of this.others) {
@@ -288,13 +288,13 @@ export class World {
   }
 
   pool(): Pool {
-    const { mainAnimal, river, crumbs, rush, view, pace } = this
+    const { mainAnimal, river, foodPieces, rush, view, pace } = this
     const isSwimming = this.activity === 'swim'
     return {
       river,
       view,
       pace: clamp(pace, -HEEDS, HEEDS),
-      crumbs,
+      foodPieces,
       rush,
       fish: isSwimming ? [mainAnimal, ...this.others] : this.others,
       shadow: null,
@@ -483,13 +483,13 @@ export class World {
   }
 
   /** Food as it is drawn: what floats about, and what is between its jaws. */
-  get food(): Morsel[] {
+  get food(): DrawnFood[] {
     const { meal, mainAnimal, fit } = this
     return meal.served({ unit: mainAnimal.animalBody.unit, fit })
   }
 
-  get crumbs(): readonly Crumb[] {
-    return this.meal.crumbs
+  get foodPieces(): readonly FoodPiece[] {
+    return this.meal.foodPieces
   }
 
   get bites(): number {

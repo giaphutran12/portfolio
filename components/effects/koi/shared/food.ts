@@ -1,6 +1,6 @@
 import type { Point } from './numbers'
 
-export interface Crumb extends Point {
+export interface FoodPiece extends Point {
   vx: number
   vy: number
   age: number
@@ -11,8 +11,8 @@ export interface Crumb extends Point {
 }
 
 /** A piece of food for the painter. */
-export interface Morsel extends Point {
+export interface DrawnFood extends Point {
   size: number
   seed: number
-  kind: Crumb['kind']
+  kind: FoodPiece['kind']
 }

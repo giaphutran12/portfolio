@@ -89,7 +89,7 @@ function minuteOf(seed: number, drops: Drops) {
     turned += turnBetween(heading, flight.heading)
     heading = flight.heading
     const bottom = view.top + view.height + 60
-    const isHungry = world.crumbs.some(
+    const isHungry = world.foodPieces.some(
       ({ isEaten, y }) => !isEaten && y < bottom
     )
     if (world.bites !== bites || !isHungry) {

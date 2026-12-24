@@ -98,7 +98,7 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
         time,
         beat: activity,
         head,
-        mouth: { x: flight.mouth.x, y: flight.mouth.y - view.top },
+        mouth: { x: flight.jawTips.x, y: flight.jawTips.y - view.top },
         step: last ? Math.hypot(head.x - last.x, head.y - last.y) : 0,
         length: lengthOf(animalBody.spine),
         heading: flight.heading,

@@ -1,5 +1,5 @@
 import { TICK } from '@/components/effects/koi/shared/clock'
-import type { Crumb, Morsel } from '@/components/effects/koi/shared/food'
+import type { DrawnFood, FoodPiece } from '@/components/effects/koi/shared/food'
 import {
   clamp,
   mix,
@@ -12,7 +12,7 @@ import type { View } from '@/components/effects/koi/shared/window-view'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import type { River } from '@/components/effects/koi/water/river'
 import { Appetite } from './appetite'
-import type { Bite } from './chewing'
+import type { Chewing } from './chewing'
 
 const MOST_CRUMBS = 9
 /** Between his jaws a pearl is this small, so that they are seen to chomp. */
@@ -25,12 +25,12 @@ const TUCKED = 7
 
 /** All the food there is: what floats about, and what is between his jaws. */
 export class Meal {
-  crumbs: Crumb[] = []
+  foodPieces: FoodPiece[] = []
   bites = 0
   /** Of the one animal. The small koi eat and stay small. */
   readonly appetite = new Appetite()
   /** What lies between his jaws. Every last slam takes one of them. */
-  mouthfuls: (Crumb & { left: number })[] = []
+  mouthfuls: (FoodPiece & { left: number })[] = []
   private slams = 0
   private eaten = 0
   private readonly stage: Stage
@@ -41,10 +41,10 @@ export class Meal {
     this.dice = dice
   }
 
-  drop({ x, y }: Point, kind: Crumb['kind']) {
-    this.crumbs = this.crumbs.filter(({ isEaten }) => !isEaten)
-    if (this.crumbs.length >= MOST_CRUMBS) this.crumbs.shift()
-    this.crumbs.push({
+  drop({ x, y }: Point, kind: FoodPiece['kind']) {
+    this.foodPieces = this.foodPieces.filter(({ isEaten }) => !isEaten)
+    if (this.foodPieces.length >= MOST_CRUMBS) this.foodPieces.shift()
+    this.foodPieces.push({
       x,
       y,
       vx: (this.dice() - 0.5) * 12,
@@ -69,7 +69,7 @@ export class Meal {
   ) {
     const flow = { x: 0, y: 0 }
     const slow = isFlying ? 0 : 0.5
-    for (const crumb of this.crumbs) {
+    for (const crumb of this.foodPieces) {
       crumb.age += TICK
       river.flowAt(crumb.x, crumb.y, flow)
       crumb.vx += (flow.x * slow - crumb.vx) * TICK * 1.6
@@ -78,7 +78,7 @@ export class Meal {
       crumb.y += crumb.vy * TICK + carried
     }
     const low = view.top + view.height * 1.15
-    this.crumbs = this.crumbs.filter(
+    this.foodPieces = this.foodPieces.filter(
       ({ isEaten, y, age }) => !isEaten && y < low && age < 20
     )
   }
@@ -100,7 +100,7 @@ export class Meal {
   /** How many pieces his jaws have caught there. */
   eatAt({ x, y }: Point, reach: number): number {
     let caught = 0
-    for (const crumb of this.crumbs) {
+    for (const crumb of this.foodPieces) {
       if (crumb.isEaten || Math.hypot(crumb.x - x, crumb.y - y) > reach)
         continue
       crumb.isEaten = true
@@ -113,7 +113,7 @@ export class Meal {
   }
 
   /** Sparks fly with every slam of the jaws, and at the last one it is gone. */
-  chew(maw: Point, bite: Bite) {
+  chew(maw: Point, bite: Chewing) {
     const { mouthfuls, stage } = this
     const gone = bite.eaten - this.eaten
     if (gone > 0) {
@@ -144,13 +144,14 @@ export class Meal {
   }
 
   /** Food as it is drawn. A pearl grows with the head that eats it. */
-  served({ unit, fit }: { unit: number; fit: number }): Morsel[] {
+  served({ unit, fit }: { unit: number; fit: number }): DrawnFood[] {
     const pearl = Math.max(9, unit * 0.38)
     const grain = 5 * Math.max(0.8, fit)
     const { mouthfuls } = this
-    const whole = (kind: Crumb['kind']) => (kind === 'pearl' ? pearl : grain)
+    const whole = (kind: FoodPiece['kind']) =>
+      kind === 'pearl' ? pearl : grain
     return [
-      ...this.crumbs
+      ...this.foodPieces
         .filter(({ isEaten }) => !isEaten)
         .map(({ x, y, seed, kind, age }) => ({
           x,

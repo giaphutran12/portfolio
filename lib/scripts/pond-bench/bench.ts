@@ -210,7 +210,7 @@ function frame(now: number) {
   pen.strokeStyle = 'rgb(200 169 126 / 0.55)'
   pen.lineWidth = 1.5
   strokeLine(way.map(([x, y]) => [x, y - top] as const))
-  for (const { x, y, isEaten } of world.crumbs) {
+  for (const { x, y, isEaten } of world.foodPieces) {
     if (isEaten) continue
     pen.fillStyle = '#d0402a'
     pen.fillRect(x - 3, y - top - 3, 6, 6)

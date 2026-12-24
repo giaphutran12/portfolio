@@ -14,7 +14,7 @@ import {
 import type { Rule } from '@/components/effects/koi/page-parts/border-lines'
 import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
-import type { Morsel } from '@/components/effects/koi/shared/food'
+import type { DrawnFood } from '@/components/effects/koi/shared/food'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 
 import { Lens } from './lens'
@@ -225,7 +225,7 @@ export class Pond {
   record(
     figures: readonly AnimalBody[],
     hasJumped: boolean,
-    food: readonly Morsel[]
+    food: readonly DrawnFood[]
   ) {
     this.painter?.record(figures, hasJumped, food)
     this.lens.record(figures, hasJumped)

@@ -453,8 +453,8 @@ describe('the dragon stays with the reader', () => {
           ({ flight, mainAnimal, view }) => {
             const isIn = ({ x, y }: { x: number; y: number }) =>
               x > 0 && x < width && y > view.top && y < view.top + height
-            if (!(isIn(flight.mouth) || isOut)) trips += 1
-            isOut = !isIn(flight.mouth)
+            if (!(isIn(flight.jawTips) || isOut)) trips += 1
+            isOut = !isIn(flight.jawTips)
             /** Seconds that nothing of him is to be seen. */
             gone = mainAnimal.animalBody.spine.some(isIn) ? 0 : gone + TICK
             expect(gone).toBeLessThan(1)

@@ -78,7 +78,7 @@ describe('what he eats makes him bigger', () => {
     const world = worldAt(top)
     run(world, 4, () => top)
     const before = headOf(world)
-    const { x, y } = world.flight.maw
+    const { x, y } = world.flight.betweenJaws
     world.feed(x, y)
     run(world, 2, () => top)
     expect(world.bites).toBe(1)

@@ -81,11 +81,11 @@ test('nothing pulls the pearl to him: it only sinks until his jaws are there', (
   for (const seed of [4, 7, 11]) {
     const world = flying({ width: 1440, height: 810 }, seed)
     world.feed(720, world.view.top + 380)
-    let [crumb] = world.crumbs
+    let [crumb] = world.foodPieces
     for (let i = 0; i < 900 && world.bites === 0; i++) {
       const was = { ...crumb }
       world.tick(TOP)
-      ;[crumb] = world.crumbs
+      ;[crumb] = world.foodPieces
       if (!crumb || world.bites > 0) break
       const far = Math.hypot(crumb.x - (was.x ?? 0), crumb.y - (was.y ?? 0))
       expect(far).toBeLessThan(1)
@@ -127,7 +127,7 @@ test('the head leaps, and the body behind it does not go through that', () => {
   let head = 0
   let body = 0
   let sway: number | null = null
-  for (let time = 0; time < 40 && flight.bite.eaten < 5; time += TICK) {
+  for (let time = 0; time < 40 && flight.chewing.eaten < 5; time += TICK) {
     const was = spine.map(({ x, y }) => ({ x, y }))
     world.tick(TOP)
     for (const [i, most] of [
@@ -160,18 +160,18 @@ describe('five pearls', () => {
   ] as const) {
     test(`${name}: every one gets its own chomps, and the last the greatest feast`, () => {
       const world = flying()
-      const { bite } = world.flight
+      const { chewing } = world.flight
       for (let i = 0; i < 5; i++) {
         world.feed(460 + i * far, world.view.top + 400)
       }
       const slams: number[] = []
       const greats: number[] = []
-      for (let time = 0; time < 40 && bite.eaten < 5; time += TICK) {
-        const { eaten } = bite
+      for (let time = 0; time < 40 && chewing.eaten < 5; time += TICK) {
+        const { eaten } = chewing
         world.tick(TOP)
-        if (bite.eaten > eaten) {
-          slams.push(bite.slams)
-          greats.push(bite.great)
+        if (chewing.eaten > eaten) {
+          slams.push(chewing.slams)
+          greats.push(chewing.great)
         }
       }
       expect(greats).toHaveLength(5)
@@ -242,7 +242,7 @@ test('on a phone he still eats when the last picture looks in from above', () =>
 
 test('what he has eaten never hangs in the air', () => {
   const flick = flying()
-  flick.feed(flick.flight.maw.x, flick.flight.maw.y)
+  flick.feed(flick.flight.betweenJaws.x, flick.flight.betweenJaws.y)
   while (flick.meal.mouthfuls.length === 0) flick.tick(TOP)
   for (let i = 1; i <= 30; i++) flick.tick(TOP - i * 120)
   const [mouthful] = flick.meal.mouthfuls

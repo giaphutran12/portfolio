@@ -95,7 +95,7 @@ function fingerprintOf({ world, marks }: Visit, second: number): Fingerprint {
       second <= HAIR_IS_REPEATABLE_SECONDS ? written(...hairTips(world)) : '',
     food: written(
       world.bites,
-      meal.crumbs.length,
+      meal.foodPieces.length,
       meal.mouthfuls.length,
       ...world.food.flatMap(({ x, y, size }) => [x, y - view.top, size])
     ),

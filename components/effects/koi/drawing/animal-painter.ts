@@ -31,7 +31,7 @@ import {
   SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
 import { BONES } from '@/components/effects/koi/body/leg-skeleton'
-import type { Morsel } from '@/components/effects/koi/shared/food'
+import type { DrawnFood } from '@/components/effects/koi/shared/food'
 import { chance, mix } from '@/components/effects/koi/shared/numbers'
 
 import * as ink from './animal-shaders'
@@ -154,8 +154,8 @@ export class Painter {
   private furShape: InstancedBufferGeometry
   private puppets = new Map<AnimalBody, Puppet>()
   private food: { mesh: Mesh; shape: InstancedBufferGeometry; look: Uniforms }
-  private meal: readonly Morsel[] = []
-  private mealBefore: readonly Morsel[] = []
+  private meal: readonly DrawnFood[] = []
+  private mealBefore: readonly DrawnFood[] = []
 
   constructor(
     gl: WebGL2RenderingContext,
@@ -396,7 +396,7 @@ export class Painter {
   record(
     figures: readonly AnimalBody[],
     hasJumped: boolean,
-    food: readonly Morsel[] = []
+    food: readonly DrawnFood[] = []
   ) {
     const { bones, ropes } = this
     this.mealBefore = this.meal
