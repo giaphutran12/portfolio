@@ -10,8 +10,15 @@ import {
   unit,
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
-import { makeBeast, Scene } from './scene'
-import { growthAt, lengthAt, POSED, riddenAt, SLICES, unitAt } from './story'
+import { makeBeast, Scene } from './fall-scene'
+import {
+  growthAt,
+  lengthAt,
+  POSED,
+  riddenAt,
+  SLICES,
+  unitAt,
+} from './fall-story'
 
 const STEPS = 200
 const WINDOW = { width: 1440, height: 900 }

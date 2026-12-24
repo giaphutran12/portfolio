@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBeast, Scene } from '@/components/effects/koi/beast/scene'
 import { Figure } from '@/components/effects/koi/body/animal-body'
+import { makeBeast, Scene } from '@/components/effects/koi/falling/fall-scene'
 import { TICK } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world'
 

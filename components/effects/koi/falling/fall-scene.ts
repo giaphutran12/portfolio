@@ -12,7 +12,7 @@ import {
   rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import { DEPTH, FULL_UNIT, type Place, Rail, SHEET } from './rail'
+import { DEPTH, FULL_UNIT, type Place, Rail, SHEET } from './fall-path'
 import {
   ease,
   effortAt,
@@ -25,7 +25,7 @@ import {
   stoutAt,
   through,
   unitAt,
-} from './story'
+} from './fall-story'
 
 /** What the eye sees: the middle of the picture, and how close it is. */
 export interface Shot {

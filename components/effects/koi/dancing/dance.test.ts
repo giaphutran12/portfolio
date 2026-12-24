@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBeast } from '@/components/effects/koi/beast/scene'
 import { SAMPLES } from '@/components/effects/koi/body/animal-body'
 import { crosses } from '@/components/effects/koi/eating/food-planner'
+import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
 import { Room } from '@/components/effects/koi/flying/empty-space'
 import { FASTEST_TURN } from '@/components/effects/koi/flying/flight'
 import {

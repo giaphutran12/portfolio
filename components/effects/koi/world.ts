@@ -1,7 +1,9 @@
 import { Arrival } from './arrival'
-import { type Beast, fitOf, makeBeast, Scene } from './beast/scene'
 import { DRAGON, KOI } from './body/growth'
 import { Meal } from './eating/meal'
+import { type Beast, fitOf, makeBeast, Scene } from './falling/fall-scene'
+import { inStride } from './falling/story-step'
+import { WayHome } from './falling/way-home'
 import { Room, type View } from './flying/empty-space'
 import { Flight } from './flying/flight'
 import { Dive, Lag, SLIP } from './flying/scroll-dive'
@@ -10,7 +12,6 @@ import { CRUISE, HEADER, MARGIN, Pilot, PUSH, RESTS } from './pilot'
 import { clamp, mix, type Point, rise } from './shared/numbers'
 import { type Dice, makeDice } from './shared/random'
 import { type Morsel, type Stage, TICK } from './shared/water-effects'
-import { inStride } from './stride'
 import { Shoal } from './swimming/shoal'
 import {
   type Character,
@@ -20,7 +21,6 @@ import {
   Swimmer,
 } from './swimming/swimmer'
 import { River } from './water/river'
-import { WayHome } from './way-home'
 
 const PART = 1 / 120
 /** Its size over the page, against its size in the finished pose. */

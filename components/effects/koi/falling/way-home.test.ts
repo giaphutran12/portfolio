@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBeast } from './beast/scene'
-import { type Figure, SAMPLES } from './body/animal-body'
-import { roundWay } from './motion/shortest-turn-path'
-import { turnBetween } from './shared/numbers'
-import { type Stage, TICK } from './shared/water-effects'
-import { World } from './world'
+import { type Figure, SAMPLES } from '@/components/effects/koi/body/animal-body'
+import { roundWay } from '@/components/effects/koi/motion/shortest-turn-path'
+import { turnBetween } from '@/components/effects/koi/shared/numbers'
+import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { World } from '@/components/effects/koi/world'
+import { makeBeast } from './fall-scene'
 
 const SPAN = { start: 9940, travel: 7200 }
 const beast = makeBeast()

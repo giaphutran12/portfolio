@@ -1,4 +1,3 @@
-import { openBeast } from './beast/scene'
 import { brushShader, paintBrush } from './drawing/brush'
 import {
   breathe,
@@ -7,6 +6,7 @@ import {
   shadersReady,
 } from './drawing/graphics'
 import { type Shape, unpackShape } from './drawing/packed-shapes'
+import { openBeast } from './falling/fall-scene'
 import { PondLife, sizeCanvas } from './life'
 import { awaitLoaderKoi } from './page-parts/loader-koi'
 import { noteProgress } from './progress'

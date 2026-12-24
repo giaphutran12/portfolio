@@ -1,6 +1,6 @@
-import type { Scene } from './beast/scene'
-import { riddenAt } from './beast/story'
-import type { Point } from './shared/numbers'
+import type { Point } from '@/components/effects/koi/shared/numbers'
+import type { Scene } from './fall-scene'
+import { riddenAt } from './fall-story'
 
 /** Farthest the head goes in a tick of the story, in pixels of the window. */
 const STRIDE = 86
