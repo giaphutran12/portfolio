@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { FASTEST_FACE, FASTEST_TURN } from './flight'
+import { Ride } from './motion/smooth-path'
 import { noteProgress, onKoiProgress, skipProgress } from './progress'
-import { Ride } from './ride'
 import { Room } from './room'
 import { rise, sample, turnBetween } from './shared/numbers'
 import { bell, makeDice, Wander } from './shared/random'

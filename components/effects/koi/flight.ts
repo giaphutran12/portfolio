@@ -5,8 +5,8 @@ import {
   SAMPLES,
   type Sample,
 } from './body/animal-body'
+import type { Ride } from './motion/smooth-path'
 import { heightOver } from './over'
-import type { Ride } from './ride'
 import { clamp, mix, rise, turnBetween } from './shared/numbers'
 import { type Dice, makeDice, Wander } from './shared/random'
 import type { Vec3 } from './shared/vectors'

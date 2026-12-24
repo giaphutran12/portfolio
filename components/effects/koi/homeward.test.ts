@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { makeBeast } from './beast/scene'
 import { type Figure, SAMPLES } from './body/animal-body'
-import { roundWay } from './homeward'
+import { roundWay } from './motion/shortest-turn-path'
 import { turnBetween } from './shared/numbers'
 import { type Stage, TICK } from './shared/water-effects'
 import { World } from './world'
