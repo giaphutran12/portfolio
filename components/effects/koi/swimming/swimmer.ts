@@ -31,6 +31,7 @@ const CORE = 0.36
 const MOUTH = 15
 const BEND = 0.25
 const MOST_TURNING = 3.9
+const SEES_AHEAD = 0.9
 
 export interface Character {
   seed: number
@@ -76,6 +77,8 @@ const strainAgainst = (flow: Flow, scrollSpeed: number) =>
       Math.abs(scrollSpeed) / 140
     )
   )
+
+const above = (over: number) => Math.max(0, over)
 
 function addTo(sum: Point, x: number, y: number, by: number) {
   sum.x += x * by
@@ -341,24 +344,16 @@ export class Swimmer {
   }
 
   private inward({ view }: Pool): Point {
-    const { x, y } = this.nose
+    const { width, height, top } = view
     const { velocity } = this.swimmingBody
-    const { bold } = this.character
-    const ahead = 0.9
-    const px = x + velocity.x * ahead
-    const py = y + velocity.y * ahead - view.top
-    const edgeX = view.width * 0.06
-    const top = view.height * mix(0.2, 0.14, bold)
-    const low = view.height * 0.9
-    let ix = 0
-    let iy = 0
-    if (px < edgeX) ix += (edgeX - px) / (view.width * 0.14)
-    if (px > view.width - edgeX) {
-      ix -= (px - view.width + edgeX) / (view.width * 0.14)
+    const x = this.nose.x + velocity.x * SEES_AHEAD
+    const y = this.nose.y + velocity.y * SEES_AHEAD - top
+    const edge = width * 0.06
+    const high = height * mix(0.2, 0.14, this.character.bold)
+    return {
+      x: (above(edge - x) - above(x - width + edge)) / (width * 0.14),
+      y: (above(high - y) - above(y - height * 0.9)) / (height * 0.16),
     }
-    if (py < top) iy += (top - py) / (view.height * 0.16)
-    if (py > low) iy -= (py - low) / (view.height * 0.16)
-    return { x: ix, y: iy }
   }
 
   private hold(

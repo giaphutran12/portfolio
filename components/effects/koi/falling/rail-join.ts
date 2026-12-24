@@ -27,23 +27,33 @@ export function landingsAlongRail(
   placeAt: (distance: number) => Place
 ): Landing[] {
   const step = gap / FINER
-  let last = Math.max(head, end) + gap * 2
-  const looksForHead = Math.ceil((last - head) / step) + FINER * 4
+  const start = Math.max(head, end) + gap * 2
+  const looksForHead = Math.ceil((start - head) / step) + FINER * 4
+  let last = start
   return spine.map((spot, i) => {
     const looks = i === 0 ? looksForHead : FINER * 3
-    let nearest = { ...placeAt(last), distance: last }
-    let least = Number.POSITIVE_INFINITY
-    for (let k = 0; k <= looks; k++) {
-      const distance = last - k * step
-      const { x, y, z, ...place } = placeAt(distance)
-      const off = Math.hypot(x - spot.x, y - spot.y, z - spot.z)
-      if (off >= least) continue
-      least = off
-      nearest = { ...place, x, y, z, distance }
-    }
-    last = nearest.distance
-    return nearest
+    const landing = nearestLanding(spot, { last, step, looks }, placeAt)
+    last = landing.distance
+    return landing
   })
+}
+
+function nearestLanding(
+  spot: SpinePoint,
+  { last, step, looks }: { last: number; step: number; looks: number },
+  placeAt: (distance: number) => Place
+): Landing {
+  let nearest = { ...placeAt(last), distance: last }
+  let least = Number.POSITIVE_INFINITY
+  for (let k = 0; k <= looks; k++) {
+    const distance = last - k * step
+    const place = placeAt(distance)
+    const off = Math.hypot(place.x - spot.x, place.y - spot.y, place.z - spot.z)
+    if (off >= least) continue
+    least = off
+    nearest = { ...place, distance }
+  }
+  return nearest
 }
 
 export class RailJoin {

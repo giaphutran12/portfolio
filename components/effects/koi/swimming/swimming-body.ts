@@ -289,6 +289,13 @@ export class SwimmingBody {
   }
 
   private hold(part: number, fromHead: boolean) {
+    this.flexLinks(part, fromHead)
+    for (let round = 0; round < 3; round++) {
+      this.joinLinks(fromHead === (round % 2 === 0))
+    }
+  }
+
+  private flexLinks(part: number, fromHead: boolean) {
     const { links, gap } = this
     const strength = TUNE.strength * (gap * gap)
     const last = links.length - 1
@@ -299,13 +306,16 @@ export class SwimmingBody {
       const c = links[i + 1]
       if (a && b && c) flex(a, b, c, 1 / (strength * b.firm * part * part))
     }
-    for (let round = 0; round < 3; round++) {
-      for (let step = 0; step < last; step++) {
-        const i = fromHead === (round % 2 === 0) ? step : last - 1 - step
-        const a = links[i]
-        const b = links[i + 1]
-        if (a && b) join(a, b, gap)
-      }
+  }
+
+  private joinLinks(fromHead: boolean) {
+    const { links, gap } = this
+    const last = links.length - 1
+    for (let step = 0; step < last; step++) {
+      const i = fromHead ? step : last - 1 - step
+      const a = links[i]
+      const b = links[i + 1]
+      if (a && b) join(a, b, gap)
     }
   }
 

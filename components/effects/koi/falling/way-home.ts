@@ -66,7 +66,7 @@ export class WayHome {
   }
 
   follow(at: number): boolean {
-    const { flight, path, perspectives, from } = this
+    const { flight, path, from } = this
     if (!path) return false
     const hurry = rise(0.95, 0.5, at)
     const share = flight.follow(TICK, path, {
@@ -75,6 +75,13 @@ export class WayHome {
       jaw: 0.3,
       nimble: mix(3.2, 11, hurry),
     })
+    this.fadeIntoScene(share)
+    flight.isOnFallPath = share > from && share < 1
+    return share >= 1
+  }
+
+  private fadeIntoScene(share: number) {
+    const { flight, perspectives, from } = this
     const place = clamp((share - from) / (1 - from)) * (perspectives.length - 1)
     const away = rise(0, from, share)
     flight.flightBlend = Math.min(flight.flightBlend, 1 - away)
@@ -83,7 +90,5 @@ export class WayHome {
       perspectives[Math.round(place)] ?? 1,
       away
     )
-    flight.isOnFallPath = share > from && share < 1
-    return share >= 1
   }
 }

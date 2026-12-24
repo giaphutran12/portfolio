@@ -27,6 +27,7 @@ export interface FoodSituation {
 
 const RUSH = 1150
 export const WHIPS = 2
+const QUICKEST = FASTEST_TURN * WHIPS
 const TURNS_IN = 3
 const MOST_TURNING = (225 / 180) * Math.PI
 const HANDFUL = 34
@@ -89,19 +90,12 @@ function approachTo(piece: FoodPiece, situation: FoodSituation): Approach {
   const turn = shorterTurnOnto(goal, {
     ...motion,
     radiusPx,
-    lean: motion.turnSpeed / (FASTEST_TURN * WHIPS),
+    lean: motion.turnSpeed / QUICKEST,
   })
-  const distancePx = Math.max(
-    0,
-    Math.hypot(goal.x - motion.x, goal.y - motion.y) - neck
-  )
-  return {
-    piece,
-    turn,
-    distancePx,
-    seconds:
-      Math.abs(turn) / (FASTEST_TURN * WHIPS) + distancePx / (RUSH * size),
-  }
+  const toGoal = Math.hypot(goal.x - motion.x, goal.y - motion.y)
+  const distancePx = Math.max(0, toGoal - neck)
+  const seconds = Math.abs(turn) / QUICKEST + distancePx / (RUSH * size)
+  return { piece, turn, distancePx, seconds }
 }
 
 const beside = (
