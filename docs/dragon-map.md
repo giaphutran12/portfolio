@@ -1,0 +1,47 @@
+# Map of the dragon code
+
+`components/effects/koi`. Read [the words](dragon-glossary.md) first, then only the folder you work in.
+
+A folder may import the folders above it in this table, never one below.
+`folder-order.test.ts` checks that. Tests may import anything.
+
+| Folder | Owns | Start at | Fast test |
+|--------|------|----------|-----------|
+| `shared/` | Numbers, vectors, seeded dice, the clock, small types everybody needs. | `numbers.ts` | the lock |
+| `motion/` | How something with weight flies, smooth paths, following the window. Knows no animal. | `flight-motion.ts` | `world/world.test.ts` |
+| `body/` | The shape of the animal: spine, head, legs, fins, hair, and how grown each part is. | `animal-body.ts` | `body/wind.test.ts`, `falling/fall-scene.test.ts` for legs |
+| `page-parts/` | What is read from the page: words, border lines, covers, the koi of the loading screen. | `word-pictures.ts` | none, look at the page |
+| `drawing/` | Paints the animal: WebGL helpers, brush, shaders, packed shapes. `sculpt/` only serves `lib/scripts/beast`. | `animal-painter.ts` | none, look at the page |
+| `water/` | The river, the drawn water, and how words and films bend. | `pond.ts`, `river.ts` | `water/lens.test.ts` |
+| `swimming/` | A koi in the water: its wishes, its muscles, the other koi. | `swimmer.ts` | the lock, `-t swim` |
+| `eating/` | Food, the way to it, jaws, growing from it. | `food-planner.ts`, `meal.ts` | `eating/` |
+| `flying/` | The dragon in the air: head, body behind it, roaming, diving, empty space. | `flight.ts` | `flying/` |
+| `dancing/` | The dance at rest and round the last words. | `dance.ts` | `dancing/` |
+| `falling/` | The climb, the change into the dragon, the coil, and the way back to it. | `fall-scene.ts` | `falling/` |
+| `world/` | Who does what now. The whole story without a page. | `world.ts`, `pilot.ts` | `world/` |
+| `page/` | Joins the world to the page: start, stop, layout, frames, loading. | `open-pond.ts`, `pond-life.ts` | `page/` |
+
+Run one with `bun test components/effects/koi/<folder>`. The whole suite needs
+`bun run test`: it gives every file its own globals. The page tests install a fake
+browser, and a dragon test that shares a process with it runs six times slower.
+
+## The behaviour lock
+
+`behaviour-lock/` plays eleven scripts through the real world, on a computer and on a
+phone, and compares every second with a recording. It takes about 7 seconds.
+
+```
+bun test components/effects/koi/behaviour-lock
+bun test components/effects/koi/behaviour-lock -t dance
+```
+
+- A failure says which script, which second and which part moved.
+- A refactor never changes the recording. If motion changes on purpose, look at the
+  film first, then run `bun components/effects/koi/behaviour-lock/record.ts`.
+- Do not read `recorded-behaviour.txt`. It is 180 KB of numbers.
+- Hair blown by wind is compared for ten seconds only. After that the last digit of a
+  sine, which differs between machines, has grown into pixels.
+- It does not see what is drawn: `drawing/`, `water/` but the river, `page/` and
+  `page-parts/` need a look at the page.
+- `rear-bend.ts` measures how much the rear 45% of a body bends, and whether it is
+  nearly straight.

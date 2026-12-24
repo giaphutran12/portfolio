@@ -1,4 +1,5 @@
-import type { Vec } from '@/components/effects/koi/sculpt/clay'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
+
 import type { RawMesh } from './glb'
 
 const CELLS = 40

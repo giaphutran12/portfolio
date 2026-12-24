@@ -2,14 +2,17 @@ import {
   HEAD_PART,
   HEAD_SCALE,
   type Shape,
-} from '@/components/effects/koi/beast/shapes'
+} from '@/components/effects/koi/drawing/packed-shapes'
 import {
   type Clay,
   slopeOf,
-  type Vec,
-} from '@/components/effects/koi/sculpt/clay'
-import { jawClay, skullClay } from '@/components/effects/koi/sculpt/head'
-import { reliefAt } from '@/components/effects/koi/sculpt/skin'
+} from '@/components/effects/koi/drawing/sculpt/clay'
+import {
+  jawClay,
+  skullClay,
+} from '@/components/effects/koi/drawing/sculpt/head'
+import { reliefAt } from '@/components/effects/koi/drawing/sculpt/skin'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 import { largestOf, normalsOf, type RawMesh, tidy } from './glb'
 import { opennessOf } from './shade'
 

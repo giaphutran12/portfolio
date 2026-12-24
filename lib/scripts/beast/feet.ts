@@ -7,7 +7,7 @@ import {
   type RestLeg,
   restLeg,
   seenFrom,
-} from '@/components/effects/koi/beast/leg'
+} from '@/components/effects/koi/body/leg'
 import {
   type Axes,
   across,
@@ -17,7 +17,7 @@ import {
   take,
   unit,
   type Vec3,
-} from '@/components/effects/koi/beast/vectors'
+} from '@/components/effects/koi/shared/vectors'
 
 /**
  * Lays the modelled foot over the four drawn feet, and prints the turns that

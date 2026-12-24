@@ -1,10 +1,13 @@
-import { DRAGON } from '@/components/effects/koi/beast/growth'
-import { Painter } from '@/components/effects/koi/beast/painter'
-import { makeBeast, Scene } from '@/components/effects/koi/beast/scene'
-import { unpackShape } from '@/components/effects/koi/beast/shapes'
-import { makeBrush, SCREEN } from '@/components/effects/koi/brush'
-import { Figure } from '@/components/effects/koi/figure'
-import { Shader } from '@/components/effects/koi/graphics'
+import { AnimalBody } from '@/components/effects/koi/body/animal-body'
+import { DRAGON } from '@/components/effects/koi/body/growth'
+import { Painter } from '@/components/effects/koi/drawing/animal-painter'
+import { makeBrush, SCREEN } from '@/components/effects/koi/drawing/brush'
+import { Shader } from '@/components/effects/koi/drawing/graphics'
+import { unpackShape } from '@/components/effects/koi/drawing/packed-shapes'
+import {
+  FallScene,
+  makeDragonRig,
+} from '@/components/effects/koi/falling/fall-scene'
 
 /** Draws the animal alone, at any place in its story, for looking at it. */
 const canvas = document.querySelector('canvas')
@@ -54,9 +57,9 @@ interface Ask {
 
 let painter: Painter | null = null
 const lay = new Shader(gl, SCREEN, INK)
-const { rail, seats, legs } = makeBeast()
-const figure = new Figure(3.4, 1.12, { legs, seats })
-const scene = new Scene(rail, figure)
+const { fallPath, seats, legs } = makeDragonRig()
+const figure = new AnimalBody(3.4, 1.12, { legs, seats })
+const scene = new FallScene(fallPath, figure)
 
 /** The finished dragon in flight, its head in the middle of the picture. */
 function fly(air: NonNullable<Ask['air']>, width: number, height: number) {
@@ -68,16 +71,16 @@ function fly(air: NonNullable<Ask['air']>, width: number, height: number) {
     x: width / 2 - way.x * figure.unit * 0.4,
     y: height / 2 - way.y * figure.unit * 0.4,
   }
-  for (const [i, spot] of figure.line.entries()) {
-    const far = (i / (figure.line.length - 1)) * figure.length * 0.7
+  for (const [i, spot] of figure.spine.entries()) {
+    const far = (i / (figure.spine.length - 1)) * figure.length * 0.7
     const bend = Math.sin(far / (figure.unit * 5)) * figure.unit * 1.2
     Object.assign(spot, {
       x: start.x - way.x * far - way.y * bend,
       y: start.y - way.y * far + way.x * bend,
       z: 0,
       roll,
-      near: 1,
-      lost: 0,
+      perspective: 1,
+      faded: 0,
     })
   }
   figure.settle()
@@ -130,9 +133,9 @@ Object.assign(window, {
     if (!painter) return 'not loaded'
     canvas.width = width
     canvas.height = height
-    scene.lay(width, height)
+    scene.planCamera(width, height)
     if (zoom) scene.shotAt = () => ({ x: x ?? 0, y: y ?? 0, zoom })
-    else scene.shotAt = Scene.prototype.shotAt
+    else scene.shotAt = FallScene.prototype.shotAt
     scene.shot = scene.shotAt(at)
     scene.held =
       yaw === undefined ? null : { yaw, nod: nod ?? 0, size: size ?? 1.04 }

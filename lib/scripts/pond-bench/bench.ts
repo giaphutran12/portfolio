@@ -1,13 +1,14 @@
-import { TUNE } from '@/components/effects/koi/body'
-import { clamp } from '@/components/effects/koi/numbers'
-import { type Stage, TICK } from '@/components/effects/koi/stage'
-import { World } from '@/components/effects/koi/world'
+import { TICK } from '@/components/effects/koi/shared/clock'
+import { clamp } from '@/components/effects/koi/shared/numbers'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
+import { TUNE } from '@/components/effects/koi/swimming/swimming-body'
+import { World } from '@/components/effects/koi/world/world'
 
 /**
  * One swimmer on a bare canvas: its line, its way, and the push of the water
  * on every joint. Sliders change the body while it swims.
  */
-const quiet: Stage = {
+const quiet: WaterEffects = {
   splash: () => undefined,
   ring: () => undefined,
   streak: () => undefined,
@@ -47,8 +48,8 @@ function makeWorld(isDragon: boolean) {
     height: 100_000,
     fall: { top: start, bottom: start + 700 },
   })
-  next.scene.lay(view.width, view.height)
-  next.span = { start, travel: 2000 }
+  next.fallScene.planCamera(view.width, view.height)
+  next.fallStretch = { start, travel: 2000 }
   next.start(START)
   return next
 }
@@ -116,7 +117,7 @@ for (const [name, range] of [
 ] as const) {
   slider(name, range, TUNE[name], (value) => {
     TUNE[name] = value
-    world.leader.body.reshape(world.leader.body.build)
+    world.mainAnimal.swimmingBody.reshape(world.mainAnimal.swimmingBody.build)
   })
 }
 canvas.addEventListener('pointerup', ({ clientX, clientY }) => {
@@ -130,9 +131,13 @@ function strokeLine(points: readonly (readonly [number, number])[]) {
 }
 
 function drawBody(top: number) {
-  const { leader, isAir, flight } = world
-  const spots = isAir ? flight.figure.line : leader.body.links
-  const { girths } = isAir ? { girths: 46 } : { girths: leader.length * 0.115 }
+  const { mainAnimal, isFlying, flight } = world
+  const spots = isFlying
+    ? flight.animalBody.spine
+    : mainAnimal.swimmingBody.links
+  const { girths } = isFlying
+    ? { girths: 46 }
+    : { girths: mainAnimal.length * 0.115 }
   pen.lineCap = 'round'
   pen.strokeStyle = '#f0e8da'
   for (const [i, spot] of spots.entries()) {
@@ -146,10 +151,10 @@ function drawBody(top: number) {
       [next.x, next.y - top],
     ])
   }
-  if (!hasArrows || isAir) return
+  if (!hasArrows || isFlying) return
   pen.strokeStyle = '#d0402a'
   pen.lineWidth = 1.5
-  for (const { x, y, fx, fy } of leader.body.pulls) {
+  for (const { x, y, fx, fy } of mainAnimal.swimmingBody.pulls) {
     strokeLine([
       [x, y - top],
       [x + fx * 0.05, y - top + fy * 0.05],
@@ -158,11 +163,11 @@ function drawBody(top: number) {
 }
 
 function measure() {
-  const { leader, facts, isAir } = world
+  const { mainAnimal, facts, isFlying } = world
   const speed = Math.hypot(facts.vx, facts.vy)
-  if (isAir) return `dragon ${speed.toFixed(0)} px/s`
-  const last = leader.body.links.at(-1)
-  const middle = leader.middle
+  if (isFlying) return `dragon ${speed.toFixed(0)} px/s`
+  const last = mainAnimal.swimmingBody.links.at(-1)
+  const middle = mainAnimal.middle
   if (last && speed > 5) {
     const aside =
       ((last.x - middle.x) * -facts.vy + (last.y - middle.y) * facts.vx) / speed
@@ -171,12 +176,12 @@ function measure() {
   while (tail[0] && tail[0].t < time - 1.5) tail.shift()
   const sides = tail.map(({ aside }) => aside)
   const sweep = Math.max(0, ...sides) - Math.min(0, ...sides)
-  const { rate } = leader.beatNow
+  const { rate } = mainAnimal.beatNow
   return [
     `${speed.toFixed(0)} px/s`,
-    `${(speed / leader.length).toFixed(2)} lengths a second`,
+    `${(speed / mainAnimal.length).toFixed(2)} lengths a second`,
     `beat ${rate.toFixed(2)} Hz`,
-    `tail sweep ${(sweep / leader.length).toFixed(2)} of its length`,
+    `tail sweep ${(sweep / mainAnimal.length).toFixed(2)} of its length`,
     `Strouhal ${((rate * sweep) / Math.max(speed, 1)).toFixed(2)}`,
   ].join('   ')
 }
@@ -205,12 +210,12 @@ function frame(now: number) {
   pen.strokeStyle = 'rgb(200 169 126 / 0.55)'
   pen.lineWidth = 1.5
   strokeLine(way.map(([x, y]) => [x, y - top] as const))
-  for (const { x, y, isEaten } of world.crumbs) {
+  for (const { x, y, isEaten } of world.foodPieces) {
     if (isEaten) continue
     pen.fillStyle = '#d0402a'
     pen.fillRect(x - 3, y - top - 3, 6, 6)
   }
   drawBody(top)
-  readout.textContent = `${world.beat}   ${measure()}`
+  readout.textContent = `${world.activity}   ${measure()}`
 }
 requestAnimationFrame(frame)
