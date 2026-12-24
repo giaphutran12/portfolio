@@ -13,45 +13,27 @@ export const pathExists = async (path: string): Promise<boolean> => {
   }
 }
 
-export const removeDir = async (
+const removeIfThere = async (
   path: string,
-  dryRun = false
+  isThere: (path: string) => Promise<boolean>,
+  dryRun: boolean
 ): Promise<boolean> => {
   try {
     const fullPath = resolvePath(path)
+    if (!(await isThere(fullPath))) return false
 
-    if (!(await pathExists(fullPath))) {
-      return false
-    }
-
-    if (!dryRun) {
-      await rm(fullPath, { recursive: true, force: true })
-    }
+    if (!dryRun) await rm(fullPath, { recursive: true, force: true })
     return true
   } catch {
     return false
   }
 }
 
-export const removeFile = async (
-  path: string,
-  dryRun = false
-): Promise<boolean> => {
-  try {
-    const fullPath = resolvePath(path)
-    const file = Bun.file(fullPath)
-    const exists = await file.exists()
+export const removeDir = (path: string, dryRun = false): Promise<boolean> =>
+  removeIfThere(path, pathExists, dryRun)
 
-    if (!exists) return false
-
-    if (!dryRun) {
-      await rm(fullPath, { force: true })
-    }
-    return true
-  } catch {
-    return false
-  }
-}
+export const removeFile = (path: string, dryRun = false): Promise<boolean> =>
+  removeIfThere(path, (file) => Bun.file(file).exists(), dryRun)
 
 export const createDir = async (path: string): Promise<void> => {
   await mkdir(resolvePath(path), { recursive: true })
@@ -67,62 +49,93 @@ export const isMacOS = platform === 'darwin'
 
 export const isLinux = platform === 'linux'
 
-export const parseCliFlags = (
-  argv: string[] = process.argv.slice(2)
-): {
-  dryRun: boolean
-  verbose: boolean
-  help: boolean
-  args: string[]
-} => {
+const FLAGS = {
+  dryRun: ['--dry-run', '-d'],
+  verbose: ['--verbose', '-v'],
+  help: ['--help', '-h'],
+}
+
+export const parseCliFlags = (argv: string[] = process.argv.slice(2)) => {
+  const isGiven = (names: string[]) => names.some((name) => argv.includes(name))
+  const known = Object.values(FLAGS).flat()
+
   return {
-    dryRun: argv.includes('--dry-run') || argv.includes('-d'),
-    verbose: argv.includes('--verbose') || argv.includes('-v'),
-    help: argv.includes('--help') || argv.includes('-h'),
-    args: argv.filter(
-      (arg) =>
-        !['--dry-run', '-d', '--verbose', '-v', '--help', '-h'].includes(arg)
-    ),
+    dryRun: isGiven(FLAGS.dryRun),
+    verbose: isGiven(FLAGS.verbose),
+    help: isGiven(FLAGS.help),
+    args: argv.filter((arg) => !known.includes(arg)),
+  }
+}
+
+const CLIPBOARD_COMMANDS: Partial<Record<NodeJS.Platform, string[][]>> = {
+  darwin: [['pbcopy']],
+  linux: [
+    ['xclip', '-selection', 'clipboard'],
+    ['xsel', '--clipboard', '--input'],
+  ],
+  win32: [['clip']],
+}
+
+const pipeInto = async (command: string[], text: string): Promise<boolean> => {
+  try {
+    const proc = Bun.spawn(command, { stdin: 'pipe' })
+    proc.stdin.write(text)
+    proc.stdin.end()
+    return (await proc.exited) === 0
+  } catch {
+    return false
   }
 }
 
 export const copyToClipboard = async (text: string): Promise<boolean> => {
-  try {
-    if (isMacOS) {
-      const proc = Bun.spawn(['pbcopy'], { stdin: 'pipe' })
-      proc.stdin.write(text)
-      proc.stdin.end()
-      await proc.exited
-      return proc.exitCode === 0
-    }
+  for (const command of CLIPBOARD_COMMANDS[platform] ?? []) {
+    if (await pipeInto(command, text)) return true
+  }
+  return false
+}
 
-    if (isLinux) {
-      for (const cmd of [
-        ['xclip', '-selection', 'clipboard'],
-        ['xsel', '--clipboard', '--input'],
-      ]) {
-        try {
-          const proc = Bun.spawn(cmd, { stdin: 'pipe' })
-          proc.stdin.write(text)
-          proc.stdin.end()
-          await proc.exited
-          if (proc.exitCode === 0) return true
-        } catch {}
-      }
-      return false
-    }
+export const colors = {
+  green: (s: string) => `\x1b[32m${s}\x1b[0m`,
+  red: (s: string) => `\x1b[31m${s}\x1b[0m`,
+  yellow: (s: string) => `\x1b[33m${s}\x1b[0m`,
+  dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
+}
 
-    if (isWindows) {
-      const proc = Bun.spawn(['clip'], { stdin: 'pipe' })
-      proc.stdin.write(text)
-      proc.stdin.end()
-      await proc.exited
-      return proc.exitCode === 0
-    }
+export class Report {
+  private passed = 0
+  private failed = 0
 
-    return false
-  } catch {
-    return false
+  pass(message: string) {
+    console.log(`${colors.green('✓')} ${message}`)
+    this.passed++
+  }
+
+  fail(message: string, fix?: string) {
+    console.log(`${colors.red('✗')} ${message}`)
+    if (fix) console.log(`  ${colors.dim(`Fix: ${fix}`)}`)
+    this.failed++
+  }
+
+  doubt(message: string) {
+    console.log(
+      `${colors.yellow('?')} ${message} ${colors.dim('(check failed)')}`
+    )
+    this.failed++
+  }
+
+  finish(goodNews: string, command: string): never {
+    if (this.failed === 0) {
+      console.log(colors.green(`All ${this.passed} checks passed! ${goodNews}`))
+    } else {
+      console.log(
+        `${colors.green(`${this.passed} passed`)}, ${colors.red(`${this.failed} failed`)}`
+      )
+      console.log(
+        colors.dim(`\nFix the issues above and run again: bun run ${command}`)
+      )
+    }
+    console.log('')
+    process.exit(this.failed > 0 ? 1 : 0)
   }
 }
 

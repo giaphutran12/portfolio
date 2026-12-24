@@ -2,239 +2,134 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { colors, Report } from './utils'
 
 const ROOT = process.cwd()
+const DOCS = ['COMPONENTS.md', 'CLAUDE.md', 'PATTERNS.md']
 
-const colors = {
-  green: (s: string) => `\x1b[32m${s}\x1b[0m`,
-  red: (s: string) => `\x1b[31m${s}\x1b[0m`,
-  yellow: (s: string) => `\x1b[33m${s}\x1b[0m`,
-  dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
-}
+const report = new Report()
 
-let passed = 0
-let failed = 0
-
-function pass(message: string) {
-  console.log(`${colors.green('\u2713')} ${message}`)
-  passed++
-}
-
-function fail(message: string, fix?: string) {
-  console.log(`${colors.red('\u2717')} ${message}`)
-  if (fix) {
-    console.log(`  ${colors.dim(`Fix: ${fix}`)}`)
-  }
-  failed++
-}
-
-function listComponentDirs(dir: string): string[] {
+const namesIn = (dir: string): string[] => {
   const abs = join(ROOT, dir)
-  if (!existsSync(abs)) return []
-  const entries: string[] = []
-  for (const name of readdirSync(abs)) {
-    const full = join(abs, name)
-    if (statSync(full).isDirectory() && existsSync(join(full, 'index.tsx'))) {
-      entries.push(name)
-    }
-  }
-  return entries.sort()
+  return existsSync(abs) ? readdirSync(abs).sort() : []
 }
 
-function listFiles(dir: string, ext: string, exclude: string[]): string[] {
-  const abs = join(ROOT, dir)
-  if (!existsSync(abs)) return []
-  return readdirSync(abs)
-    .filter((f) => {
-      if (!f.endsWith(ext)) return false
-      for (const ex of exclude) {
-        if (f.endsWith(ex)) return false
-      }
-      return true
-    })
-    .sort()
-}
+const isComponentDir = (path: string) =>
+  statSync(path).isDirectory() && existsSync(join(path, 'index.tsx'))
 
-function listEffectFiles(): string[] {
-  const abs = join(ROOT, 'components/effects')
-  if (!existsSync(abs)) return []
-  return readdirSync(abs)
-    .filter((f) => f.endsWith('.tsx'))
-    .sort()
-}
+const listComponentDirs = (dir: string) =>
+  namesIn(dir).filter((name) => isComponentDir(join(ROOT, dir, name)))
 
-function hasExport(filePath: string): boolean {
+const listModules = (dir: string, extension: string, skipped: string[] = []) =>
+  namesIn(dir)
+    .filter((name) => name.endsWith(extension))
+    .filter((name) => !skipped.some((ending) => name.endsWith(ending)))
+    .map((name) => name.replace(/\.(tsx?|js)$/, ''))
+
+function hasExport(path: string): boolean {
   try {
-    const content = readFileSync(filePath, 'utf-8')
-    return /\bexport\b/.test(content)
+    return /\bexport\b/.test(readFileSync(path, 'utf-8'))
   } catch {
     return false
   }
 }
 
-function fileToSegment(file: string): string {
-  return file.replace(/\.(tsx?|js)$/, '')
+function readDoc(name: string): string {
+  const path = join(ROOT, name)
+  if (!existsSync(path)) {
+    report.fail(`${name} missing`, `Create ${name} in project root`)
+    return ''
+  }
+
+  const content = readFileSync(path, 'utf-8').trim()
+  if (content) report.pass(`${name} exists`)
+  else report.fail(`${name} is empty`, `Add content to ${name}`)
+  return content
+}
+
+function checkListed(
+  kind: string,
+  importRoot: string,
+  names: string[],
+  catalogue: string
+) {
+  const missing = names
+    .map((name) => `${importRoot}/${name}`)
+    .filter((path) => !catalogue.includes(path))
+
+  if (missing.length === 0) {
+    report.pass(`All ${names.length} ${kind} listed in COMPONENTS.md`)
+  }
+  for (const path of missing) {
+    report.fail(
+      `Missing from COMPONENTS.md: ${path}`,
+      'Add entry to COMPONENTS.md'
+    )
+  }
+}
+
+function checkExports(uiComponents: string[]) {
+  const silent = uiComponents.filter(
+    (name) => !hasExport(join(ROOT, 'components/ui', name, 'index.tsx'))
+  )
+
+  if (silent.length === 0) {
+    report.pass('All UI component index files have exports')
+  }
+  for (const name of silent) {
+    report.fail(
+      `No exports found in @/components/ui/${name}/index.tsx`,
+      'Add at least one export statement'
+    )
+  }
+}
+
+function checkCatalogue(catalogue: string) {
+  const uiComponents = listComponentDirs('components/ui')
+  const lists: [kind: string, importRoot: string, names: string[]][] = [
+    ['UI components', '@/components/ui', uiComponents],
+    [
+      'layout components',
+      '@/components/layout',
+      listComponentDirs('components/layout'),
+    ],
+    [
+      'effect components',
+      '@/components/effects',
+      listModules('components/effects', '.tsx'),
+    ],
+    [
+      'hooks',
+      '@/hooks',
+      listModules('lib/hooks', '.ts', ['.test.ts', '.d.ts', 'index.ts']),
+    ],
+    [
+      'utility modules',
+      '@/utils',
+      listModules('lib/utils', '.ts', ['.test.ts', '.d.ts']),
+    ],
+  ]
+
+  for (const [kind, importRoot, names] of lists) {
+    checkListed(kind, importRoot, names, catalogue)
+  }
+  checkExports(uiComponents)
 }
 
 function run() {
-  console.log('\n\uD83D\uDCCB Satus Docs Check\n')
+  console.log('\n📋 Satus Docs Check\n')
   console.log(colors.dim('Checking documentation freshness...\n'))
 
-  const docs: Array<{ name: string; path: string }> = [
-    { name: 'COMPONENTS.md', path: join(ROOT, 'COMPONENTS.md') },
-    { name: 'CLAUDE.md', path: join(ROOT, 'CLAUDE.md') },
-    { name: 'PATTERNS.md', path: join(ROOT, 'PATTERNS.md') },
-  ]
-
-  let componentsContent = ''
-
-  for (const doc of docs) {
-    if (!existsSync(doc.path)) {
-      fail(`${doc.name} missing`, `Create ${doc.name} in project root`)
-      continue
-    }
-    const content = readFileSync(doc.path, 'utf-8').trim()
-    if (content.length === 0) {
-      fail(`${doc.name} is empty`, `Add content to ${doc.name}`)
-      continue
-    }
-    if (doc.name === 'COMPONENTS.md') {
-      componentsContent = content
-    }
-    pass(`${doc.name} exists`)
-  }
-
-  if (!componentsContent) {
+  const [catalogue] = DOCS.map(readDoc)
+  if (catalogue) {
+    checkCatalogue(catalogue)
+    console.log('')
+  } else {
     console.log(
       `\n${colors.yellow('!')} Skipping completeness checks (COMPONENTS.md not available)\n`
     )
-    printSummary()
-    return
   }
-
-  const uiDirs = listComponentDirs('components/ui')
-  const missingUi = uiDirs.filter(
-    (name) => !componentsContent.includes(`@/components/ui/${name}`)
-  )
-  if (missingUi.length === 0) {
-    pass(`All ${uiDirs.length} UI components listed in COMPONENTS.md`)
-  } else {
-    for (const name of missingUi) {
-      fail(
-        `Missing from COMPONENTS.md: @/components/ui/${name}`,
-        'Add entry to COMPONENTS.md'
-      )
-    }
-  }
-
-  const layoutDirs = listComponentDirs('components/layout')
-  const missingLayout = layoutDirs.filter(
-    (name) => !componentsContent.includes(`@/components/layout/${name}`)
-  )
-  if (missingLayout.length === 0) {
-    pass(`All ${layoutDirs.length} layout components listed in COMPONENTS.md`)
-  } else {
-    for (const name of missingLayout) {
-      fail(
-        `Missing from COMPONENTS.md: @/components/layout/${name}`,
-        'Add entry to COMPONENTS.md'
-      )
-    }
-  }
-
-  const effectFiles = listEffectFiles()
-  const missingEffects = effectFiles.filter((f) => {
-    const segment = fileToSegment(f)
-    return !componentsContent.includes(`@/components/effects/${segment}`)
-  })
-  if (missingEffects.length === 0) {
-    pass(`All ${effectFiles.length} effect components listed in COMPONENTS.md`)
-  } else {
-    for (const f of missingEffects) {
-      const segment = fileToSegment(f)
-      fail(
-        `Missing from COMPONENTS.md: @/components/effects/${segment}`,
-        'Add entry to COMPONENTS.md'
-      )
-    }
-  }
-
-  const hookFiles = listFiles('lib/hooks', '.ts', [
-    '.test.ts',
-    '.d.ts',
-    'index.ts',
-  ])
-  const missingHooks = hookFiles.filter((f) => {
-    const segment = fileToSegment(f)
-    return !componentsContent.includes(`@/hooks/${segment}`)
-  })
-  if (missingHooks.length === 0) {
-    pass(`All ${hookFiles.length} hooks listed in COMPONENTS.md`)
-  } else {
-    for (const f of missingHooks) {
-      const segment = fileToSegment(f)
-      fail(
-        `Missing from COMPONENTS.md: @/hooks/${segment}`,
-        'Add entry to COMPONENTS.md'
-      )
-    }
-  }
-
-  const utilFiles = listFiles('lib/utils', '.ts', ['.test.ts', '.d.ts'])
-  const missingUtils = utilFiles.filter((f) => {
-    const segment = fileToSegment(f)
-    return !componentsContent.includes(`@/utils/${segment}`)
-  })
-  if (missingUtils.length === 0) {
-    pass(`All ${utilFiles.length} utility modules listed in COMPONENTS.md`)
-  } else {
-    for (const f of missingUtils) {
-      const segment = fileToSegment(f)
-      fail(
-        `Missing from COMPONENTS.md: @/utils/${segment}`,
-        'Add entry to COMPONENTS.md'
-      )
-    }
-  }
-
-  const noExport: string[] = []
-  for (const name of uiDirs) {
-    const filePath = join(ROOT, 'components/ui', name, 'index.tsx')
-    if (!hasExport(filePath)) {
-      noExport.push(`@/components/ui/${name}`)
-    }
-  }
-  if (noExport.length === 0) {
-    pass('All UI component index files have exports')
-  } else {
-    for (const path of noExport) {
-      fail(
-        `No exports found in ${path}/index.tsx`,
-        'Add at least one export statement'
-      )
-    }
-  }
-
-  console.log('')
-  printSummary()
-}
-
-function printSummary() {
-  if (failed === 0) {
-    console.log(
-      colors.green(`All ${passed} checks passed! Documentation is up to date.`)
-    )
-  } else {
-    console.log(
-      `${colors.green(`${passed} passed`)}, ${colors.red(`${failed} failed`)}`
-    )
-    console.log(
-      colors.dim('\nFix the issues above and run again: bun run docs:check')
-    )
-  }
-  console.log('')
-
-  process.exit(failed > 0 ? 1 : 0)
+  report.finish('Documentation is up to date.', 'docs:check')
 }
 
 run()

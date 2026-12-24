@@ -24,6 +24,9 @@ export interface IntegrationBundle {
   codeTransforms: CodeTransform[]
 }
 
+const everyMatchOf = (...regexes: string[]) =>
+  regexes.map((regex) => ({ regex, flags: 'gm' }))
+
 export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
   sanity: {
     name: 'Sanity CMS',
@@ -129,52 +132,26 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
     codeTransforms: [
       {
         file: 'lib/features/index.tsx',
-        patterns: [
-          {
-            regex:
-              'const LazyGlobalCanvas = dynamic\\([\\s\\S]*?\\{ ssr: false \\}\\s*\\)\\s*',
-            flags: 'gm',
-          },
-          {
-            regex: '\\s*<LazyGlobalCanvas(?:\\s+[^>]*)?\\s*/>',
-            flags: 'gm',
-          },
-        ],
+        patterns: everyMatchOf(
+          'const LazyGlobalCanvas = dynamic\\([\\s\\S]*?\\{ ssr: false \\}\\s*\\)\\s*',
+          '\\s*<LazyGlobalCanvas(?:\\s+[^>]*)?\\s*/>'
+        ),
       },
       {
         file: 'lib/dev/cmdo.tsx',
-        patterns: [
-          {
-            regex:
-              '\\s*<OrchestraToggle id="webgl" defaultValue=\\{true\\}>\\s*🧊\\s*</OrchestraToggle>',
-            flags: 'gm',
-          },
-        ],
+        patterns: everyMatchOf(
+          '\\s*<OrchestraToggle id="webgl" defaultValue=\\{true\\}>\\s*🧊\\s*</OrchestraToggle>'
+        ),
       },
       {
         file: 'components/layout/wrapper/index.tsx',
-        patterns: [
-          {
-            regex: "import \\{ Canvas \\} from '@/webgl/components/canvas'\\n",
-            flags: 'gm',
-          },
-          {
-            regex: '\\n  webgl\\?: boolean',
-            flags: 'gm',
-          },
-          {
-            regex: '\\n  webgl = false,',
-            flags: 'gm',
-          },
-          {
-            regex: '<Canvas root=\\{webgl\\}>',
-            flags: 'gm',
-          },
-          {
-            regex: '</Canvas>',
-            flags: 'gm',
-          },
-        ],
+        patterns: everyMatchOf(
+          "import \\{ Canvas \\} from '@/webgl/components/canvas'\\n",
+          '\\n  webgl\\?: boolean',
+          '\\n  webgl = false,',
+          '<Canvas root=\\{webgl\\}>',
+          '</Canvas>'
+        ),
       },
     ],
   },
@@ -192,26 +169,16 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
     codeTransforms: [
       {
         file: 'lib/dev/index.tsx',
-        patterns: [
-          {
-            regex:
-              'const Studio = dynamic\\([\\s\\S]*?\\{ ssr: false \\}\\s*\\)\\s*',
-            flags: 'gm',
-          },
-          {
-            regex: '\\s*\\{studio && <Studio />\\}',
-            flags: 'gm',
-          },
-        ],
+        patterns: everyMatchOf(
+          'const Studio = dynamic\\([\\s\\S]*?\\{ ssr: false \\}\\s*\\)\\s*',
+          '\\s*\\{studio && <Studio />\\}'
+        ),
       },
       {
         file: 'lib/dev/cmdo.tsx',
-        patterns: [
-          {
-            regex: '\\s*<OrchestraToggle id="studio">⚙️</OrchestraToggle>',
-            flags: 'gm',
-          },
-        ],
+        patterns: everyMatchOf(
+          '\\s*<OrchestraToggle id="studio">⚙️</OrchestraToggle>'
+        ),
       },
     ],
   },
@@ -222,16 +189,13 @@ export const getIntegrationNames = () => Object.keys(INTEGRATION_BUNDLES)
 export const getBundle = (name: string) => INTEGRATION_BUNDLES[name]
 
 export const getDependenciesForIntegrations = (integrations: string[]) => {
-  const deps = new Set<string>()
-  const devDeps = new Set<string>()
+  const bundles = integrations.flatMap((name) => getBundle(name) ?? [])
+  const unique = (names: string[]) => [...new Set(names)]
 
-  for (const name of integrations) {
-    const bundle = INTEGRATION_BUNDLES[name]
-    if (bundle) {
-      for (const dep of bundle.dependencies) deps.add(dep)
-      for (const dep of bundle.devDependencies) devDeps.add(dep)
-    }
+  return {
+    dependencies: unique(bundles.flatMap((bundle) => bundle.dependencies)),
+    devDependencies: unique(
+      bundles.flatMap((bundle) => bundle.devDependencies)
+    ),
   }
-
-  return { dependencies: [...deps], devDependencies: [...devDeps] }
 }
