@@ -54,7 +54,6 @@ const columnUtilityMap = {
 interface Scale {
   suffix: string
   value: string
-  positive: string
   negative: string
 }
 
@@ -62,14 +61,12 @@ const PIXEL_SCALES: Scale[] = [
   {
     suffix: '*',
     value: 'calc((--value(integer) * 100) / var(--device-width) * 1vw)',
-    positive: '--value(integer) * 100',
-    negative: '--value(integer) * -100',
+    negative: 'calc((--value(integer) * -100) / var(--device-width) * 1vw)',
   },
   {
     suffix: 'px',
     value: 'calc(100 / var(--device-width) * 1vw)',
-    positive: '100',
-    negative: '-100',
+    negative: 'calc(-100 / var(--device-width) * 1vw)',
   },
 ]
 
@@ -78,35 +75,37 @@ const COLUMN_SCALES: Scale[] = [
     suffix: 'col-*',
     value:
       'calc((--value(integer) * var(--column-width)) + ((--value(integer) - 1) * var(--gap)))',
-    positive: '--value(integer)',
-    negative: '--value(integer) * -1',
+    negative:
+      'calc((--value(integer) * -1 * var(--column-width)) + ((--value(integer) - 1) * var(--gap)))',
   },
   {
     suffix: 'col-value',
     value: 'calc((value * var(--column-width)) + ((value - 1) * var(--gap)))',
-    positive: 'value',
-    negative: '-value',
+    negative:
+      'calc((-value * var(--column-width)) + ((value - 1) * var(--gap)))',
   },
 ]
 
 type UtilityMap = Record<string, string | string[]>
 
-function utilitiesFor(
+function utility(name: string, properties: string | string[], value: string) {
+  const lines = [properties].flat().map((property) => `${property}: ${value};`)
+  return `@utility ${name} {\n\t${lines.join('\n')}\n}`
+}
+
+const utilitiesFor = (
   name: string,
   properties: string | string[],
   scales: Scale[]
-) {
-  const utilities = scales.map(({ suffix, value }) => {
-    const lines = [properties]
-      .flat()
-      .map((property) => `${property}: ${value};`)
-    return `@utility dr-${name}-${suffix} {\n\t${lines.join('\n')}\n}`
-  })
-  const negated = scales.map(({ positive, negative }, i) =>
-    utilities[i]?.replace('@utility ', '@utility -').replace(positive, negative)
-  )
-  return [...utilities, ...negated].join('\n')
-}
+) =>
+  [
+    ...scales.map(({ suffix, value }) =>
+      utility(`dr-${name}-${suffix}`, properties, value)
+    ),
+    ...scales.map(({ suffix, negative }) =>
+      utility(`-dr-${name}-${suffix}`, properties, negative)
+    ),
+  ].join('\n')
 
 const everyUtility = (utilities: UtilityMap, scales: Scale[]) =>
   Object.entries(utilities)

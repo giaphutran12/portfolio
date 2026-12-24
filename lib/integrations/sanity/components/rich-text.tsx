@@ -14,11 +14,6 @@ interface LinkFieldData {
   label?: string
 }
 
-function urlOf(link: LinkFieldData | undefined) {
-  const hasOwnUrl = link?.type === 'external' || link?.type === 'internal'
-  return (hasOwnUrl && link?.url) || '#'
-}
-
 interface RichLinkProps {
   children: ReactNode
   value?: LinkFieldData | undefined
@@ -29,7 +24,7 @@ function RichLink({ children, value }: RichLinkProps) {
 
   return (
     <Link
-      href={urlOf(value)}
+      href={value?.url || '#'}
       target={opensNewTab ? '_blank' : undefined}
       rel={opensNewTab ? 'noopener noreferrer' : undefined}
       data-sanity-edit-target
