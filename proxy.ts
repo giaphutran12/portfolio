@@ -1,29 +1,34 @@
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 
-import { getClientIP, rateLimit, rateLimiters } from '@/lib/utils/rate-limit'
+import {
+  getClientIP,
+  type RateLimitResult,
+  rateLimit,
+  rateLimiters,
+} from '@/lib/utils/rate-limit'
+
+const isApiRequest = ({ nextUrl }: NextRequest) =>
+  nextUrl.pathname.startsWith('/api/')
+
+const refuse = ({ resetIn, limit }: RateLimitResult) =>
+  NextResponse.json(
+    { error: 'Too many requests' },
+    {
+      status: 429,
+      headers: {
+        'Retry-After': String(resetIn),
+        'X-RateLimit-Limit': String(limit),
+        'X-RateLimit-Remaining': '0',
+      },
+    }
+  )
 
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith('/api/')) {
-    const ip = getClientIP(request)
-    const result = rateLimit(`api:${ip}`, rateLimiters.relaxed)
+  if (!isApiRequest(request)) return NextResponse.next()
 
-    if (!result.success) {
-      return NextResponse.json(
-        { error: 'Too many requests' },
-        {
-          status: 429,
-          headers: {
-            'Retry-After': String(result.resetIn),
-            'X-RateLimit-Limit': String(result.limit),
-            'X-RateLimit-Remaining': '0',
-          },
-        }
-      )
-    }
-  }
-
-  return NextResponse.next()
+  const result = rateLimit(`api:${getClientIP(request)}`, rateLimiters.relaxed)
+  return result.success ? NextResponse.next() : refuse(result)
 }
 
 export const config = {

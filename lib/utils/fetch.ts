@@ -10,17 +10,10 @@ export async function fetchWithTimeout(
 
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeout)
-
-  if (externalSignal) {
-    externalSignal.addEventListener('abort', () => controller.abort())
-  }
+  externalSignal?.addEventListener('abort', () => controller.abort())
 
   try {
-    const response = await fetch(url, {
-      ...fetchOptions,
-      signal: controller.signal,
-    })
-    return response
+    return await fetch(url, { ...fetchOptions, signal: controller.signal })
   } finally {
     clearTimeout(timeoutId)
   }

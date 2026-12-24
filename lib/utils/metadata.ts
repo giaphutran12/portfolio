@@ -21,6 +21,18 @@ interface GenerateMetadataOptions {
 
 const APP_BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL ?? 'https://localhost:3000'
+const DEFAULT_SITE_NAME = 'Satūs'
+
+const shareImageOf = ({
+  image,
+  title,
+  siteName = DEFAULT_SITE_NAME,
+}: GenerateMetadataOptions) => ({
+  url: image?.url || '/opengraph-image.jpg',
+  width: image?.width || 1200,
+  height: image?.height || 630,
+  alt: image?.alt || title || siteName,
+})
 
 export function generatePageMetadata(
   options: GenerateMetadataOptions
@@ -29,119 +41,85 @@ export function generatePageMetadata(
     title,
     description,
     keywords,
-    image,
     url,
-    siteName = 'Satūs',
+    siteName = DEFAULT_SITE_NAME,
     noIndex = false,
     type = 'website',
     publishedTime,
     modifiedTime,
     authors,
   } = options
+  const images = [shareImageOf(options)]
 
-  const fullUrl = url ? `${APP_BASE_URL}${url}` : APP_BASE_URL
-  const imageUrl = image?.url || '/opengraph-image.jpg'
-  const imageWidth = image?.width || 1200
-  const imageHeight = image?.height || 630
-  const imageAlt = image?.alt || title || siteName
-
-  const metadata: Metadata = {
+  return {
     metadataBase: new URL(APP_BASE_URL),
     title,
     description,
     keywords,
-    alternates: {
-      canonical: url || '/',
-    },
+    alternates: { canonical: url || '/' },
     openGraph: {
       title,
       description,
-      url: fullUrl,
+      url: url ? `${APP_BASE_URL}${url}` : APP_BASE_URL,
       siteName,
       locale: 'en_US',
       type,
-      images: [
-        {
-          url: imageUrl,
-          width: imageWidth,
-          height: imageHeight,
-          alt: imageAlt,
-        },
-      ],
+      images,
       ...(publishedTime && { publishedTime }),
       ...(modifiedTime && { modifiedTime }),
       ...(authors && { authors }),
     },
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-      images: [
-        {
-          url: imageUrl,
-          width: imageWidth,
-          height: imageHeight,
-          alt: imageAlt,
-        },
-      ],
-    },
-    other: {
-      'fb:app_id': process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || '',
-    },
+    twitter: { card: 'summary_large_image', title, description, images },
+    other: { 'fb:app_id': process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || '' },
+    ...(noIndex && { robots: { index: false, follow: false } }),
   }
-
-  if (noIndex) {
-    metadata.robots = {
-      index: false,
-      follow: false,
-    }
-  }
-
-  return metadata
 }
 
-export function generateSanityMetadata(options: {
+interface SanitySeo {
+  title?: string
+  description?: string
+  keywords?: string[]
+  image?: { asset?: { url?: string } }
+  noIndex?: boolean
+}
+
+interface SanityMetadataOptions {
   document: {
     title?: string
-    metadata?: {
-      title?: string
-      description?: string
-      keywords?: string[]
-      image?: { asset?: { url?: string } }
-      noIndex?: boolean
-    }
+    metadata?: SanitySeo
     _updatedAt?: string
     publishedAt?: string
   }
   url?: string
   type?: 'website' | 'article'
-}): Metadata {
-  const { document, url, type = 'website' } = options
-  const metadata = document.metadata
+}
 
-  if (!metadata) {
-    return generatePageMetadata({
-      ...(document.title && { title: document.title }),
-      ...(url && { url }),
-      type,
-    })
-  }
+const optionsFromSeo = ({
+  description,
+  keywords,
+  image,
+  noIndex,
+}: SanitySeo): GenerateMetadataOptions => ({
+  ...(description && { description }),
+  ...(keywords && { keywords }),
+  ...(image?.asset?.url && { image: { url: image.asset.url } }),
+  ...(noIndex !== undefined && { noIndex }),
+})
+
+export function generateSanityMetadata({
+  document,
+  url,
+  type = 'website',
+}: SanityMetadataOptions): Metadata {
+  const { metadata, publishedAt, _updatedAt } = document
+  const title = metadata?.title || document.title
+  const page = { ...(title && { title }), ...(url && { url }), type }
+  if (!metadata) return generatePageMetadata(page)
 
   return generatePageMetadata({
-    ...(metadata.title || document.title
-      ? { title: metadata.title || document.title }
-      : {}),
-    ...(metadata.description && { description: metadata.description }),
-    ...(metadata.keywords && { keywords: metadata.keywords }),
-    ...(metadata.image?.asset?.url && {
-      image: {
-        url: metadata.image.asset.url,
-      },
-    }),
-    ...(url && { url }),
-    ...(metadata.noIndex !== undefined && { noIndex: metadata.noIndex }),
-    type,
-    ...(document.publishedAt && { publishedTime: document.publishedAt }),
-    ...(document._updatedAt && { modifiedTime: document._updatedAt }),
+    ...page,
+    ...optionsFromSeo(metadata),
+    ...(publishedAt && { publishedTime: publishedAt }),
+    ...(_updatedAt && { modifiedTime: _updatedAt }),
   })
 }
