@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { crosses } from './feeding'
-import { type Point, turnBetween } from './shared/numbers'
-import { type Stage, TICK } from './shared/water-effects'
-import { World } from './world'
+import {
+  type Point,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { World } from '@/components/effects/koi/world'
+import { crosses } from './food-planner'
 
 const SCREEN = { width: 1440, height: 900 }
 const SPAN = { start: 9940, travel: 7200 }

@@ -1,5 +1,5 @@
-import type { Lump } from './body/animal-body'
-import { clamp, mix, rise } from './shared/numbers'
+import type { Lump } from '@/components/effects/koi/body/animal-body'
+import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 
 /** How wide the jaws go for something big. */
 export const GAPE = 1.45

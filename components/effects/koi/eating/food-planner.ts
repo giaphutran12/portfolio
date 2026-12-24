@@ -1,7 +1,12 @@
-import { GAPE } from './bite'
-import { type Course, fly, type Motion } from './flight'
-import { mix, type Point, rise, turnBetween } from './shared/numbers'
-import type { Crumb } from './swimming/swimmer'
+import { type Course, fly, type Motion } from '@/components/effects/koi/flight'
+import {
+  mix,
+  type Point,
+  rise,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import type { Crumb } from '@/components/effects/koi/swimming/swimmer'
+import { GAPE } from './chewing'
 
 /** What it has to know before it decides how to reach a piece of food. */
 export interface Table {

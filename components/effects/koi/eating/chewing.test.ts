@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBeast, Scene } from './beast/scene'
-import { Figure } from './body/animal-body'
-import { TICK } from './shared/water-effects'
-import { World } from './world'
+import { makeBeast, Scene } from '@/components/effects/koi/beast/scene'
+import { Figure } from '@/components/effects/koi/body/animal-body'
+import { TICK } from '@/components/effects/koi/shared/water-effects'
+import { World } from '@/components/effects/koi/world'
 
 const TOP = 40_000
 const quiet = {

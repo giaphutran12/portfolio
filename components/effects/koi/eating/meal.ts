@@ -1,11 +1,20 @@
+import type { View } from '@/components/effects/koi/room'
+import {
+  clamp,
+  mix,
+  type Point,
+  rise,
+} from '@/components/effects/koi/shared/numbers'
+import type { Dice } from '@/components/effects/koi/shared/random'
+import {
+  type Morsel,
+  type Stage,
+  TICK,
+} from '@/components/effects/koi/shared/water-effects'
+import type { Crumb, Swimmer } from '@/components/effects/koi/swimming/swimmer'
+import type { River } from '@/components/effects/koi/water/river'
 import { Appetite } from './appetite'
-import type { Bite } from './bite'
-import type { View } from './room'
-import { clamp, mix, type Point, rise } from './shared/numbers'
-import type { Dice } from './shared/random'
-import { type Morsel, type Stage, TICK } from './shared/water-effects'
-import type { Crumb, Swimmer } from './swimming/swimmer'
-import type { River } from './water/river'
+import type { Bite } from './chewing'
 
 const MOST_CRUMBS = 9
 /** Between his jaws a pearl is this small, so that they are seen to chomp. */
