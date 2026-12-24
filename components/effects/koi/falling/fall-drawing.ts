@@ -101,11 +101,9 @@ export interface Draft extends Omit<Place, 'perspective'> {
   half: number
 }
 
-const LONGEST_SPLINE_STEP = 2
-
 function stepsAlong(from: Draft, to: Draft): number {
   const distance = Math.hypot(to.x - from.x, to.y - from.y)
-  return Math.max(2, Math.ceil(distance / LONGEST_SPLINE_STEP))
+  return Math.max(2, Math.ceil(distance / 2))
 }
 
 function rowBetween(rows: readonly Draft[], i: number, share: number): Draft {
@@ -203,14 +201,58 @@ const poseRows = () =>
 const exitRows = () =>
   EXIT.map(([x, y, roll]) => plainRow(x, y, 70, roll - 360))
 
-export const trackRows = () =>
-  evenlySpaced([
+/** The mean of every value and of those within its reach on both sides. */
+export function averaged(
+  line: readonly number[],
+  reachAt: (i: number) => number
+): number[] {
+  const sums = [0]
+  for (const value of line) sums.push((sums.at(-1) ?? 0) + value)
+  return line.map((_, i) => {
+    const from = Math.max(0, i - reachAt(i))
+    const to = Math.min(line.length, i + reachAt(i) + 1)
+    return ((sums[to] ?? 0) - (sums[from] ?? 0)) / (to - from)
+  })
+}
+
+export const isPosed = ({ half }: Draft) => half > 0
+
+/** Without the last small kinks of the drawn line. Both ends stay. */
+function smoothed(rows: readonly Draft[]): Draft[] {
+  const tip = rows.findIndex(isPosed)
+  const reachAt = (i: number) =>
+    i < 8 || i >= rows.length - 24
+      ? 0
+      : Math.round(mix(4, 15, rise(tip + 150, tip + 420, i)))
+  const smooth = (line: number[]) =>
+    [1, 2, 3].reduce((smoother) => averaged(smoother, reachAt), line)
+  const xs = smooth(rows.map(({ x }) => x))
+  const ys = smooth(rows.map(({ y }) => y))
+  return rows.map((row, i) => ({ ...row, x: xs[i] ?? 0, y: ys[i] ?? 0 }))
+}
+
+/** The climb goes in long bends that end where the turn begins. */
+function swinging(rows: readonly Draft[], drawn: readonly Draft[]): Draft[] {
+  const { top, swing, bend } = CLIMB
+  const climbed = drawn.findIndex(({ y }) => y <= top + 10)
+  return rows.map((row, i) => {
+    if (i >= climbed) return row
+    const strength = rise(top + 10, top + 190, drawn[i]?.y ?? row.y)
+    const aside = strength * swing * Math.sin((row.y / bend) * 2 * Math.PI)
+    return { ...row, x: row.x + aside }
+  })
+}
+
+export function trackRows(): Draft[] {
+  const drawn = evenlySpaced([
     ...climbRows(),
     ...turnRows(),
     ...runRows(),
     ...poseRows(),
     ...exitRows(),
   ])
+  return swinging(smoothed(drawn), drawn)
+}
 
 /** Places on the body next to the four hips of the drawing. */
 export const LEG_SPOTS: readonly (readonly [number, number])[] = [

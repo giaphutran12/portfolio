@@ -1,10 +1,11 @@
 import { ropeAt } from '@/components/effects/koi/body/growth'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import {
-  CLIMB,
+  averaged,
   DEPTH,
   type Draft,
   FULL_UNIT,
+  isPosed,
   LEG_SPOTS,
   type Place,
   trackRows,
@@ -13,24 +14,15 @@ import {
 /** Size by distance at the start of the coil, and on all of the way there. */
 const FAR = 0.3
 
-function averaged(
-  line: Float64Array,
-  reachAt: (i: number) => number
-): Float64Array {
-  const sums = new Float64Array(line.length + 1)
-  for (const [i, value] of line.entries()) sums[i + 1] = (sums[i] ?? 0) + value
-  return line.map((_, i) => {
-    const from = Math.max(0, i - reachAt(i))
-    const to = Math.min(line.length, i + reachAt(i) + 1)
-    return ((sums[to] ?? 0) - (sums[from] ?? 0)) / (to - from)
-  })
+/** A place of the track once it is measured. */
+interface TrackPlace extends Place, Draft {
+  /** Turn of the head when it is here. */
+  face: number
+  /** Distance ridden, in pixels of something near the eye. */
+  distance: number
 }
 
-/** A value between two places of a line. */
-function mixAt(line: Float64Array, place: number): number {
-  const i = Math.min(line.length - 2, Math.floor(place))
-  return mix(line[i] ?? 0, line[i + 1] ?? 0, place - i)
-}
+const PARTS = ['x', 'y', 'z', 'roll', 'perspective', 'faded'] as const
 
 export const newPlace = (): Place => ({
   x: 0,
@@ -48,48 +40,23 @@ export const newPlace = (): Place => ({
  * head. There is nothing else it could be, so there is always one rope.
  */
 export class FallPath {
-  readonly count: number
   /** Index of the tip of the tail and of the neck in the finished pose. */
-  readonly tip: number
-  readonly neck: number
-  readonly x: Float64Array
-  readonly y: Float64Array
-  readonly z: Float64Array
-  readonly roll: Float64Array
-  perspective: Float64Array
-  readonly faded: Float64Array
-  readonly face: Float64Array
-  /** Distance ridden, in pixels of something near the eye. */
-  readonly far: Float64Array
-  /** Half the width the drawing asks for, 0 where it asks nothing. */
-  readonly halves: Float64Array
+  private readonly tip: number
+  private readonly neck: number
+  private readonly places: readonly TrackPlace[]
 
   constructor() {
     const rows = trackRows()
-    const count = rows.length
-    const isPosed = ({ half }: Draft) => half > 0
-    const tip = rows.findIndex(isPosed)
-    this.count = count
-    this.tip = tip
+    this.tip = rows.findIndex(isPosed)
     this.neck = rows.findLastIndex(isPosed) + 1
-    const column = (read: (row: Draft) => number) =>
-      Float64Array.from(rows, read)
-    const smoothReach = (i: number) =>
-      i < 8 || i >= count - 24
-        ? 0
-        : Math.round(mix(4, 15, rise(tip + 150, tip + 420, i)))
-    const smoothColumn = (read: (row: Draft) => number) =>
-      [1, 2, 3].reduce((line) => averaged(line, smoothReach), column(read))
-    this.x = smoothColumn(({ x }) => x)
-    this.y = smoothColumn(({ y }) => y)
-    this.z = column(({ z }) => z * DEPTH)
-    this.roll = column(({ roll }) => roll)
-    this.faded = column(({ faded }) => faded)
-    this.perspective = new Float64Array(count).fill(FAR)
-    this.halves = column(({ half }) => half)
-    this.face = this.turnedFace()
-    this.far = new Float64Array(count)
-    this.swingTheClimb(rows)
+    this.places = rows.map((row) => ({
+      ...row,
+      z: row.z * DEPTH,
+      perspective: FAR,
+      face: row.roll,
+      distance: 0,
+    }))
+    this.turnFace()
     this.measure()
   }
 
@@ -101,113 +68,104 @@ export class FallPath {
     }
   }
 
-  private swingTheClimb(rows: readonly Draft[]) {
-    const { x, y } = this
-    const { top, swing, bend } = CLIMB
-    for (const [i, row] of rows.entries()) {
-      const strength = rise(top + 10, top + 190, row.y)
-      if (strength === 0) return
-      const phase = ((y[i] ?? 0) / bend) * 2 * Math.PI
-      x[i] = (x[i] ?? 0) + strength * swing * Math.sin(phase)
-    }
-  }
-
-  /** Share of the finished body between the neck and this place. */
-  private shareAt(i: number): number {
-    return (this.neckDistance - (this.far[i] ?? 0)) / this.finishedDistance
+  /** Share of the finished body between the neck and a place. */
+  private shareAt({ distance }: TrackPlace): number {
+    return (this.neckDistance - distance) / this.finishedDistance
   }
 
   /** Size by distance that gives the body the width of the drawing here. */
-  private drawnPerspectiveAt(i: number): number {
-    const half = this.halves[i]
-    if (!half) return this.perspective[i] ?? 1
-    const width = FULL_UNIT * Math.max(0.05, ropeAt(this.shareAt(i)))
-    return clamp(half / width, 0.16, 1)
+  private drawnPerspective(place: TrackPlace): number {
+    if (!isPosed(place)) return place.perspective
+    const width = FULL_UNIT * Math.max(0.05, ropeAt(this.shareAt(place)))
+    return clamp(place.half / width, 0.16, 1)
   }
 
   private sizeByDistance() {
-    const { neck, tip } = this
-    const first = this.drawnPerspectiveAt(tip)
-    const last = this.drawnPerspectiveAt(neck)
-    const sized = this.perspective.map((_, i) => {
+    const { neck, places, tip } = this
+    const sizes = places.map((place) => this.drawnPerspective(place))
+    const [first = FAR, last = 1] = [sizes[tip], sizes[neck]]
+    const joined = sizes.map((size, i) => {
       if (i < tip) return mix(FAR, first, rise(tip - 60, tip, i))
       if (i > neck) return mix(last, last * 1.16, rise(neck, neck + 260, i))
-      return this.drawnPerspectiveAt(i)
+      return size
     })
-    this.perspective = averaged(sized, () => 24)
+    for (const [i, size] of averaged(joined, () => 24).entries()) {
+      this.at(i).perspective = size
+    }
     this.measure()
   }
 
   /**
-   * Turn of the head at each place. It follows the body until the last bend.
-   * There it goes over its back, so nobody ever sees it from below.
+   * The head follows the body until the last bend. There it goes over its
+   * back, so nobody ever sees it from below.
    */
-  private turnedFace(): Float64Array {
-    const { roll } = this
+  private turnFace() {
     const from = this.nearest(1240, 1052)
     const to = this.nearest(1300, 505)
-    const start = roll[from] ?? 0
-    return roll.map((own, i) => {
-      if (i < from) return own
-      const upright = (roll[Math.max(i, to)] ?? 0) + Math.PI * 2
-      return mix(start, upright, rise(from, to, i))
-    })
+    const start = this.at(from).roll
+    for (const [i, place] of this.places.entries()) {
+      if (i < from) continue
+      const upright = this.at(Math.max(i, to)).roll + Math.PI * 2
+      place.face = mix(start, upright, rise(from, to, i))
+    }
   }
 
   private measure() {
-    const { far, perspective, x, y } = this
-    for (let i = 1; i < this.count; i++) {
-      const gap = Math.hypot(
-        (x[i] ?? 0) - (x[i - 1] ?? 0),
-        (y[i] ?? 0) - (y[i - 1] ?? 0)
-      )
-      far[i] =
-        (far[i - 1] ?? 0) +
-        gap / (((perspective[i] ?? 1) + (perspective[i - 1] ?? 1)) / 2)
+    for (const [i, place] of this.places.entries()) {
+      const last = this.at(Math.max(0, i - 1))
+      const gap = Math.hypot(place.x - last.x, place.y - last.y)
+      const perspective = (place.perspective + last.perspective) / 2
+      place.distance = last.distance + gap / perspective
     }
+  }
+
+  private at(i: number): TrackPlace {
+    return this.places[i] as TrackPlace
+  }
+
+  /** A value between two places. */
+  private valueAt(index: number, part: keyof TrackPlace): number {
+    const i = Math.min(this.places.length - 2, Math.floor(index))
+    return mix(this.at(i)[part], this.at(i + 1)[part], index - i)
   }
 
   /** Index of the place at a distance ridden, with the share to the next. */
-  private placeAt(distance: number): number {
-    const { far, count } = this
+  private indexAt(distance: number): number {
     let low = 0
-    let high = count - 1
+    let high = this.places.length - 1
     while (high - low > 1) {
       const half = (low + high) >> 1
-      if ((far[half] ?? 0) <= distance) low = half
+      if (this.at(half).distance <= distance) low = half
       else high = half
     }
-    const start = far[low] ?? 0
-    return low + clamp((distance - start) / ((far[high] ?? 0) - start || 1))
+    const start = this.at(low).distance
+    const gap = this.at(high).distance - start || 1
+    return low + clamp((distance - start) / gap)
   }
 
   read(distance: number, into: Place = newPlace()): Place {
-    const place = this.placeAt(distance)
-    into.x = mixAt(this.x, place)
-    into.y = mixAt(this.y, place)
-    into.z = mixAt(this.z, place)
-    into.roll = mixAt(this.roll, place)
-    into.perspective = mixAt(this.perspective, place)
-    into.faded = mixAt(this.faded, place)
+    const index = this.indexAt(distance)
+    for (const part of PARTS) into[part] = this.valueAt(index, part)
     return into
   }
 
   /** Turn of the head when it is here. */
   faceAt(distance: number): number {
-    return mixAt(this.face, this.placeAt(distance))
+    return this.valueAt(this.indexAt(distance), 'face')
   }
 
   /** Distance ridden at a share of the way through the pose, on the sheet. */
   coilAt(share: number): number {
-    return mixAt(this.far, mix(this.tip, this.neck, clamp(share)))
+    const index = mix(this.tip, this.neck, clamp(share))
+    return this.valueAt(index, 'distance')
   }
 
   get neckDistance() {
-    return this.far[this.neck] ?? 0
+    return this.at(this.neck).distance
   }
 
   get tipDistance() {
-    return this.far[this.tip] ?? 0
+    return this.at(this.tip).distance
   }
 
   private get finishedDistance() {
@@ -220,28 +178,19 @@ export class FallPath {
   }
 
   /** Distance ridden to the place on the climb at this height. */
-  climbTo(y: number) {
-    let i = 0
-    while (i < this.tip && (this.y[i] ?? 0) > y) i++
-    return this.far[i] ?? 0
+  climbTo(height: number): number {
+    return this.places.find(({ y }) => y <= height)?.distance ?? 0
   }
 
   /** The place of the finished pose nearest to a spot on the sheet. */
-  nearest(x: number, y: number): number {
-    let best = this.neck
-    let least = Number.POSITIVE_INFINITY
-    for (let i = this.tip; i <= this.neck; i++) {
-      const gap = Math.hypot((this.x[i] ?? 0) - x, (this.y[i] ?? 0) - y)
-      if (gap < least) {
-        least = gap
-        best = i
-      }
-    }
-    return best
+  private nearest(x: number, y: number): number {
+    const posed = this.places.slice(this.tip, this.neck + 1)
+    const gaps = posed.map((place) => Math.hypot(place.x - x, place.y - y))
+    return this.tip + gaps.indexOf(Math.min(...gaps))
   }
 
   /** Where the four legs sit, as shares of the body from the neck. */
   seats(): number[] {
-    return LEG_SPOTS.map(([x, y]) => this.shareAt(this.nearest(x, y)))
+    return LEG_SPOTS.map(([x, y]) => this.shareAt(this.at(this.nearest(x, y))))
   }
 }
