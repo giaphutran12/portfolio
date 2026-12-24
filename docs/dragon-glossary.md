@@ -72,6 +72,7 @@ One thing, one name. Look here before you name something in
 | `secondsSinceScroll` | Rest of the reader. | `still` |
 | `readerJumped` | A link or a reload, not a wheel. | `hasLeapt` |
 | `bodyWasMovedUnseen` | An animal was put down somewhere else, out of view. | `jumped` |
+| `InwardStroke` | One wide stroke to the far side of the window after a dive. | `exit` |
 | `lastWords` | The middle of "Let's connect". He dances round it. | `words` of the world |
 | `FallStretch` | Where the page holds still for the fall. | `Span` |
 | `waterHeightOf` | From a height on the page to one in the water, which stands still during the fall. | `wet` |
@@ -79,14 +80,13 @@ One thing, one name. Look here before you name something in
 | `PictureArea` | The part of the page that the painter's picture shows. | `View` of the painter |
 | `WindowLag` | Follows the window softly, never far behind. | `Lag` |
 | `WaterEffects` | Splashes, rings and wind streaks the world asks for. | `Stage` |
-| `PilotSurroundings` | What the pilot may know. | `Sky` |
 | `BorderLine`, `Covers` | Thin lines of the page, and what hides words. | `Rule`, `Lids` |
 
 ## Still to be renamed, by the lane that owns the file
 
 `Mark` and `Trail` (swimming), `Laid` (falling and flying),
 `one` for half the shorter side (dancing),
-`flow` for the current, `exit`, `glide`, `peak`, `gone` and `holding` in the pilot,
+`flow` for the current, `glide` and `peak` in `Diving`,
 `Way` in dancing and in the turn path, `rise` for a smooth step, and the locals still called
 `maw`, `crumb`, `rail`, `figure` and `off`. Constants without a unit get one when their
 lane touches them: `Px`, `Seconds`, `PerSecond`, `Radians`.

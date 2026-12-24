@@ -436,12 +436,16 @@ export class Flight {
     this.resize(scale)
   }
 
-  /** Off again before it was home. Nothing changes its size at once. */
-  leaveWayHome() {
+  forgetWayHome() {
     this.isGoingHome = false
     this.isOnFallPath = false
-    this.resize(this.animalBody.scale * this.perspectiveHere)
     this.perspectiveNow = 1
+  }
+
+  /** Off again before it was home. Nothing changes its size at once. */
+  leaveWayHome() {
+    this.resize(this.animalBody.scale * this.perspectiveHere)
+    this.forgetWayHome()
   }
 
   get perspectiveHere() {

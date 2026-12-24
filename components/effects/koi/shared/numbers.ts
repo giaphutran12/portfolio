@@ -1,3 +1,7 @@
+/** Headings on the page, where y grows downward. */
+export const UP = -Math.PI / 2
+export const DOWN = Math.PI / 2
+
 export interface Point {
   x: number
   y: number

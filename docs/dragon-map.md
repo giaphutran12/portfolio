@@ -18,7 +18,7 @@ A folder may import the folders above it in this table, never one below.
 | `flying/` | The dragon in the air: head, body behind it, roaming, diving, empty space. | `flight.ts` | `flying/` |
 | `dancing/` | The dance at rest and round the last words. | `dance.ts` | `dancing/` |
 | `falling/` | The climb, the change into the dragon, the coil, and the way back to it. | `fall-scene.ts` | `falling/` |
-| `world/` | Who does what now. The whole story without a page. | `world.ts`, `pilot.ts` | `world/` |
+| `world/` | Who does what now. The whole story without a page. `pilot.ts` picks the way of the dragon; `diving.ts`, `inward-stroke.ts` and `staying-in-window.ts` are its ways beside food, dance and roaming. `koi-in-window.ts` holds the koi. | `world.ts`, `pilot.ts` | `world/` |
 | `page/` | Joins the world to the page: start, stop, layout, frames, loading. | `open-pond.ts`, `pond-life.ts` | `page/` |
 
 Run one with `bun test components/effects/koi/<folder>`. The whole suite needs

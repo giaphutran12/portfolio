@@ -59,6 +59,16 @@ export interface Floor extends AreaClaims {
   gaze: Point | null
 }
 
+interface DanceArea {
+  /** Half of its shorter side. */
+  one: number
+  wide: number
+  high: number
+  /** 1 as a move is drawn, less when it is pressed flat. */
+  flat: number
+  centre: Point
+}
+
 interface Line {
   move: Move
   path: SmoothPath
@@ -172,35 +182,36 @@ export class Dance {
   /** The shortest way into the next move that leaves the words free. */
   private nextLine(flight: Flight, floor: Floor): Line {
     const move = this.isRoundWords ? ROUND_AND_ACROSS : this.deal()
-    const lines = Array.from({ length: WAYS_TO_TRY }, (_, i) =>
-      this.lineInto(move, i, flight, floor)
+    const ground = this.groundIn(floor, flight)
+    const lines = Array.from({ length: WAYS_TO_TRY }, (_, way) =>
+      this.lineInto(move, way, ground, flight, floor.emptySpace)
     )
     return lines.reduce((best, line) => (line.cost < best.cost ? line : best))
+  }
+
+  private groundIn(floor: Floor, flight: Flight): DanceArea {
+    const { view } = floor
+    const area = flyingAreaFor(floor, view)
+    const wide = view.width * area.wide
+    const high = view.height * area.high
+    const one = Math.min(wide, high) / 2
+    const down = view.height * area.y
+    const { flat, lower } = this.isRoundWords
+      ? lapBelowTheHeader(one, down, view.height, flight)
+      : { flat: 1, lower: 0 }
+    const centre = { x: view.width * area.x, y: view.top + down + lower }
+    return { one, wide, high, flat, centre }
   }
 
   private lineInto(
     move: Move,
     way: number,
+    ground: DanceArea,
     flight: Flight,
-    floor: Floor
+    emptySpace: EmptySpace
   ): Line {
-    const { view, emptySpace } = floor
-    const area = flyingAreaFor(floor, view)
-    const wide = view.width * area.wide
-    const high = view.height * area.high
-    const one = Math.min(wide, high) / 2
-    const words = view.height * area.y
-    const { flat, lower } = this.isRoundWords
-      ? lapBelowTheHeader(one, words, view.height, flight)
-      : { flat: 1, lower: 0 }
-    const centre = { x: view.width * area.x, y: view.top + words + lower }
     const jitter = this.isRoundWords ? 0 : 1
-    const drawn = spotsOf(move).map(({ x, y }) => ({ x, y: y * flat }))
-    const spots = laidOut(drawn, {
-      one,
-      wide,
-      high,
-      centre,
+    const spots = laidOut(spotsOf(move), ground, {
       along: way % 2 === 0 ? 1 : -1,
       across: way % 4 < 2 ? 1 : -1,
       aside: {
@@ -208,34 +219,19 @@ export class Dance {
         y: jitter * (this.dice() - 0.5),
       },
     })
-    const start = poseAt(spots)
+    const { one } = ground
     const radius = Math.max(one / 2, flight.speed / DANCE_TURN)
-    const there = shortestTurnPath(flight, start, radius)
+    const there = shortestTurnPath(flight, poseAt(spots), radius)
     const line = [...there.map(([x, y]) => ({ x, y })), ...spots]
-    const path = new SmoothPath([
-      flight.spot,
-      ...line.map(
-        ({ x, y }, i): Vec => [x, y, flight.z * (1 - (i + 1) / line.length)]
-      ),
-    ])
+    const path = sinkingPath(flight, line)
     const own = one * lengthOf(spotsOf(move))
-    const outside =
-      line.filter(
-        ({ x, y }) =>
-          Math.abs(x - centre.x) > wide / 2 || Math.abs(y - centre.y) > high / 2
-      ).length / line.length
-    return {
-      move,
-      path,
-      one,
-      from: clamp(1 - own / path.length),
-      cost:
-        path.length -
-        own +
-        outside * path.length * HEEDS_EDGE +
-        emptySpace.costAlong(spots) * HEEDS_WORDS +
-        this.dice() * CHANCE,
-    }
+    const cost =
+      path.length -
+      own +
+      shareOutside(line, ground) * path.length * HEEDS_EDGE +
+      emptySpace.costAlong(spots) * HEEDS_WORDS +
+      this.dice() * CHANCE
+    return { move, path, one, from: clamp(1 - own / path.length), cost }
   }
 
   /** A flip follows a figure, and a figure a flip. */
@@ -270,6 +266,22 @@ function poseAt(spots: readonly Point[]): Pose {
   return { ...first, heading: Math.atan2(next.y - first.y, next.x - first.x) }
 }
 
+/** From the height he flies at down to the page. */
+const sinkingPath = ({ spot, z }: Flight, line: readonly Point[]) =>
+  new SmoothPath([
+    spot,
+    ...line.map(({ x, y }, i): Vec => [x, y, z * (1 - (i + 1) / line.length)]),
+  ])
+
+const shareOutside = (
+  line: readonly Point[],
+  { centre, wide, high }: DanceArea
+): number =>
+  line.filter(
+    ({ x, y }) =>
+      Math.abs(x - centre.x) > wide / 2 || Math.abs(y - centre.y) > high / 2
+  ).length / line.length
+
 /** The lap sits lower and lies flatter until the whole head fits under the bar. */
 function lapBelowTheHeader(
   one: number,
@@ -291,18 +303,12 @@ function lapBelowTheHeader(
 
 /** A move on his ground, in pixels: turned upright where it is too wide. */
 function laidOut(
-  spots: readonly Point[],
-  ground: {
-    one: number
-    wide: number
-    high: number
-    centre: Point
-    along: number
-    across: number
-    aside: Point
-  }
+  drawn: readonly Point[],
+  ground: DanceArea,
+  { along, across, aside }: { along: number; across: number; aside: Point }
 ): Point[] {
-  const { one, along, across, centre, aside } = ground
+  const { one, flat, centre } = ground
+  const spots = drawn.map(({ x, y }) => ({ x, y: y * flat }))
   const xs = spots.map(({ x }) => x)
   const ys = spots.map(({ y }) => y)
   const [left, right] = [Math.min(...xs), Math.max(...xs)]

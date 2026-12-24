@@ -11,25 +11,20 @@ import { WayHome } from '@/components/effects/koi/falling/way-home'
 import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import { Flight } from '@/components/effects/koi/flying/flight'
 import { ScrollDive } from '@/components/effects/koi/flying/scroll-dive'
-import {
-  MOST_SLIP_PX,
-  WindowLag,
-} from '@/components/effects/koi/motion/window-lag'
+import { WindowLag } from '@/components/effects/koi/motion/window-lag'
 import type { Box } from '@/components/effects/koi/shared/box'
-import { TICK } from '@/components/effects/koi/shared/clock'
+import { SWIM_STEP, TICK } from '@/components/effects/koi/shared/clock'
 import type { DrawnFood, FoodPiece } from '@/components/effects/koi/shared/food'
 import {
   clamp,
   mix,
   type Point,
   rise,
+  UP,
 } from '@/components/effects/koi/shared/numbers'
 import { type Dice, makeDice } from '@/components/effects/koi/shared/random'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
-import {
-  HEADER_PX,
-  type WindowView,
-} from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 import { Shoal } from '@/components/effects/koi/swimming/shoal'
 import {
   type Character,
@@ -39,9 +34,10 @@ import {
 } from '@/components/effects/koi/swimming/swimmer'
 import { River } from '@/components/effects/koi/water/river'
 import { Arrival } from './arrival'
-import { CRUISE, MARGIN, Pilot, PUSH, RESTS } from './pilot'
+import { keepKoiIn, takenAlong } from './koi-in-window'
+import { CRUISE, Pilot } from './pilot'
+import { RESTS } from './staying-in-window'
 
-const PART = 1 / 120
 /** Its size over the page, against its size in the finished pose. */
 const AFTERWARDS = 0.31
 /** How quickly the picture follows the scroll, a second. */
@@ -54,12 +50,6 @@ const LATE_STEP = 0.012
 const APPROACH = 1.3
 /** The koi may lag behind the window by this share of its height, never more. */
 const SLACK = 0.15
-/** The same for the koi and the sides of the window, which are softer. */
-const LED = 12
-/** In the water, going up: from here on down the window takes it along. */
-const TAKEN_ALONG = [0.62, 0.8] as const
-/** The same on a page that climbs, where up is the way of the whole story. */
-const CLIMBS_ALONG = [0.4, 0.56] as const
 /** The koi heeds no faster water than this, or it would swim off the top. */
 const HEEDS = 1300
 /**
@@ -76,7 +66,6 @@ const MOST_UNSEEN = 0.1
 const DANCES_OUT = 0.9
 /** So far into the story he is a dragon, and wants what dragons eat. */
 const GROWN = 0.5
-const UP = -Math.PI / 2
 
 /** What the one animal is doing. In `scene` the scroll moves it. */
 export type Activity = 'swim' | 'scene' | 'fly' | 'home'
@@ -126,8 +115,6 @@ export class World {
   scrollSpeed = 0
   rush: Rush | null = null
   activity: Activity = 'swim'
-  /** Seconds in this beat. */
-  age = 0
   /** Where the reader points, on the page, or null. */
   gaze: Point | null = null
   /** The last words of the page. It flies hard round them, and over them. */
@@ -202,7 +189,7 @@ export class World {
   }
 
   /** The reader comes to the fall from below, up the page. */
-  private get climbs(): boolean {
+  get climbs(): boolean {
     return (this.fallStretch?.travel ?? 0) < 0
   }
 
@@ -221,7 +208,7 @@ export class World {
     const y = view.top + view.height * 0.78
     river.flowAt(x, y, flow)
     mainAnimal.place(x, y, UP + 0.4, mainAnimal.length * 0.6, flow)
-    for (let i = 0; i < 8; i++) mainAnimal.step(PART, this.pool())
+    for (let i = 0; i < 8; i++) mainAnimal.step(SWIM_STEP, this.pool())
     mainAnimal.pose(TICK)
     if (at >= 0) this.enterScene(clamp(at))
     this.shoal.stock(this.wanted(), true)
@@ -242,7 +229,6 @@ export class World {
   private startActivity(beat: Activity) {
     if (beat !== 'fly') this.pilot.land()
     this.activity = beat
-    this.age = 0
   }
 
   /** `y` is a height in the water. */
@@ -255,40 +241,56 @@ export class World {
 
   /** One sixtieth of a second. `scroll` is where the reader is now. */
   tick(scroll: number) {
-    const { view } = this
-    const top = this.waterHeightOf(scroll)
-    const scrolled = top - view.top
-    view.top = top
-    const isJump = Math.abs(scrolled) > Math.max(LEAST_JUMP, view.height * JUMP)
-    this.scrolledPx = scrolled
-    this.readerJumped = isJump
-    this.dive.sense(isJump ? 0 : scrolled, TICK)
-    if (this.activity !== 'scene') this.isCatchingUpJump = false
-    else if (isJump) this.isCatchingUpJump = true
-    const pace = isJump ? 0 : scrolled / TICK
-    this.scrollSpeed += (pace - this.scrollSpeed) * 0.13
-    if (Math.abs(this.scrollSpeed) < 1) this.scrollSpeed = 0
-    this.secondsSinceScroll =
-      Math.abs(this.scrollSpeed) > 40 ? 0 : this.secondsSinceScroll + TICK
     this.clock += TICK
-    this.age += TICK
+    this.moveWindow(scroll)
+    this.noteScrollSpeed()
     if (this.rush) this.rush.speed *= 0.82
-    /** Scrolling down is the river running faster. Everything in it goes along. */
-    const isSwimming = this.activity === 'swim'
-    const flood = isSwimming && !isJump ? Math.max(0, scrolled) : 0
-    this.carried = this.water.follow(flood, view.height * SLACK)
-    if (!isSwimming || scrolled < 0) {
-      this.water.settle(0)
-      this.carried = 0
-    }
-
+    this.carried = this.waterMoved()
     this.meal.drift(this.view, this)
     this.meal.appetite.digest(TICK)
     this.fallScene.size = this.meal.appetite.size
     this.shoal.stock(this.wanted(), false)
     this.moveMainAnimal(scroll)
+    this.chew()
+    this.moveShoal()
+  }
+
+  private moveWindow(scroll: number) {
+    const { view } = this
+    const top = this.waterHeightOf(scroll)
+    this.scrolledPx = top - view.top
+    view.top = top
+    this.readerJumped =
+      Math.abs(this.scrolledPx) > Math.max(LEAST_JUMP, view.height * JUMP)
+    this.dive.sense(this.readerJumped ? 0 : this.scrolledPx, TICK)
+    if (this.activity !== 'scene') this.isCatchingUpJump = false
+    else if (this.readerJumped) this.isCatchingUpJump = true
+  }
+
+  private noteScrollSpeed() {
+    const pace = this.readerJumped ? 0 : this.scrolledPx / TICK
+    this.scrollSpeed += (pace - this.scrollSpeed) * 0.13
+    if (Math.abs(this.scrollSpeed) < 1) this.scrollSpeed = 0
+    this.secondsSinceScroll =
+      Math.abs(this.scrollSpeed) > 40 ? 0 : this.secondsSinceScroll + TICK
+  }
+
+  /** Scrolling down is the river running faster. Everything in it goes along. */
+  private waterMoved(): number {
+    const { water, scrolledPx, view } = this
+    if (this.activity !== 'swim' || scrolledPx < 0) {
+      water.settle(0)
+      return 0
+    }
+    return water.follow(this.readerJumped ? 0 : scrolledPx, view.height * SLACK)
+  }
+
+  private chew() {
     if (this.isFlying) this.meal.chew(this.flight.held, this.flight.chewing)
     else this.meal.mouthfuls = []
+  }
+
+  private moveShoal() {
     this.shoal.step(this.carried, this.nearness > 0)
     for (const fish of this.others) {
       if (fish.ate) this.meal.taken(fish, fish.ate)
@@ -356,60 +358,14 @@ export class World {
     const { x, y } = this.fallScene.start
     mainAnimal.station.x = mix(AT_REST.x, x / view.width, nearness)
     mainAnimal.station.y = mix(AT_REST.y, y / view.height, nearness)
-    mainAnimal.carry(this.carried + this.takenAlong())
+    mainAnimal.carry(this.carried + takenAlong(this))
     const pool = this.pool()
     if (mainAnimal.outOfView(TICK, pool) > 0.2) this.catchUp(mainAnimal)
-    for (let i = 0; i < 2; i++) mainAnimal.step(PART, pool)
-    this.keepKoiIn()
+    for (let i = 0; i < 2; i++) mainAnimal.step(SWIM_STEP, pool)
+    keepKoiIn(this)
     mainAnimal.pose(TICK)
     if (mainAnimal.ate) this.meal.fed(mainAnimal, mainAnimal.ate)
     if (at >= 0) this.enterScene(this.isOutOfSight() ? clamp(at) : 0)
-  }
-
-  /**
-   * The reader goes back up. The koi swims after the window by itself, and the
-   * lower it has fallen in it, the more the window takes it along.
-   */
-  private takenAlong(): number {
-    const { mainAnimal, view, scrolledPx } = this
-    if (scrolledPx >= 0 || this.readerJumped) return 0
-    const [from, to] = this.climbs ? CLIMBS_ALONG : TAKEN_ALONG
-    const parts = Math.ceil(-scrolledPx / 12)
-    const part = -scrolledPx / parts
-    let y = (mainAnimal.nose.y - (view.top - scrolledPx)) / view.height
-    let along = 0
-    for (let i = 0; i < parts; i++) {
-      const share = rise(from, to, y)
-      along -= part * share
-      y += (part * (1 - share)) / view.height
-    }
-    return Math.min(along, scrolledPx + MOST_SLIP_PX)
-  }
-
-  /** It never swims out of the window by itself: near an edge it is held. */
-  private keepKoiIn() {
-    const { mainAnimal, view } = this
-    const { x, y } = mainAnimal.nose
-    /** To the side it wanders a little farther, and is led back softly. */
-    const aside = clamp(x, LED, view.width - LED) - x
-    const wide =
-      this.secondsSinceScroll < RESTS
-        ? clamp(x, MARGIN, view.width - MARGIN)
-        : x
-    const across = clamp((aside || wide - x) * 0.25, -LED, LED)
-    if (across !== 0) {
-      mainAnimal.swimmingBody.shift(across, 0)
-      mainAnimal.animalBody.shift(across, 0)
-    }
-    const high = view.top + HEADER_PX + MARGIN
-    /** It swims nose up, so its neck is the lower end of the head. */
-    const skull =
-      this.secondsSinceScroll < RESTS ? mainAnimal.length * mainAnimal.skull : 0
-    const low = view.top + view.height - MARGIN - skull
-    const off = clamp(y, high, low) - y
-    if (off !== 0 && Math.abs(off) < view.height * 0.5) {
-      mainAnimal.carry(clamp(off, -PUSH, PUSH))
-    }
   }
 
   /** An outrun fish comes in again from below, nose up, against the water. */
@@ -440,47 +396,62 @@ export class World {
 
   /** The scroll moves it, and nothing else: on, back, or not at all. */
   private playScene(scroll: number) {
-    const { fallScene, view, mainAnimal, waterEffects, dice, gaze } = this
     const at = this.storyProgressAt(scroll)
+    this.advanceStory(at)
+    this.fallScene.pose(this.storyProgress, TICK, {
+      top: this.view.top,
+      look: this.gazeInWindow(),
+    })
+    if (at < 0 && this.storyProgress < 0.004) this.swimAgain()
+    else if (at >= 1 && this.storyProgress > 0.995) this.takeOff()
+    else if (this.storyProgress <= 0.42) this.climbThroughWater()
+  }
+
+  private advanceStory(at: number) {
     const goal = clamp(at)
-    const step = (goal - this.storyProgress) * (1 - Math.exp(-TICK * FOLLOWING))
+    const left = goal - this.storyProgress
+    const step = left * (1 - Math.exp(-TICK * FOLLOWING))
     /** The reader has gone on without it: it hurries, behind the words. */
     this.isLate = at > 1.02 || at < -0.02
     const most = FASTEST_STORY * TICK * (this.isLate ? 2.6 : 1)
     /** No soft arrival for somebody who is late. */
-    const left = goal - this.storyProgress
     const least = this.isLate ? Math.min(Math.abs(left), LATE_STEP) : 0
     const wanted = Math.sign(left) * Math.max(Math.abs(step), least)
-    this.storyProgress += limitStoryStep(fallScene, this.storyProgress, {
+    this.storyProgress += limitStoryStep(this.fallScene, this.storyProgress, {
       step: clamp(wanted, -most, most),
       isLeaping: this.isCatchingUpJump,
     })
-    if (Math.abs(goal - this.storyProgress) < 1e-5) this.storyProgress = goal
-    if (Math.abs(goal - this.storyProgress) < 0.01)
-      this.isCatchingUpJump = false
-    const look = gaze
-      ? {
-          x: clamp((gaze.x / view.width) * 2 - 1, -1, 1),
-          y: clamp(1 - ((gaze.y - view.top) / view.height) * 2, -1, 1),
-        }
-      : { x: 0, y: 0 }
-    fallScene.pose(this.storyProgress, TICK, { top: view.top, look })
-    if (at < 0 && this.storyProgress < 0.004) {
-      mainAnimal.takeOver(mainAnimal.length * 1.1)
-      mainAnimal.animalBody.growth = KOI
-      this.startActivity('swim')
-      return
+    const rest = Math.abs(goal - this.storyProgress)
+    if (rest < 1e-5) this.storyProgress = goal
+    if (rest < 0.01) this.isCatchingUpJump = false
+  }
+
+  /** Where the reader points, from -1 to 1 across the window and up it. */
+  private gazeInWindow(): Point {
+    const { gaze, view } = this
+    if (!gaze) return { x: 0, y: 0 }
+    return {
+      x: clamp((gaze.x / view.width) * 2 - 1, -1, 1),
+      y: clamp(1 - ((gaze.y - view.top) / view.height) * 2, -1, 1),
     }
-    if (at >= 1 && this.storyProgress > 0.995) {
-      this.takeOff()
-      return
-    }
-    if (this.storyProgress > 0.42) return
-    const [x, y] = mainAnimal.animalBody.head.frame.at
+  }
+
+  private swimAgain() {
+    const { mainAnimal } = this
+    mainAnimal.takeOver(mainAnimal.length * 1.1)
+    mainAnimal.animalBody.growth = KOI
+    this.startActivity('swim')
+  }
+
+  /** The fall splashes off its head, and it still eats on the way. */
+  private climbThroughWater() {
+    const { waterEffects, dice } = this
+    const { head, unit } = this.mainAnimal.animalBody
+    const [x, y] = head.frame.at
     const wet = rise(0.42, 0.3, this.storyProgress)
     if (dice() < TICK * 26 * wet) {
       const side = dice() < 0.5 ? -1 : 1
-      waterEffects.splash(x + side * mainAnimal.animalBody.unit * 0.3, y, {
+      waterEffects.splash(x + side * unit * 0.3, y, {
         count: 1.6,
         force: 210,
         wide: 0.8,
@@ -488,7 +459,7 @@ export class World {
         size: 0.8,
       })
     }
-    if (this.meal.eatAt({ x, y }, mainAnimal.animalBody.unit * 1.4)) {
+    if (this.meal.eatAt({ x, y }, unit * 1.4)) {
       waterEffects.splash(x, y, { count: 9, force: 210, wide: 6 })
       waterEffects.ring(x, y, 1.6)
     }
@@ -524,9 +495,7 @@ export class World {
 
   private takeOff() {
     this.flight.begin(Math.max(420, CRUISE * this.fit))
-    this.flight.isGoingHome = false
-    this.flight.isOnFallPath = false
-    this.flight.perspectiveNow = 1
+    this.flight.forgetWayHome()
     this.pilot.takeOff()
     this.isLate = false
     this.startActivity('fly')
@@ -534,56 +503,56 @@ export class World {
 
   /** The reader jumped past the fall, or left it behind. It comes in flying. */
   private flyIn() {
-    const { flight, mainAnimal, scrollSpeed } = this
-    const { animalBody } = mainAnimal
-    animalBody.growth = { ...DRAGON, length: this.fullLength }
-    animalBody.scale = this.airScale
-    const isUp = scrollSpeed < (this.climbs ? 60 : -60)
-    this.pilot.comeIn(isUp)
-    flight.isGoingHome = false
-    flight.isOnFallPath = false
-    flight.perspectiveNow = 1
+    this.growDragon()
+    this.mainAnimal.animalBody.scale = this.airScale
+    this.pilot.comeIn(this.scrollSpeed < (this.climbs ? 60 : -60))
+    this.flight.forgetWayHome()
     this.bodyWasMovedUnseen = true
     this.unseen = -1
     this.startActivity('fly')
   }
 
+  private growDragon() {
+    this.mainAnimal.animalBody.growth = { ...DRAGON, length: this.fullLength }
+  }
+
   private fly(scroll: number) {
-    const { flight, mainAnimal, view } = this
-    const { animalBody } = mainAnimal
     const at = this.storyProgressAt(scroll)
     const wasHome = this.activity === 'home'
-    if (at < 1 && !wasHome) {
-      /** The way home is laid in the window as it is now. */
-      this.pilot.follow(this.scrolledPx)
-      if (this.wayHome.begin(view.top)) this.startActivity('home')
-    }
+    if (at < 1 && !wasHome) this.setOutForHome()
     if (at >= 1 && this.activity === 'home') this.takeOffAgain()
-    animalBody.growth = { ...DRAGON, length: this.fullLength }
+    this.growDragon()
+    this.fitToAir()
+    if (this.activity === 'home') {
+      if (wasHome) this.wayHome.shift(this.scrolledPx)
+      if (this.hasComeHome(at)) return
+    } else this.pilot.fly()
+    this.flight.pose(TICK)
+    if (this.activity === 'fly') this.findAgain()
+    this.pilot.wind()
+  }
+
+  /** The way home is laid in the window as it is now. */
+  private setOutForHome() {
+    this.pilot.follow(this.scrolledPx)
+    if (this.wayHome.begin(this.view.top)) this.startActivity('home')
+  }
+
+  private fitToAir() {
+    const { animalBody } = this.mainAnimal
     if (this.activity === 'fly') {
       animalBody.scale += (this.airScale - animalBody.scale) * 0.009
     }
-
     animalBody.thickness = this.meal.appetite.size
-    this.mainAnimal.animalBody.windField.over(view)
-    if (this.activity === 'home') {
-      if (wasHome && this.scrolledPx !== 0) {
-        this.wayHome.shift(this.scrolledPx)
-      }
-      if (at < 0 && this.isOutOfSight()) {
-        this.backToKoi()
-        return
-      }
-      if (this.wayHome.follow(at)) {
-        this.enterScene(1)
-        return
-      }
-    } else {
-      this.pilot.fly()
-    }
-    flight.pose(TICK)
-    if (this.activity === 'fly') this.findAgain()
-    this.pilot.wind()
+    animalBody.windField.over(this.view)
+  }
+
+  /** On the rail again the scene goes on, or far above it he is a koi. */
+  private hasComeHome(at: number): boolean {
+    if (at < 0 && this.isOutOfSight()) this.backToKoi()
+    else if (this.wayHome.follow(at)) this.enterScene(1)
+    else return false
+    return true
   }
 
   /** Only when the window itself changed can it be out of it for long. */
@@ -640,42 +609,22 @@ export class World {
 
   /** For the bench and the logs. */
   get facts() {
-    const { activity, isFlying, flight, mainAnimal, bites, storyProgress } =
-      this
-    if (activity === 'scene') {
+    const { activity: beat, bites, storyProgress: at } = this
+    return { beat, bites, at, ...this.headMotion }
+  }
+
+  private get headMotion() {
+    const { flight, mainAnimal } = this
+    if (this.activity === 'scene') {
       const [x, y] = mainAnimal.animalBody.head.frame.at
-      return {
-        beat: activity,
-        bites,
-        at: storyProgress,
-        x,
-        y,
-        heading: 0,
-        vx: 0,
-        vy: 0,
-      }
+      return { x, y, heading: 0, vx: 0, vy: 0 }
     }
-    if (isFlying) {
-      return {
-        beat: activity,
-        bites,
-        at: storyProgress,
-        x: flight.x,
-        y: flight.y,
-        heading: flight.heading,
-        vx: Math.cos(flight.heading) * flight.speed,
-        vy: Math.sin(flight.heading) * flight.speed,
-      }
+    if (this.isFlying) {
+      const { x, y, heading, speed } = flight
+      const [vx, vy] = [Math.cos(heading) * speed, Math.sin(heading) * speed]
+      return { x, y, heading, vx, vy }
     }
-    const { through } = mainAnimal.swimmingBody
-    return {
-      beat: activity,
-      bites,
-      at: storyProgress,
-      ...mainAnimal.nose,
-      heading: mainAnimal.heading,
-      vx: through.x,
-      vy: through.y,
-    }
+    const { x: vx, y: vy } = mainAnimal.swimmingBody.through
+    return { ...mainAnimal.nose, heading: mainAnimal.heading, vx, vy }
   }
 }

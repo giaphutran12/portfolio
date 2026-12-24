@@ -144,7 +144,8 @@ The words: [dragon-glossary.md](dragon-glossary.md).
 | `page/window-now.ts`, `page/feeding-taps.ts` | The window as one frame finds it, read once. Which clicks and taps are food. |
 | `world/world.ts` | The whole story, with no page in it, so tests can run it. An `activity` says what the animal is doing: `swim`, `scene`, `fly`, `home`. It holds the state and hands each part to the file below that owns it. |
 | `shared/water-effects.ts` | One tick, and what the world asks of the painter. |
-| `world/pilot.ts` | Flies the dragon over the page: cruise, dive, brake, stay in the window, off the people. |
+| `world/pilot.ts` | Flies the dragon over the page and picks his way: dive, food, dance, back into the window, roam. |
+| `world/diving.ts`, `world/inward-stroke.ts`, `world/staying-in-window.ts`, `world/koi-in-window.ts` | The dive along with a fast page, the stroke inward after it, and what keeps the dragon and the koi in the window. |
 | `falling/way-home.ts`, `falling/story-step.ts` | His flight back onto the fall path, and how far the story may move in a tick. |
 | `eating/meal.ts` | All the food: dropped, drifting, between the jaws, gone. |
 | `swimming/shoal.ts` | The other koi, how many and where. |
@@ -251,11 +252,11 @@ All sizes are in pixels of a sheet 2688 by 1520.
 - The flight does not care which way the page is read. The story does: the koi lives
   above the fall and the dragon below it (`storyProgressAt`, `waterHeightOf` in `world/world.ts`). A page that is
   read from the bottom up has to turn that round.
-- While the page moves slowly he looks two thirds of a second ahead (`FORESIGHT` in `world/pilot.ts`)
+- While the page moves slowly he looks two thirds of a second ahead (`FORESIGHT` in `world/staying-in-window.ts`)
   and turns before he is far out. In his dance his head may be out for a second.
   Nothing pushes him back. If all of him is gone he turns for the middle and hurries
-  (`noteWhetherOutside` and `chooseCourse` in `world/pilot.ts`). In a dive, and over the footer on a phone, he is held inside (`keepIn`). A dive that starts at a side turns on the spot there: the air takes back what he flies outward, and he slants in until a whole head fits (`roomAside`, `leanIn`).
-- When the page stops after a dive he swims one wide stroke to the far side of the window (`exit` in `world/pilot.ts`), and only then joins his line again. Straight back to the line made him cross his own body half of the time.
+  (`noteWhetherOutside` in `world/staying-in-window.ts`, `turnBack` in `world/pilot.ts`). In a dive, and over the footer on a phone, he is held inside (`holdHead`). A dive that starts at a side turns on the spot there: the air takes back what he flies outward, and he slants in until a whole head fits (`roomAside`, `leanIn` in `world/diving.ts`).
+- When the page stops after a dive he swims one wide stroke to the far side of the window (`world/inward-stroke.ts`), and only then joins his line again. Straight back to the line made him cross his own body half of the time.
 - The koi drifts and is taken along by the window the same way. In the story the head
   goes at most 86 px a tick (`STRIDE`), so a flick of 2000 px has caught up within half a
   second. A flick over the whole fall takes 1.4 s down, and about 2.7 s up: flying home,
