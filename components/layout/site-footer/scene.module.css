@@ -176,6 +176,11 @@
     transform-origin: 24% 74%;
   }
 
+  /* The flag stays in the window as the view comes closer. */
+  .picture[data-scene="baldwin"] {
+    transform-origin: 0% 12%;
+  }
+
   .shade {
     background-image: var(--wide);
   }

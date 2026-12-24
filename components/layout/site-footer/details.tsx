@@ -7,7 +7,6 @@ import { flagPainter, type Hang } from './flag-paint'
 import type { Color, Painter, Tones } from './gl'
 import { WIDE } from './wide'
 
-const SHARPEST = 2
 const LONGEST_TICK = 0.05
 
 /** Dark and light of the drawings in the dark, the blue hour and the gold. */
@@ -39,15 +38,19 @@ function tonesOf(picture: Element): Tones {
 
 /**
  * Draws on a canvas that lies on a picture, whatever the size of that, and only
- * while somebody looks. Without WebGL, or with reduced motion, the drawing
- * stays as it was.
+ * while somebody looks. Without WebGL the holder is marked as still. With
+ * reduced motion nothing is drawn, or one calm picture if `hasCalm`.
  */
 function Painted({
   className,
   painterOn,
+  sharpest = 2,
+  hasCalm = false,
 }: {
   className: string | undefined
   painterOn: (canvas: HTMLCanvasElement) => Painter | null
+  sharpest?: number
+  hasCalm?: boolean
 }) {
   const holderRef = useRef<HTMLDivElement>(null)
 
@@ -55,19 +58,24 @@ function Painted({
     const holder = holderRef.current
     const picture = holder?.closest<HTMLElement>('[data-scene]')
     if (!(holder && picture)) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (isCalm && !hasCalm) return
 
     /** A new canvas each time: one that was let go cannot be drawn on again. */
     const canvas = document.createElement('canvas')
     const painter = painterOn(canvas)
     if (!painter) {
       console.info('footer: no WebGL here, the drawing stays still')
+      holder.dataset.still = 'true'
       return
     }
     holder.append(canvas)
 
+    /** A canvas that changes its size is empty, also while nobody looks. */
+    let isEmpty = true
     const fit = () => {
-      const sharp = Math.min(window.devicePixelRatio, SHARPEST)
+      isEmpty = true
+      const sharp = Math.min(window.devicePixelRatio, sharpest)
       canvas.width = Math.max(1, Math.round(holder.clientWidth * sharp))
       canvas.height = Math.max(1, Math.round(holder.clientHeight * sharp))
     }
@@ -81,51 +89,46 @@ function Painted({
       frame = requestAnimationFrame(tick)
       const seconds = Math.min((now - last) / 1000, LONGEST_TICK)
       last = now
-      if (picture.dataset.painted && !picture.closest('[data-seen]')) return
-      if (painter.draw(seconds, tonesOf(picture))) {
-        picture.dataset.painted = 'true'
-      }
+      const isMoving = !isCalm && picture.closest('[data-seen]')
+      if (!(isEmpty || isMoving)) return
+      if (painter.draw(isCalm ? 0 : seconds, tonesOf(picture))) isEmpty = false
     }
     frame = requestAnimationFrame(tick)
+
+    const giveUp = () => {
+      console.warn('footer: WebGL is gone, the drawing stands still')
+      cancelAnimationFrame(frame)
+      canvas.remove()
+      holder.dataset.still = 'true'
+    }
+    canvas.addEventListener('webglcontextlost', giveUp)
 
     return () => {
       cancelAnimationFrame(frame)
       resizer.disconnect()
+      canvas.removeEventListener('webglcontextlost', giveUp)
       painter.end()
       canvas.remove()
-      delete picture.dataset.painted
+      delete holder.dataset.still
     }
-  }, [painterOn])
+  }, [painterOn, sharpest, hasCalm])
 
   return <div ref={holderRef} className={className} />
 }
 
 /** The pole beside the box of the flag, on the wide drawing and the tall one. */
 const HANGS: Record<'wide' | 'tall', Hang> = {
-  wide: { x: 226 / 430, y: 80 / 430, height: 256 / 430 },
-  tall: { x: 212 / 320, y: 71 / 320, height: 172 / 320 },
+  wide: { x: 226 / 400, y: 40 / 400, height: 256 / 400 },
+  tall: { x: 211 / 270, y: 29 / 270, height: 172 / 270 },
 }
 
 const hang = () => HANGS[window.matchMedia(WIDE).matches ? 'wide' : 'tall']
 const flagOn = (canvas: HTMLCanvasElement) => flagPainter(canvas, hang)
 
 /** The flag of Jerusalem, as cloth in the wind. */
-export const Flag = () => <Painted className={s.flag} painterOn={flagOn} />
-
-/** The sky behind the flag, over the one that was drawn there. */
-export function Sky({ shade }: { shade: string }) {
-  return (
-    <div
-      className={s.sky}
-      style={
-        {
-          '--wide': `url("/footer/sky-${shade}.webp")`,
-          '--tall': `url("/footer/sky-${shade}-tall.webp")`,
-        } as CSSProperties
-      }
-    />
-  )
-}
+export const Flag = () => (
+  <Painted className={s.flag} painterOn={flagOn} sharpest={3} hasCalm />
+)
 
 /** Dust that gusts lift from the ground between the two armies. */
 export const Dust = () => <Painted className={s.dust} painterOn={dustPainter} />
