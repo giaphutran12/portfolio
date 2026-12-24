@@ -88,7 +88,7 @@ const throughTheRing: Move = {
 }
 
 /** Laps so wide pass outside of the words, and the loops of the eight end there too. */
-const LAP: Ones = 0.9
+export const LAP: Ones = 0.9
 const LOBE: Ones = 0.55
 const LAP_STRAIGHT: Ones = 2 * (LOBE * (1 + Math.SQRT2) - LAP)
 

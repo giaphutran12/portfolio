@@ -14,6 +14,7 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
+import { HEADER_PX } from '@/components/effects/koi/shared/window-view'
 import { World } from '@/components/effects/koi/world/world'
 import { DANCE_TURN, type Dance } from './dance'
 import { FIGURES, FLIPS, ROUND_AND_ACROSS, spotsOf } from './dance-moves'
@@ -74,6 +75,18 @@ function smallestLoop(line: readonly Point[]): number {
   }
   return least
 }
+
+test.each(
+  LIVES_ON_SCREENS
+)('%d wide, life %d: at the last words his head stays below the bar of the page', (_width, seed, screen) => {
+  const world = dancing(screen, { seed, atWords: true })
+  const { flight, view, mainAnimal } = world
+  const { unit } = mainAnimal.animalBody
+  for (let i = 0; i < 20 / TICK; i++) {
+    world.tick(TOP)
+    expect(flight.y - view.top).toBeGreaterThan(HEADER_PX + unit * 1.9)
+  }
+})
 
 describe('the moves', () => {
   test('on any window a move is no larger than his ground', () => {

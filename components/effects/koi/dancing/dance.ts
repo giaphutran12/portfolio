@@ -19,10 +19,14 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
 import type { Vec } from '@/components/effects/koi/shared/vectors'
-import type { WindowView } from '@/components/effects/koi/shared/window-view'
+import {
+  HEADER_PX,
+  type WindowView,
+} from '@/components/effects/koi/shared/window-view'
 import {
   FIGURES,
   FLIPS,
+  LAP,
   type Move,
   ROUND_AND_ACROSS,
   spotsOf,
@@ -38,6 +42,8 @@ const FALLS = 0.2
 /** The side of his body that the reader sees, back to the inside of the bend. */
 const BANKS = 1.42
 const JAW = 0.45
+/** So far his head reaches to the side of his line, in units of the body. */
+const HEAD_UNITS = 2.1
 /** How many ways into a move he looks at. */
 const WAYS_TO_TRY = 16
 /** Against one pixel of the way there: a pixel out of the window, words he covers, and chance. */
@@ -183,12 +189,14 @@ export class Dance {
     const wide = view.width * area.wide
     const high = view.height * area.high
     const one = Math.min(wide, high) / 2
-    const centre = {
-      x: view.width * area.x,
-      y: view.top + view.height * area.y,
-    }
+    const words = view.height * area.y
+    const { flat, lower } = this.isRoundWords
+      ? lapBelowTheHeader(one, words, view.height, flight)
+      : { flat: 1, lower: 0 }
+    const centre = { x: view.width * area.x, y: view.top + words + lower }
     const jitter = this.isRoundWords ? 0 : 1
-    const spots = laidOut(spotsOf(move), {
+    const drawn = spotsOf(move).map(({ x, y }) => ({ x, y: y * flat }))
+    const spots = laidOut(drawn, {
       one,
       wide,
       high,
@@ -203,19 +211,19 @@ export class Dance {
     const start = poseAt(spots)
     const radius = Math.max(one / 2, flight.speed / DANCE_TURN)
     const there = shortestTurnPath(flight, start, radius)
-    const flat = [...there.map(([x, y]) => ({ x, y })), ...spots]
+    const line = [...there.map(([x, y]) => ({ x, y })), ...spots]
     const path = new SmoothPath([
       flight.spot,
-      ...flat.map(
-        ({ x, y }, i): Vec => [x, y, flight.z * (1 - (i + 1) / flat.length)]
+      ...line.map(
+        ({ x, y }, i): Vec => [x, y, flight.z * (1 - (i + 1) / line.length)]
       ),
     ])
     const own = one * lengthOf(spotsOf(move))
     const outside =
-      flat.filter(
+      line.filter(
         ({ x, y }) =>
           Math.abs(x - centre.x) > wide / 2 || Math.abs(y - centre.y) > high / 2
-      ).length / flat.length
+      ).length / line.length
     return {
       move,
       path,
@@ -260,6 +268,25 @@ function lengthOf(spots: readonly Point[]): number {
 function poseAt(spots: readonly Point[]): Pose {
   const [first = { x: 0, y: 0 }, next = first] = spots
   return { ...first, heading: Math.atan2(next.y - first.y, next.x - first.x) }
+}
+
+/** The lap sits lower and lies flatter until the whole head fits under the bar. */
+function lapBelowTheHeader(
+  one: number,
+  words: number,
+  height: number,
+  { animalBody, tightest }: Flight
+): { flat: number; lower: number } {
+  const lapPx = LAP * one
+  const headPx = animalBody.unit * HEAD_UNITS
+  const roomAt = (centre: number) =>
+    Math.min(centre - HEADER_PX, height - centre) - headPx
+  const lack = Math.max(0, lapPx - roomAt(words))
+  const toMiddle = Math.max(0, (HEADER_PX + height) / 2 - words)
+  const lower = Math.min(lack, toMiddle, animalBody.unit)
+  const least = (tightest * 2) / one
+  const flat = Math.min(1, Math.max(least, roomAt(words + lower) / lapPx))
+  return { flat, lower }
 }
 
 /** A move on his ground, in pixels: turned upright where it is too wide. */

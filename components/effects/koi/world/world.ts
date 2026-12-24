@@ -26,7 +26,10 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import { type Dice, makeDice } from '@/components/effects/koi/shared/random'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
-import type { WindowView } from '@/components/effects/koi/shared/window-view'
+import {
+  HEADER_PX,
+  type WindowView,
+} from '@/components/effects/koi/shared/window-view'
 import { Shoal } from '@/components/effects/koi/swimming/shoal'
 import {
   type Character,
@@ -36,7 +39,7 @@ import {
 } from '@/components/effects/koi/swimming/swimmer'
 import { River } from '@/components/effects/koi/water/river'
 import { Arrival } from './arrival'
-import { CRUISE, HEADER, MARGIN, Pilot, PUSH, RESTS } from './pilot'
+import { CRUISE, MARGIN, Pilot, PUSH, RESTS } from './pilot'
 
 const PART = 1 / 120
 /** Its size over the page, against its size in the finished pose. */
@@ -399,7 +402,7 @@ export class World {
       mainAnimal.swimmingBody.shift(across, 0)
       mainAnimal.animalBody.shift(across, 0)
     }
-    const high = view.top + HEADER + MARGIN
+    const high = view.top + HEADER_PX + MARGIN
     /** It swims nose up, so its neck is the lower end of the head. */
     const skull =
       this.secondsSinceScroll < RESTS ? mainAnimal.length * mainAnimal.skull : 0
