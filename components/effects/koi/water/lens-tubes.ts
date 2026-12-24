@@ -9,7 +9,6 @@ export const SPOTS = 96
 /** Rows a tube takes in the sheet: where it is, then how its skin moves. */
 export const ROWS = 2
 const HEAD_SPOTS = 16
-const LEG_SPOTS = 4
 /** Loose strokes of the brush stand out a little over the skin. */
 const PAINTED = 1.08
 const SECOND = 60
@@ -28,15 +27,6 @@ const DRAGON_HEAD: readonly Slice[] = [
   [0.35, -0.12, 0.78], [-0.3, 0, 0.62],
 ]
 
-/** One smooth value between the slices of a head, `place` from 0 to 5. */
-function headAt(skull: number, place: number, which: 0 | 1 | 2): number {
-  const i = Math.min(KOI_HEAD.length - 2, Math.floor(place))
-  const at = (k: number) =>
-    mix(KOI_HEAD[k]?.[which] ?? 0, DRAGON_HEAD[k]?.[which] ?? 0, skull)
-  const t = place - i
-  return mix(at(i), at(i + 1), t * t * (3 - 2 * t))
-}
-
 /** What the lens has to know about one place of a body. */
 interface Spot {
   x: number
@@ -45,83 +35,99 @@ interface Spot {
   half: number
 }
 
+/** The two entries of a list around `place`, and how far it is between them. */
+function around<Entry>(list: readonly Entry[], place: number) {
+  const i = Math.min(list.length - 2, Math.floor(place))
+  const from = list[i] as Entry
+  const to = list[i + 1] as Entry
+  return { from, to, share: place - i }
+}
+
+/** So many spots, each made from its share of the way, 0 to 1. */
+const spotsAlong = (count: number, spotAt: (share: number) => Spot) =>
+  Array.from({ length: count }, (_, i) => spotAt(i / (count - 1)))
+
+/** One smooth slice of a head, `place` from 0 to 5. */
+function headSlice(skull: number, place: number) {
+  const { from, to, share } = around(KOI_HEAD, place)
+  const grown = around(DRAGON_HEAD, place)
+  const smooth = share * share * (3 - 2 * share)
+  const at = (i: 0 | 1 | 2) =>
+    mix(
+      mix(from[i], grown.from[i], skull),
+      mix(to[i], grown.to[i], skull),
+      smooth
+    )
+  return { ahead: at(0), up: at(1), half: at(2) }
+}
+
+function headSpots({ head, growth }: AnimalBody): Spot[] {
+  const { at, ahead, up, unit } = head.frame
+  return Array.from({ length: HEAD_SPOTS }, (_, i) => {
+    const place = (i / HEAD_SPOTS) * (KOI_HEAD.length - 1)
+    const slice = headSlice(growth.skull, place)
+    const along = (axis: 0 | 1 | 2) =>
+      at[axis] + ahead[axis] * slice.ahead * unit + up[axis] * slice.up * unit
+    return { x: along(0), y: along(1), z: along(2), half: slice.half * unit }
+  })
+}
+
+/** It begins where the head ends, which is nearer the front on a long body. */
+function trunkSpots(figure: AnimalBody): Spot[] {
+  const { spine, growth } = figure
+  const start = Math.min(0.4, 0.45 / growth.length)
+  return spotsAlong(SPOTS - HEAD_SPOTS, (way) => {
+    const down = mix(start, 1, way)
+    const { from, to, share } = around(spine, down * (spine.length - 1))
+    const there = 1 - clamp(mix(from.faded, to.faded, share) * 1.6)
+    return {
+      x: mix(from.x, to.x, share),
+      y: mix(from.y, to.y, share),
+      z: mix(from.z, to.z, share),
+      half: figure.halfAt(down) * PAINTED * there,
+    }
+  })
+}
+
 /**
  * Head and body as one round tube, `SPOTS` places long. The head leads, so
  * there is no seam where the neck begins.
  */
-export function bodySpots(figure: AnimalBody): Spot[] {
-  const { head, spine, growth } = figure
-  const { at, ahead, up, unit } = head.frame
-  const spots: Spot[] = []
-  for (let i = 0; i < HEAD_SPOTS; i++) {
-    const place = (i / HEAD_SPOTS) * (KOI_HEAD.length - 1)
-    const a = headAt(growth.skull, place, 0) * unit
-    const b = headAt(growth.skull, place, 1) * unit
-    spots.push({
-      x: at[0] + ahead[0] * a + up[0] * b,
-      y: at[1] + ahead[1] * a + up[1] * b,
-      z: at[2] + ahead[2] * a + up[2] * b,
-      half: headAt(growth.skull, place, 2) * unit,
-    })
-  }
-  const start = Math.min(0.4, 0.45 / growth.length)
-  const rest = SPOTS - HEAD_SPOTS
-  for (let i = 0; i < rest; i++) {
-    const share = mix(start, 1, i / (rest - 1))
-    const place = share * (spine.length - 1)
-    const k = Math.min(spine.length - 2, Math.floor(place))
-    const from = spine[k]
-    const to = spine[k + 1]
-    if (!(from && to)) continue
-    const t = place - k
-    const gone = 1 - clamp(mix(from.faded, to.faded, t) * 1.6)
-    spots.push({
-      x: mix(from.x, to.x, t),
-      y: mix(from.y, to.y, t),
-      z: mix(from.z, to.z, t),
-      half: figure.halfAt(share) * PAINTED * gone,
-    })
-  }
-  return spots
-}
+export const bodySpots = (figure: AnimalBody): Spot[] => [
+  ...headSpots(figure),
+  ...trunkSpots(figure),
+]
 
 /** A leg is a thin tube from the hip to the claws. It ends in nothing. */
-function legSpots(figure: AnimalBody, leg: number): Spot[] {
-  const shape = figure.shapes[leg]
-  if (!shape) return []
+function legSpots(
+  figure: AnimalBody,
+  shape: AnimalBody['shapes'][number]
+): Spot[] {
   const half = figure.halfAt(figure.seatOf(shape.leg)) * shape.grown
   const { hip, knee, ankle, palm } = shape
-  const claw = shape.toes[1]?.tip ?? palm
   const joints = [
-    [hip, 0.42],
-    [knee, 0.32],
-    [ankle, 0.22],
-    [palm, 0.4],
-    [claw, 0],
-  ] as const
-  const spots: Spot[] = []
-  for (let i = 0; i < SPOTS; i++) {
-    const place = (i / (SPOTS - 1)) * LEG_SPOTS
-    const k = Math.min(LEG_SPOTS - 1, Math.floor(place))
-    const from = joints[k]
-    const to = joints[k + 1]
-    if (!(from && to)) continue
-    const t = place - k
-    spots.push({
-      x: mix(from[0][0], to[0][0], t),
-      y: mix(from[0][1], to[0][1], t),
-      z: mix(from[0][2], to[0][2], t),
-      half: mix(from[1], to[1], t) * half,
-    })
-  }
-  return spots
+    { at: hip, thick: 0.42 },
+    { at: knee, thick: 0.32 },
+    { at: ankle, thick: 0.22 },
+    { at: palm, thick: 0.4 },
+    { at: shape.toes[1]?.tip ?? palm, thick: 0 },
+  ]
+  return spotsAlong(SPOTS, (way) => {
+    const { from, to, share } = around(joints, way * (joints.length - 1))
+    return {
+      x: mix(from.at[0], to.at[0], share),
+      y: mix(from.at[1], to.at[1], share),
+      z: mix(from.at[2], to.at[2], share),
+      half: mix(from.thick, to.thick, share) * half,
+    }
+  })
 }
 
 /** Speed of the skin along the body, smoothed over about a tenth of a second. */
 const SMOOTH = 0.16
 
 /** Writes one tube: x y z half, then speed along itself. */
-function write(
+function writeTube(
   { data, width }: Rows,
   before: Float32Array,
   row: number,
@@ -167,17 +173,13 @@ export function writeTubes(
   most: number,
   isNew: boolean
 ): Tubes {
-  let row = 0
-  for (const figure of figures.slice(0, most)) {
-    write(sheet, before, row * ROWS, bodySpots(figure), isNew)
-    row += 1
+  const trunks = figures.slice(0, most).map(bodySpots)
+  const legs = figures.flatMap((figure) =>
+    figure.shapes.map((shape) => legSpots(figure, shape))
+  )
+  const tubes = [...trunks, ...legs].slice(0, most)
+  for (const [i, spots] of tubes.entries()) {
+    writeTube(sheet, before, i * ROWS, spots, isNew)
   }
-  const bodies = row
-  for (const figure of figures) {
-    for (let leg = 0; leg < figure.shapes.length && row < most; leg++) {
-      write(sheet, before, row * ROWS, legSpots(figure, leg), isNew)
-      row += 1
-    }
-  }
-  return { bodies, all: row }
+  return { bodies: trunks.length, all: tubes.length }
 }
