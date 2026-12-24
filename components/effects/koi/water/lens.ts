@@ -8,7 +8,6 @@ import {
   Shader,
   Sheet,
   type Surface,
-  sendCopies,
 } from '@/components/effects/koi/drawing/graphics'
 import * as shaders from './lens-shaders'
 import { ROWS, SPOTS, type Tubes, writeTubes } from './lens-tubes'
@@ -160,17 +159,6 @@ export class Lens {
   private lay(which: 'wrap' | 'pull', count: number, top: number) {
     const { gl, strip, sheet, size } = this
     if (count === 0) return
-    const rows = Array.from({ length: count }, (_, i) => [
-      i,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-    ])
-    sendCopies(gl, strip, rows.flat())
     this.shader[which].use({ tubes: sheet, size, top })
     gl.bindVertexArray(strip.array)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip.corners, count)

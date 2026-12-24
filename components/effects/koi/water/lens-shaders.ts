@@ -38,14 +38,13 @@ vec4 onMap(vec2 spot, float z) {
 
 export const WRAP_VERTEX = `
 layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 who;
 ${TUBE}
 out float side;
 out float half_;
 out float slide;
 out vec2 right;
 void main() {
-  Spot spot = spotAt(int(who.x), grid.x);
+  Spot spot = spotAt(gl_InstanceID, grid.x);
   side = grid.y;
   half_ = spot.half_;
   slide = spot.slide;
@@ -77,14 +76,13 @@ void main() {
 
 export const PULL_VERTEX = `
 layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 who;
 ${TUBE}
 out float off;
 out float half_;
 out float reach;
 out vec2 right;
 void main() {
-  Spot spot = spotAt(int(who.x), grid.x);
+  Spot spot = spotAt(gl_InstanceID, grid.x);
   half_ = spot.half_;
   reach = clamp(22.0 + spot.half_ * 1.0, 30.0, 60.0);
   float wide = half_ + reach;
