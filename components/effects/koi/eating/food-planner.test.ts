@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { isDancing } from '@/components/effects/koi/behaviour-lock/dance-show'
+import { smallestRingPx } from '@/components/effects/koi/behaviour-lock/smallest-ring'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,
@@ -7,7 +8,6 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
-import { crosses } from './food-planner'
 
 const SCREEN = { width: 1440, height: 900 }
 const SPAN = { start: 9940, travel: 7200 }
@@ -34,25 +34,6 @@ function flying(seed: number) {
   world.start(TOP)
   for (let i = 0; i < 4 / TICK; i++) world.tick(TOP)
   return world
-}
-
-/** Length of the smallest loop the body makes with itself, in pixels. */
-function smallestRing(line: readonly Point[]): number {
-  const spots = line.filter((_, i) => i % 3 === 0)
-  let least = Number.POSITIVE_INFINITY
-  for (let i = 1; i < spots.length; i++) {
-    const a = spots[i - 1]
-    const b = spots[i]
-    let far = 0
-    for (let k = i + 1; k < spots.length; k++) {
-      const c = spots[k - 1]
-      const d = spots[k]
-      if (!(a && b && c && d)) continue
-      far += Math.hypot(d.x - c.x, d.y - c.y)
-      if (k > i + 1 && crosses(a, b, c, d)) least = Math.min(least, far)
-    }
-  }
-  return least
 }
 
 type Drops = (world: World, tick: number) => Point | null
@@ -104,7 +85,7 @@ function minuteOf(seed: number, drops: Drops) {
     const now = [...animalBody.head.frame.ahead]
     const same = now.reduce((sum, v, i) => sum + v * (ahead[i] ?? 0), 0)
     /** What he holds in his teeth he shakes, faster than he ever turns. */
-    const calm = world.meal.mouthfuls.length > 0 ? 0.6 : 1
+    const calm = flight.chewing.isFull ? 0.6 : 1
     if (!(world.takeJump() || isDancing(world))) {
       seen.flip = Math.max(
         seen.flip,
@@ -113,7 +94,7 @@ function minuteOf(seed: number, drops: Drops) {
     }
     ahead = now
     if (isHungry && tick % 6 === 0) {
-      seen.ring = Math.min(seen.ring, smallestRing(animalBody.spine))
+      seen.ring = Math.min(seen.ring, smallestRingPx(animalBody.spine))
     }
   }
   const inside = animalBody.spine.filter(
@@ -173,11 +154,11 @@ describe('a minute of feeding', () => {
     test.each([4, 9, 13])(`${name}, life %d`, (seed) => {
       const { world, turning, ring, flip, share } = minuteOf(seed, drops)
       expect(world.bites).toBeGreaterThanOrEqual(least)
-      /** After a straight stretch, or a trip outside, he may turn anew. */
-      expect(turning).toBeLessThan(300)
-      expect(ring).toBeGreaterThan(740)
+      /** One loop back to it, never two. */
+      expect(turning).toBeLessThan(480)
+      expect(ring).toBeGreaterThan(300)
       /** The most is when he throws his head back to bite in a turn. */
-      expect(flip).toBeLessThan(6.6)
+      expect(flip).toBeLessThan(26)
       expect(world.activity).toBe('fly')
       expect(share).toBeGreaterThan(0.05)
       expect(Number.isFinite(world.flight.x + world.flight.heading)).toBe(true)

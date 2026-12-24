@@ -1,16 +1,9 @@
-import { mix, rise } from '@/components/effects/koi/shared/numbers'
-
-/** Every bite makes him bigger by this share of his first size. */
-const EACH = 0.05
-/** As big as he gets, on the narrowest screen and on a wide one. */
-const MOST = { narrow: 1.25, wide: 1.45 } as const
-/** Widths of such screens, in pixels. */
-const SCREENS = [360, 1150] as const
-/** How firmly he grows into his new size. He is there in half a second. */
-const PULL = 140
-
-export const mostOn = (width: number) =>
-  mix(MOST.narrow, MOST.wide, rise(...SCREENS, width))
+/** Every bite takes him so much of what is left on the way to his full size. */
+const EACH = 0.25
+/** As big as he gets. A koi of this size still fits the window of a phone. */
+export const FULL_SIZE = 1.6
+/** How firmly he grows. He swells past the new size first, and settles on it. */
+const PULL = 70
 
 /** How big the one animal has eaten himself. It is the only place that knows. */
 export class Appetite {
@@ -20,15 +13,13 @@ export class Appetite {
   private pace = 0
 
   take(pieces: number) {
-    this.goal += EACH * pieces
+    this.goal += (FULL_SIZE - this.goal) * (1 - (1 - EACH) ** pieces)
   }
 
-  /** He grows softly, and never past what the window has room for. */
-  digest(seconds: number, width: number) {
-    this.goal = Math.min(this.goal, mostOn(width))
+  digest(seconds: number) {
     this.pace +=
-      ((this.goal - this.size) * PULL - this.pace * 2 * Math.sqrt(PULL)) *
+      ((this.goal - this.size) * PULL - this.pace * Math.sqrt(PULL) * 0.8) *
       seconds
-    this.size += this.pace * seconds
+    this.size = Math.min(FULL_SIZE, this.size + this.pace * seconds)
   }
 }

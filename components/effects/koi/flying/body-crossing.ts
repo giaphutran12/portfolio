@@ -48,12 +48,13 @@ export class BodyCrossing {
 
 /**
  * How high the head has to be to roll over its own body instead of through it.
- * Returns 0 when nothing lies in its way.
+ * Returns 0 when nothing lies in its way. The neck may hold it beside its way.
  */
 export function heightOver(
   motion: Motion,
   track: readonly TrackPoint[],
-  animalBody: AnimalBody
+  animalBody: AnimalBody,
+  asidePx: number
 ): number {
   const { length } = animalBody
   const half = Math.max(animalBody.halfAt(0.1), animalBody.unit * HEAD)
@@ -67,7 +68,9 @@ export function heightOver(
       const spot = track[i]
       if (!spot) continue
       const both = half + animalBody.halfAt(clamp((i * STRIDE_PX) / length))
-      if (Math.hypot(spot.x - x, spot.y - y) > both * REACH) continue
+      const headX = x - Math.sin(heading) * asidePx
+      const headY = y + Math.cos(heading) * asidePx
+      if (Math.hypot(spot.x - headX, spot.y - headY) > both * REACH) continue
       highest = Math.max(highest, spot.z + both * AIR)
     }
     heading += motion.turnSpeed * tick

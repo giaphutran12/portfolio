@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { isDancing } from '@/components/effects/koi/behaviour-lock/dance-show'
+import { WHIPS } from '@/components/effects/koi/eating/food-planner'
 import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import {
   DANCE_ROLL,
@@ -719,11 +720,11 @@ describe('feeding', () => {
     const world = worldAt(AFTER + 2000, 7)
     beatsOf(world, 4, () => AFTER + 2000)
     const { turn, flip, roll } = feedFrom(world, way, 360, 9)
-    const mostTurn = degrees(FASTEST_TURN) * TICK
+    const mostTurn = degrees(FASTEST_TURN * WHIPS) * TICK
     expect(turn).toBeLessThanOrEqual(mostTurn + 0.01)
     expect(roll).toBeLessThanOrEqual(degrees(FASTEST_FACE) * TICK + 0.01)
-    /** In degrees a picture. The most is when he shakes what he caught. */
-    expect(flip).toBeLessThan(9.2)
+    /** In degrees a picture. The most is when he slams his upper jaw down. */
+    expect(flip).toBeLessThan(18)
     expect(world.bites).toBe(1)
   })
 

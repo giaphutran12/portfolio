@@ -43,8 +43,6 @@ export interface Drive {
   brake: number
   /** Pectoral fins turning the body, pixels per second squared. */
   fins: number
-  /** Strength of its muscles, 1 for an easy day. */
-  might?: number
   /** The current at a spot. Still water when left out. */
   flowAt?: (x: number, y: number, flow: Flow) => void
 }
@@ -213,7 +211,7 @@ export class SwimmingBody {
     for (let i = 0; i < PARTS; i++) {
       this.feelWater(part, drive)
       this.move(part)
-      this.hold(part, i % 2 === 0, drive.might ?? 1)
+      this.hold(part, i % 2 === 0)
       this.settle(part)
     }
     let vx = 0
@@ -324,9 +322,9 @@ export class SwimmingBody {
   }
 
   /** Keeps the links together, and pulls each joint toward its bend. */
-  private hold(part: number, fromHead: boolean, might: number) {
+  private hold(part: number, fromHead: boolean) {
     const { links, gap } = this
-    const strength = TUNE.strength * might * (gap * gap)
+    const strength = TUNE.strength * (gap * gap)
     const last = links.length - 1
     for (let step = 1; step < last; step++) {
       const i = fromHead ? step : last - step
