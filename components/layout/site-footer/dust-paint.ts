@@ -1,5 +1,6 @@
 import { BOX, Dust, NUMBERS } from './dust'
 import { Brush, NOISE, type Painter } from './gl'
+import type { Dice } from './wind'
 
 /** One piece: a hopping grain is a short stroke, dust is a torn soft cloud. */
 const VERTEX = `#version 300 es
@@ -47,7 +48,10 @@ void main() {
 }`
 
 /** Dust between the two armies, as the wind lifts it. */
-export function dustPainter(canvas: HTMLCanvasElement): Painter | null {
+export function dustPainter(
+  canvas: HTMLCanvasElement,
+  dice: Dice
+): Painter | null {
   const brush = Brush.on(canvas, {
     name: 'dust',
     vertex: VERTEX,
@@ -61,21 +65,18 @@ export function dustPainter(canvas: HTMLCanvasElement): Painter | null {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
   let dust: Dust | null = null
-  let shape = 0
+  const dustFor = (wide: number) =>
+    dust && Math.abs(wide - dust.wide) <= 0.02 ? dust : new Dust(wide, dice)
   let time = 0
   return {
     draw: (seconds, { paper }) => {
       time += seconds
-      const wide = (canvas.width / canvas.height) * BOX.height
-      if (!dust || Math.abs(wide - shape) > 0.02) {
-        dust = new Dust(wide)
-        shape = wide
-      }
+      dust = dustFor((canvas.width / canvas.height) * BOX.height)
       dust.move(seconds)
       feedPieces(dust.pieces, dust.count * NUMBERS)
       brush.clear()
       brush.set({
-        wide: [shape],
+        wide: [dust.wide],
         time: [time],
         box: [BOX.top, BOX.height],
         paper,

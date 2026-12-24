@@ -177,7 +177,6 @@ function recordingPen(size: { width: number; height: number }) {
 
 const globals = globalThis as Record<string, unknown>
 const real = {
-  random: Math.random,
   Path2D: globals.Path2D,
   getComputedStyle: globals.getComputedStyle,
 }
@@ -187,7 +186,6 @@ beforeAll(() => {
   globals.getComputedStyle = () => ({ getPropertyValue: () => '' })
 })
 afterAll(() => {
-  Math.random = real.random
   globals.Path2D = real.Path2D
   globals.getComputedStyle = real.getComputedStyle
 })
@@ -280,9 +278,8 @@ describe.each([DESKTOP, PHONE])('on a $screen', (screen) => {
   })
 
   test('the dust is drawn from the same pieces and colours', () => {
-    Math.random = diceOf(7)
     const { canvas, drawn } = recordingCanvas(screen.dust)
-    const painter = dustPainter(canvas)
+    const painter = dustPainter(canvas, diceOf(7))
     for (let i = 0; i < 60; i++) painter?.draw(FRAME, TONES)
     expect(drawn.at(-1)).toMatchSnapshot()
   })

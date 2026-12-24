@@ -19,8 +19,10 @@ export const Flag = () => (
   <Painted className={s.flag} painterOn={flagOn} sharpest={3} hasCalm />
 )
 
+const dustOn = (canvas: HTMLCanvasElement) => dustPainter(canvas, Math.random)
+
 /** Dust that gusts lift from the ground between the two armies. */
-export const Dust = () => <Painted className={s.dust} painterOn={dustPainter} />
+export const Dust = () => <Painted className={s.dust} painterOn={dustOn} />
 
 /** One tiny spark on the silver mask, now and then. */
 export const Glint = () => <div className={s.glint} />
