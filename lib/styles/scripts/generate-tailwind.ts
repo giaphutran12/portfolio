@@ -19,7 +19,6 @@ export function generateTailwind({
   | 'themes'
   | 'typography'
 >) {
-  // Theme
   const themeEntries = Object.entries(themes)
   const firstTheme = themeEntries[0]?.[1] ?? {}
   const theme = `/** Custom theme **/
@@ -44,7 +43,6 @@ export function generateTailwind({
   ${formatObject(easings, ([name, value]) => `--ease-${name}: ${value};`)}
 }`
 
-  // Theme overwrites
   const themeOverwrites = `
 /** Custom theme overwrites **/
 ${formatObject(
@@ -56,7 +54,6 @@ ${formatObject(
 )}
   `
 
-  // Utilities
   const utilities = `
 /** Custom static utilities **/
 ${Object.entries(typography)
@@ -127,7 +124,6 @@ ${Object.entries(typography)
 	@apply dr-layout-block-inner dr-grid;
 }`
 
-  // Variants
   const variants = `
 /** Custom variants **/
 ${Object.keys(themes)

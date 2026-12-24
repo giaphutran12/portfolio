@@ -3,11 +3,6 @@ import { DoubleTarget, fullScreen, type Program, type Size, Target } from './gl'
 import { leftAfter } from './numbers'
 import { Strips } from './strips'
 
-/**
- * Stable fluids, after the simulation the old site used (Pavel Dobryakov's
- * WebGL-Fluid-Simulation, MIT). One texture carries ink and warmth.
- */
-
 const ADVECT = `
 uniform sampler2D velocity;
 uniform float dt;
@@ -17,10 +12,6 @@ void main() {
   color = vec4(texture(velocity, back).xy * keep, 0.0, 1.0);
 }`
 
-/**
- * Carries the ink. It never quite clears: a trace of it hangs in the water, and
- * whatever was stirred settles back to that.
- */
 const CARRY = `
 uniform sampler2D velocity;
 uniform sampler2D ink;
@@ -49,7 +40,6 @@ void main() {
   color = vec4(0.5 * (n.right.y - n.left.y - n.above.x + n.below.x), 0.0, 0.0, 1.0);
 }`
 
-/** Keeps curls turning, and lets the slope of the surface slide the ink. */
 const SWIRL_SHADER = `
 uniform sampler2D velocity;
 uniform sampler2D curl;
@@ -93,7 +83,6 @@ void main() {
   color = vec4(texture(velocity, uv).xy - slope, 0.0, 1.0);
 }`
 
-/** Rows of the current. Its speeds are in cells a second. */
 export const CURRENT_ROWS = 144
 const PRESSURE_STEPS = 14
 const SWIRL = 15
@@ -102,7 +91,6 @@ const SINK = 26
 const CURRENT_LIFE_SECONDS = 1 / 1.05
 const INK_LIFE_SECONDS = 1 / 0.62
 const WARMTH_LIFE_SECONDS = 1 / 1.6
-/** How much ink hangs in water nobody touches. */
 const TRACE = 0.1
 
 function makeTanks(gl: WebGL2RenderingContext, size: Size, inkRows: number) {
@@ -129,7 +117,6 @@ const makeShaders = (gl: WebGL2RenderingContext) => ({
   project: fullScreen(gl, PROJECT),
 })
 
-/** Ink in the water, and the current that carries it. */
 export class Smoke {
   readonly programs: readonly Program[]
   private gl: WebGL2RenderingContext
@@ -167,21 +154,18 @@ export class Smoke {
     this.tanks = makeTanks(this.gl, size, inkRows)
   }
 
-  /** Drags the water along with whatever moves in it, and leaves some ink. */
   stir(current: readonly Mark[], ink: readonly Mark[]) {
     const { size } = this
     this.stirring.draw({ size }, floatsOf(current), this.current)
     this.inking.draw({ size }, floatsOf(ink), this.ink)
   }
 
-  /** `leaving` 1 is the end of the page's top: the ink sinks and is gone. */
   step(seconds: number, clock: number, surface: Target, leaving: number) {
     this.swirl(seconds, surface, leaving)
     this.pressOutGaps()
     this.drift(seconds, clock, leaving)
   }
 
-  /** Only carries what already moves. Enough for water at rest. */
   drift(seconds: number, clock: number, leaving: number) {
     this.carryCurrent(seconds)
     this.carryInk(seconds, clock, leaving)

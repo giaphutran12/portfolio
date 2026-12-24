@@ -1,6 +1,6 @@
 import cartFragment from '../fragments/cart'
 
-export const addToCartMutation = /* GraphQL */ `
+export const addToCartMutation = `
   mutation addToCart($cartId: ID!, $lines: [CartLineInput!]!) {
     cartLinesAdd(cartId: $cartId, lines: $lines) {
       cart {
@@ -11,7 +11,7 @@ export const addToCartMutation = /* GraphQL */ `
   ${cartFragment}
 `
 
-export const createCartMutation = /* GraphQL */ `
+export const createCartMutation = `
   mutation createCart($lineItems: [CartLineInput!]) {
     cartCreate(input: { lines: $lineItems }) {
       cart {
@@ -22,7 +22,7 @@ export const createCartMutation = /* GraphQL */ `
   ${cartFragment}
 `
 
-export const editCartItemsMutation = /* GraphQL */ `
+export const editCartItemsMutation = `
   mutation editCartItems($cartId: ID!, $lines: [CartLineUpdateInput!]!) {
     cartLinesUpdate(cartId: $cartId, lines: $lines) {
       cart {
@@ -33,7 +33,7 @@ export const editCartItemsMutation = /* GraphQL */ `
   ${cartFragment}
 `
 
-export const removeFromCartMutation = /* GraphQL */ `
+export const removeFromCartMutation = `
   mutation removeFromCart($cartId: ID!, $lineIds: [ID!]!) {
     cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {
       cart {

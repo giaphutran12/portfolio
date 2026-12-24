@@ -31,7 +31,6 @@ export class FlungWater {
   private drops: Drop[] = []
   private streaks: Streak[] = []
 
-  /** Water thrown up from a spot, as flung ink. */
   splash(x: number, y: number, plan: SplashPlan, detail: number) {
     const count = Math.floor(plan.count * detail + this.dice())
     for (let i = 0; i < count; i++) {
@@ -59,7 +58,6 @@ export class FlungWater {
     }
   }
 
-  /** Wind: one thin dry stroke that is gone in a moment. */
   streak(x: number, y: number, way: number, reach: number) {
     if (this.streaks.length >= STREAKS.most) return
     this.streaks.push({ x, y, way, reach, age: 0 })

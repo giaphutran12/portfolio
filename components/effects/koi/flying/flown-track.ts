@@ -1,7 +1,6 @@
 import type { SpinePoint } from '@/components/effects/koi/body/animal-body'
 import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
 
-/** One place the head has been. The body comes through the same place. */
 export interface TrackPoint extends Point {
   z: number
   roll: number
@@ -11,13 +10,10 @@ export interface TrackPoint extends Point {
 export const STRIDE_PX = 6
 const MOST_POINTS = 1400
 
-/** Where the neck has flown, in even strides, so distance along it is true. */
 export class FlownTrack {
   points: TrackPoint[] = []
-  /** Distance flown since the last written step. */
   private pxSinceLastPoint = 0
 
-  /** Begins as the line a body lies on right now. */
   begin(spine: readonly SpinePoint[], turns: number) {
     this.points = []
     this.pxSinceLastPoint = 0
@@ -70,7 +66,6 @@ export class FlownTrack {
     return blendPoints(from, to, Math.min(1, place - i))
   }
 
-  /** The same place with its corners cut, looking so far to either side. */
   smoothedAt(far: number, reachPx: number): TrackPoint {
     const here = this.at(far)
     if (reachPx < 1) return here
@@ -109,7 +104,6 @@ export class FlownTrack {
     for (const point of this.points) point.perspective *= by
   }
 
-  /** Every place looks as big as the part of the body that lies there. */
   takePerspectiveOf(spine: readonly SpinePoint[], spans: Float64Array) {
     let i = 0
     for (const [k, point] of this.points.entries()) {

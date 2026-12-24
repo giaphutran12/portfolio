@@ -82,10 +82,6 @@ function FeedPost({ post }: { post: Post }) {
   )
 }
 
-/**
- * A timeline that ranks itself while the page scrolls. The text beside it says
- * the same, so screen readers skip the invented posts.
- */
 export function Feed() {
   return (
     <div className={s.track}>

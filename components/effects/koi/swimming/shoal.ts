@@ -8,21 +8,16 @@ import { characterOf, currentAt, type Pool, Swimmer } from './swimmer'
 
 const UP = -Math.PI / 2
 
-/** What the other fish have to know about the water they are in. */
 export interface Waters {
   readonly view: WindowView
   readonly river: River
   readonly dice: Dice
-  /** How big a creature is on this screen. */
   readonly fit: number
   pool: () => Pool
-  /** Brings a fish in again from below. */
   catchUp: (fish: Swimmer) => void
-  /** A body was put down somewhere else, out of view. */
   bodyWasMovedUnseen: boolean
 }
 
-/** The other koi. They come and go, the one animal never does. */
 export class Shoal {
   readonly fish: Swimmer[] = []
   private spawned = 0
@@ -32,7 +27,6 @@ export class Shoal {
     this.waters = waters
   }
 
-  /** Keeps as many of them in the river as are wanted here. */
   stock(wanted: number, isStart: boolean) {
     const { waters, fish: others } = this
     if (others.length < wanted) this.addOne(isStart)
@@ -67,7 +61,6 @@ export class Shoal {
     waters.bodyWasMovedUnseen = true
   }
 
-  /** `carried` is how far the water moved with the reader in this tick. */
   step(carried: number, isNearFall: boolean) {
     const { waters } = this
     const pool = waters.pool()
@@ -79,7 +72,6 @@ export class Shoal {
     }
   }
 
-  /** Only one koi climbs the fall. The water takes the others down with it. */
   private sweep(fish: Swimmer, isNearFall: boolean): number {
     fish.swept = fish.isTired && isNearFall ? fish.swept + TICK : 0
     const speed = Math.min(1.5, fish.swept * 1.7) * this.waters.view.height

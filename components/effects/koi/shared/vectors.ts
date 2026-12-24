@@ -34,11 +34,9 @@ export const unit = (a: Vec): Vec3 => {
   return [a[0] / far, a[1] / far, a[2] / far]
 }
 
-/** `a` without the part of it that points along `axis`. */
 export const across = (a: Vec, axis: Vec): Vec3 =>
   unit(add(a, axis, -dot(a, axis)))
 
-/** Turns `a` around a unit axis, in radians. */
 export function spin(a: Vec, axis: Vec, angle: number): Vec3 {
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
@@ -51,17 +49,14 @@ export function spin(a: Vec, axis: Vec, angle: number): Vec3 {
   ]
 }
 
-/** Three axes at right angles, as the columns of a turn. */
 export type Axes = readonly [Vec3, Vec3, Vec3]
 
-/** Out of an axis system: how much of each axis. */
 export const into = (axes: Axes, [x, y, z]: Vec): Vec3 => [
   axes[0][0] * x + axes[1][0] * y + axes[2][0] * z,
   axes[0][1] * x + axes[1][1] * y + axes[2][1] * z,
   axes[0][2] * x + axes[1][2] * y + axes[2][2] * z,
 ]
 
-/** Into an axis system. */
 export const from = (axes: Axes, a: Vec): Vec3 => [
   dot(axes[0], a),
   dot(axes[1], a),

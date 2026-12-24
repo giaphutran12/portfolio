@@ -19,10 +19,6 @@ const loaded = (picture: HTMLImageElement) =>
     picture.loading = 'eager'
   })
 
-/**
- * Once the first screen is there, the pictures further on are fetched as well,
- * a few at a time and in the order of the story, so none is met half loaded.
- */
 export function PicturesAhead() {
   useEffect(() => {
     if (savesData()) {

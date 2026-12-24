@@ -1,4 +1,3 @@
-/* Fetch types  */
 export interface ShopifyFetchOptions {
   cache?: RequestCache
   headers?: HeadersInit
@@ -15,7 +14,6 @@ export interface ShopifyResponse<T = Record<string, unknown>> {
   }
 }
 
-/* Cart types */
 export interface Money {
   amount: string
   currencyCode: string
@@ -31,7 +29,6 @@ export interface defaultCart {
   }
 }
 
-// Before reshaping data (raw Shopify API response)
 export interface ShopifyCart extends defaultCart {
   id: string
   lines: EdgeNode<ShopifyCartLineItem>
@@ -56,7 +53,6 @@ export interface ShopifyCartLineItem {
   }
 }
 
-// After reshaping data
 export interface Cart extends defaultCart {
   id?: string
   lines: Array<{
@@ -103,7 +99,6 @@ export interface CartData {
   lines: CartLine[]
 }
 
-/* Cart actions types */
 export interface AddItemPayload {
   variantId: string
   quantity?: number
@@ -114,7 +109,6 @@ export interface UpdateItemQuantityPayload {
   quantity: number
 }
 
-/* Collection types */
 export interface Collection {
   handle: string
   title: string
@@ -142,7 +136,6 @@ export interface EdgeNode<T> {
   edges: Array<{ node: T }>
 }
 
-// Before reshaping data (raw Shopify API response)
 export interface ShopifyProduct {
   id: string
   handle: string
@@ -171,7 +164,6 @@ export interface ShopifyProductVariant {
   price: Money
 }
 
-// After reshaping data
 export interface Product {
   id: string
   handle: string
@@ -208,7 +200,6 @@ export interface ProductVariant {
   title: string
 }
 
-/* Customer types */
 export interface Customer {
   id: string
   email: string

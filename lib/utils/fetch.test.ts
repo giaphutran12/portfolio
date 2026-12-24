@@ -1,25 +1,12 @@
-/**
- * Unit tests for fetch utilities
- *
- * Tests fetchWithTimeout and fetchJSON -- wrapper functions that add
- * timeout protection and JSON parsing to the native fetch API.
- *
- * Run with: bun test lib/utils/fetch.test.ts
- */
-
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { fetchJSON, fetchWithTimeout } from './fetch'
 
-/**
- * A minimal local HTTP server for testing fetch behavior without mocks.
- * Serves JSON, delayed responses, and error status codes.
- */
 let server: ReturnType<typeof Bun.serve>
 let baseURL: string
 
 beforeAll(() => {
   server = Bun.serve({
-    port: 0, // random available port
+    port: 0,
     fetch(req) {
       const url = new URL(req.url)
 
@@ -36,7 +23,6 @@ beforeAll(() => {
       }
 
       if (url.pathname === '/slow') {
-        // Delay 2 seconds
         return new Promise((resolve) =>
           setTimeout(
             () =>
@@ -96,7 +82,6 @@ describe('fetchWithTimeout', () => {
   })
 
   it('should use default timeout of 10000ms (not abort fast requests)', async () => {
-    // This should succeed well within the default 10s timeout
     const response = await fetchWithTimeout(`${baseURL}/json`)
     expect(response.ok).toBe(true)
   })
@@ -118,14 +103,11 @@ describe('fetchWithTimeout', () => {
   it('should respect an external AbortSignal that fires after creation', async () => {
     const controller = new AbortController()
 
-    // Abort after a brief delay (the implementation listens for the abort event,
-    // so the signal must not be pre-aborted -- it needs to fire the event)
     const promise = fetchWithTimeout(`${baseURL}/slow`, {
       signal: controller.signal,
-      timeout: 30000, // long timeout so only the signal causes abort
+      timeout: 30000,
     })
 
-    // Abort shortly after the request starts
     setTimeout(() => controller.abort(), 50)
 
     await expect(promise).rejects.toThrow()

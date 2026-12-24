@@ -36,22 +36,17 @@ import {
 } from './strand-plans'
 import { WindField } from './wind'
 
-/** Places along the body that are written down for the painter. */
 export const SPINE_POINTS = 160
 export const KNOTS = 25
 const NOSE_IN = 0.16
 
-/** One sample of the body line, from the head to the tail. */
 export interface SpinePoint {
   x: number
   y: number
   z: number
   roll: number
-  /** 0 painted, 1 lost. */
   faded: number
-  /** Size by distance from the eye, 1 is near. */
   perspective: number
-  /** How much it is filled out against that, 1 is not at all. */
   heft: number
 }
 
@@ -66,26 +61,16 @@ const newSpinePoint = (): SpinePoint => ({
 })
 
 export interface Bearing {
-  /** Which way the face looks, on the page. */
   heading: number
-  /** Up or down, toward the eye or away from it. */
   lift: number
   jaw: number
-  /** 0 fins shut in a sprint, 1 wide open in a glide. */
   spread: number
-  /** Turning, so one fin can brake: -1 to 1. */
   steer: number
-  /** How hard the legs row. */
   pace: number
-  /** 0 at rest, 1 at full speed. */
   rush: number
-  /** How fast the water falls past it, in half widths a second. */
   flow?: number
-  /** How much of the wind reaches it, 0 to 1. None in the water. */
   wind?: number
-  /** Legs laid back along the body in a dive, 0 to 1. */
   tuck?: number
-  /** The head turned away from the neck, in radians: to the side, and up. */
   look?: { yaw: number; nod: number; size?: number }
 }
 
@@ -97,15 +82,12 @@ interface Rooted {
 
 export interface HeadPose {
   frame: Frame
-  /** 0 shut, 1 as wide as it was modelled. */
   jaw: number
   late: Vec
-  /** How far it is lifted and turned against the neck, in radians. */
   nod: number
   yaw: number
 }
 
-/** Numbers for the soft parts, written into a sheet. */
 export interface Rows {
   data: Float32Array
   width: number
@@ -118,27 +100,20 @@ const AMOUNT: Record<Growing, (growth: Growth) => number> = {
   tail: ({ tail }) => tail,
 }
 
-/** The jaw turns here, in units of the head. It is modelled wide open. */
 export const HINGE = [0.63, -0.92] as const
 export const JAW_SHUTS = 0.56
-/** Food on its way down: where on the body, and how big, both 0 to 1. */
 export interface Lump {
   at: number
   big: number
 }
 
-/** A lump in the throat: how far it bulges, and over what share of the body. */
 const LUMP = { high: 0.62, long: 0.017 } as const
 
-/** The thin end of the tail: where it begins, and how far it may bend. */
 const TIP = { from: 0.7, mostTurn: 0.5, reach: 2, rounds: 80 } as const
 
-/** The mane bends here, in units of the head. */
 const MANE_TURN = [-0.3, -0.35] as const
-/** The dragon's head against its body, 1 as it was baked. */
 const HEAD_SIZE = 1.04
 
-/** Turns a frame on its side around a spot of its own, not around its middle. */
 function turnedAbout(
   frame: Frame,
   [x, y]: readonly [number, number],
@@ -149,29 +124,21 @@ function turnedAbout(
   return { ...back, at: add(pivot, wayIn(back, [x, y, 0]), -frame.unit) }
 }
 
-/** Everything on a creature that is not its swimming line. */
 export class AnimalBody {
   readonly seed: number
-  /** Own size, 1 for the leader. */
   readonly size: number
-  /** How far away it is: 1 close. */
   scale = 1
-  /** How much thicker it is than it was drawn, no longer for that. */
   thickness = 1
   growth: Growth = KOI
   readonly spine: SpinePoint[]
   private rooted: Rooted[]
-  /** Empty for the small koi, which never change. */
   readonly legs: readonly Leg[]
-  /** Where on the grown body each leg sits. */
   readonly seats: readonly number[]
   shapes: LegShape[] = []
   private readonly bodyLegs = new BodyLegs(this)
   private readonly shortHair = new ShortHair(SPINE_POINTS)
   head: HeadPose
-  /** The wind around the dragon. The small koi have none. */
   readonly windField = new WindField()
-  /** What blows over all of it, for the hair of the body. */
   readonly breeze: Point = { x: 0, y: 0 }
   clock = 0
   strandCount = 0
@@ -201,7 +168,6 @@ export class AnimalBody {
     }
   }
 
-  /** Its strands get the next free rows of the sheet. */
   private root(group: StrandGroup, seed: number): Rooted {
     const row = this.strandCount
     this.strandCount += group.plans.length
@@ -215,7 +181,6 @@ export class AnimalBody {
     return this.legs.length > 0
   }
 
-  /** Something swallowed, on its way down: a share of the body, and 0 to 1. */
   lump: Lump | null = null
 
   private swelling(share: number): number {
@@ -227,17 +192,14 @@ export class AnimalBody {
     )
   }
 
-  /** Pixels in one unit of the body, near the eye. */
   get unit() {
     return this.growth.unit * this.size * this.scale
   }
 
-  /** Length of the body behind the head, in pixels near the eye. */
   get length() {
     return this.growth.length * this.unit
   }
 
-  /** Half the width of the body at a share of its length, in pixels. */
   halfAt(share: number): number {
     const [wide] = girthAt(this.growth.girth, share)
     return wide * this.unit * this.bulkAt(share)
@@ -247,7 +209,6 @@ export class AnimalBody {
     return this.thickness * (spot ? spot.perspective * spot.heft : 1)
   }
 
-  /** How big it looks there, by distance and by how it is filled out. */
   private bulkAt(share: number): number {
     const { spine } = this
     const place = clamp(share) * (SPINE_POINTS - 1)
@@ -280,7 +241,6 @@ export class AnimalBody {
     return this.frameAt(place === 'tail' ? 1 : this.seatOf(place.leg))
   }
 
-  /** A share of the body: a fin of the koi, a leg of the dragon. */
   seatOf(leg: number): number {
     const { girth, legs } = this.growth
     const posed = this.seats[leg] ?? 0.05
@@ -292,7 +252,6 @@ export class AnimalBody {
     return { ...this.frameAt(share), half: this.halfAt(share) }
   }
 
-  /** Follows the line it was given: head, wind, hair, legs and fins. */
   follow(seconds: number, bearing: Bearing) {
     const wind = this.canGrow ? (bearing.wind ?? 0) : 0
     this.clock += seconds
@@ -341,11 +300,6 @@ export class AnimalBody {
     }
   }
 
-  /**
-   * The thin end follows whatever the body does, a hard flick as well. Where it
-   * would fold, it is drawn straighter, more the sharper it is. `share` is how
-   * much it flies: in the coil the tail may curl as it likes.
-   */
   easeTip(share: number) {
     const { reach, rounds } = TIP
     const mostTurn = mix(Math.PI, TIP.mostTurn, Math.sqrt(share))
@@ -358,7 +312,6 @@ export class AnimalBody {
     }
   }
 
-  /** The air moves on, around the body, and with it. */
   private stirAir(seconds: number, wind: number) {
     const { windField, spine, breeze } = this
     breeze.x = 0
@@ -379,10 +332,8 @@ export class AnimalBody {
     }
   }
 
-  /** Half the width at every sample, from the last time it was written. */
   readonly halves = new Float32Array(SPINE_POINTS)
 
-  /** The camera moved: everything soft moves with the picture, unshaken. */
   carry(by: number, dx: number, dy: number) {
     for (const spot of this.spine) {
       carryPoint(spot, by, dx, dy)
@@ -401,7 +352,6 @@ export class AnimalBody {
     this.carry(1, dx, dy)
   }
 
-  /** Lies down again wherever its line is now, hair and all. */
   settle() {
     this.shortHair.isFresh = true
     for (const { strands } of this.rooted) {
@@ -413,7 +363,6 @@ export class AnimalBody {
     return this.rooted
   }
 
-  /** Writes the strands, one row each. Returns the next free row. */
   writeStrands({ data, width }: Rows, first: number): number {
     for (const { strands, row } of this.rooted) {
       for (const [i, { knots }] of strands.entries()) {
@@ -432,7 +381,6 @@ export class AnimalBody {
     return first + this.strandCount
   }
 
-  /** Writes the body, two rows. */
   writeBones({ data, width }: Rows, row: number) {
     const { spine, growth, head, shortHair } = this
     const { frame } = head

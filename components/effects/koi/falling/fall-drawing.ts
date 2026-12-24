@@ -1,20 +1,15 @@
 import { splineAlong } from '@/components/effects/koi/body/along-line'
 import { DEGREE, mix, rise } from '@/components/effects/koi/shared/numbers'
 
-/** The finished pose was drawn on a sheet of this size. All of it is in its pixels. */
 export const SHEET = { width: 2688, height: 1520 } as const
-/** One unit of the finished body, near the eye. */
 export const FULL_UNIT = 238
 
 export interface Place {
   x: number
   y: number
   z: number
-  /** Turn around its own length: 0 shows the back, minus is left of its way. */
   roll: number
-  /** Size by distance from the eye, 1 is near. */
   perspective: number
-  /** 0 painted, 1 a dry brush that hardly touches the paper. */
   faded: number
 }
 
@@ -27,7 +22,6 @@ type PoseRow = readonly [
   faded: number,
 ]
 
-/** The finished dragon, from the neck to the tip of the tail. */
 // biome-ignore format: a table reads best in rows
 const POSE: readonly PoseRow[] = [
   [872, 640, 62, 112, 60, 0], [955, 586, 74, 117, 60, 0],
@@ -77,26 +71,19 @@ const POSE: readonly PoseRow[] = [
   [2524, 588, 2.8, 270, 0, 0], [2452, 580, 1.6, 270, 0, 0],
 ]
 
-/** The loops lie so much farther apart in depth than they were drawn. */
 export const DEPTH = 1.8
-/** Pixels between two places of the track. */
 const STEP = 5
 
-/** The climb: how far it swings to the sides, and how long one bend is. */
 export const CLIMB = {
   x: 1390,
-  /** Where the water lands, and where the turn begins. */
   foot: 1900,
   top: 830,
   swing: 23,
   bend: 226,
 } as const
-/** The turn over the top, and the line it runs along afterwards. */
 const TURN = 170
 
-/** A place of the track before it knows its size by distance. */
 export interface Draft extends Omit<Place, 'perspective'> {
-  /** Half the width asked for, 0 where nothing is asked. */
   half: number
 }
 
@@ -119,7 +106,6 @@ function rowBetween(rows: readonly Draft[], i: number, share: number): Draft {
   }
 }
 
-/** Even steps along a smooth line through the rows. */
 function evenlySpaced(rows: readonly Draft[]): Draft[] {
   const spaced: Draft[] = []
   let ridden = 0
@@ -144,7 +130,6 @@ function evenlySpaced(rows: readonly Draft[]): Draft[] {
   return spaced
 }
 
-/** The way out of the pose: on past the eye, and down. */
 // biome-ignore format: a table reads best in rows
 const EXIT: readonly (readonly [number, number, number])[] = [
   [784, 696, 112], [684, 764, 114], [566, 852, 118], [448, 968, 118],
@@ -179,7 +164,6 @@ const turnRows = ({ x, top } = CLIMB) =>
     )
   })
 
-/** From the top of the fall to the tip of the tail. */
 const runRows = ([tipX, tipY] = POSE.at(-1) as PoseRow, { x, top } = CLIMB) =>
   rowsOf(11, (i) => {
     const t = (i + 1) / 12
@@ -200,7 +184,6 @@ const poseRows = () =>
 const exitRows = () =>
   EXIT.map(([x, y, roll]) => plainRow(x, y, 70, roll - 360))
 
-/** The mean of every value and of those within its reach on both sides. */
 export function averaged(
   line: readonly number[],
   reachAt: (i: number) => number
@@ -216,7 +199,6 @@ export function averaged(
 
 export const isPosed = ({ half }: Draft) => half > 0
 
-/** Without the last small kinks of the drawn line. Both ends stay. */
 function smoothed(rows: readonly Draft[]): Draft[] {
   const tip = rows.findIndex(isPosed)
   const reachAt = (i: number) =>
@@ -230,7 +212,6 @@ function smoothed(rows: readonly Draft[]): Draft[] {
   return rows.map((row, i) => ({ ...row, x: xs[i] ?? 0, y: ys[i] ?? 0 }))
 }
 
-/** The climb goes in long bends that end where the turn begins. */
 function swinging(rows: readonly Draft[], drawn: readonly Draft[]): Draft[] {
   const { top, swing, bend } = CLIMB
   const climbed = drawn.findIndex(({ y }) => y <= top + 10)
@@ -253,7 +234,6 @@ export function trackRows(): Draft[] {
   return swinging(smoothed(drawn), drawn)
 }
 
-/** Places on the body next to the four hips of the drawing. */
 export const LEG_SPOTS: readonly (readonly [number, number])[] = [
   [1190, 1064],
   [1500, 690],

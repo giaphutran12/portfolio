@@ -18,7 +18,6 @@ const WIDE = finely(ACROSS)
 const HIGH = finely(DOWN)
 const CLOTH_POINTS = WIDE * HIGH
 
-/** Bits of cord, each a band of a few points: around the pole, and the slack one. */
 const CORD_POINTS = 9
 const CORD_WIDE = 0.008
 const CORDS = TIED.length + 1
@@ -27,7 +26,6 @@ const IN_FRONT = 0.4
 
 const smooth = smoother(ACROSS, DOWN)
 
-/** Every grid square as two triangles, front side to the viewer. */
 function gridCorners(first: number, wide: number, high: number): number[] {
   const all: number[] = []
   eachPoint(wide - 1, high - 1, (across, down) => {
@@ -46,7 +44,6 @@ export const CORNERS = Uint16Array.from([
   ).flat(),
 ])
 
-/** The spot of each point on the flat flag. The third number is 0 on cloth, and 1 to 2 from edge to edge of a cord. */
 export function flatPlaces(): Float32Array {
   const all: number[] = []
   eachPoint(WIDE, HIGH, (across, down) => {

@@ -19,42 +19,6 @@ import {
 } from 'react'
 import s from './accordion.module.css'
 
-/**
- * Accordion component built on Base UI Collapsible.
- *
- * Combines Base UI's accessibility features with React 19's Activity
- * for optimal performance when accordion content is hidden.
- *
- * @example
- * ```tsx
- * import { Accordion } from '@/components/ui/accordion'
- *
- * <Accordion.Group>
- *   <Accordion.Root>
- *     <Accordion.Button>Section 1</Accordion.Button>
- *     <Accordion.Body>Content 1</Accordion.Body>
- *   </Accordion.Root>
- *   <Accordion.Root>
- *     <Accordion.Button>Section 2</Accordion.Button>
- *     <Accordion.Body>Content 2</Accordion.Body>
- *   </Accordion.Root>
- * </Accordion.Group>
- * ```
- *
- * @example
- * ```tsx
- * // With render function for dynamic button text
- * <Accordion.Root>
- *   {({ isOpen }) => (
- *     <>
- *       <Accordion.Button>{isOpen ? 'Close' : 'Open'}</Accordion.Button>
- *       <Accordion.Body>Hidden content</Accordion.Body>
- *     </>
- *   )}
- * </Accordion.Root>
- * ```
- */
-
 const AccordionsGroupContext = createContext(
   {} as {
     currentId: string | undefined
@@ -73,10 +37,6 @@ function useAccordionContext() {
   return useContext(AccordionContext)
 }
 
-/**
- * Group component for single-open accordion behavior.
- * Only one accordion can be open at a time within a Group.
- */
 function Group({ children }: PropsWithChildren) {
   const [currentId, setCurrentId] = useState<string | undefined>()
 
@@ -87,37 +47,17 @@ function Group({ children }: PropsWithChildren) {
   )
 }
 
-/**
- * Props for the Accordion Root component.
- */
 type RootProps = {
-  /** Additional CSS classes */
   className?: string
-  /** Child components or render function with open state */
   children?: ReactNode | ((props: { isOpen: boolean }) => ReactNode)
-  /** Ref to access toggle method programmatically */
   ref?: Ref<{ toggle: () => void }>
-  /** Default open state (uncontrolled) */
   defaultOpen?: boolean
 }
 
-/**
- * Accordion item root component.
- *
- * Provides the context and state management for an individual accordion item.
- * When used within an Accordion.Group, only one item can be open at a time.
- *
- * @param props - Component props
- * @param props.children - Accordion content or render function
- * @param props.className - Additional CSS classes
- * @param props.ref - Ref for programmatic control
- * @param props.defaultOpen - Whether the accordion starts open
- */
 function Root({ children, className, ref, defaultOpen = false }: RootProps) {
   const id = useId()
   const { currentId, setCurrentId } = useAccordionsGroupContext()
 
-  // If in a group, use group state; otherwise use local state
   const hasGroup = setCurrentId !== undefined
   const [localOpen, setLocalOpen] = useState(defaultOpen)
 
@@ -148,10 +88,6 @@ function Root({ children, className, ref, defaultOpen = false }: RootProps) {
   )
 }
 
-/**
- * Accordion trigger button.
- * Clicking toggles the accordion open/closed state.
- */
 function Button({
   children,
   className,
@@ -169,10 +105,6 @@ function Button({
   )
 }
 
-/**
- * Accordion body/content panel.
- * Uses Activity to defer updates when hidden for better performance.
- */
 function Body({
   children,
   className,
@@ -191,7 +123,6 @@ function Body({
       }}
     >
       <div ref={setRectRef}>
-        {/* Activity defers updates when closed and cleans up effects automatically */}
         <Activity mode={isOpen ? 'visible' : 'hidden'}>
           <div className={className}>{children}</div>
         </Activity>
@@ -202,7 +133,6 @@ function Body({
 
 export { Body, Button, Group, Root }
 
-// Also export as namespace for compound component pattern
 export const Accordion = {
   Group,
   Root,

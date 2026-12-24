@@ -2,7 +2,6 @@ import { BOX, Dust, NUMBERS } from './dust'
 import { Brush, GLSL_NOISE, type Painter, SQUARE } from './gl'
 import type { Dice } from './wind'
 
-/** One piece: a hopping grain is a short stroke, dust is a torn soft cloud. */
 const VERTEX = `#version 300 es
 in vec2 corner;
 in vec4 where;
@@ -47,7 +46,6 @@ void main() {
   color = vec4(paper * much, much);
 }`
 
-/** Dust between the two armies, as the wind lifts it. */
 export function dustPainter(
   canvas: HTMLCanvasElement,
   dice: Dice

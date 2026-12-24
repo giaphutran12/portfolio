@@ -1,16 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Interactive Project Setup Script
- *
- * Run after cloning the template: `bun run setup:project`
- *
- * This script helps you:
- * 1. Choose which integrations to keep
- * 2. Remove unused code and dependencies
- * 3. Clean up configuration files
- *
- * Cross-platform compatible (Windows, macOS, Linux)
- */
 
 import * as p from '@clack/prompts'
 import {
@@ -26,11 +14,6 @@ import {
   resolvePath,
 } from './utils'
 
-/**
- * Preset project modes with pre-selected integrations
- *
- * Naming inspired by the darkroom/studio creative aesthetic
- */
 const PROJECT_PRESETS = {
   editorial: {
     name: 'Editorial',
@@ -82,9 +65,6 @@ interface SetupOptions {
   keepIntegrations: string[]
 }
 
-/**
- * Apply code transformations to a file
- */
 const applyCodeTransforms = async (
   transforms: CodeTransform[],
   dryRun: boolean
@@ -118,7 +98,6 @@ const applyCodeTransforms = async (
         totalChanges++
       }
     } catch (error) {
-      // Log but continue on error
       console.error(`Failed to transform ${transform.file}:`, error)
     }
   }
@@ -126,9 +105,6 @@ const applyCodeTransforms = async (
   return totalChanges
 }
 
-/**
- * Update package.json to remove dependencies
- */
 const updatePackageJson = async (
   depsToRemove: string[],
   devDepsToRemove: string[],
@@ -165,9 +141,6 @@ const updatePackageJson = async (
   return { deps: removedDeps, devDeps: removedDevDeps }
 }
 
-/**
- * Update next.config.ts to remove integration-specific config
- */
 const updateNextConfig = async (
   patterns: string[],
   dryRun: boolean
@@ -178,10 +151,8 @@ const updateNextConfig = async (
   let content = await Bun.file(configPath).text()
   let changes = 0
 
-  // Remove image remote patterns for removed integrations
   for (const pattern of patterns) {
     if (pattern.includes('.')) {
-      // It's a hostname pattern - remove from remotePatterns
       const regex = new RegExp(
         `\\s*\\{[^}]*hostname:\\s*['"]${pattern.replace('.', '\\.')}['"][^}]*\\},?`,
         'g'
@@ -194,7 +165,6 @@ const updateNextConfig = async (
     }
   }
 
-  // Remove optimizePackageImports entries
   for (const pattern of patterns) {
     if (pattern.startsWith('@')) {
       const regex = new RegExp(
@@ -216,9 +186,6 @@ const updateNextConfig = async (
   return changes
 }
 
-/**
- * Clean up .env.example
- */
 const updateEnvExample = async (
   envVars: string[],
   dryRun: boolean
@@ -250,9 +217,6 @@ const updateEnvExample = async (
   return changes
 }
 
-/**
- * Update barrel exports to remove references to deleted components
- */
 const updateBarrelExports = async (
   barrelExports: Array<{ file: string; pattern: string }>,
   dryRun: boolean
@@ -280,22 +244,16 @@ const updateBarrelExports = async (
         }
         totalChanges++
       }
-    } catch {
-      // Continue if file update fails
-    }
+    } catch {}
   }
 
   return totalChanges
 }
 
-/**
- * Main setup function
- */
 const setup = async (options: SetupOptions): Promise<void> => {
   const { dryRun, keepIntegrations } = options
   const integrationNames = getIntegrationNames()
 
-  // Determine what to remove
   const toRemove = integrationNames.filter(
     (name) => !keepIntegrations.includes(name)
   )
@@ -307,7 +265,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
 
   const s = p.spinner()
 
-  // Collect all code transforms first
   const allCodeTransforms: CodeTransform[] = []
   for (const name of toRemove) {
     const bundle = INTEGRATION_BUNDLES[name]
@@ -316,7 +273,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
     }
   }
 
-  // Apply code transformations BEFORE removing folders
   if (allCodeTransforms.length > 0) {
     s.start('Applying code transformations...')
     const transformChanges = await applyCodeTransforms(
@@ -330,7 +286,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
     )
   }
 
-  // Process each integration
   for (const name of toRemove) {
     const bundle = INTEGRATION_BUNDLES[name]
     if (!bundle) continue
@@ -339,14 +294,12 @@ const setup = async (options: SetupOptions): Promise<void> => {
 
     const removed: string[] = []
 
-    // Remove folders
     for (const folder of bundle.folders) {
       if (await removeDir(folder, dryRun)) {
         removed.push(folder)
       }
     }
 
-    // Remove files
     for (const file of bundle.files) {
       if (await removeFile(file, dryRun)) {
         removed.push(file)
@@ -360,7 +313,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
     }
   }
 
-  // Collect all deps to remove
   const allDeps: string[] = []
   const allDevDeps: string[] = []
   const allConfigPatterns: string[] = []
@@ -377,7 +329,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
     allBarrelExports.push(...bundle.barrelExports)
   }
 
-  // Update package.json
   if (allDeps.length > 0 || allDevDeps.length > 0) {
     s.start('Updating package.json...')
     const { deps, devDeps } = await updatePackageJson(
@@ -393,7 +344,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
     )
   }
 
-  // Update next.config.ts
   if (allConfigPatterns.length > 0) {
     s.start('Updating next.config.ts...')
     const changes = await updateNextConfig(allConfigPatterns, dryRun)
@@ -404,7 +354,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
     )
   }
 
-  // Update .env.example
   if (allEnvVars.length > 0) {
     s.start('Updating .env.example...')
     const changes = await updateEnvExample(allEnvVars, dryRun)
@@ -415,7 +364,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
     )
   }
 
-  // Update barrel exports
   if (allBarrelExports.length > 0) {
     s.start('Updating component exports...')
     const changes = await updateBarrelExports(allBarrelExports, dryRun)
@@ -426,7 +374,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
     )
   }
 
-  // Run bun install to update lockfile
   if (!dryRun) {
     s.start('Updating lockfile...')
     await Bun.$`bun install`.quiet()
@@ -434,9 +381,6 @@ const setup = async (options: SetupOptions): Promise<void> => {
   }
 }
 
-/**
- * CLI entry point
- */
 const main = async (): Promise<void> => {
   const { dryRun } = parseCliFlags()
 
@@ -448,7 +392,6 @@ const main = async (): Promise<void> => {
     p.log.warn('Dry run mode - no files will be modified')
   }
 
-  // Build preset options
   const presetOptions = [
     ...Object.entries(PROJECT_PRESETS).map(([key, preset]) => ({
       value: key,
@@ -462,13 +405,11 @@ const main = async (): Promise<void> => {
     },
   ]
 
-  // Ask what kind of project to start
   const selectedPreset = await p.select({
     message: 'What kind of project are you building?',
     options: presetOptions,
   })
 
-  // Handle cancellation
   if (p.isCancel(selectedPreset)) {
     p.cancel('Setup cancelled')
     process.exit(0)
@@ -477,14 +418,12 @@ const main = async (): Promise<void> => {
   let keepIntegrations: string[] = []
 
   if (selectedPreset === 'custom') {
-    // Build options for multiselect
     const integrationOptions = getIntegrationNames().map((key) => ({
       value: key,
       label: INTEGRATION_BUNDLES[key]?.name ?? key,
       hint: INTEGRATION_BUNDLES[key]?.description ?? '',
     }))
 
-    // Ask which integrations to keep
     const customIntegrations = await p.multiselect({
       message:
         'Which integrations do you want to KEEP? (space to select, enter to confirm)',
@@ -492,7 +431,6 @@ const main = async (): Promise<void> => {
       required: false,
     })
 
-    // Handle cancellation
     if (p.isCancel(customIntegrations)) {
       p.cancel('Setup cancelled')
       process.exit(0)
@@ -500,7 +438,6 @@ const main = async (): Promise<void> => {
 
     keepIntegrations = customIntegrations as string[]
   } else {
-    // Use preset integrations
     const preset = PROJECT_PRESETS[selectedPreset as PresetKey]
     keepIntegrations = [...preset.integrations]
 
@@ -510,7 +447,6 @@ const main = async (): Promise<void> => {
     )
   }
 
-  // Handle cancellation
   if (p.isCancel(keepIntegrations)) {
     p.cancel('Setup cancelled')
     process.exit(0)
@@ -526,7 +462,6 @@ const main = async (): Promise<void> => {
     return
   }
 
-  // Show summary
   p.log.step('Summary:')
 
   if (keepIntegrations.length > 0) {
@@ -539,7 +474,6 @@ const main = async (): Promise<void> => {
     `  Remove: ${toRemove.map((k) => INTEGRATION_BUNDLES[k]?.name).join(', ')}`
   )
 
-  // Confirm
   const proceed = await p.confirm({
     message: dryRun ? 'Preview changes?' : 'Proceed with setup?',
   })
@@ -549,10 +483,8 @@ const main = async (): Promise<void> => {
     process.exit(0)
   }
 
-  // Run setup
   await setup({ dryRun, keepIntegrations: keepIntegrations as string[] })
 
-  // Done
   if (dryRun) {
     p.outro('Dry run complete. Run without --dry-run to apply changes.')
   } else {
@@ -568,7 +500,6 @@ const main = async (): Promise<void> => {
   }
 }
 
-// Run
 main().catch((err) => {
   p.log.error(`Setup failed: ${err.message}`)
   process.exit(1)

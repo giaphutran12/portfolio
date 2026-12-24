@@ -1,11 +1,8 @@
 import { type Post, posts } from './feed-posts'
 
-/** How many posts run past the top before the filters start. */
 const RUN_PAST = 6
-/** What the last stage keeps. */
 export const KEPT = 9
 
-/** A height counted in parts, because the parts differ on a phone. */
 interface Stack {
   rows: number
   wide: number
@@ -44,7 +41,6 @@ const afterFirst = posts.filter((post) => stepOf(post) > 1)
 const afterSecond = posts.filter((post) => stepOf(post) > 2)
 const run = above(posts[RUN_PAST] as Post, posts)
 
-/** Where a post stands: on arrival, run past, after each round of filters, ranked. */
 export function placesOf(post: Post) {
   const start = above(post, posts)
   return {

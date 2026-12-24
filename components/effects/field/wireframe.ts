@@ -1,7 +1,6 @@
 import { clamp } from '@/utils/math'
 import { makeNoise, type Noise } from './noise'
 
-/** On the floor of the pond: fewer lines, wound into loose knots. */
 export const POND_LINES: Look = { gap: 17, sway: 1.15 }
 export const CLOTH_LINES: Look = { gap: 10, sway: 1 }
 
@@ -25,7 +24,6 @@ const MOVING_PUSH = 0.12
 const FASTEST_PUSH = 60
 const SWEEP_ALONG = 0.035
 
-/** Floats per point in `vertices`: x, y, line number. */
 export const STRIDE = 3
 
 interface Look {
@@ -62,7 +60,6 @@ function pushAt(x: number, y: number, pusher: Pusher | null) {
 const dragAt = (x: number, scrolled: number) =>
   scrolled * SCROLL_DRAG * (1 + 0.7 * Math.sin(x * 0.009))
 
-/** The gold lines as cloth: a slow wave, plus springs that get shoved. */
 export class Wireframe {
   lines = 0
   pointsPerLine = 0

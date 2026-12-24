@@ -4,7 +4,6 @@ import { parseBody } from 'next-sanity/webhook'
 import { getClientIP, rateLimit, rateLimiters } from '@/lib/utils/rate-limit'
 
 export async function POST(request: NextRequest) {
-  // Rate limit to prevent cache flooding
   const ip = getClientIP(request)
   const rateLimitResult = rateLimit(`revalidate:${ip}`, rateLimiters.standard)
 
@@ -31,10 +30,8 @@ export async function POST(request: NextRequest) {
       return new Response('Bad Request', { status: 400 })
     }
 
-    // Revalidate the specific document type
     revalidateTag(body._type, {})
 
-    // If there's a slug, revalidate the specific page
     if (body.slug?.current) {
       revalidateTag(`${body._type}:${body.slug.current}`, {})
     }

@@ -4,29 +4,19 @@ import { DoubleTarget, fullScreen, type Program, type Size, Target } from './gl'
 import { leftAfter } from './numbers'
 import { Strips } from './strips'
 
-/** Seconds per step. Always the same, whatever the screen refreshes at. */
 export const STEP = 1 / 120
-/** Pixels a second a ripple runs. A finger faster than this draws a V. */
 export const RIPPLE_SPEED = 205
 const PIXELS_PER_ROW = 2.8
 const FEWEST_ROWS = 128
 const MOST_ROWS = 384
 
-/** Seconds: how long a ripple and a groove take to lose most of themselves. */
 const RIPPLE_LIFE = 0.62
 const GROOVE_LIFE = 2.3
-/** The groove also closes from its edges, by this much a second. */
 const GROOVE_CLOSING = 0.13
 const GROOVE_DEPTH = 2.2
 const MOST_PULL = 0.48
-/** Share of the current's speed the groove takes on. */
 const CARRIED = 0.12
 
-/**
- * The surface, one step on. x is the height, y its speed, w the groove a
- * fingertip left. Eight neighbours keep rings round. The rim swallows ripples,
- * so none come back.
- */
 const STEP_WATER = `
 uniform sampler2D water;
 uniform sampler2D current;
@@ -51,10 +41,6 @@ void main() {
   color = vec4(height * free, speed * free, 0.0, groove);
 }`
 
-/**
- * What the light and everything below needs: xy the slope, z how strongly the
- * surface gathers light, w the groove. A slow swell keeps still water alive.
- */
 const LOOK = `
 uniform sampler2D water;
 uniform sampler2D before;
@@ -92,7 +78,6 @@ export function rowsFor(height: number, isSimple = false): number {
   return Math.round(clamp(FEWEST_ROWS, height / PIXELS_PER_ROW, most))
 }
 
-/** Share of the next cell a ripple crosses in one step, squared. Below 0.5. */
 export function pullFor(cell: number): number {
   return ((RIPPLE_SPEED * STEP) / cell) ** 2
 }
@@ -110,7 +95,6 @@ function makeBasin(gl: WebGL2RenderingContext, size: Size, isSimple: boolean) {
   }
 }
 
-/** The skin of the pond: a height for every spot, and its slope. */
 export class Surface {
   readonly programs: readonly Program[]
   private gl: WebGL2RenderingContext
@@ -128,7 +112,6 @@ export class Surface {
     this.basin = makeBasin(gl, size, isSimple)
   }
 
-  /** Slope, gathered light and groove, for whoever draws. */
   get look(): Target {
     return this.basin.look
   }
@@ -139,7 +122,6 @@ export class Surface {
     this.basin = makeBasin(this.gl, size, isSimple)
   }
 
-  /** Presses the marks in and moves on by one `STEP`. */
   step(marks: readonly Mark[], current: Target) {
     const { water, cell, size } = this.basin
     this.pressing.draw({ size }, floatsOf(marks), water.read)
@@ -159,7 +141,6 @@ export class Surface {
     )
   }
 
-  /** `share` is how far the frame lies between the last two steps. */
   measure(clock: number, share: number) {
     const { water, look, size, cell } = this.basin
     const frames = { water, before: water.write, share, clock }

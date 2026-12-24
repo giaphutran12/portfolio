@@ -56,15 +56,12 @@ export interface HubSpotParsedForm {
   }
 }
 
-// Also export the result type from getForm
 export interface HubSpotFormResult {
   form?: HubSpotParsedForm
   error?: string
 }
 
-// TODO: If only server side maybe use api-client
 async function hubspotFormApi(id: string | null | undefined) {
-  // Guard against null/undefined form ID
   if (!id) {
     throw new Error(
       'HubSpot form ID is not configured. Set NEXT_HUBSPOT_FORM_ID in your environment variables.'
@@ -78,7 +75,7 @@ async function hubspotFormApi(id: string | null | undefined) {
         accept: 'application/json',
         authorization: `Bearer ${process.env.HUBSPOT_ACCESS_TOKEN}`,
       },
-      timeout: 8000, // 8 second timeout for HubSpot API
+      timeout: 8000,
     }
   )
   if (!resp.ok) {
@@ -100,7 +97,6 @@ function apiParser(id: string | null, data: HubspotFormResponse) {
     }
   }
 
-  // Fix: Use proper type assertion and optional chaining
   const legalConsentOptions =
     (data?.legalConsentOptions as HubSpotLegalConsentOptions)
       ?.communicationsCheckboxes || null
@@ -111,7 +107,7 @@ function apiParser(id: string | null, data: HubspotFormResponse) {
     portalId: process.env.NEXT_PUBLIC_HUBSPOT_PORTAL_ID,
     id: id,
     inputs: data.fieldGroups.map((item) => {
-      const flatData = item.fields[0] as HubSpotFormField // Type assertion to handle incomplete types
+      const flatData = item.fields[0] as HubSpotFormField
       return {
         name: flatData?.name || '',
         label: flatData?.label || '',

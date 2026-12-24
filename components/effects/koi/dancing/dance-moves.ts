@@ -1,14 +1,11 @@
 import type { Point } from '@/components/effects/koi/shared/numbers'
 
-/** One is half of the shorter side of his ground, so a move fits any screen. */
 type Ones = number
 
-/** Straight on, or round a bend: to the right when `turn` is above 0. */
 type Stroke = { ahead: Ones } | { turn: number; radius: Ones }
 
 export interface Move {
   name: string
-  /** Whole turns around his own length on the way. */
   rolls?: number
   strokes: readonly Stroke[]
 }
@@ -87,12 +84,10 @@ const throughTheRing: Move = {
   ],
 }
 
-/** Laps so wide pass outside of the words, and the loops of the eight end there too. */
 export const LAP: Ones = 0.9
 const LOBE: Ones = 0.55
 const LAP_STRAIGHT: Ones = 2 * (LOBE * (1 + Math.SQRT2) - LAP)
 
-/** One lap round the words, then twice right across them. It ends where it began. */
 export const ROUND_AND_ACROSS: Move = {
   name: 'round and across the words',
   strokes: [
@@ -113,7 +108,6 @@ export const ROUND_AND_ACROSS: Move = {
 export const FLIPS = [flip, doubleFlip, barrelRoll] as const
 export const FIGURES = [eight, coil, climbAndDrop, throughTheRing] as const
 
-/** The spots of a move, from 0, 0 and on to the right. */
 export function spotsOf({ strokes }: Move): Point[] {
   const spots: Point[] = [{ x: 0, y: 0 }]
   let [x, y, heading] = [0, 0, 0]

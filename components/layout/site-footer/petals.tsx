@@ -8,18 +8,14 @@ import { PetalFall } from './falling'
 import { PetalPainter } from './petal-paint'
 import { prefersStillness, shapeNow } from './screen'
 
-/** The floor and the air are pictures of at most so many pixels across. */
 const SHARPEST = 2
 const WIDEST = 2048
-/** With reduced motion nothing falls, and so many petals simply lie there. */
 const CALM_PETALS = Array.from({ length: 90 }, (_, petal) => petal)
 
-/** One for the whole visit: what fell still lies there when the scene is back. */
 const fall = new PetalFall()
 
 const floorNow = () => FLOORS[shapeNow()]
 
-/** The petals on two canvases, one over the other: the floor and the air. */
 class PetalStage {
   private readonly isCalm = prefersStillness()
   private readonly stopFitting: () => void
@@ -32,7 +28,6 @@ class PetalStage {
     ground.canvas.addEventListener('contextrestored', this.drawAll)
   }
 
-  /** Lets them fall until what it returns is called. */
   run() {
     if (this.isCalm) return undefined
     return everyFrame((seconds) => {
@@ -77,10 +72,6 @@ class PetalStage {
   }
 }
 
-/**
- * Petals fall around the cross, land softly and stay as they landed. For each
- * one that lands a new one comes from above. A reload sweeps the floor.
- */
 export function Petals({ isFalling }: { isFalling: boolean }) {
   const floorRef = useRef<HTMLCanvasElement>(null)
   const airRef = useRef<HTMLCanvasElement>(null)

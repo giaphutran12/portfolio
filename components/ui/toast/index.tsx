@@ -10,33 +10,6 @@ import {
 } from 'react'
 import s from './toast.module.css'
 
-/**
- * Toast component built on Base UI for accessible notifications.
- *
- * @example
- * ```tsx
- * // Wrap your app with ToastProvider
- * <Toast.Provider>
- *   <App />
- *   <Toast.Viewport />
- * </Toast.Provider>
- * ```
- *
- * @example
- * ```tsx
- * // Use the toast hook
- * function MyComponent() {
- *   const { toast } = useToast()
- *
- *   return (
- *     <button onClick={() => toast('Item saved!')}>
- *       Save
- *     </button>
- *   )
- * }
- * ```
- */
-
 type ToastType = 'default' | 'success' | 'error' | 'info'
 
 type ToastOptions = {
@@ -61,7 +34,6 @@ export function useToast() {
   return context
 }
 
-// Provider
 function Provider({ children }: { children: ReactNode }) {
   return (
     <BaseToast.Provider>
@@ -98,7 +70,6 @@ function ToastContextWrapper({ children }: { children: ReactNode }) {
   )
 }
 
-// Viewport (where toasts appear)
 type ViewportProps = ComponentProps<typeof BaseToast.Viewport> & {
   className?: string
 }
@@ -107,7 +78,6 @@ function Viewport({ className, ...props }: ViewportProps) {
   return <BaseToast.Viewport className={cn(s.viewport, className)} {...props} />
 }
 
-// Re-export compound components with styling
 const Root = ({
   className,
   ...props

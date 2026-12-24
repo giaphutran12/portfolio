@@ -3,7 +3,6 @@ import { CORNERS, FlagNet, flatPlaces } from './flag-net'
 import { FRAGMENT, VERTEX } from './flag-shader'
 import { Brush, type Painter, type Tones } from './gl'
 
-/** Where the cloth hangs on its canvas, in shares of the height of that. */
 export interface Hang {
   x: number
   y: number
@@ -23,7 +22,6 @@ function netFeeder(brush: Brush) {
   }
 }
 
-/** The flag of Jerusalem in the wind. `hang` is asked again for every picture. */
 export function flagPainter(
   canvas: HTMLCanvasElement,
   hang: () => Hang

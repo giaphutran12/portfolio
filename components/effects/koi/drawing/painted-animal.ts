@@ -19,7 +19,6 @@ import {
 import { SoftStrokes } from './painter-strokes'
 import * as skin from './skin-shaders'
 
-/** Black around everything, so a coil stands clear of the one behind it. */
 const OUTLINE_PX = 1.3
 
 export interface PaintBox {

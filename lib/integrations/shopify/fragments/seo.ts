@@ -1,4 +1,4 @@
-const seoFragment = /* GraphQL */ `
+const seoFragment = `
   fragment seo on SEO {
     description
     title

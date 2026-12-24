@@ -42,10 +42,6 @@ export class StirredWater {
     this.traces = agedBy(this.traces, TICK, () => TRACE.seconds)
   }
 
-  /**
-   * What stirs the surface. A click sends out one ring; a body sends out fine
-   * crests from both its flanks, pulse after pulse along its skin.
-   */
   pushes(world: World): Push[] {
     const inFall = world.activity === 'scene' && world.mainAnimal.animalBody
     const bodies = bodiesOf(world).filter((body) => body !== inFall)

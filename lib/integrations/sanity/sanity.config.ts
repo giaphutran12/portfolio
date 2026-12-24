@@ -1,7 +1,3 @@
-/**
- * This configuration is used to for the Sanity Studio that's mounted on the `/app/studio/[[...tool]]/page.tsx` route
- */
-
 import { visionTool } from '@sanity/vision'
 import { defineConfig } from 'sanity'
 import {
@@ -14,7 +10,6 @@ import { apiVersion, dataset, previewURL, projectId } from './env'
 import { schema } from './schemas'
 import { structure } from './structure'
 
-// Helper function for URL resolution
 function resolveHref(documentType?: string, slug?: string): string | undefined {
   switch (documentType) {
     case 'page':
@@ -33,10 +28,8 @@ export default defineConfig({
   dataset,
   schema,
   plugins: [
-    // Presentation tool for visual editing
     presentationTool({
       resolve: {
-        // Map routes to documents and GROQ filters
         mainDocuments: defineDocuments([
           {
             route: '/sanity',
@@ -87,8 +80,6 @@ export default defineConfig({
       },
     }),
     structureTool({ structure }),
-    // Vision is for querying with GROQ from inside the Studio
-    // https://www.sanity.io/docs/the-vision-plugin
     visionTool({ defaultApiVersion: apiVersion }),
   ],
 })

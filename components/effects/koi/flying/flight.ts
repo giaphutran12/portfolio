@@ -30,48 +30,29 @@ import { FlownTrack, STRIDE_PX, type TrackPoint } from './flown-track'
 export { DANCE_ROLL, FASTEST_FACE } from './dragon-head'
 
 const LOOK_PX = 14
-/** Quickest it rolls over its back to the other side. */
 const FASTEST_ROLL = 2.2
 const UPRIGHT = 1.42
-/** In a dive the page flies past, and it may turn as quickly as this. */
 export const DIVE_TURN = 13
-/** The body evens out what the head did over so many units, to either side. */
 const HEAVY = 3.4
-/** The tightest bend of a dive, in half widths of its body. */
 const DIVE_BEND = 5
-/** The tail swings so far in the fastest dive, in units of the body. */
 const WHIP = 1.2
-/** The neck takes up the difference between head and body over this share. */
 const NECK = 0.2
 const SECONDS_TO_FLY_FREELY = 2.6
 
-/** What a dive asks for in one tick. */
 export interface DiveCourse {
   heading: number
   speed: number
-  /** Quickest turn, in radians a second. */
   nimble: number
-  /** How firmly it turns onto its heading. */
   keen: number
-  /** How fast it reaches its speed, a second. */
   eager: number
-  /** Pixels a second squared, in either direction. */
   acceleration: number
-  /** 0 as in usual flight, 1 stretched out, legs back, tail whipping. */
   stretch: number
-  /** The side to turn to when the way leads right back: -1 or 1. */
   side: number
   jaw: number
 }
 
-/** How much smaller the far end of the body looks when it flies. */
 const flyingPerspective = (share: number) => mix(1, 0.36, rise(0.04, 1, share))
 
-/**
- * The dragon in the air. The neck flies, and the whole body lies where it flew.
- * Outside of the dance it never flips: it turns only so fast, always the shorter
- * way, and it rolls to its other side slowly, over its back.
- */
 export class Flight {
   readonly animalBody: AnimalBody
   private readonly head = new DragonHead()
@@ -86,30 +67,20 @@ export class Flight {
   speed = 200
   roll = UPRIGHT
   private rollSpeed = 0
-  /** 1 when it flies left with its back up, -1 to the right. */
   backSide = 1
   private secondsOnWrongSide = 0
-  /** Which way it turns when the goal is right behind it. */
   private chosenTurnSide = 0
   private clock = 0
   private readonly waver: Wander
-  /** 1 while the thin end of the tail is kept from folding. */
   private tailTipBlend = 0
-  /** 0 the sizes it had on the rail, 1 those of free flight. */
   flightBlend = 1
-  /** The same for its sizes alone. Homeward they belong to the places it passes. */
   private flightSizeBlend = 1
-  /** How far back on the track each sample of the body lies. */
   private readonly spans = new Float64Array(SPINE_POINTS)
-  /** On its way back to the rail: it takes the sizes from there again. */
   isGoingHome = false
-  /** The end of the way home, along the rail itself. */
   isOnFallPath = false
   perspectiveNow = 1
   private riddenPx = 0
-  /** How far it is stretched out for a dive, 0 to 1. */
   diveBlend = 0
-  /** How much the tail swings. It waits until the body is straight. */
   private tailWhip = 0
 
   constructor(animalBody: AnimalBody) {
@@ -117,7 +88,6 @@ export class Flight {
     this.waver = new Wander(makeDice(animalBody.seed + 0.77), 0.5, 2.4)
   }
 
-  /** Flies on from the line it lies on right now, head first. */
   begin(speed: number, heading?: number) {
     const { spine, head } = this.animalBody
     const [neck, second] = spine
@@ -142,7 +112,6 @@ export class Flight {
     this.animalBody.lump = null
   }
 
-  /** A whole body laid out behind a spot, for an entrance from out of view. */
   enter(x: number, y: number, heading: number, speed: number) {
     const { animalBody } = this
     const roll = (Math.cos(heading) <= 0 ? 1 : -1) * UPRIGHT
@@ -165,8 +134,6 @@ export class Flight {
     animalBody.settle()
   }
 
-  // ------------------------------------------------------------ ways to fly
-
   step(seconds: number, course: FlightCourse) {
     const { nimble = 1 } = course
     this.clock += seconds
@@ -182,10 +149,6 @@ export class Flight {
     this.finishTick(seconds, course)
   }
 
-  /**
-   * One tick of a dive. It is far quicker than `step` and has no whims, but the
-   * body still runs through every place where the head has been.
-   */
   flyDive(seconds: number, course: DiveCourse) {
     const { speed, eager, acceleration, stretch, jaw } = course
     this.clock += seconds
@@ -197,10 +160,8 @@ export class Flight {
     this.z = easeToward(this.z, 0, 6, seconds)
     this.diveBlend = easeToward(this.diveBlend, stretch, 14, seconds)
     this.tailWhip = easeToward(this.tailWhip, stretch, 3.5, seconds)
-    /** In one tick it may fly 150 pixels, and the body wants a round bend. */
     const parts = Math.ceil((this.speed * seconds) / STRIDE_PX)
     for (let i = 0; i < parts; i++) this.flyPartOfDive(seconds / parts, course)
-    /** A stretched dive looks straight ahead, or a quick reversal turns the head twice. */
     const lead = stretch ? 0 : bendLead(this.turnSpeed)
     this.head.lead = easeToward(this.head.lead, lead, 10, seconds)
     this.moveHead(seconds, { jaw })
@@ -210,7 +171,6 @@ export class Flight {
     this.riddenPx = 0
   }
 
-  /** Follows a designed path at its own speed. Returns the share behind it. */
   follow(
     seconds: number,
     path: SmoothPath,
@@ -259,9 +219,6 @@ export class Flight {
     this.tailWhip = easeToward(this.tailWhip, 0, 5, seconds)
   }
 
-  // ---------------------------------------------------------------- turning
-
-  /** Smallest circle it can fly, in pixels. */
   get radius() {
     return this.radiusWhen(1)
   }
@@ -271,7 +228,6 @@ export class Flight {
     return Math.max(least, this.speed / (FASTEST_TURN * nimble))
   }
 
-  /** The tightest bend of a dive, in pixels. */
   get tightest() {
     return Math.max(85, this.animalBody.halfAt(0.1) * DIVE_BEND)
   }
@@ -289,7 +245,6 @@ export class Flight {
     return this.keepTurnSide(off, { behind: 2.5, side })
   }
 
-  /** The shorter way, and the same way until it is done. */
   private keepTurnSide(
     off: number,
     { behind, side }: { behind: number; side: number }
@@ -319,9 +274,6 @@ export class Flight {
     this.extendTrack(this.speed * seconds)
   }
 
-  // ------------------------------------------------------ rolling and rising
-
-  /** Rolls body and head, and turns the face to where it looks. */
   private moveHead(seconds: number, course: Partial<FlightCourse>) {
     if (course.roll === undefined) this.rollUpright(seconds)
     else this.rollWithDance(seconds, course.roll)
@@ -335,18 +287,15 @@ export class Flight {
     return (this.animalBody.length * NECK) / 3
   }
 
-  /** How far his neck bends right behind the head, to the right above 0. */
   private get neckBend(): number {
     return turnBetween(this.wayAt(this.throatPx), this.heading)
   }
 
-  /** The outer side of the bend his neck lies in, else that of his back. */
   private get freeSide(): number {
     const { neckBend } = this
     return Math.abs(neckBend) > 0.5 ? -Math.sign(neckBend) : this.backSide
   }
 
-  /** Into a bend the neck goes no farther than there is room, or it would fold. */
   private get neckAsidePx(): number {
     const { neckBend, head } = this
     const roomPx = (this.throatPx / Math.max(0.01, Math.abs(neckBend))) * 0.5
@@ -360,13 +309,11 @@ export class Flight {
     const { isGoingHome, isOnFallPath } = this
     this.flightBlend = clamp(this.flightBlend + (isGoingHome ? -by : by))
     this.flightSizeBlend = isGoingHome ? 0 : clamp(this.flightSizeBlend + by)
-    /** On the rail again the tail takes back the curl it has there. */
     this.tailTipBlend = clamp(
       this.tailTipBlend + (isOnFallPath ? -seconds / 0.7 : seconds / 1.5)
     )
   }
 
-  /** The shorter way to the roll of the dance, and never more than one turn. */
   private rollWithDance(seconds: number, wanted: number) {
     const nearest = this.roll + turnBetween(this.roll, wanted)
     this.roll = danceRollToward(this.roll, nearest, seconds)
@@ -379,7 +326,6 @@ export class Flight {
     this.flownTrack.shiftRoll(turn)
   }
 
-  /** Back up: it rolls over slowly when it has flown the other way a while. */
   private rollUpright(seconds: number) {
     this.chooseBackSide(seconds)
     const lean = clamp(this.turnSpeed * 0.12, -0.25, 0.25)
@@ -399,7 +345,6 @@ export class Flight {
     this.secondsOnWrongSide = 0
   }
 
-  /** The track home has its own depth, and its loops are clear of each other. */
   private riseOverBody(seconds: number) {
     const { isOnFallPath, flownTrack, animalBody, z } = this
     const wanted = isOnFallPath
@@ -412,7 +357,6 @@ export class Flight {
     if (!this.isGoingHome) this.sinkAsOne(seconds)
   }
 
-  /** Loop over loop he would climb for ever, so all of him sinks together. */
   private sinkAsOne(seconds: number) {
     const { flownTrack, crossing, animalBody } = this
     const lowest = Math.min(
@@ -425,9 +369,6 @@ export class Flight {
     flownTrack.shiftHeight(-by)
   }
 
-  // --------------------------------------------------------------- way home
-
-  /** Starts along the way home, where `scale` is the size of the animal. */
   startWayHome(scale: number) {
     this.startPath()
     this.flownTrack.takePerspectiveOf(this.animalBody.spine, this.spans)
@@ -442,7 +383,6 @@ export class Flight {
     this.perspectiveNow = 1
   }
 
-  /** Off again before it was home. Nothing changes its size at once. */
   leaveWayHome() {
     this.resize(this.animalBody.scale * this.perspectiveHere)
     this.forgetWayHome()
@@ -452,13 +392,10 @@ export class Flight {
     return this.flownTrack.points[0]?.perspective ?? 1
   }
 
-  /** Another scale, and nothing looks any bigger or smaller for it. */
   private resize(scale: number) {
     this.flownTrack.scalePerspective(this.animalBody.scale / scale)
     this.animalBody.scale = scale
   }
-
-  // --------------------------------------------------- the body on its track
 
   private extendTrack(far: number) {
     const { x, y, roll, perspectiveNow: perspective } = this
@@ -466,10 +403,6 @@ export class Flight {
     this.flownTrack.extend({ x, y, z, roll, perspective }, far)
   }
 
-  /**
-   * The body has weight. It does not run through every dart of the head, but
-   * cuts the corners, and the more so the farther back it is.
-   */
   private bodyAt(far: number): TrackPoint {
     const reachPx =
       Math.min(far * 0.4, this.animalBody.unit * HEAVY) *
@@ -490,13 +423,11 @@ export class Flight {
     this.animalBody.follow(seconds, this.bearing)
   }
 
-  /** The whole body lies where the neck flew. */
   private layBody() {
     const { animalBody, flownTrack, spans } = this
     const gap = animalBody.length / (SPINE_POINTS - 1)
     let far = 0
     let last = flownTrack.at(0)
-    /** Cut corners are shorter: so much more of the track goes into the body. */
     let taken = 1
     let step = 0
     for (const [i, spot] of animalBody.spine.entries()) {
@@ -532,7 +463,6 @@ export class Flight {
     )
   }
 
-  /** A slow wave runs down the body, a dive whips the tail, the neck aims. */
   private asideAt(far: number, share: number, perspective: number): number {
     const { clock, flightBlend, diveBlend, tailWhip } = this
     const { unit } = this.animalBody
@@ -576,9 +506,6 @@ export class Flight {
     this.animalBody.shift(dx, dy)
   }
 
-  // --------------------------------------------------------------- his jaws
-
-  /** Where the jaws are, on the page. */
   get jawTips(): Point {
     return this.beforeHead(1.5, 0)
   }
@@ -587,12 +514,10 @@ export class Flight {
     return this.head.upperJawLift
   }
 
-  /** Between the open jaws, where the teeth meet. */
   get betweenJaws(): Point {
     return this.beforeHead(1.35, 1.32)
   }
 
-  /** Where the food lies that he holds: in his teeth, or tossed up before them. */
   get held(): Point {
     return this.beforeHead(1.35 + this.chewing.ahead, 1.32)
   }

@@ -1,8 +1,3 @@
-/**
- * What Edward has said about himself in public posts. Kept by hand, one short
- * fact at a time, each with the post it comes from. Nothing private goes here:
- * if there is no public post for it, the dragon does not know it.
- */
 export interface PublicFact {
   id: string
   title: string

@@ -12,22 +12,16 @@ import {
   type Vector,
 } from './vector'
 
-/** Points along the flag from the pole, and points down it. */
 export const ACROSS = 24
 export const DOWN = 17
-/** How long the flag is. Its height is 1. */
 export const LENGTH = 0.86
-/** The pole leans: so much further right for each height further down. */
 export const LEAN = 0.036
-/** The rows tied to the pole. Below the last one the cloth is loose. */
 export const TIED = [0, 2, 4, 6, 8] as const
-/** The lower corner has only a slack cord to a ring on the pole, so long. */
 export const CORD = 0.2
 export const RING: Vector = [LEAN * 1.02, 1.02, 0]
 
 const STEP_SECONDS = 1 / 240
 const MOST_STEPS = 12
-/** It has to blow for a while first, a little in every picture. */
 const SETTLING_PICTURES = 30
 const STEPS_A_PICTURE = 24
 const ROUNDS = 5
@@ -35,18 +29,14 @@ const REST: Vector = [0, 0, 0]
 const WEIGHT: Vector = [0, 5, 0]
 const WIND = 6.2
 const LEAST_GUST = 0.12
-/** The wind blows along the picture and a little into it. */
 const HEADING = { x: -0.85, z: -0.53 } as const
-/** How hard wind pushes on a face, and how much it drags along one. */
 const PUSH = 5
 const RUB = 1.15
 const KEEP = 0.9975
 const THREAD = LENGTH / (ACROSS - 1)
 const ROW = 1 / (DOWN - 1)
-/** Linen gives so much and no more. */
 const LONGEST_THREAD = THREAD * 1.05
 
-/** Stiff along the threads, softer on the slant, softest against a fold. */
 const TIES = [
   { right: 1, below: 1, pull: 0.6 },
   { right: -1, below: 1, pull: 0.6 },
@@ -104,7 +94,6 @@ function weave(): Thread[] {
   return threads
 }
 
-/** An even number from -1 to 1 for every corner of a grid. */
 function dice(x: number, y: number, z: number): number {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263)
   n = Math.imul(n + Math.imul(z, 1274126177), 1103515245)
@@ -112,14 +101,12 @@ function dice(x: number, y: number, z: number): number {
   return ((n ^ (n >>> 13)) >>> 0) / 2147483648 - 1
 }
 
-/** Air that turns this way and that, without a pattern. */
 function eddy(x: number, y: number, z: number): number {
   const near = Math.floor(z)
   const here = noiseBetween(dice, x, y, near)
   return mix(here, noiseBetween(dice, x, y, near + 1), ease(z - near))
 }
 
-/** How strong the wind is: gusts, and a lull now and then. */
 const gustAt = (time: number) =>
   Math.max(
     LEAST_GUST,
@@ -149,13 +136,7 @@ function windAt([x, y]: Vector, gust: number, time: number): Vector {
   return [strength * HEADING.x, strength * lift, strength * (HEADING.z + swirl)]
 }
 
-/**
- * A flag as real cloth: a net of points that wind and weight pull on, tied to
- * the pole at x = 0 by its upper half. x runs to the right, y down, z towards
- * the viewer.
- */
 export class Cloth {
-  /** What to draw: where every point is right now, and the way it faces. */
   readonly points = new Float32Array(ACROSS * DOWN * NUMBERS)
   readonly normals = new Float32Array(this.points.length)
   private readonly now = new Float32Array(this.points.length)
@@ -196,7 +177,6 @@ export class Cloth {
     ])
   }
 
-  /** Between two steps, by the time that has passed since the last one. */
   private show() {
     const { points, now, before, clock } = this
     for (let i = 0; i < points.length; i++) {
@@ -209,7 +189,6 @@ export class Cloth {
     this.time += STEP_SECONDS
     this.turnNormals(this.now)
     this.blow()
-    /** Now from the pole outwards, now back to it: that spreads a pull fastest. */
     for (let round = 0; round < ROUNDS; round++) {
       this.holdCord()
       this.holdThreads(round % 2 === 0 ? this.outwards : this.inwards)
@@ -237,12 +216,10 @@ export class Cloth {
     placeAt(now, start, along(along(spot, gone, 1), pull, STEP_SECONDS ** 2))
   }
 
-  /** The cord only pulls once it is tight. */
   private holdCord() {
     this.keepNear(startOf(0, DOWN - 1), RING, CORD)
   }
 
-  /** The last word: no thread is longer than linen goes, counted from the pole. */
   private holdLength() {
     eachPoint(ACROSS - 1, DOWN, (across, down) => {
       const anchor = pointAt(this.now, startOf(across, down))

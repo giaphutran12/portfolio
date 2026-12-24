@@ -1,20 +1,10 @@
-/**
- * The brightest any channel of the background may get, 0 to 1. Cream words keep
- * a contrast of 4.5 to 1 over it.
- */
 export const BRIGHTEST = 0.34
 
-/**
- * The thin wet lines on a ripple may be brighter. They are two pixels wide and
- * pass, and the large name keeps 3 to 1 over them.
- */
 export const LINE = 0.5
 
-/** Pixels below the navigation bar where the ink begins, and where it is full. */
 const CLEAR = 24
 const FULL = 190
 
-/** Between grid points the slope is rounded, or highlights would show squares. */
 const SMOOTH = `
 vec4 smoothly(sampler2D from, vec2 uv, vec2 cells) {
   vec2 p = uv * cells - 0.5;
@@ -30,7 +20,6 @@ vec4 smoothly(sampler2D from, vec2 uv, vec2 cells) {
     + (texture(from, vec2(low.x, high.y)) * a.x + texture(from, high) * b.x) * b.y;
 }`
 
-/** Water and the ink in it, as one thing: the same slope bends and lights both. */
 export const LIGHT = `
 uniform sampler2D surface;
 uniform sampler2D ink;

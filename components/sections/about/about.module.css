@@ -71,7 +71,6 @@
     max-width: 34em;
   }
 
-  /* The page climbs: all of it fits in one window, so nothing is met too late. */
   :global(html[data-climb="yes"]) .about {
     align-content: center;
     gap: clamp(28px, 5svh, 56px) 80px;

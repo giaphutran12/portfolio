@@ -1,4 +1,3 @@
-/** A seeded dice: the same seed always gives the same life. */
 export type Dice = () => number
 
 export function makeDice(seed: number): Dice {
@@ -11,16 +10,11 @@ export function makeDice(seed: number): Dice {
   }
 }
 
-/** A bell-shaped roll around 0. */
 export function bell(dice: Dice): number {
   const far = Math.sqrt(-2 * Math.log(Math.max(1e-9, dice())))
   return far * Math.cos(2 * Math.PI * dice())
 }
 
-/**
- * A value that wanders smoothly and is always pulled home
- * (an Ornstein-Uhlenbeck walk, smoothed once more so it has no corners).
- */
 export class Wander {
   value = 0
   private rough = 0

@@ -11,6 +11,3 @@ export async function Cart({ children }: CartProps) {
 
   return <CartProvider cart={cart}>{children}</CartProvider>
 }
-
-// Based on
-// https://github.com/vercel/commerce/blob/main/components/cart/cart-context.tsx

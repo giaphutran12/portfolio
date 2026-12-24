@@ -55,7 +55,6 @@ export async function shopifyFetch<T = Record<string, unknown>>({
   variables,
 }: ShopifyFetchOptions): Promise<ShopifyResponse<T>> {
   try {
-    // Use cacheSignal for automatic request cleanup on cache expiry
     const signal = cacheSignal()
 
     const result = await fetchWithTimeout(endpoint, {
@@ -70,9 +69,7 @@ export async function shopifyFetch<T = Record<string, unknown>>({
         ...(variables && { variables }),
       }),
       cache,
-      timeout: 10000, // 10 second timeout for Shopify API
-      // Only pass signal if cacheSignal returns a non-null value
-      // Cast to AbortSignal for type compatibility
+      timeout: 10000,
       ...(signal && { signal: signal as AbortSignal }),
       ...(tags && { next: { tags } }),
     })
@@ -91,7 +88,6 @@ export async function shopifyFetch<T = Record<string, unknown>>({
       body,
     }
   } catch (e) {
-    // Handle both cache expiry aborts and timeouts
     if (e instanceof Error && e.name === 'AbortError') {
       console.log('Shopify request aborted (cache expired or timeout)')
     }
@@ -276,7 +272,6 @@ export async function getCart(cartId: string): Promise<Cart | undefined> {
     cache: 'no-store',
   })
 
-  // Old carts becomes `null` when you checkout.
   if (!res.body.data.cart) {
     return undefined
   }
@@ -348,8 +343,6 @@ export async function getCollections(): Promise<Collection[]> {
       path: '/search',
       updatedAt: new Date().toISOString(),
     },
-    // Filter out the `hidden` collections.
-    // Collections that start with `hidden-*` need to be hidden on the search page.
     ...reshapeCollections(shopifyCollections).filter(
       (collection) => !collection.handle.startsWith('hidden')
     ),
@@ -459,10 +452,7 @@ export async function getProducts({
   return reshapeProducts(removeEdgesAndNodes(res.body.data.products))
 }
 
-// This is called from `app/api/revalidate.ts` so providers can control revalidation logic.
 export async function revalidate(req: NextRequest): Promise<NextResponse> {
-  // We always need to respond with a 200 status code to Shopify,
-  // otherwise it will continue to retry the request.
   const collectionWebhooks = [
     'collections/create',
     'collections/delete',
@@ -485,7 +475,6 @@ export async function revalidate(req: NextRequest): Promise<NextResponse> {
   }
 
   if (!(isCollectionUpdate || isProductUpdate)) {
-    // We don't need to revalidate anything for any other topics.
     return NextResponse.json({ status: 200 })
   }
 

@@ -1,7 +1,7 @@
 import imageFragment from './image'
 import seoFragment from './seo'
 
-const productFragment = /* GraphQL */ `
+const productFragment = `
   fragment product on Product {
     id
     handle

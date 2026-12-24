@@ -1,6 +1,5 @@
 import { groq } from 'next-sanity'
 
-// Helper for rich text content with link projections
 const richTextWithLinks = `
   content[]{
     ...,
@@ -21,7 +20,6 @@ const linkWithLabel = `
   }
 `
 
-// Page queries
 export const pageQuery = groq`
   *[_type == "page" && slug.current == $slug][0] {
     _id,
@@ -47,7 +45,6 @@ export const pageByIdQuery = groq`
   }
 `
 
-// Article queries
 export const articleQuery = groq`
   *[_type == "article" && slug.current == $slug][0] {
     _id,
@@ -98,7 +95,6 @@ export const articleByIdQuery = groq`
   }
 `
 
-// Project queries
 export const allProjectsQuery = groq`
   *[_type == "project"] | order(order asc) {
     _id,
@@ -144,7 +140,6 @@ export const projectByIdQuery = groq`
   }
 `
 
-// Experience queries
 export const allExperienceQuery = groq`
   *[_type == "experience"] | order(startDate desc) {
     _id,
@@ -171,7 +166,6 @@ export const experienceByIdQuery = groq`
   }
 `
 
-// Site Config query
 export const siteConfigQuery = groq`
   *[_type == "siteConfig"][0] {
     _id,

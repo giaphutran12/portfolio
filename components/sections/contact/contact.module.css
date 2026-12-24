@@ -30,7 +30,6 @@
   outline-offset: 4px;
 }
 
-/* Their room is kept while they are shut, so nothing on the page moves. */
 .links {
   position: relative;
   z-index: calc(var(--z-content) + 6);

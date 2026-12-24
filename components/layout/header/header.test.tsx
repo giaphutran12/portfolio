@@ -35,7 +35,6 @@ function setViewportWidth(width: number) {
 }
 
 function flushDeferredScroll() {
-  // handleNavClick defers scrolling behind two rAFs; wait out three to be safe
   return new Promise<void>((resolve) => {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -54,15 +53,12 @@ function mountSection(id: string) {
 
 describe('Header mobile nav', () => {
   beforeEach(() => {
-    // Header mounts close the menu at desktop widths; default to mobile
     setViewportWidth(500)
     useStore.setState({ isNavOpened: false })
   })
 
   afterEach(() => {
     cleanup()
-    // Reset shared process-global state so nothing leaks into later suites:
-    // restore happy-dom's default viewport and the zustand singleton
     setViewportWidth(1024)
     useStore.setState({ isNavOpened: false })
   })
@@ -128,7 +124,6 @@ describe('Header mobile nav', () => {
 
       expect(queryByTestId('nav-mobile')).toBeNull()
       expect(useStore.getState().isNavOpened).toBe(false)
-      // settle this test's own deferred scroll so it can't land in a later test
       await flushDeferredScroll()
     } finally {
       section.remove()
@@ -214,7 +209,6 @@ describe('Header mobile nav', () => {
 
     lastLink?.focus()
     fireEvent.keyDown(window, { key: 'Tab' })
-    // wrapping past the last link cycles back to the hamburger
     expect(document.activeElement).toBe(hamburger)
 
     fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
@@ -276,8 +270,6 @@ describe('Header mobile nav', () => {
         fireEvent.click(aboutLink)
       }
 
-      // Scroll must NOT fire synchronously — it waits for the scroll-lock
-      // effect to release (double rAF deferral)
       expect(scrollCalls.length).toBe(0)
       await flushDeferredScroll()
 
@@ -295,7 +287,6 @@ describe('Header mobile nav', () => {
     const aboutLink = getByTestId('nav-mobile').querySelector('a')
     expect(aboutLink).toBeTruthy()
     if (aboutLink) {
-      // no #about section mounted — the handler must bail before deferring
       fireEvent.click(aboutLink)
     }
 

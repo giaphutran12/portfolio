@@ -1,4 +1,4 @@
-export const getCustomerQuery = /* GraphQL */ `
+export const getCustomerQuery = `
   query getCustomer($customerAccessToken: String!) {
     customer(customerAccessToken: $customerAccessToken) {
       id

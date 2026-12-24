@@ -116,7 +116,6 @@ const PHOTOS = {
   trail: '/feed/trail.avif',
 } as const
 
-/** Loads early but last in line: a post may slide in from outside the column. */
 export function Picture({ of }: { of: NonNullable<Post['picture']> }) {
   return (
     <Image

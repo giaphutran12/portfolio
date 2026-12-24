@@ -3,10 +3,8 @@ import type { Shape } from './screen'
 import { StepClock } from './step-clock'
 import { type Dice, throwIn, Wind } from './wind'
 
-/** The part of the picture the canvas covers, from its top, in heights. */
 export const BOX = { top: 0.66, height: 0.28 } as const
 
-/** The light, the hooves and the two horses, in shares of the width. */
 const PLACES = {
   wide: {
     light: [0.355, 0.165],
@@ -19,11 +17,9 @@ const PLACES = {
     horses: [0.28, 0.725],
   },
 } as const
-/** The ground, from far away to right here, and how high the hooves stand. */
 const FAR = 0.755
 const NEAR = 0.935
 const HOOVES = 0.845
-/** The top of the riders. */
 const RIDERS = 0.72
 const LIT = 0.08
 const STROKE_SECONDS = 0.022
@@ -31,10 +27,8 @@ const THINNEST_STROKE = 0.00085
 
 const MOST_GRAINS = 2600
 const MOST_PUFFS = 240
-/** Numbers for each piece: middle, axis, breadth, strength, seed, kind. */
 export const NUMBERS = 8
 const TRIES = 620
-/** Below this the wind is too weak to lift a grain at all. */
 const LEAST_WIND = 0.3
 const GRAVITY = 0.175
 const TICK_SECONDS = 1 / 60
@@ -65,7 +59,6 @@ const cornerAt = (column: number, row: number) =>
   scatter(column * 127.1 + row * 311.7)
 const noise = (x: number, y: number) => noiseBetween(cornerAt, x, y)
 
-/** Everything near is larger, and passes faster. */
 const scaleOf = ({ deep }: { deep: number }) => mix(0.45, 1.7, deep)
 const heightOf = ({ deep, high }: Piece) => mix(FAR, NEAR, deep ** 1.25) - high
 const HOOF_DEEP = ((HOOVES - FAR) / (NEAR - FAR)) ** (1 / 1.25)
@@ -82,16 +75,8 @@ function moveAll<T>(pieces: T[], staysAfterMove: (piece: T) => boolean) {
   }
 }
 
-/**
- * Dust as the wind really moves it. It comes in gusts, with quiet between them.
- * Sand moves only above a certain wind, and then with the third power of it: it
- * hops low over the ground, in ribbons that wander. The finest of it stays up,
- * curls behind whatever stands in the way, spreads and thins out. All lengths
- * are heights of the picture.
- */
 export class Dust {
   readonly pieces = new Float32Array((MOST_GRAINS + MOST_PUFFS) * NUMBERS)
-  /** So many of them are in the air now. */
   count = 0
   readonly wind: Wind
   private readonly place: (typeof PLACES)[Shape]
@@ -154,7 +139,6 @@ export class Dust {
     }
   }
 
-  /** The ribbons: narrow, long, and never straight for long. */
   private isInRibbon(x: number, deep: number): boolean {
     const { time } = this
     const bend = noise(x * 2.3 - time * 0.55, 4.1) * 1.9
@@ -196,7 +180,6 @@ export class Dust {
     return -Math.log(1 - this.dice() * 0.98) * 0.028 * wind * scale
   }
 
-  /** Up in a low arc and down again. In a strong wind it bounces on. */
   private hop(grain: Grain): boolean {
     const scale = scaleOf(grain)
     const wind = this.wind.at(grain.x, grain.deep)
@@ -216,7 +199,6 @@ export class Dust {
     return x < this.wide && wind > LEAST_WIND && this.dice() < 0.55 + wind * 0.3
   }
 
-  /** Dust has no weight to speak of: it goes where the air goes, and thins. */
   private drift(puff: Puff): boolean {
     const scale = scaleOf(puff)
     const wind = this.wind.at(puff.x, puff.deep)
@@ -230,7 +212,6 @@ export class Dust {
     return puff.age < puff.lasts
   }
 
-  /** Dust is seen where light falls on it. Outside it is hardly there. */
   private lightAt(x: number, y: number): number {
     const [middle, reach] = this.place.light
     const across = (x / this.wide - middle) / reach
@@ -238,7 +219,6 @@ export class Dust {
     return 0.2 + 0.8 * Math.exp(-(across * across + down * down) * 0.8)
   }
 
-  /** The horses stand before what blows past behind them. */
   private isHidden(grain: Grain): boolean {
     const [from, to] = this.place.horses
     const share = grain.x / this.wide

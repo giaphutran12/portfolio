@@ -1,7 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import type { StandardContext } from '@/utils/context'
 
-// Form state returned by server actions
 export type FormState<T = unknown> = {
   status: number
   message: string
@@ -9,13 +8,11 @@ export type FormState<T = unknown> = {
   fieldErrors?: Record<string, string>
 }
 
-// Server action type
 export type FormAction<T = unknown> = (
   prevState: FormState<T> | null,
   formData: FormData
 ) => Promise<FormState<T>>
 
-// Internal state tracking
 export type FieldError = {
   state: boolean
   message: string
@@ -28,7 +25,6 @@ export type RegisterParams = {
   validation?: (value: string) => boolean
 }
 
-// Form hook options
 export interface UseFormOptions<T = unknown> {
   action: FormAction<T>
   initialState?: FormState<T> | null
@@ -36,7 +32,6 @@ export interface UseFormOptions<T = unknown> {
   formId?: string
 }
 
-// Form hook return value
 export interface UseFormReturn<T = unknown> {
   formState: FormState<T> | null
   formAction: (formData: FormData) => void
@@ -57,7 +52,6 @@ export interface UseFormReturn<T = unknown> {
   errors: FieldError[]
 }
 
-// Form component props
 export interface FormProps<T = unknown>
   extends Omit<ComponentPropsWithoutRef<'form'>, 'action' | 'onError'> {
   children: ReactNode
@@ -68,7 +62,6 @@ export interface FormProps<T = unknown>
   onError?: (state: FormState<T>) => void
 }
 
-// Standard context state
 export interface FormContextState<T = unknown> {
   formState: FormState<T> | null
   isPending: boolean
@@ -78,28 +71,21 @@ export interface FormContextState<T = unknown> {
   errors: FieldError[]
 }
 
-// Standard context actions
 export interface FormContextActions<T = unknown> {
   register: UseFormReturn<T>['register']
   resetForm: () => void
 }
 
-// Standard context meta
 export interface FormContextMeta {
   formId: string
 }
 
-// Standard context type
 export type FormContextStandard<T = unknown> = StandardContext<
   FormContextState<T>,
   FormContextActions<T>,
   FormContextMeta
 >
 
-/**
- * @deprecated Use FormContextStandard for new implementations.
- * This type is kept for backward compatibility.
- */
 export interface FormContextValue<T = unknown> {
   formState: FormState<T> | null
   isPending: boolean
@@ -110,7 +96,6 @@ export interface FormContextValue<T = unknown> {
   register: UseFormReturn<T>['register']
 }
 
-// Submit button props
 export interface SubmitButtonProps
   extends Omit<ComponentPropsWithoutRef<'button'>, 'children'> {
   children?: ReactNode
@@ -121,12 +106,10 @@ export interface SubmitButtonProps
   errorText?: string
 }
 
-// Messages component props
 export interface MessagesProps extends ComponentPropsWithoutRef<'div'> {
   className?: string
 }
 
-// Field base props
 export interface BaseFieldProps {
   className?: string
   id: string

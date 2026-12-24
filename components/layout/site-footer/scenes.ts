@@ -23,7 +23,6 @@ const SCENES = [
   },
 ] as const
 
-/** As a day breaks: the dark, the blue hour, the gold. */
 export const SHADES = ['black', 'night', 'gold'] as const
 
 const NEXT_VISIT_KEY = 'footer-scene'
@@ -42,7 +41,6 @@ export const urlOf = (
 ) =>
   `/footer/${sceneAt(scene).file}-${shade}${shape === 'tall' ? '-tall' : ''}.avif`
 
-/** Waits until every shade of a scene can be painted, also from the cache. */
 export const decodeDrawings = (scene: number) => {
   const shape = shapeNow()
   return Promise.all(
@@ -54,7 +52,6 @@ export const decodeDrawings = (scene: number) => {
   )
 }
 
-/** A first visit opens on the chess game, a later one on the scene after the last. */
 export function firstScene(): number {
   try {
     const saved = Number(localStorage.getItem(NEXT_VISIT_KEY))

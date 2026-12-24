@@ -10,10 +10,6 @@ import {
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
 
-/**
- * The bones of the leg mesh as it was modelled, in the mesh's own size. The
- * bake ties every corner to them, the page moves them.
- */
 export const REST = {
   hip: [-0.6, 0.76, 0.56],
   knee: [-0.42, -0.12, -0.2],
@@ -21,7 +17,6 @@ export const REST = {
   palm: [0.28, -0.66, -0.27],
 } as const satisfies Record<string, Vec3>
 
-/** For each toe: where it leaves the foot, its last knuckle, its claw. */
 export const REST_TOES: readonly (readonly [
   root: Vec3,
   knuckle: Vec3,
@@ -50,7 +45,6 @@ export const REST_TOES: readonly (readonly [
 ]
 
 export const TOES = REST_TOES.length
-/** Thigh, shin, foot, then every toe, then every claw. */
 export const BONES = 3 + TOES * 2
 
 export const scaled = ([x, y, z]: Vec, by: number): Vec3 => [
@@ -59,28 +53,24 @@ export const scaled = ([x, y, z]: Vec, by: number): Vec3 => [
   z * by,
 ]
 
-/** The axes of the page, or of a mesh mirrored in depth. */
 export const plainAxes = (flip = 1): Axes => [
   [1, 0, 0],
   [0, 1, 0],
   [0, 0, flip],
 ]
 
-/** The axes of a bone: along it, its hinge, and across both. */
 export const boneAxes = (way: Vec3, hinge: Vec3): Axes => {
   const along = unit(way)
   const side = across(hinge, along)
   return [along, side, cross(along, side)]
 }
 
-/** The same three axes, seen from another three. */
 export const seenFrom = (axes: Axes, of: Axes): Axes => [
   from(axes, of[0]),
   from(axes, of[1]),
   from(axes, of[2]),
 ]
 
-/** Where a bone is and how it is turned. */
 export interface Bone {
   at: Vec3
   axes: Axes
@@ -92,14 +82,11 @@ export interface RestLeg {
   ankle: Vec3
   palm: Vec3
   toes: { root: Vec3; knuckle: Vec3; tip: Vec3; curl: Vec3 }[]
-  /** Length of upper leg and lower leg. */
   long: readonly [upper: number, lower: number]
   bones: readonly Bone[]
-  /** The foot as modelled, seen from the lower leg. */
   foot: Axes
 }
 
-/** The mesh at rest, for either side of the body. */
 export function restLeg(flip: number): RestLeg {
   const mirrored = ([x, y, z]: Vec3): Vec3 => [x, y, z * flip]
   const [hip, knee] = [mirrored(REST.hip), mirrored(REST.knee)]

@@ -26,7 +26,6 @@ export interface SubscriptionData {
   lastName?: string
 }
 
-// Mailchimp API error response type
 interface MailchimpErrorResponse {
   type: string
   title: string
@@ -34,7 +33,6 @@ interface MailchimpErrorResponse {
   instance?: string
 }
 
-// Get Mailchimp configuration from environment variables
 function getMailchimpConfig(): MailchimpConfig {
   const apiKey = process.env.MAILCHIMP_API_KEY
   const serverPrefix = process.env.MAILCHIMP_SERVER_PREFIX
@@ -49,7 +47,6 @@ function getMailchimpConfig(): MailchimpConfig {
   return { apiKey, serverPrefix, audienceId }
 }
 
-// Base Mailchimp API client
 async function makeMailchimpRequest(
   endpoint: string,
   options: RequestInit
@@ -66,25 +63,23 @@ async function makeMailchimpRequest(
       'Content-Type': 'application/json',
       ...options.headers,
     },
-    timeout: 10000, // 10 second timeout for Mailchimp API
+    timeout: 10000,
   })
 }
 
-// Add or update a contact in Mailchimp
 export async function addContactToMailchimp(
   contactData: ContactData
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const { audienceId } = getMailchimpConfig()
 
-    // Split name into first and last name
     const nameParts = contactData.name.trim().split(' ')
     const firstName = nameParts[0] || ''
     const lastName = nameParts.slice(1).join(' ') || ''
 
     const subscriberData = {
       email_address: contactData.email,
-      status: 'subscribed', // Use 'pending' for double opt-in, 'subscribed' for single
+      status: 'subscribed',
       merge_fields: {
         FNAME: firstName,
         LNAME: lastName,
@@ -101,7 +96,6 @@ export async function addContactToMailchimp(
     )
 
     if (response.ok) {
-      // Add a note about the contact form submission
       const data = (await response.json()) as { id: string }
       const subscriberId = data.id
 
@@ -130,7 +124,6 @@ export async function addContactToMailchimp(
   }
 }
 
-// Add a subscriber to Mailchimp (for newsletter signups)
 async function addSubscriberToMailchimp(
   subscriptionData: SubscriptionData
 ): Promise<{ success: boolean; error?: string }> {
@@ -139,7 +132,7 @@ async function addSubscriberToMailchimp(
 
     const subscriberData = {
       email_address: subscriptionData.email,
-      status: 'subscribed', // Use 'pending' for double opt-in, 'subscribed' for single
+      status: 'subscribed',
       merge_fields: {
         FNAME: subscriptionData.firstName || '',
         LNAME: subscriptionData.lastName || '',
@@ -171,12 +164,10 @@ async function addSubscriberToMailchimp(
   }
 }
 
-// Contact form action (replaces the mock action)
 export async function mailchimpContactAction(
   _initialState: FormState,
   formData: FormData
 ): Promise<FormState> {
-  // Rate limit to prevent spam submissions
   const headersList = await headers()
   const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
   const rateLimitResult = rateLimit(
@@ -200,7 +191,6 @@ export async function mailchimpContactAction(
 
   const fieldErrors: Record<string, string> = {}
 
-  // Turnstile validation (invisible spam protection)
   const turnstileValidation = await validateFormWithTurnstile(formData)
   if (!turnstileValidation.isValid) {
     for (const error of turnstileValidation.errors) {
@@ -208,7 +198,6 @@ export async function mailchimpContactAction(
     }
   }
 
-  // Basic validation
   if (!rawData.name.trim()) {
     fieldErrors.name = 'name_required_'
   }
@@ -225,7 +214,6 @@ export async function mailchimpContactAction(
     fieldErrors.message = 'message_required_'
   }
 
-  // Email format validation
   if (rawData.email && !emailSchema.safeParse(rawData.email).success) {
     fieldErrors.email = 'invalid_email_format_'
   }
@@ -238,7 +226,6 @@ export async function mailchimpContactAction(
     }
   }
 
-  // Send to Mailchimp
   const result = await addContactToMailchimp(rawData)
 
   if (!result.success) {
@@ -255,12 +242,10 @@ export async function mailchimpContactAction(
   }
 }
 
-// Newsletter subscription action
 export async function mailchimpSubscriptionAction(
   _initialState: FormState,
   formData: FormData
 ): Promise<FormState> {
-  // Rate limit to prevent subscription abuse
   const headersList = await headers()
   const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
   const rateLimitResult = rateLimit(
@@ -281,7 +266,6 @@ export async function mailchimpSubscriptionAction(
 
   const fieldErrors: Record<string, string> = {}
 
-  // Turnstile validation (invisible spam protection)
   const turnstileValidation = await validateFormWithTurnstile(formData)
   if (!turnstileValidation.isValid) {
     for (const error of turnstileValidation.errors) {
@@ -293,7 +277,6 @@ export async function mailchimpSubscriptionAction(
     fieldErrors.email = 'email_required_'
   }
 
-  // Email format validation
   if (email && !emailSchema.safeParse(email).success) {
     fieldErrors.email = 'invalid_email_format_'
   }
@@ -306,11 +289,9 @@ export async function mailchimpSubscriptionAction(
     }
   }
 
-  // Subscribe to Mailchimp
   const result = await addSubscriberToMailchimp({ email, firstName, lastName })
 
   if (!result.success) {
-    // Check for "already subscribed" case - treat as success with friendly message
     if (
       result.error?.includes('already') ||
       result.error?.includes('Member Exists') ||
@@ -322,7 +303,6 @@ export async function mailchimpSubscriptionAction(
       }
     }
 
-    // Handle other error types
     let errorMessage = 'subscription_failed_'
     if (result.error?.includes('fake') || result.error?.includes('invalid')) {
       errorMessage = 'invalid_email_'

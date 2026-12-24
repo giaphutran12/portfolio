@@ -1,16 +1,6 @@
-/**
- * Unit tests for Shopify cart action validation schemas
- *
- * Tests the addItem and updateQuantity Zod schemas in isolation,
- * without requiring Next.js server-side mocks (headers, cookies, etc.).
- *
- * Run with: bun test lib/integrations/shopify/cart/actions.test.ts
- */
-
 import { describe, expect, test } from 'bun:test'
 import { z } from 'zod'
 
-// Replicate schemas from actions.ts to test validation in isolation
 const addItemSchema = z.object({
   variantId: z.string().min(1, { error: 'Product variant ID is required' }),
   quantity: z.number().int().min(1).max(99).optional().default(1),
@@ -20,10 +10,6 @@ const updateQuantitySchema = z.object({
   merchandiseId: z.string().min(1, { error: 'Merchandise ID is required' }),
   quantity: z.number().int().min(0).max(99),
 })
-
-// ============================================
-// addItem schema
-// ============================================
 
 describe('addItem schema', () => {
   test('valid input with quantity', () => {
@@ -113,10 +99,6 @@ describe('addItem schema', () => {
     expect(result.success).toBe(false)
   })
 })
-
-// ============================================
-// updateQuantity schema
-// ============================================
 
 describe('updateQuantity schema', () => {
   test('valid input', () => {

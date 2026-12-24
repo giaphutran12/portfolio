@@ -5,45 +5,12 @@ import cn from 'clsx'
 import type { ComponentProps } from 'react'
 import s from './checkbox.module.css'
 
-/**
- * Checkbox component built on Base UI for accessible checkboxes.
- *
- * @example
- * ```tsx
- * <Checkbox label="Accept terms and conditions" />
- * ```
- *
- * @example
- * ```tsx
- * // Controlled
- * const [agreed, setAgreed] = useState(false)
- *
- * <Checkbox
- *   checked={agreed}
- *   onCheckedChange={setAgreed}
- *   label="I agree"
- * />
- * ```
- *
- * @example
- * ```tsx
- * // Indeterminate state
- * <Checkbox
- *   checked="indeterminate"
- *   label="Select all"
- * />
- * ```
- */
-
 type CheckboxProps = Omit<
   ComponentProps<typeof BaseCheckbox.Root>,
   'children'
 > & {
-  /** Label for the checkbox */
   label?: string
-  /** Additional class for the checkbox */
   className?: string
-  /** Additional class for the label */
   labelClassName?: string
 }
 
@@ -97,7 +64,6 @@ function CheckIcon() {
   )
 }
 
-// Compound components
 const Root = ({
   className,
   ...props

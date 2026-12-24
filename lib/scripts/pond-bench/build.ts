@@ -1,9 +1,5 @@
 export {}
 
-/**
- * Builds the bench as one file that opens in any browser:
- * `bun lib/scripts/pond-bench/build.ts bench.html`
- */
 const out = Bun.argv[2] ?? 'pond-bench.html'
 const built = await Bun.build({
   entrypoints: ['./lib/scripts/pond-bench/bench.ts'],

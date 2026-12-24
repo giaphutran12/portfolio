@@ -1,13 +1,8 @@
-/**
- * An invented timeline. No handle here can belong to anyone: X allows 15
- * characters after the @, and every one of these is longer.
- */
 export interface Post {
   name: string
   handle: string
   time: string
   text: string
-  /** Lines of text in the wide column and in the narrow one. */
   lines: readonly [wide: number, narrow: number]
   counts: readonly [
     replies: string,
@@ -19,7 +14,6 @@ export interface Post {
   isVerified?: boolean
   isLiked?: boolean
   picture?: 'bread' | 'trail'
-  /** Place in the final ranking. A post without one is filtered out. */
   rank?: number
   filtered?: { step: 1 | 2; why: string }
 }
@@ -31,7 +25,6 @@ export interface AvatarLook {
   extra?: string
 }
 
-/** In the order they first arrive. */
 export const posts: readonly Post[] = [
   {
     name: 'Night Bus Notes',

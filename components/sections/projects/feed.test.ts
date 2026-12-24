@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { KEPT, placesOf } from './feed-places'
 import { type Post, posts } from './feed-posts'
 
-/** Pixels in the wide column, worked out from the CSS sum. */
 function pixels(sum: string): number {
   const [rows, wide, , pictures] = [
     ...sum.matchAll(/(-?\d+) \* (?:var|\()/g),

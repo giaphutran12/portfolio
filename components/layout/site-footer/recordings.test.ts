@@ -14,7 +14,6 @@ const TONES = {
   paper: [0.88, 0.85, 0.8],
 } as const
 
-/** The boxes of the footer in a window of 1440 x 810 and one of 360 x 780. */
 const DESKTOP = {
   screen: 'desktop',
   shape: 'wide',
@@ -43,7 +42,6 @@ function diceOf(seed: number) {
 const rounded = (values: Iterable<number>, digits = 3) =>
   Array.from(values, (value) => Number(value.toFixed(digits)) + 0)
 
-/** Many numbers as four: how many, their sum, their size, and their order. */
 function digest(values: ArrayLike<number>) {
   let sum = 0
   let square = 0
@@ -57,7 +55,6 @@ function digest(values: ArrayLike<number>) {
   return rounded([values.length, sum, square, order / 97], 2)
 }
 
-/** Runs frames, and looks after each of these seconds. */
 function lookAfter<T>(
   seconds: readonly number[],
   frame: () => void,
@@ -72,7 +69,6 @@ function lookAfter<T>(
 
 type Call = (...args: never[]) => unknown
 
-/** WebGL that draws nothing, and remembers what it was told to draw. */
 function recordingCanvas(size: { width: number; height: number }) {
   const uniforms: Record<string, number[]> = {}
   const buffers = new Map<number, { data: ArrayLike<number> }>()
@@ -154,7 +150,6 @@ function recordingCanvas(size: { width: number; height: number }) {
   return { canvas: canvas as unknown as HTMLCanvasElement, drawn }
 }
 
-/** A pen that draws nothing, and remembers how it stood at every stroke. */
 function recordingPen(size: { width: number; height: number }) {
   const strokes: number[] = []
   const settings: Record<string, unknown> = {}

@@ -4,10 +4,6 @@ import type { WaterEffects } from '@/components/effects/koi/shared/water-effects
 import { TUNE } from '@/components/effects/koi/swimming/swimming-body'
 import { World } from '@/components/effects/koi/world/world'
 
-/**
- * One swimmer on a bare canvas: its line, its way, and the push of the water
- * on every joint. Sliders change the body while it swims.
- */
 const quiet: WaterEffects = {
   splash: () => undefined,
   ring: () => undefined,

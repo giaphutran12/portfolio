@@ -15,7 +15,6 @@ const LOOSE = {
   'bottom at the pole': at(0, DOWN - 1),
 }
 
-/** The longest thread, as a share of how long it is at rest. */
 function mostStretched(cloth: Cloth): number {
   const wide = LENGTH / (ACROSS - 1)
   const high = 1 / (DOWN - 1)

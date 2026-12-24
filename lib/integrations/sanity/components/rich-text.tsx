@@ -16,12 +16,10 @@ interface LinkFieldData {
 function resolveLinkFieldUrl(linkData: LinkFieldData): string {
   if (!linkData) return '#'
 
-  // External URL
   if (linkData.type === 'external' && linkData.url) {
     return linkData.url
   }
 
-  // Internal path (like /home, /hubspot, /r3f, etc.)
   if (linkData.type === 'internal' && linkData.url) {
     return linkData.url
   }

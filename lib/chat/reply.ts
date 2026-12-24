@@ -92,7 +92,6 @@ function shorten(text: string): string {
   return end > 0 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`
 }
 
-/** Keeps only links from the facts, and links the first project named. */
 export function finishReply(reply: string, picked: readonly Note[]): string {
   const allowed = new Set(
     picked.flatMap(({ links }) => links.map(({ href }) => href))

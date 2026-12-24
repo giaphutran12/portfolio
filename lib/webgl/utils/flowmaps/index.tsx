@@ -9,7 +9,6 @@ export function useFlowmapSim() {
   const sheet = useCurrentSheet()
   const gl = useThree((state) => state.gl)
 
-  // Use ref to ensure flowmap is only created once
   const flowmapRef = useRef<Flowmap | null>(null)
   if (!flowmapRef.current) {
     flowmapRef.current = new Flowmap(gl, { size: 128 })

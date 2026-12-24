@@ -6,14 +6,11 @@ export interface Area {
   height: number
 }
 
-/** Two numbers per cell, or four. */
 export type Cells = 'pair' | 'four'
 
 export type Values = Record<string, number | number[] | Target | DoubleTarget>
 
-/** COMPLETION_STATUS_KHR, from KHR_parallel_shader_compile. */
 const COMPLETION_STATUS = 0x91b1
-/** How often to look away first, where a browser cannot say it is done. */
 const BLIND_LOOKS = 8
 
 const FULL_SCREEN = `
@@ -47,10 +44,6 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   return shader
 }
 
-/**
- * Compiles beside the drawing. Asking a program how its linking went makes the
- * whole graphics process wait, so `isReady` only asks once it is done.
- */
 export class Program {
   readonly gl: WebGL2RenderingContext
   private program: WebGLProgram
@@ -69,7 +62,6 @@ export class Program {
     this.program = program
   }
 
-  /** Throws when the program turned out broken. */
   isReady(): boolean {
     if (this.isLinked) return true
     const { gl, program } = this
@@ -127,7 +119,6 @@ export class Program {
 export const fullScreen = (gl: WebGL2RenderingContext, fragment: string) =>
   new Program(gl, FULL_SCREEN, FULL_SCREEN_HEAD + fragment)
 
-/** Half floats. EXT_color_buffer_float promises that these can be drawn on. */
 export class Target implements Area {
   readonly gl: WebGL2RenderingContext
   readonly texture: WebGLTexture

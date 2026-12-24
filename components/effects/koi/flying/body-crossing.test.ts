@@ -17,7 +17,6 @@ const quiet: WaterEffects = {
   streak: () => undefined,
 }
 
-/** How deep two pieces of the body stand in each other: 1 is all the way. */
 function worstBite(figure: AnimalBody): number {
   let worst = 0
   const { spine } = figure

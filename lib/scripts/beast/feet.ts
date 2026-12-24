@@ -77,10 +77,6 @@ function missInOrder(
   return miss
 }
 
-/**
- * Turns the modelled foot so its toes lie over the drawn ones as well as they
- * can. Which toe is which is found by trying.
- */
 function fitFoot(rest: RestLeg, drawn: Drawn, scale: number): Axes {
   const wanted = seenFromAnkle(drawn.toes, drawn.ankle)
   const own = seenFromAnkle(
@@ -114,10 +110,6 @@ function fitFoot(rest: RestLeg, drawn: Drawn, scale: number): Axes {
 const nudged = (turn: Turn, part: number, by: number) =>
   turn.map((angle, i) => (i === part ? angle + by : angle)) as unknown as Turn
 
-/**
- * Lays the modelled foot over the four drawn feet, and prints the turns that
- * belong into `LEGS`: `bun lib/scripts/beast/feet.ts`.
- */
 for (const { name, flank, thick, drawn } of LEGS) {
   const rest = restLeg(-flank)
   const upper = take(drawn.knee, drawn.hip)

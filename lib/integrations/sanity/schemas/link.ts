@@ -1,6 +1,5 @@
 import { defineField, defineType } from 'sanity'
 
-// Native Sanity link object type
 export const link = defineType({
   name: 'link',
   title: 'Link',
@@ -87,7 +86,6 @@ export const link = defineType({
   },
 })
 
-// Helper field exports for easy reuse
 export const linkField = defineField({
   name: 'link',
   title: 'Link',

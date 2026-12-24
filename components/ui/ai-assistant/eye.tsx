@@ -19,7 +19,6 @@ interface EyeProps {
   ref?: Ref<HTMLButtonElement>
 }
 
-/** Opens the chat: a speech bubble in one stroke of ink, and the dragon looks out of it. */
 export function Eye({
   spot,
   isArriving,

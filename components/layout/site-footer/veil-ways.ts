@@ -1,4 +1,3 @@
-/** So long the veil closes, and so long it takes to open again, in seconds. */
 export const CLOSES = 2.2
 export const OPENS = 3
 
@@ -23,9 +22,7 @@ float glow() {
 }
 `
 
-/** Into the flame. A gust throws up dust, and it settles on the next scene. */
 const FLAME = `${GUST}
-/** Bright grains in loose cells, drawn long the way they fly. */
 float grains(vec2 p, float density) {
   vec2 cell = floor(p);
   vec2 spot = fract(p) - 0.5;
@@ -58,9 +55,7 @@ void drawVeil() {
   shine = sparks();
 }`
 
-/** Into the one lit window. Its light comes out, and petals with it. */
 const WINDOW = `${GUST}
-/** Petals of one layer: they fly along, and turn over as they go. */
 vec4 petals(vec2 p, float seed, float density, float soft) {
   vec2 cell = floor(p);
   vec2 spot = fract(p) - 0.5;
@@ -72,14 +67,12 @@ vec4 petals(vec2 p, float seed, float density, float soft) {
   vec2 q = turned(spin * 0.5 + other * 9.0) * (spot - off);
   float tilt = 0.3 + 0.7 * abs(cos(spin));
   q /= mix(0.09, 0.15, other) * vec2(1.0, tilt);
-  /** Narrow where it hung on the flower, wide and notched at the other end. */
   float bend = q.y + 0.28 * q.x * q.x;
   float wide = 0.62 + 0.3 * q.x;
   float notch = 0.16 * exp(-bend * bend * 14.0) * step(0.0, q.x);
   float edge = length(vec2(q.x + notch, bend / wide));
   float shape = 1.0 - smoothstep(0.92 - soft, 1.0 + soft * 0.4, edge);
   float light = mix(0.46, 0.86, tilt) + 0.2 * q.x - 0.24 * bend;
-  /** The ink line of the drawings runs around it, softer the nearer it flies. */
   float line = smoothstep(0.8 - soft, 0.84 + soft * 0.3, edge);
   vec3 paper = vec3(0.82, 0.73, 0.59) * clamp(light, 0.2, 1.0);
   return vec4(mix(paper, vec3(0.03, 0.025, 0.02), line), shape);
@@ -107,7 +100,6 @@ void drawVeil() {
   drawPetals();
 }`
 
-/** A black cloak sweeps past. */
 const CLOAK = `
 float foldsAt(float along) {
   float fan = along + p.y * 0.12 + 0.09 * sin(p.y * 1.9 + now * 1.3);
@@ -132,7 +124,6 @@ void drawVeil() {
   paint *= grain * (0.75 + 0.25 * (1.0 - share.y));
 }`
 
-/** The light on the cross grows until it is a morning sky. */
 const MORNING = `
 void drawVeil() {
   vec2 toward = (p - a) / max(r, 0.001);
@@ -149,7 +140,6 @@ void drawVeil() {
   shine = vec3(0.7, 0.6, 0.42) * star;
 }`
 
-/** The glint on the mask stays alone in the dark, and becomes the lamp. */
 const GLINT = `
 float darkness() {
   float closing = smoothstep(-0.25, 0.25, r - mix(reach, -0.3, closed) + (cloud(p * 2.0 + now * 0.3) - 0.5) * 0.3);
@@ -179,7 +169,6 @@ void drawVeil() {
   shine = travellingSpark();
 }`
 
-/** How one scene gives way to the next, by the scene it starts from. */
 export const WAYS = {
   chess: FLAME,
   parley: WINDOW,

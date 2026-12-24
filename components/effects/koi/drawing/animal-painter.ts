@@ -27,7 +27,6 @@ import { furShape, headShapeOf, legShapeOf, tubeShape } from './painter-shapes'
 const MOST_ROWS = { bones: 10, ropes: 208 } as const
 const BONE_ROWS = 2
 
-/** What Three.js knows about a shader, and its types do not say. */
 interface Program {
   isReady: () => boolean
   getUniforms: () => unknown
@@ -70,11 +69,6 @@ function openRenderer(gl: WebGL2RenderingContext) {
   return renderer
 }
 
-/**
- * Paints koi and dragon with Three.js, in the graphics context the water
- * already uses. It paints into a picture of its own; the pond lays that
- * picture over the page.
- */
 export class Painter {
   private readonly renderer: WebGLRenderer
   private readonly scene = new Scene()
@@ -118,22 +112,15 @@ export class Painter {
     })
   }
 
-  /** Builds the parts for one animal. Done ahead, not in the middle of a move. */
   add(body: AnimalBody): PaintedAnimal {
     const known = this.animals.get(body)
     if (known) return known
     const animal = new PaintedAnimal(body, this.box)
     this.animals.set(body, animal)
-    /** Food lies over all of them, so it is painted last. */
     this.scene.add(...animal.meshes, this.food.mesh)
     return animal
   }
 
-  /**
-   * Starts all shaders at once and waits for them without holding the page.
-   * Then it reads the names of their values, one shader at a time, so that no
-   * part has to ask for them in the middle of a move.
-   */
   async ready(tell: (share: number) => void) {
     const { renderer, scene, camera } = this
     renderer.resetState()
@@ -152,7 +139,6 @@ export class Painter {
     }
   }
 
-  /** Takes note of where everything is, once a tick. */
   record(
     bodies: readonly AnimalBody[],
     hasJumped: boolean,
@@ -173,10 +159,6 @@ export class Painter {
     ropes.hold()
   }
 
-  /**
-   * Paints between the last two ticks: at `share` 0 the one before, at 1 the
-   * last one. Leaves the graphics card as if nothing had been set.
-   */
   draw(bodies: readonly AnimalBody[], area: PictureArea, share: number) {
     if (!this.target) return
     for (const animal of this.animals.values()) animal.hide()
@@ -202,7 +184,6 @@ export class Painter {
     renderer.resetState()
   }
 
-  /** The painted picture, for the shaders of the pond. */
   get picture(): Texture | null {
     const { target, renderer } = this
     if (!target) return null

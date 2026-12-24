@@ -13,7 +13,6 @@ const TYPES: Record<string, string> = {
 const rounded = (value: number) =>
   Math.abs(value) < 1e-6 ? 0 : Number(value.toPrecision(5))
 
-/** The later a number stands, the more it weighs, so a swap shows. */
 const weigh = (values: Iterable<number>) => {
   let sum = 0
   let weight = 1
@@ -50,7 +49,6 @@ function uniformsOf(source: string): Uniform[] {
     .filter(({ name }) => source.split(new RegExp(`\\b${name}\\b`)).length > 2)
 }
 
-/** Adds up everything the page tells the graphics card, picture by picture. */
 export function fakeCard() {
   const told = new Map<string, Sums>()
   let program: { uniforms: Uniform[]; source: string } | null = null

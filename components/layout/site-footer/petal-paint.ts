@@ -1,7 +1,6 @@
 import { type Fallen, type Floor, placeOf, SHAPES } from './fallen'
 import { type Flight, flightOf } from './flight'
 
-/** The ink line, in half petals, and how dark the curled edge is. */
 const LINE = 0.24
 const THINNEST_LINE = 1.3
 const CURL = 0.62
@@ -23,11 +22,6 @@ export class PetalPainter {
     this.ink = style.getPropertyValue('--color-background')
   }
 
-  /**
-   * A petal after a share of its way. At the end of it, 1, it lies: the same
-   * strokes in the same place, so the floor can take it over from the air
-   * without a pixel changing.
-   */
   draw(petal: number, share: number, floor: Floor) {
     const place = placeOf(petal, floor)
     const flight = flightOf(petal, share, floor.drop)

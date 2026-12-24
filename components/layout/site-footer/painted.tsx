@@ -10,7 +10,6 @@ interface Painting {
   className: string | undefined
   painterOn: (canvas: HTMLCanvasElement) => Painter | null
   sharpest: number
-  /** With reduced motion nothing is drawn, or one calm picture. */
   hasCalm?: boolean
 }
 
@@ -22,7 +21,6 @@ function keepPainting(
   sharpest: number,
   isCalm: boolean
 ): () => void {
-  /** A canvas that changes its size is empty, also while nobody looks. */
   let isEmpty = true
   const isMoving = () => !isCalm && picture.closest('[data-seen]') !== null
   const stopFitting = onResize(holder, () => {
@@ -46,7 +44,6 @@ function paintIn(
   sharpest: number,
   isCalm: boolean
 ): (() => void) | undefined {
-  /** A new canvas each time: one that was let go cannot be drawn on again. */
   const canvas = document.createElement('canvas')
   const painter = painterOn(canvas)
   if (!painter) {
@@ -70,10 +67,6 @@ function paintIn(
   }
 }
 
-/**
- * Draws on a canvas that lies on a picture, whatever the size of that, and only
- * while somebody looks. Without WebGL the holder is marked as still.
- */
 export function Painted(painting: Painting) {
   const { className, painterOn, sharpest, hasCalm } = painting
   const holderRef = useRef<HTMLDivElement>(null)

@@ -15,15 +15,12 @@ float noise(vec2 p) {
              mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }`
 
-/** The darkest and the lightest tone of a drawing, as its light is now. */
 export interface Tones {
   ink: Vector
   paper: Vector
 }
 
-/** Something drawn in code on top of a still drawing. */
 export interface Painter {
-  /** False while something it needs is still on its way. */
   draw: (seconds: number, tones: Tones) => boolean
   end: () => void
 }
@@ -48,7 +45,6 @@ export class Brush {
     gl.useProgram(program)
   }
 
-  /** Returns null where the browser cannot draw it. The still drawing stays. */
   static on(
     canvas: HTMLCanvasElement,
     name: string,

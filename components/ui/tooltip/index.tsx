@@ -10,35 +10,11 @@ import {
 } from 'react'
 import s from './tooltip.module.css'
 
-/**
- * Tooltip component built on Base UI for accessible hover hints.
- *
- * @example
- * ```tsx
- * <Tooltip content="This is helpful information">
- *   <button>Hover me</button>
- * </Tooltip>
- * ```
- *
- * @example
- * ```tsx
- * // With custom placement
- * <Tooltip content="Settings" side="right">
- *   <IconButton icon={<SettingsIcon />} />
- * </Tooltip>
- * ```
- */
-
 type TooltipProps = {
-  /** Content to display in the tooltip */
   content: ReactNode
-  /** The trigger element (must be a single element that accepts ref) */
   children: ReactNode
-  /** Side of the trigger to place the tooltip */
   side?: 'top' | 'right' | 'bottom' | 'left'
-  /** Additional class for the popup */
   className?: string
-  /** Delay in ms before showing (default: 600) */
   delay?: number
 }
 
@@ -54,13 +30,11 @@ function Tooltip({
       <BaseTooltip.Root {...(delay !== undefined ? { delay } : {})}>
         <BaseTooltip.Trigger
           render={(triggerProps) => {
-            // If child is a valid element, clone it with trigger props
             if (isValidElement(children)) {
               return cloneElement(children, {
                 ...triggerProps,
               } as Record<string, unknown>)
             }
-            // Fallback to span wrapper
             return <span {...triggerProps}>{children}</span>
           }}
         />
@@ -85,7 +59,6 @@ function Tooltip({
   )
 }
 
-// Compound components for advanced usage
 const Provider = BaseTooltip.Provider
 const Root = BaseTooltip.Root
 const Trigger = BaseTooltip.Trigger
@@ -116,7 +89,6 @@ const Arrow = ({
   <BaseTooltip.Arrow className={cn(s.arrow, className)} {...props} />
 )
 
-// Attach compound components
 Tooltip.Provider = Provider
 Tooltip.Root = Root
 Tooltip.Trigger = Trigger

@@ -8,7 +8,6 @@ export interface RiverPage {
   height: number
 }
 
-/** The fall, as the camera of the scene sees it. Null while it is far off. */
 export function fallViewOf(
   world: World,
   { climbs, width, height }: RiverPage
@@ -19,7 +18,6 @@ export function fallViewOf(
   const left = (start - view.top) * (climbs ? -1 : 1)
   if (left > height * 1.25) return null
   const top = climbs ? Math.min(start, view.top) : Math.max(start, view.top)
-  /** From below all of the fall is in sight, from above its lip comes first. */
   const near = climbs ? 1 : rise(0.55, 0, left / height)
   const isInFall = world.activity === 'scene'
   return {
@@ -30,7 +28,6 @@ export function fallViewOf(
   }
 }
 
-/** The river grows from `least` at the hero to all of it at the fall. */
 export function riverStrengthOf(
   world: World,
   { climbs, height }: RiverPage,

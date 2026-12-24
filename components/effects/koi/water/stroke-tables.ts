@@ -8,7 +8,6 @@ const FOAMS = 13
 const MIDDLE = 1390
 const LANDS = 1996
 
-/** The strokes of the fall: place from its middle, half width, top, load, speed. */
 // biome-ignore format: a table reads best in rows
 const FALL: readonly (readonly [number, number, number, number, number])[] = [
   [-58, 12, 420, 0.40, 1.0], [56, 10, 380, 0.36, 0.92],

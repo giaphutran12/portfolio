@@ -4,11 +4,6 @@ import type { Box } from '@/components/effects/koi/shared/box'
 import { rise } from '@/components/effects/koi/shared/numbers'
 import type { Push } from './water-surface'
 
-/**
- * Crests off the flanks of a body: page pixels between two places that push,
- * how far a push reaches past the skin, how strong it is, how many times a
- * second it swells, and how long one swell is on the skin.
- */
 const CREST = {
   gap: 24,
   reach: 18,
@@ -16,7 +11,6 @@ const CREST = {
   beat: 1.8,
   length: 118,
 } as const
-/** Page pixels beside a body in which words may still be bent. */
 const LENS_REACH = 64
 
 export const touches = (a: Box, b: Box) =>
@@ -47,7 +41,6 @@ export function around(
   }
 }
 
-/** Where a long body bends the page: a chain of small boxes, not one large. */
 export function alongBody({ spine, unit, head }: AnimalBody): Box[] {
   const step = 10
   const room = unit + LENS_REACH
@@ -59,7 +52,6 @@ export function alongBody({ spine, unit, head }: AnimalBody): Box[] {
   return boxes
 }
 
-/** Strokes of water stay away from a block. */
 export const calmFor = (box: Box): Box => ({
   left: box.left + PADDING - 10,
   top: box.top + PADDING - 10,
@@ -67,7 +59,6 @@ export const calmFor = (box: Box): Box => ({
   height: Math.max(0, box.height - PADDING * 2 + 20),
 })
 
-/** Narrow pushes along a body, stronger and weaker as its skin runs by. */
 export function flanksOf(figure: AnimalBody, clock: number): Push[] {
   const { spine } = figure
   const found: Push[] = []

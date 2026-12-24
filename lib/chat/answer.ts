@@ -68,7 +68,6 @@ async function askTheFirstAwake(
   return null
 }
 
-/** Returns null when no model could answer. */
 export async function answer(
   messages: readonly ChatMessage[]
 ): Promise<string | null> {

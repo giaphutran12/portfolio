@@ -1,6 +1,5 @@
 import { ALONG, CANVAS, PAINT, SKIN, WIND } from './shader-parts'
 
-/** A fin between two rays, or one hair or whisker along one strand. */
 export const RIBBON_VERTEX = `
 in vec2 grid;
 in vec4 strands;
@@ -56,7 +55,6 @@ void main() {
     float rib = smoothstep(0.35, 0.75, thin.r) * mix(0.9, 0.7, t);
     ink = mix(0.62, 0.20, t) + 0.62 * rib * mix(1.0, 0.8, t);
     cover = worn * mix(1.0, 0.35 + 0.65 * smoothstep(0.38, 0.62, web.r), smoothstep(0.1, 0.7, t));
-    /** The soft fin of the koi dries into bare bristles on the dragon. */
     float dry = torn_(thin.r * 0.55 + web.r * 0.45 - mix(0.26, 0.66, t));
     ink = mix(ink, 1.0, grown);
     cover = mix(cover, dry, smoothstep(0.0, 0.5, grown));
@@ -71,7 +69,6 @@ void main() {
   color = lay(ink, 0.0, cover);
 }`
 
-/** Flames of the brush that leave the skin of the body: ridge and belly. */
 export const FUR_VERTEX = `
 in vec2 grid;
 in vec4 root;
@@ -91,18 +88,15 @@ void main() {
   vec3 out3 = normalize(body.side * c + body.up * s);
   float more_ = 1.0;
   if (more.z > 0.5) {
-    /** Along the two edges we see, whatever way the body is turned. */
     out3 = normalize(right * sign(root.y) + vec3(0.0, 0.0, 0.22));
     more_ = mix(0.72, 1.3, smoothstep(-0.5, 0.6, dot(right * sign(root.y), body.up)));
   }
   vec3 skin = body.here.xyz + out3 * girth.x * 0.84;
   float t = grid.x;
   float long_ = root.z * girth.x * amount * more_;
-  /** Hair lies back. Wind from behind gets under it and lifts it. */
   float blows = blowing();
   float under = max(0.0, dot(ahead.xy, breeze));
   float loose = 0.5 + 0.5 * sin(more.y * 57.0);
-  /** A gust runs down the body, and between two of them the hair lies still. */
   float front = sin(clock * 1.9 - root.x * 15.0 + 1.2 * sin(clock * 0.53));
   float puff = smoothstep(-0.15, 0.95, front) * min(1.0, blows * 1.6);
   float lay = more.x * (1.0 - min(0.7, under * (0.35 + 0.7 * loose) * (1.0 - 0.7 * more.w) + 0.4 * puff * (0.35 + 0.65 * loose)) - 0.12 * blows * loose);
@@ -110,13 +104,11 @@ void main() {
   vec3 way = normalize(out3 * (1.0 - lay) - ahead * lay);
   vec3 spot = skin + (way * t - ahead * t * t * 0.62) * long_;
   spot += right * girth.z * t * t * long_ * 0.7;
-  /** Wind that runs from the head to the tail; every tuft answers late. */
   float gust = 0.62 * sin(clock * 2.1 - root.x * 17.0 + more.y * 1.5)
     + 0.38 * sin(clock * 3.7 - root.x * 41.0 + more.y * 6.0);
   gust *= 1.0 + 0.9 * blows * loose;
   float flutter = sin(clock * 11.0 - root.x * 90.0 + more.y * 6.28) * puff * (0.4 + 0.6 * loose);
   spot += right * flutter * 0.2 * t * t * long_;
-  /** Soft hair bends along its whole length, root first and tip last. */
   float soft = more.w;
   float bend = sin(clock * 3.4 - t * 3.0 - root.x * 34.0 + more.y * 2.2) + 0.5 * sin(clock * 6.1 - t * 5.0 - root.x * 71.0 + more.y * 6.28);
   spot += right * bend * soft * (0.1 + 0.26 * puff) * t * (0.5 + t) * long_;
@@ -147,7 +139,6 @@ void main() {
   color = lay(gap, 0.0, cover);
 }`
 
-/** What they eat: a grain, or the burning pearl that dragons hunt. */
 export const FOOD_VERTEX = `
 in vec2 corner;
 in vec3 morsel;
@@ -166,7 +157,6 @@ in vec2 place;
 flat in vec2 kind_;
 uniform float clock;
 ${PAINT}
-/** One tongue of fire: it stands on the pearl and licks to a thin tip. */
 float tongue(vec2 p, float at, float high, float wide, float late) {
   float up = (0.7 - p.y) / high;
   float sway = sin(up * 4.2 - clock * 6.5 + late) * 0.34 * up + 0.30 * up * up;
@@ -192,7 +182,6 @@ void main() {
   float dark = torn_(fire + rough + 0.16);
   float ball = torn_(1.0 - round_);
   float rim = torn_(1.2 - round_);
-  /** Shade along its lower edge, in strokes. */
   float low = length(place + vec2(0.30, 0.36));
   float ink = ball * (1.0 - torn_(low - 1.0 + (hair.g - 0.5) * 0.7));
   float red = flame * (1.0 - rim);

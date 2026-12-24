@@ -1,9 +1,4 @@
-/**
- * The two baked meshes as files. Every corner is stored as the step from the
- * corner before it, one number after the other, so they pack small.
- */
 export interface Column {
-  /** Numbers for each corner. */
   wide: number
   data: Int16Array | Int8Array
 }
@@ -89,9 +84,7 @@ export function unpackShape(file: ArrayBuffer): Shape {
   return { count, corners, columns }
 }
 
-/** Numbers in a file to units of the body. */
 export const HEAD_SCALE = 10_000
 export const LEG_SCALE = 30_000
 
-/** What a corner of the head belongs to. */
 export const HEAD_PART = { face: 0, antler: 1, mane: 2, beard: 3 } as const

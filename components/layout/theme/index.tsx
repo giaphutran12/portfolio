@@ -6,24 +6,17 @@ import type { Themes } from '@/styles/colors'
 import { type ThemeName, themes } from '@/styles/config'
 import type { StandardContext } from '@/utils/context'
 
-// Standard context state
 export interface ThemeState {
   name: ThemeName
   theme: Themes[ThemeName]
 }
 
-// Standard context actions
 export interface ThemeActions {
   setTheme: (theme: ThemeName) => void
 }
 
-// Standard context type
 export type ThemeContextStandard = StandardContext<ThemeState, ThemeActions>
 
-/**
- * @deprecated Use ThemeContextStandard for new implementations.
- * This type is kept for backward compatibility.
- */
 export interface ThemeContextLegacyType {
   name: ThemeName
   theme: Themes[ThemeName]
@@ -32,23 +25,8 @@ export interface ThemeContextLegacyType {
 
 const ThemeContextInternal = createContext<ThemeContextStandard | null>(null)
 
-/**
- * @deprecated Use useTheme() which returns { state, actions }.
- * Kept as export for backward compatibility.
- */
 export const ThemeContext = ThemeContextInternal
 
-/**
- * Hook to access the theme context with standard structure.
- * Returns { state, actions } for new implementations.
- *
- * @example
- * ```tsx
- * const { state, actions } = useTheme()
- * const { name, theme } = state
- * const { setTheme } = actions
- * ```
- */
 export function useTheme(): ThemeContextStandard {
   const context = useContext(ThemeContextInternal)
   if (!context) {
@@ -57,10 +35,6 @@ export function useTheme(): ThemeContextStandard {
   return context
 }
 
-/**
- * @deprecated Use useTheme() which returns { state, actions }.
- * This hook is kept for backward compatibility.
- */
 export function useThemeLegacy(): ThemeContextLegacyType {
   const { state, actions } = useTheme()
   return {

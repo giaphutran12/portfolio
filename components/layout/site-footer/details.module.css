@@ -1,8 +1,3 @@
-/* One small thing that moves on each still drawing. Places are percent of the
-   drawing: the tall one first, then the wide one. All of it but the flame
-   waits while nobody looks (data-seen), and none of it moves with reduced
-   motion. */
-
 .flame,
 .glow,
 .flag,
@@ -24,8 +19,6 @@
 [data-seen] .motes > div {
   animation-play-state: running;
 }
-
-/* The chess game: the flame of the lamp, and its light. */
 
 .flame {
   top: 75.1%;
@@ -54,9 +47,6 @@
   animation: glow 5.3s ease-in-out infinite;
 }
 
-/* Baldwin: the flag of Jerusalem. There is none in the drawing, only its pole.
-   Without WebGL a still one hangs there. */
-
 .flag {
   top: 49.851%;
   left: 9.848%;
@@ -69,7 +59,6 @@
     url("/footer/flag-black.webp") 72.4% 55.5% / 63.6% 89.6% no-repeat;
 }
 
-/* A spark on the silver, no bigger than a star */
 .glint {
   top: 56.4%;
   left: 58.9%;
@@ -84,18 +73,12 @@
   animation: spark 7s ease-in-out 2s infinite;
 }
 
-/* Around the cross: petals fall, land and stay. The box is the floor and the
-   air over it, see FLOORS in fallen.ts. */
-
 .petals {
   top: 43%;
   left: 0;
   width: 100%;
   height: 57%;
 }
-
-/* The parley: a candle behind the one lit window. The halo lights the drawn
-   stones around it, the shutter darkens the pane while the light is low. */
 
 .halo,
 .shutter {
@@ -125,16 +108,12 @@
   animation: dim 7s ease-in-out infinite;
 }
 
-/* The same share of both drawings is open ground */
 .dust {
-  /* BOX in dust.ts */
   top: 66%;
   left: 0;
   width: 100%;
   height: 28%;
 }
-
-/* The upright cross: motes hang in the light beside the curtain */
 
 .motes {
   top: 48%;

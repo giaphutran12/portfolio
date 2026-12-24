@@ -77,8 +77,6 @@ export async function addItem(
   let cartId = _cookies.get('cartId')?.value
   let cart: unknown
 
-  // This is here beacuse cookie can only be set server side
-  // and useFormState executes the addItem action in the server
   if (!cartId) {
     cart = await createCart()
     cartId = (cart as { id: string }).id
@@ -86,7 +84,7 @@ export async function addItem(
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 30, // 30 days
+      maxAge: 60 * 60 * 24 * 30,
     })
   }
 

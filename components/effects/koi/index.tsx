@@ -6,12 +6,10 @@ import s from './koi.module.css'
 import { noteProgress, skipProgress } from './page/loading-progress'
 
 const STILL = '(prefers-reduced-motion: reduce), (forced-colors: active)'
-/** After this long without word of a graphics card there is none. */
 const PATIENCE_MS = 6000
 
 const isStill = () => window.matchMedia(STILL).matches
 
-/** Opens the pond on `canvas`. Returns how to close it, at any moment. */
 function startPond(canvas: HTMLCanvasElement) {
   let close: (() => void) | undefined
   let isGone = false
@@ -32,11 +30,6 @@ function startPond(canvas: HTMLCanvasElement) {
   }
 }
 
-/**
- * The koi that swims over the page, climbs the fall and becomes the dragon. It
- * waits until the gold lines report real graphics, so slow devices never
- * download it.
- */
 export function Koi() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const hasGraphics = useSyncExternalStore(onGraphics, getGraphics, () => false)

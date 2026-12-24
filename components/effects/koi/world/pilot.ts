@@ -24,30 +24,18 @@ import { StayingInWindow } from './staying-in-window'
 import type { World } from './world'
 
 export const CRUISE = 330
-/** One unit of its body on a desktop, where its feeding was tuned. */
 const DESKTOP_UNIT = 38.5
-/** The dragon moves along with the window by this share. */
 const GRIP = 0.985
-/** He may lag behind the window by this share of its height, never more. */
 const SLACK = 0.16
-/** So many seconds without scrolling until he begins to dance. */
 const DANCES = 1
-/** How much faster he flies when all of him is out of the window. */
 const HURRY = 1.5
-/** The jaws close on what is so near to the teeth, in units of the head. */
 const BITES = 0.7
-/** But only when they are so far open, or chomp already. 1 is as wide as they go. */
 const BITES_FROM = 0.7
-/** And the neck strikes at it from here, so fast to the side at most. */
 const STRIKES = { from: 5, each: 7, most: 6.5 } as const
-/** He flies slower at his feast, so that he is seen eating. */
 const SAVOURS = 0.62
-/** At his feast the jaws stay so far in, in shares of the shorter side. */
 const FEASTS_IN = 0.36
-/** And while more food waits he chews on the run. */
 const CHEWS_AT = 1.3
 
-/** Flies the dragon over the page: where to, how fast, and never out of sight. */
 export class Pilot {
   private readonly world: World
   private readonly flight: Flight
@@ -67,18 +55,15 @@ export class Pilot {
     this.inwardStroke = new InwardStroke(flight)
   }
 
-  /** A new flight begins right where he is. */
   takeOff() {
     this.inwardStroke.end()
   }
 
-  /** He is not over the page any more. */
   land() {
     this.dance.stop()
     this.diving.forget()
   }
 
-  /** He comes in over the edge, where the page is empty. */
   comeIn(isUp: boolean) {
     const { flight, world } = this
     const { view } = world
@@ -106,7 +91,6 @@ export class Pilot {
     return best?.x ?? view.width / 2
   }
 
-  /** One tick over the page. */
   fly() {
     const { dive } = this.world
     if (dive.isBusy) this.dance.stop()
@@ -121,7 +105,6 @@ export class Pilot {
     this.diving.withPage()
   }
 
-  /** The usual flight: over the page, softly along with the window. */
   private cruise() {
     this.driftWithWindow()
     this.biteWhatIsNear()
@@ -152,13 +135,11 @@ export class Pilot {
     return CRUISE * Math.max(0.7, this.world.fit)
   }
 
-  /** At rest, with an empty mouth. */
   private get mayDance(): boolean {
     const { world, flight } = this
     return world.secondsSinceScroll > DANCES && !flight.chewing.isFull
   }
 
-  /** At the pace of the dance his circles in the air are wider than the window. */
   private get isTooFastToLeaveTheDance(): boolean {
     const { dance, flight } = this
     const isFast = flight.speed > this.cruiseSpeed * HURRY
@@ -172,7 +153,6 @@ export class Pilot {
     this.dance.perform(TICK, flight, world, most)
   }
 
-  /** It moves with the window, and so does the place it is on its way to. */
   follow(along: number) {
     if (along === 0) return
     this.flight.shift(0, along)
@@ -180,7 +160,6 @@ export class Pilot {
     this.inwardStroke.shift(along)
   }
 
-  /** The page stops: one easy curve, out of the dive and into its usual way. */
   private brake() {
     const { inwardStroke, world } = this
     if (!inwardStroke.isOn) {
@@ -191,7 +170,6 @@ export class Pilot {
     this.diving.brake(inwardStroke.heading, this.cruiseSpeed)
   }
 
-  /** Wind runs along its flanks when it is fast. */
   wind() {
     const { flight, world } = this
     const { view, waterEffects, dice } = world
@@ -206,7 +184,6 @@ export class Pilot {
     waterEffects.streak(x, y, heading, mix(60, 190, dice()) * mix(0.6, 1, fast))
   }
 
-  /** Over the page: food first, else long curves through the window. */
   private chooseCourse(): FlightCourse | null {
     const food = this.goForFood()
     if (food) {
@@ -233,7 +210,6 @@ export class Pilot {
     return this.inwardStroke.course(this.cruiseSpeed, view, emptySpace)
   }
 
-  /** Long curves through the window, a little the way the reader goes. */
   private roam(): FlightCourse {
     const { flight, roamingPath, world } = this
     const { view, scrollSpeed, gaze, emptySpace } = world
@@ -255,7 +231,6 @@ export class Pilot {
     }
   }
 
-  /** How fast the neck reaches aside for food right before the jaws. */
   private strikeAt(maw: Point): number {
     const { flight, world } = this
     const { unit } = world.mainAnimal.animalBody
@@ -292,7 +267,6 @@ export class Pilot {
     flight.chewing.strike = this.strikeAt(flight.betweenJaws)
   }
 
-  /** Food in the air: one turn, one rush, one bite. */
   private goForFood(): FlightCourse | null {
     const { flight, world } = this
     const { meal, view, mainAnimal } = world
@@ -312,7 +286,6 @@ export class Pilot {
     return flight.chewing.isFull ? this.savour(course, radiusPx) : course
   }
 
-  /** With his mouth full he goes on to the next piece, or slowly straight on. */
   private savour(next: FlightCourse | null, radius: number): FlightCourse {
     const { cruiseSpeed, flight } = this
     const { view } = this.world

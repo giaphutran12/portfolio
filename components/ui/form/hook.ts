@@ -16,23 +16,6 @@ import type {
   UseFormReturn,
 } from './types'
 
-/**
- * Form hook that integrates with React 19's useActionState for server actions.
- *
- * @example
- * ```tsx
- * const { formAction, onSubmit, register, isPending, isReady, errors } = useForm({
- *   action: myServerAction,
- * })
- *
- * return (
- *   <form action={formAction} onSubmit={onSubmit}>
- *     <input {...register(0)} />
- *     <button disabled={!isReady || isPending}>Submit</button>
- *   </form>
- * )
- * ```
- */
 export function useForm<T = unknown>({
   action,
   initialState = null,
@@ -52,7 +35,6 @@ export function useForm<T = unknown>({
   )
   const registeredCount = useRef(0)
 
-  // Initialize state for a specific input when it registers
   function initializeInput(
     index: number,
     input: HTMLInputElement | HTMLTextAreaElement | null
@@ -64,7 +46,6 @@ export function useForm<T = unknown>({
     })
     setIsValid((prev) => {
       const next = [...prev]
-      // Hidden inputs are always valid, others start as invalid until validated
       const isHidden =
         input?.id === 'hidden' ||
         (input instanceof HTMLInputElement && input.type === 'hidden')
@@ -106,15 +87,12 @@ export function useForm<T = unknown>({
       element instanceof HTMLInputElement ? element.type : 'textarea'
     const validator = validators[element.id] || validators[elementType]
 
-    // If no custom validator, field is valid if it has a value (for required) or always valid (for optional)
     const isRequired = element.required
     let isValidValue: boolean
 
     if (validator) {
-      // Use custom validator
       isValidValue = value === '' ? false : validator(value)
     } else {
-      // No custom validator - valid if has value or not required
       isValidValue = value !== '' || !isRequired
     }
 
@@ -179,13 +157,11 @@ export function useForm<T = unknown>({
   }
 }
 
-// Built-in validators (uses same Zod schemas as server-side validation)
 const validators: Record<string, (value: string) => boolean> = {
   email: zodToValidator(emailSchema),
   phone: zodToValidator(phoneSchema),
 }
 
-// Allow extending validators
 export function addValidator(id: string, fn: (value: string) => boolean) {
   validators[id] = fn
 }

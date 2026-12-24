@@ -51,7 +51,6 @@ export function Dropdown({
       >
         <span>{selected && !isOpened ? options[selected] : placeholder}</span>
       </button>
-      {/* Activity pre-renders options for instant first open */}
       <Activity mode={isOpened ? 'visible' : 'hidden'}>
         <div
           className={s.options}

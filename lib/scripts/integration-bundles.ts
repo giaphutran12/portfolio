@@ -1,25 +1,12 @@
-/**
- * Integration Bundles Configuration
- *
- * Defines which dependencies, folders, and files belong to each integration.
- * Used by the setup script to selectively remove unused integrations.
- */
-
 export interface BarrelExport {
-  /** Path to the barrel export file (e.g., 'components/ui/index.ts') */
   file: string
-  /** Pattern to match export lines to remove (e.g., 'sanity-image') */
   pattern: string
 }
 
 export interface CodeTransform {
-  /** Path to the file to transform */
   file: string
-  /** Regex patterns to remove from the file (with flags) */
   patterns: Array<{
-    /** The regex pattern as a string */
     regex: string
-    /** Regex flags (e.g., 'gm' for global multiline) */
     flags: string
   }>
 }
@@ -27,21 +14,13 @@ export interface CodeTransform {
 export interface IntegrationBundle {
   name: string
   description: string
-  /** Dependencies to remove from package.json */
   dependencies: string[]
-  /** Dev dependencies to remove from package.json */
   devDependencies: string[]
-  /** Folders to remove */
   folders: string[]
-  /** Individual files to remove */
   files: string[]
-  /** Patterns to check in next.config.ts (for manual cleanup hints) */
   configPatterns: string[]
-  /** Environment variables this integration uses */
   envVars: string[]
-  /** Barrel exports to update when this integration is removed */
   barrelExports: BarrelExport[]
-  /** Code transformations to apply when this integration is removed */
   codeTransforms: CodeTransform[]
 }
 
@@ -151,13 +130,11 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
       {
         file: 'lib/features/index.tsx',
         patterns: [
-          // Remove the LazyGlobalCanvas import
           {
             regex:
               'const LazyGlobalCanvas = dynamic\\([\\s\\S]*?\\{ ssr: false \\}\\s*\\)\\s*',
             flags: 'gm',
           },
-          // Remove the WebGL component render
           {
             regex:
               '\\s*\\{/\\* WebGL/WebGPU Canvas - lazy loaded, only mounts when <Wrapper webgl> is used \\*/\\}\\n\\s*<LazyGlobalCanvas(?:\\s+[^>]*)?\\s*/>',
@@ -168,7 +145,6 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
       {
         file: 'lib/dev/cmdo.tsx',
         patterns: [
-          // Remove the webgl toggle
           {
             regex:
               '\\s*<OrchestraToggle id="webgl" defaultValue=\\{true\\}>\\s*🧊\\s*</OrchestraToggle>',
@@ -179,51 +155,42 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
       {
         file: 'components/layout/wrapper/index.tsx',
         patterns: [
-          // Remove Canvas import
           {
             regex: "import \\{ Canvas \\} from '@/webgl/components/canvas'\\n",
             flags: 'gm',
           },
-          // Remove webgl prop JSDoc comment
           {
             regex:
               '\\n  /\\*\\*\\n   \\* Enable WebGL for this page\\.[\\s\\S]*?\\*/\\n  webgl\\?: boolean',
             flags: 'gm',
           },
-          // Remove webgl param from function
           {
             regex: '\\n  webgl = false,',
             flags: 'gm',
           },
-          // Replace <Canvas root={webgl}> with nothing (keep children)
           {
             regex: '<Canvas root=\\{webgl\\}>',
             flags: 'gm',
           },
-          // Replace </Canvas> with nothing
           {
             regex: '</Canvas>',
             flags: 'gm',
           },
-          // Remove WebGL example from JSDoc
           {
             regex:
               '\\n \\* @example\\n \\* ```tsx\\n \\* // With WebGL content[\\s\\S]*?\\* ```',
             flags: 'gm',
           },
-          // Remove @param webgl line
           {
             regex:
               '\\n \\* @param props\\.webgl - Whether to activate WebGL for this page',
             flags: 'gm',
           },
-          // Remove WebGL benefits documentation block
           {
             regex:
               "\\n \\* When `webgl` is true[\\s\\S]*?\\* - \\*\\*Zero overhead\\*\\*: Non-WebGL pages don't trigger any WebGL code",
             flags: 'gm',
           },
-          // Clean up JSDoc title (remove ", and WebGL")
           {
             regex: ', and WebGL',
             flags: 'gm',
@@ -247,13 +214,11 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
       {
         file: 'lib/dev/index.tsx',
         patterns: [
-          // Remove the Studio import
           {
             regex:
               '// Dynamically load debug tools\\s*const Studio = dynamic\\([\\s\\S]*?\\{ ssr: false \\}\\s*\\)\\s*',
             flags: 'gm',
           },
-          // Remove the Studio render
           {
             regex: '\\s*\\{studio && <Studio />\\}',
             flags: 'gm',
@@ -263,7 +228,6 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
       {
         file: 'lib/dev/cmdo.tsx',
         patterns: [
-          // Remove the studio toggle
           {
             regex: '\\s*<OrchestraToggle id="studio">⚙️</OrchestraToggle>',
             flags: 'gm',
@@ -274,19 +238,10 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
   },
 }
 
-/**
- * Get all integration names
- */
 export const getIntegrationNames = () => Object.keys(INTEGRATION_BUNDLES)
 
-/**
- * Get bundle by name
- */
 export const getBundle = (name: string) => INTEGRATION_BUNDLES[name]
 
-/**
- * Get all dependencies for selected integrations
- */
 export const getDependenciesForIntegrations = (integrations: string[]) => {
   const deps = new Set<string>()
   const devDeps = new Set<string>()

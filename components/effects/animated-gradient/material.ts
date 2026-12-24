@@ -92,14 +92,14 @@ export class AnimatedGradientMaterial extends MeshBasicMaterial {
 
     parameters.vertexShader = parameters.vertexShader.replace(
       'void main() {',
-      /* glsl */ `uniform vec2 uAspect;
+      `uniform vec2 uAspect;
       
       void main() {`
     )
 
     parameters.vertexShader = parameters.vertexShader.replace(
       '#include <uv_vertex>',
-      /* glsl */ `
+      `
       #include <uv_vertex>
       vUv += (uAspect - 1.) * 0.5;
       vUv /= uAspect;
@@ -108,7 +108,7 @@ export class AnimatedGradientMaterial extends MeshBasicMaterial {
 
     parameters.fragmentShader = parameters.fragmentShader.replace(
       'void main() {',
-      /* glsl */ `
+      `
       ${NOISE.FBM_3D(2)}
 
       uniform vec2 uAspect;
@@ -129,7 +129,7 @@ export class AnimatedGradientMaterial extends MeshBasicMaterial {
 
     parameters.fragmentShader = parameters.fragmentShader.replace(
       'vec4 diffuseColor = vec4( diffuse, opacity );',
-      /* glsl */ `
+      `
       vec2 fragCoord = gl_FragCoord.xy;
 
       vec2 screenUV = fragCoord / (uResolution.xy * uDpr);
@@ -170,7 +170,6 @@ export class AnimatedGradientMaterial extends MeshBasicMaterial {
 
       vec4 diffuseColor = vec4( color, alpha );
 
-      // diffuseColor = texture2D(uFlowmap, fragCoord / (uResolution.xy * uDpr));
       `
     )
   }

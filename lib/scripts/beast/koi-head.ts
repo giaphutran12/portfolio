@@ -8,10 +8,6 @@ import {
   sameOnBothSides,
 } from './clay'
 
-/**
- * The head of the koi. x runs to the nose, y up, z sideways.
- * The neck joins at the origin with a half width of about 0.45.
- */
 const back = ball([0.1, 0, 0], [0.62, 0.42, 0.6])
 const dome = ball([0.2, 0.04, 0], [0.5, 0.36, 0.5])
 const face = rope(

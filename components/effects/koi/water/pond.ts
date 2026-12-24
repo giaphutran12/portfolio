@@ -35,33 +35,22 @@ import { type Drip, type Push, WaterSurface } from './water-surface'
 
 const QUIET_CELL = 6
 const SHARPEST = { animals: 1.5, water: 1.25 } as const
-/** Paint is judged over so many page pixels, wider than one scale. */
 const BROAD = 9
-/** So near a stroke the scales leave room for it, in page pixels. */
 const QUIET_BAND = 2
-/** From so much paint on a body does it count as painted, for the letters. */
 const PAINTED = { small: 0.3, large: 0.4 } as const
-/** Share of the travelling wave that small and large letters follow. */
 const SWAY = { small: 1.2, large: 1.7 } as const
-/**
- * Small letters bend by this share, so a line at an edge can be read. Of a
- * picture only what is beside a body is seen, so that bends more.
- */
 const BEND = { small: 0.5, large: 1, picture: 1.4 } as const
-/** In the air it is farther off, so its shadow is too, and softer. */
 const SHADOW = {
   swimming: { shade: [5, 9], shadeSoft: 2.6 },
   flying: { shade: [9.125, 17.325], shadeSoft: 3.75 },
 } as const
 
-/** A light section: where it is, and its own colour, 0 to 1 each. */
 export interface Band {
   start: number
   end: number
   ground: readonly [number, number, number]
 }
 
-/** A thin line of the page, and where it is on the canvas. */
 export interface Line extends Box {
   paint: BorderLine['paint']
 }
@@ -78,25 +67,15 @@ export interface PondSize {
 }
 
 export interface Look {
-  /** Pixel of the water at the top of the canvas. */
   top: number
-  /** The fall through the camera, or null where there is none. */
   fall: FallView | null
   isFlying: boolean
-  /** How much river there is behind the words, 0 to 1. */
   river: number
-  /** Between the last two ticks. */
   share: number
-  /**
-   * How far the window has moved since the moment at `share`. The bodies go
-   * along with the window, so they are drawn that much farther down the page.
-   */
   ahead: number
   floats: readonly Float[]
   bands: readonly Band[]
-  /** Boxes, in canvas pixels, where the water keeps quiet. */
   quiet: readonly Box[]
-  /** Share of the loose ink that keeps away from words, 0 to 1. */
   tidy: number
   films: readonly Film[]
   rules: readonly Line[]
@@ -141,7 +120,6 @@ const paperOf = (bands: readonly Band[]) => ({
 
 type SharedValues = ReturnType<Pond['sceneOf']>
 
-/** Draws the whole pond on one canvas over the page. */
 export class Pond {
   readonly gl: WebGL2RenderingContext
   readonly brush: Surface
@@ -160,7 +138,6 @@ export class Pond {
   private waterPicture: Surface
   private quiet: Surface
 
-  /** Starts all shaders. Nothing may be drawn before they are ready. */
   constructor(gl: WebGL2RenderingContext, river: River) {
     this.gl = gl
     this.brush = brushSurface(gl)
@@ -223,7 +200,6 @@ export class Pond {
     this.lens.record(figures, hasJumped)
   }
 
-  /** One tick: bodies stir the water and the ink in it, and bend the page. */
   stir(
     pushes: readonly Push[],
     drips: readonly Drip[],
@@ -236,7 +212,6 @@ export class Pond {
   draw(figures: readonly AnimalBody[], look: Look) {
     const { gl } = this
     this.pictures.keepOnly(look.films)
-    /** The bodies and the bend they make in the words move as one. */
     const top = look.top - look.ahead
     this.painter?.draw(figures, { size: this.area, top }, look.share)
     openPicture(gl, this.waterPicture)
@@ -313,7 +288,6 @@ export class Pond {
     })
   }
 
-  /** Words lie over everything, in whichever ink can be read. */
   private drawWords({ words, box }: Print, scene: SharedValues) {
     const { texture, fontSize, density } = words
     if (!texture) return

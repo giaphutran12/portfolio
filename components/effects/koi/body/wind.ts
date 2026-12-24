@@ -1,45 +1,29 @@
 import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
 
-/** So many cells of air lie over the window, whatever its shape. */
 const CELLS = 760
-/** Cells the air crosses in a second at full wind. */
 const PACE = 11
-/** Rounds that keep the air from piling up anywhere. */
 const ROUNDS = 10
-/** How soon the air takes up the wind from outside, per second. */
 const FEEDS = 1.1
-/** How firmly a body in the way carries the air along, per second. */
 const HOLDS = 16
-/** Small swirls die in a grid this coarse. This keeps them turning. */
 const SWIRL = 7
 const FASTEST = 2.6
 
-/** Change from cell to cell, along a row or, by a row's width, down. */
 const slope = (field: Float32Array, at: number, stride: number) =>
   ((field[at + stride] ?? 0) - (field[at - stride] ?? 0)) / 2
 
-/** Where the air is: the window, on the page. */
 interface WindowArea {
   width: number
   height: number
   top: number
 }
 
-/** A part of a body that stands in the wind. */
 interface Bulk extends Point {
-  /** 0 empty air, 1 solid. */
   solid: number
 }
 
-/**
- * Air over the window: a small grid that wind blows through. It cannot be
- * pressed together, so it has to go around a body, and it swirls behind it.
- * Speeds are in shares of a full wind.
- */
 export class WindField {
   private wide = 0
   private high = 0
-  /** Pixels across one cell. */
   grain = 1
   private sky: WindowArea = { width: 1, height: 1, top: 0 }
   private u = new Float32Array(0)
@@ -49,7 +33,6 @@ export class WindField {
   private last: Point[] = []
   time = 0
 
-  /** Follows the window. A window of another shape starts with fresh air. */
   over(sky: WindowArea) {
     const isSame =
       this.sky.width === sky.width && this.sky.height === sky.height
@@ -67,10 +50,6 @@ export class WindField {
     this.last = []
   }
 
-  /**
-   * The wind from outside at a height of the window. It comes from the left,
-   * in gusts that are never quite the same.
-   */
   private wind(share: number): Point {
     const { time } = this
     const gust =
@@ -94,7 +73,6 @@ export class WindField {
     this.drift(seconds)
   }
 
-  /** Reads the air at a place on the page. */
   at(x: number, y: number): Point {
     const { grain, sky } = this
     const gx = x / grain + 0.5
@@ -118,7 +96,6 @@ export class WindField {
     return mix(mix(a, b, s), mix(c, d, s), t)
   }
 
-  /** The index of every cell that is so many cells away from the edge. */
   private cellsInside(margin: number): number[] {
     const { wide, high } = this
     const cells: number[] = []
@@ -128,7 +105,6 @@ export class WindField {
     return cells
   }
 
-  /** The air in a cell takes up a share of another speed. */
   private take(at: number, { x, y }: Point, share: number) {
     const { u, v } = this
     u[at] = mix(u[at] ?? 0, x, share)
@@ -148,7 +124,6 @@ export class WindField {
     }
   }
 
-  /** Gives swirls back what the coarse grid takes from them. */
   private turn(seconds: number) {
     const { wide, u, v } = this
     const spin = new Float32Array(u.length)
@@ -166,7 +141,6 @@ export class WindField {
     }
   }
 
-  /** Where a body is, the air moves as it does. */
   private block(seconds: number, bodies: readonly Bulk[]) {
     const { wide, high, grain, sky } = this
     const last = this.last.length === bodies.length ? this.last : []
@@ -188,7 +162,6 @@ export class WindField {
     })
   }
 
-  /** What flows into a cell has to flow out of it. */
   private even() {
     const { wide, u, v } = this
     const press = new Float32Array(u.length)
@@ -208,7 +181,6 @@ export class WindField {
     }
   }
 
-  /** The air carries its own motion along. */
   private drift(seconds: number) {
     const { wide, high, u, v } = this
     this.u = new Float32Array(u.length)

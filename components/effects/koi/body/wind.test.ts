@@ -9,7 +9,6 @@ const speedAt = (air: WindField, x: number, y: number) => {
   return Math.hypot(u, v)
 }
 
-/** A wall across the middle of the window. */
 const wallIn = ({ width, height, top }: typeof LAPTOP) =>
   Array.from({ length: 40 }, (_, i) => ({
     x: width * 0.4,

@@ -17,12 +17,6 @@ const WebGLImage = dynamic(
   }
 )
 
-/**
- * WebGL-enhanced Image component with visibility optimizations.
- *
- * Uses useWebGLElement for unified rect + visibility tracking.
- * Falls back to standard image on non-WebGL devices.
- */
 export function Image({ className, ...props }: DRImageProps) {
   const [src, setSrc] = useState<string>()
   const { setRef, rect, isVisible } = useWebGLElement<HTMLDivElement>()

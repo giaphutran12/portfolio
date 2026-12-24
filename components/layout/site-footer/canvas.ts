@@ -15,7 +15,6 @@ export function everyFrame(
   return () => cancelAnimationFrame(frame)
 }
 
-/** A canvas that changes its size is empty: true when that has happened. */
 export function fitCanvas(
   canvas: HTMLCanvasElement,
   { clientWidth, clientHeight }: Element,

@@ -5,61 +5,6 @@ import cn from 'clsx'
 import type { ComponentProps } from 'react'
 import s from './select.module.css'
 
-/**
- * Select component built on Base UI for accessible dropdown selection.
- *
- * Supports both controlled and uncontrolled modes with full keyboard navigation.
- *
- * @example
- * ```tsx
- * // Uncontrolled with defaultValue
- * <Select
- *   options={[
- *     { value: 'apple', label: 'Apple' },
- *     { value: 'banana', label: 'Banana' },
- *   ]}
- *   defaultValue="apple"
- *   placeholder="Choose a fruit"
- * />
- * ```
- *
- * @example
- * ```tsx
- * // Controlled mode
- * const [fruit, setFruit] = useState('apple')
- *
- * <Select
- *   options={fruits}
- *   value={fruit}
- *   onValueChange={setFruit}
- * />
- * ```
- *
- * @example
- * ```tsx
- * // Compound component pattern
- * <Select.Root value={value} onValueChange={setValue}>
- *   <Select.Trigger>
- *     <Select.Value placeholder="Select..." />
- *     <Select.Icon />
- *   </Select.Trigger>
- *   <Select.Portal>
- *     <Select.Positioner>
- *       <Select.Popup>
- *         {options.map((opt) => (
- *           <Select.Item key={opt.value} value={opt.value}>
- *             <Select.ItemIndicator>✓</Select.ItemIndicator>
- *             <Select.ItemText>{opt.label}</Select.ItemText>
- *           </Select.Item>
- *         ))}
- *       </Select.Popup>
- *     </Select.Positioner>
- *   </Select.Portal>
- * </Select.Root>
- * ```
- */
-
-// Types
 type Option<T = string> = {
   value: T
   label: string
@@ -67,27 +12,16 @@ type Option<T = string> = {
 }
 
 type SelectProps<T = string> = {
-  /** CSS class for the trigger element */
   className?: string
-  /** Label displayed above the select */
   label?: string
-  /** Options to display in the dropdown */
   options?: Option<T>[]
-  /** Placeholder text when no value is selected */
   placeholder?: string
-  /** Custom icon for the trigger */
   icon?: React.ReactNode
-  /** Controlled value */
   value?: T
-  /** Default value (uncontrolled) */
   defaultValue?: T
-  /** Callback when value changes */
   onValueChange?: (value: T) => void
-  /** Whether the select is disabled */
   disabled?: boolean
-  /** Name attribute for form submission */
   name?: string
-  /** Whether a value is required */
   required?: boolean
 }
 
@@ -165,7 +99,6 @@ function Select<T extends string = string>({
   )
 }
 
-// Default chevron icon
 function ChevronIcon() {
   return (
     <svg
@@ -186,7 +119,6 @@ function ChevronIcon() {
   )
 }
 
-// Compound component exports for advanced usage
 const Root = BaseSelect.Root
 const Trigger = ({
   className,
@@ -217,7 +149,6 @@ const GroupLabel = BaseSelect.GroupLabel
 const Separator = BaseSelect.Separator
 const Arrow = BaseSelect.Arrow
 
-// Attach compound components to Select
 Select.Root = Root
 Select.Trigger = Trigger
 Select.Value = Value
@@ -235,7 +166,6 @@ Select.Arrow = Arrow
 
 export { Select }
 
-// Also export compound components individually
 export {
   Arrow as SelectArrow,
   Group as SelectGroup,

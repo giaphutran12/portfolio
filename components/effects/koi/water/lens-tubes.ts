@@ -5,15 +5,11 @@ import type {
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
 
-/** Places along one tube, from before the snout to the tip of the tail. */
 export const SPOTS = 96
-/** Rows a tube takes in the sheet: where it is, then how its skin moves. */
 export const ROWS = 2
 const HEAD_SPOTS = 16
-/** Loose strokes of the brush stand out a little over the skin. */
 const PAINTED = 1.08
 
-/** Ahead of the neck, toward the back, half width: in units of the head. */
 type Slice = readonly [ahead: number, up: number, half: number]
 
 // biome-ignore format: a table reads best in rows
@@ -27,7 +23,6 @@ const DRAGON_HEAD: readonly Slice[] = [
   [0.35, -0.12, 0.78], [-0.3, 0, 0.62],
 ]
 
-/** What the lens has to know about one place of a body. */
 interface Spot {
   x: number
   y: number
@@ -45,7 +40,6 @@ function neighbours<Entry>(list: readonly Entry[], place: number) {
 const spotsAlong = (count: number, spotAt: (share: number) => Spot) =>
   Array.from({ length: count }, (_, i) => spotAt(i / (count - 1)))
 
-/** One smooth slice of a head, `place` from 0 to 5. */
 function headSlice(skull: number, place: number) {
   const { from, to, share } = neighbours(KOI_HEAD, place)
   const grown = neighbours(DRAGON_HEAD, place)
@@ -86,16 +80,11 @@ function trunkSpots(figure: AnimalBody): Spot[] {
   })
 }
 
-/**
- * Head and body as one round tube, `SPOTS` places long. The head leads, so
- * there is no seam where the neck begins.
- */
 export const bodySpots = (figure: AnimalBody): Spot[] => [
   ...headSpots(figure),
   ...trunkSpots(figure),
 ]
 
-/** A leg is a thin tube from the hip to the claws. It ends in nothing. */
 function legSpots(
   figure: AnimalBody,
   shape: AnimalBody['shapes'][number]
@@ -120,7 +109,6 @@ function legSpots(
   })
 }
 
-/** Speed of the skin along the body, smoothed over about a tenth of a second. */
 const SMOOTH = 0.16
 
 function slideOf(spots: readonly Spot[], i: number, before: Point): number {
@@ -133,7 +121,6 @@ function slideOf(spots: readonly Spot[], i: number, before: Point): number {
   return ((x - before.x) * dx + (y - before.y) * dy) / size
 }
 
-/** Writes one tube: x y z half, then speed along itself. */
 function writeTube(
   { data, width }: Rows,
   before: Float32Array,
@@ -152,15 +139,10 @@ function writeTube(
 }
 
 export interface Tubes {
-  /** Heads with their bodies come first, then the legs. */
   bodies: number
   all: number
 }
 
-/**
- * Writes every body and every leg into the sheet, two rows each. `before` is
- * the sheet of the last tick: from it comes how fast the skin slides.
- */
 export function writeTubes(
   sheet: Rows,
   before: Float32Array,

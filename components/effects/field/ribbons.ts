@@ -4,10 +4,6 @@ import { STRIDE } from './wireframe'
 const PIECES = 4
 const CORNERS = (PIECES + 1) * 2
 
-/**
- * Each span between two points becomes one smooth strip of triangles. The lines
- * lie on the floor of the pond, so the slope of the water above moves them.
- */
 const VERTEX = `
 precision highp float;
 precision highp sampler2D;
@@ -70,7 +66,6 @@ void main() {
   color = vec4(mix(vec3(0.784, 0.663, 0.494), vec3(0.92, 0.77, 0.55), glow) * bright, bright);
 }`
 
-/** Lines never add to the water's light: the brighter of the two shows. */
 export const RIBBONS: Shape = {
   vertex: VERTEX,
   fragment: FRAGMENT,

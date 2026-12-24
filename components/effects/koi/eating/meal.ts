@@ -15,21 +15,15 @@ import { Appetite } from './appetite'
 import type { Chewing } from './chewing'
 
 const MOST_PIECES = 9
-/** Between his jaws a pearl is this small, so that they are seen to chomp. */
 const CAUGHT = 0.62
-/** Every slam leaves so much of it, and never less than the least. */
 const BITTEN = 0.74
 const LEAST_LEFT = 0.4
-/** Pieces that wait in his mouth lie so far from the first one, in pixels. */
 const TUCKED = 7
 
-/** All the food there is: what floats about, and what is between his jaws. */
 export class Meal {
   foodPieces: FoodPiece[] = []
   bites = 0
-  /** Of the one animal. The small koi eat and stay small. */
   readonly appetite = new Appetite()
-  /** What lies between his jaws. Every last slam takes one of them. */
   mouthfuls: (FoodPiece & { left: number })[] = []
   private slams = 0
   private eaten = 0
@@ -57,7 +51,6 @@ export class Meal {
     this.splashAt({ x, y }, [5, 130, 3], 1)
   }
 
-  /** It sinks slowly. In the water the river takes it along as well. */
   drift(
     view: WindowView,
     {
@@ -82,20 +75,17 @@ export class Meal {
     )
   }
 
-  /** A fish has eaten a grain. */
   taken(fish: Swimmer, spot: Point) {
     this.bites += 1
     fish.ate = null
     this.splashAt(spot, [9, 210, 6], 1.6)
   }
 
-  /** The one animal has eaten a grain, as a koi. */
   fed(leader: Swimmer, piece: Point) {
     this.appetite.take(1)
     this.taken(leader, piece)
   }
 
-  /** How many pieces his jaws have caught there. */
   eatAt({ x, y }: Point, reach: number): number {
     let caught = 0
     for (const piece of this.foodPieces) {
@@ -110,7 +100,6 @@ export class Meal {
     return caught
   }
 
-  /** Sparks fly with every slam of the jaws, and at the last one it is gone. */
   chew(jaws: Point, chewing: Chewing) {
     const { mouthfuls } = this
     const gone = chewing.eaten - this.eaten
@@ -144,7 +133,6 @@ export class Meal {
     this.waterEffects.ring(x, y, ring)
   }
 
-  /** Food as it is drawn. A pearl grows with the head that eats it. */
   served({ unit, fit }: { unit: number; fit: number }): DrawnFood[] {
     const pearl = Math.max(9, unit * 0.38)
     const grain = 5 * Math.max(0.8, fit)

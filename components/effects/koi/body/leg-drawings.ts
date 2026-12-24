@@ -1,31 +1,22 @@
 import type { Axes, Vec3 } from '@/components/effects/koi/shared/vectors'
 
-/** A leg as the drawing shows it, in pixels of the drawing. */
 export interface Drawn {
   hip: Vec3
   knee: Vec3
   ankle: Vec3
   palm: Vec3
-  /** For each toe one can see: its last knuckle, and the tip of its claw. */
   toes: readonly (readonly [knuckle: Vec3, tip: Vec3])[]
 }
 
 export interface LegPlan {
   name: string
   isHind: boolean
-  /** 1 on the flank `Hold.side` points to, -1 on the other one. */
   flank: 1 | -1
-  /** Thickness of everything, 1 for the leg nearest to us. */
   thick: number
   drawn: Drawn
-  /**
-   * The foot in that drawing, seen from the lower leg. Found by
-   * `bun lib/scripts/beast/feet.ts`, which lays the mesh over the drawing.
-   */
   foot: Axes
 }
 
-/** The four legs, two pairs, as they are held in the finished pose. */
 export const LEGS: readonly LegPlan[] = [
   {
     name: 'front, near side',

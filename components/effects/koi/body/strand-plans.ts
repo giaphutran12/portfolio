@@ -4,7 +4,6 @@ import type { Bearing } from './animal-body'
 import type { Growth } from './growth'
 import type { StrandPlan } from './strand'
 
-/** Where a soft part is rooted: on the head, the jaw, the tail, or a fin. */
 export type Place = 'head' | 'mane' | 'jaw' | 'tail' | { leg: number }
 export type Growing = 'mane' | 'whiskers' | 'fins' | 'tail'
 
@@ -17,13 +16,11 @@ export interface StrandGroup {
 const SIDES = [-1, 1] as const
 const MANE_EACH_SIDE = 6
 
-/** A lock starts near `from` and moves out with the hair it hangs on. */
 const growingTo = (to: Vec3, from: Vec3) => ({
   root: to,
   grows: [from, to] as const,
 })
 
-/** Loose locks that fly on where the sculpted mane ends, on each side. */
 export function maneOf(seed: number): StrandGroup[] {
   return SIDES.map((side) => ({
     place: 'mane' as const,
@@ -51,16 +48,11 @@ export function maneOf(seed: number): StrandGroup[] {
   }))
 }
 
-/** Where a whisker leaves the lip, for a koi and for a dragon. */
 const LIP: Record<'koi' | 'dragon', Vec3> = {
   koi: [0.94, -0.07, 0.12],
   dragon: [1.82, -0.8, 0.24],
 }
 
-/**
- * The two long whiskers of the finished dragon, as seen from its side: spots
- * in units, first toward the nose, then toward the back of its head.
- */
 // biome-ignore format: spots read best in rows
 const CURVES = [
   [
@@ -77,7 +69,6 @@ const CURVES = [
 
 const WHISKER_KNOTS = 13
 
-/** The way from knot to knot along one of the curves. */
 const WHISKER_WAYS: readonly (readonly Vec3[])[] = CURVES.map((dots) =>
   dots.map(([x, y], i): Vec3 => {
     const [fromX, fromY] = dots[i - 1] ?? [x, y]
@@ -122,7 +113,6 @@ export function beardOf(seed: number): StrandGroup[] {
   }))
 }
 
-/** Two long fins in front, two short ones behind. */
 const FINS = [
   { leg: 0, side: -1, rays: 7, length: 1.15, out: 0.5 },
   { leg: 1, side: 1, rays: 7, length: 1.15, out: 0.5 },
@@ -131,7 +121,6 @@ const FINS = [
 ] as const
 const TAIL_RAYS = 11
 
-/** Rays of a fin. `aimStrands` opens and shuts them. */
 export function finsOf(): StrandGroup[] {
   return FINS.map(({ leg, side, rays, length, out }) => ({
     place: { leg },
@@ -172,7 +161,6 @@ export function tailOf(): StrandGroup {
   }
 }
 
-/** Points everything soft where it grows, for how grown he is and how he moves. */
 export function aimStrands(
   group: StrandGroup,
   growth: Growth,
@@ -189,7 +177,6 @@ export function aimStrands(
 
 const sideOf = ({ plans }: StrandGroup) => Math.sign(plans[0]?.root[2] ?? 1)
 
-/** The rays of a fin: open in a glide, shut in a sprint. */
 function aimFin(group: StrandGroup, { spread, steer }: Bearing) {
   const side = sideOf(group)
   const open = clamp(spread + steer * side * 0.45)
@@ -202,7 +189,6 @@ function aimFin(group: StrandGroup, { spread, steer }: Bearing) {
   }
 }
 
-/** Short feelers to both sides on a koi, two drawn curves on a dragon. */
 function aimWhisker(group: StrandGroup, skull: number) {
   const side = sideOf(group)
   const drawn = WHISKER_WAYS[side < 0 ? 0 : 1] ?? []

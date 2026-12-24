@@ -12,19 +12,14 @@ import {
   WHOLE_WINDOW,
 } from './flying-area'
 
-/** How the flight fills the window: shares of its width and height. */
 const FILLS = { width: 0.4, height: 0.34 } as const
-/** Above people on a tall window: a flat line, high up, so his body clears them. */
 const ABOVE = 0.2
-/** The line changes its shape slowly and never comes round to the same. */
 const DRIFT = 0.24
 const BREATH = 0.41
 const LOOKS = 48
 const SWEEP = 1.4
 const HANG = 0.65
-/** It flies toward a spot so far ahead on its line, in circles it can fly. */
 const LEAD = 1.4
-/** The steepest it hurries along the line, in radians a second. */
 const HASTE = 3
 
 interface Flyer extends Point {
@@ -32,17 +27,11 @@ interface Flyer extends Point {
   radius: number
 }
 
-/**
- * The line the dragon draws while the page moves: a lying eight, upright
- * on a tall window, with one loop larger than the other. A bend to one side is
- * always followed by one to the other, so it never flies a ring.
- */
 export class RoamingPath {
   private along: number | null = null
   private clock = 0
   private readonly field: FlyingArea = { ...WHOLE_WINDOW }
 
-  /** The spot of the line at an angle of the whole figure. */
   private spotAt(angle: number, view: WindowView): Point {
     const { clock, field } = this
     const long = Math.sin(angle)
@@ -66,10 +55,6 @@ export class RoamingPath {
     }
   }
 
-  /**
-   * How fast it flies here, against its usual speed. It hangs in the loops and
-   * sweeps through the middle in one stroke.
-   */
   get tempo(): number {
     const loop = Math.sin(this.along ?? 0) ** 2
     return mix(SWEEP, HANG, loop)
@@ -79,7 +64,6 @@ export class RoamingPath {
     this.along = null
   }
 
-  /** Where it joins the line: near, and without turning back. */
   private join(flyer: Flyer, view: WindowView): number {
     let best = 0
     let least = Number.POSITIVE_INFINITY
@@ -101,7 +85,6 @@ export class RoamingPath {
     return best
   }
 
-  /** Its line moves over there slowly, so the flight never breaks. */
   private moveField(calls: AreaClaims, view: WindowView, seconds: number) {
     const { field } = this
     const wanted = flyingAreaFor(calls, view)
@@ -111,7 +94,6 @@ export class RoamingPath {
     }
   }
 
-  /** The next spot to fly to. It keeps ahead of the flyer. */
   ahead(
     flyer: Flyer,
     view: WindowView,
@@ -123,7 +105,6 @@ export class RoamingPath {
     const lead = flyer.radius * LEAD
     let along = this.along ?? this.join(flyer, view)
     let spot = this.spotAt(along, view)
-    /** Far from the line: after food, or a dive. It looks for it again. */
     const lost = Math.max(lead * 3, Math.max(view.width, view.height) * 0.6)
     if (Math.hypot(spot.x - flyer.x, spot.y - flyer.y) > lost) {
       along = this.join(flyer, view)

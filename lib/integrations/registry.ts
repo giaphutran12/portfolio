@@ -1,15 +1,3 @@
-/**
- * Integration Registry
- *
- * Single source of truth for all available integrations.
- * Each integration declares its name, env schema, and documentation link.
- *
- * To add a new integration:
- * 1. Create its Zod env schema in `@/utils/validation`
- * 2. Add an entry here
- * 3. Everything else (check-integration, doctor) picks it up automatically
- */
-
 import type { z } from 'zod'
 import {
   analyticsEnvSchema,
@@ -21,11 +9,8 @@ import {
 } from '@/utils/validation'
 
 export interface IntegrationEntry {
-  /** Display name */
   name: string
-  /** Zod schema for required environment variables */
   envSchema: z.ZodType
-  /** Documentation or setup link */
   docsUrl?: string
 }
 
@@ -64,25 +49,16 @@ export const integrations = {
 
 export type IntegrationId = keyof typeof integrations
 
-/**
- * Check if a specific integration is configured
- */
 export function isConfigured(id: IntegrationId): boolean {
   return integrations[id].envSchema.safeParse(process.env).success
 }
 
-/**
- * Get all configured integration names
- */
 export function getConfigured(): string[] {
   return Object.values(integrations)
     .filter((entry) => entry.envSchema.safeParse(process.env).success)
     .map((entry) => entry.name)
 }
 
-/**
- * Get all unconfigured integration names
- */
 export function getUnconfigured(): string[] {
   return Object.values(integrations)
     .filter((entry) => !entry.envSchema.safeParse(process.env).success)

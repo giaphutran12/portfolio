@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react'
 
 const isDevelopment = process.env.NODE_ENV === 'development'
 
-// Lazy imports to avoid loading unused features
 const LazyGlobalCanvas = dynamic(
   () =>
     import('@/webgl/components/global-canvas').then((mod) => ({
@@ -33,23 +32,17 @@ function useIsClient() {
   return isClient
 }
 
-/** Development tools, mounted once in the root layout. */
 export function OptionalFeatures() {
   const isClient = useIsClient()
   return isClient && isDevelopment ? <OrchestraTools /> : null
 }
 
-/**
- * GSAP ticker and the shared WebGL canvas. Mounted by `<Wrapper>` only, so
- * pages that do not use it never download GSAP or three.js.
- */
 export function AnimationRuntime() {
   if (!useIsClient()) return null
 
   return (
     <>
       <GSAPRuntime />
-      {/* WebGL/WebGPU Canvas - lazy loaded, only mounts when <Wrapper webgl> is used */}
       <LazyGlobalCanvas forceWebGL />
     </>
   )

@@ -4,7 +4,6 @@ import { TICK } from '@/components/effects/koi/shared/clock'
 
 import { bodySpots, ROWS, SPOTS, writeTubes } from './lens-tubes'
 
-/** A figure laid out straight, its head to the right, moved on by `by`. */
 function straight(by = 0): AnimalBody {
   const figure = new AnimalBody(3, 1)
   const gap = figure.length / (figure.spine.length - 1)

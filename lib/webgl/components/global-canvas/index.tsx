@@ -16,69 +16,13 @@ import { RAF } from '../raf'
 import s from './global-canvas.module.css'
 
 type GlobalCanvasProps = {
-  /** Enable R3F render loop. Defaults to true. */
   render?: boolean
-  /** Enable post-processing effects. Defaults to false. */
   postprocessing?: boolean
-  /** Enable alpha channel. Defaults to true. */
   alpha?: boolean
-  /** Additional CSS class for the container. */
   className?: string
-  /** Force WebGL renderer (skip WebGPU). Defaults to false. */
   forceWebGL?: boolean
 }
 
-/**
- * GlobalCanvas — A lazy, persistent GPU canvas with WebGPU support.
- *
- * Features:
- * - **WebGPU First**: Uses WebGPU when available, falls back to WebGL
- * - **Lazy Initialization**: Only mounts when first WebGL page is visited
- * - **Persistent**: Stays mounted once activated (no context recreation)
- * - **CSS Visibility**: Uses visibility:hidden when inactive (preserves context)
- * - **RAF Pausing**: Stops render loop when not active (zero CPU overhead)
- * - **Zero overhead for non-WebGL pages**: No canvas until needed
- *
- * Note: We use CSS visibility instead of React Activity because Activity can
- * cause GPU context loss during mode transitions.
- *
- * Place this in your root layout (app/layout.tsx).
- *
- * @example
- * ```tsx
- * // In app/layout.tsx
- * import { GlobalCanvas } from '@/lib/webgl/components/global-canvas'
- *
- * export default function Layout({ children }) {
- *   return (
- *     <html>
- *       <body>
- *         {children}
- *         <GlobalCanvas />
- *       </body>
- *     </html>
- *   )
- * }
- * ```
- *
- * @example
- * ```tsx
- * // In a page with WebGL content
- * import { Wrapper } from '@/components/layout/wrapper'
- * import { WebGLTunnel } from '@/lib/webgl/components/tunnel'
- *
- * export default function WebGLPage() {
- *   return (
- *     <Wrapper webgl>
- *       <WebGLTunnel>
- *         <My3DScene />
- *       </WebGLTunnel>
- *       <section>HTML content overlaying 3D</section>
- *     </Wrapper>
- *   )
- * }
- * ```
- */
 export function GlobalCanvas({
   render = true,
   postprocessing = false,
@@ -92,15 +36,12 @@ export function GlobalCanvas({
     null
   )
 
-  // Get device capabilities for renderer config
   const capability = detectGPUCapability()
 
-  // Don't render anything until activated by <Wrapper webgl>
   if (!isActivated) {
     return null
   }
 
-  // Don't render if device has no GPU support
   if (!capability.hasGPU) {
     if (process.env.NODE_ENV === 'development') {
       console.info('🎮 No GPU detected. WebGL/WebGPU canvas disabled.')
@@ -108,11 +49,9 @@ export function GlobalCanvas({
     return null
   }
 
-  // Get tunnel singletons (always available once we reach here)
   const WebGLTunnel = getWebGLTunnel()
   const DOMTunnel = getDOMTunnel()
 
-  // Only render when active
   const shouldRender = render && isActive
 
   return (
@@ -168,7 +107,6 @@ export function GlobalCanvas({
         </SheetProvider>
       </Canvas>
       <DOMTunnel.Out />
-      {/* Renderer indicator (dev only) */}
       {process.env.NODE_ENV === 'development' && rendererType && (
         <div
           style={{
@@ -188,10 +126,6 @@ export function GlobalCanvas({
   )
 }
 
-/**
- * Dynamic import wrapper for GlobalCanvas.
- * Use this to avoid SSR issues and enable code splitting.
- */
 export const LazyGlobalCanvas = dynamic(
   () => Promise.resolve({ default: GlobalCanvas }),
   { ssr: false }

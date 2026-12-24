@@ -9,7 +9,6 @@ function diceOf(seed: number) {
   }
 }
 
-/** How much dust there is to see, every half second for a minute. */
 function minuteOf(wide: number, seed: number) {
   const dust = new Dust(wide, diceOf(seed))
   return Array.from({ length: 120 }, () => {

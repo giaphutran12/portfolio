@@ -9,7 +9,6 @@ import {
   makeDragonRig,
 } from '@/components/effects/koi/falling/fall-scene'
 
-/** Draws the animal alone, at any place in its story, for looking at it. */
 const canvas = document.querySelector('canvas')
 const gl = canvas?.getContext('webgl2', {
   preserveDrawingBuffer: true,
@@ -35,16 +34,13 @@ interface Ask {
   at: number
   width: number
   height: number
-  /** Seconds it lives before the picture. */
   run?: number
-  /** Look from close by: middle on the sheet, and zoom. */
   x?: number
   y?: number
   zoom?: number
   yaw?: number
   nod?: number
   size?: number
-  /** Flying over the page instead: how its head is turned, in radians. */
   air?: {
     roll: number
     yaw: number

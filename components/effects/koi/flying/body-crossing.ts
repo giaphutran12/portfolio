@@ -4,26 +4,18 @@ import { springSpeed } from '@/components/effects/koi/shared/easing'
 import { clamp } from '@/components/effects/koi/shared/numbers'
 import { STRIDE_PX, type TrackPoint } from './flown-track'
 
-/** Half the width of the head with its mouth open, in units of the body. */
 const HEAD = 0.9
-/** How firmly the head rises over its body, and how softly it comes down. */
 const RISE_PULL = 90
 const SINK_PULL = 5
 
-/** It sees its own body coming this long before it is there, in seconds. */
 const FORESIGHT = 0.6
 const LOOKS = 9
-/** The body right behind the head is not in its way, in half widths. */
 const NECK = 6
-/** More than touching: air between the two, and room to rise in time. */
 const AIR = 1.25
 const REACH = 1.5
-/** A body is laid in short strides. Every third is close enough to look at. */
 const EVERY = 3
 
-/** Like a snake: where its way leads over its own body, the head goes higher. */
 export class BodyCrossing {
-  /** How far the head has risen over its way, and how fast it does. */
   height = 0
   private riseSpeed = 0
 
@@ -32,7 +24,6 @@ export class BodyCrossing {
     this.riseSpeed = 0
   }
 
-  /** `wanted` is the height that clears the body, 0 when nothing is in the way. */
   rise(seconds: number, wanted: number, isLeaving: boolean) {
     const isFirm = isLeaving || wanted > this.height
     const pull = isFirm ? RISE_PULL : SINK_PULL
@@ -46,10 +37,6 @@ export class BodyCrossing {
   }
 }
 
-/**
- * How high the head has to be to roll over its own body instead of through it.
- * Returns 0 when nothing lies in its way. The neck may hold it beside its way.
- */
 export function heightOver(
   motion: Motion,
   track: readonly TrackPoint[],

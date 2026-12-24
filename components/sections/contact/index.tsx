@@ -5,7 +5,6 @@ import { Link } from '@/components/ui/link'
 import { contactLinks } from '@/lib/content/portfolio'
 import s from './contact.module.css'
 
-/** The last words are a button: the ways to write open right under them. */
 export function Contact() {
   const [isOpen, setIsOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)

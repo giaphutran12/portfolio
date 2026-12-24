@@ -5,64 +5,15 @@ import cn from 'clsx'
 import type { ComponentProps, ReactNode } from 'react'
 import s from './alert-dialog.module.css'
 
-/**
- * AlertDialog component built on Base UI for accessible confirmation dialogs.
- *
- * @example
- * ```tsx
- * <AlertDialog
- *   trigger={<button>Delete</button>}
- *   title="Delete item?"
- *   description="This action cannot be undone."
- *   confirmLabel="Delete"
- *   onConfirm={() => deleteItem()}
- * />
- * ```
- *
- * @example
- * ```tsx
- * // Controlled
- * const [open, setOpen] = useState(false)
- *
- * <AlertDialog.Root open={open} onOpenChange={setOpen}>
- *   <AlertDialog.Trigger>
- *     <button>Show Dialog</button>
- *   </AlertDialog.Trigger>
- *   <AlertDialog.Portal>
- *     <AlertDialog.Backdrop />
- *     <AlertDialog.Popup>
- *       <AlertDialog.Title>Are you sure?</AlertDialog.Title>
- *       <AlertDialog.Description>
- *         This will permanently delete the item.
- *       </AlertDialog.Description>
- *       <div className="flex gap-2">
- *         <AlertDialog.Close>Cancel</AlertDialog.Close>
- *         <button onClick={handleConfirm}>Confirm</button>
- *       </div>
- *     </AlertDialog.Popup>
- *   </AlertDialog.Portal>
- * </AlertDialog.Root>
- * ```
- */
-
 type AlertDialogProps = {
-  /** Trigger element */
   trigger: ReactNode
-  /** Dialog title */
   title: string
-  /** Dialog description */
   description?: string
-  /** Confirm button label */
   confirmLabel?: string
-  /** Cancel button label */
   cancelLabel?: string
-  /** Callback when confirmed */
   onConfirm?: () => void
-  /** Callback when cancelled */
   onCancel?: () => void
-  /** Whether the action is destructive (styles confirm button) */
   destructive?: boolean
-  /** Additional class for the popup */
   className?: string
 }
 
@@ -81,7 +32,6 @@ function AlertDialog({
     <BaseAlertDialog.Root>
       <BaseAlertDialog.Trigger
         render={(props) => {
-          // Clone the trigger element with dialog trigger props
           if (
             typeof trigger === 'object' &&
             trigger !== null &&
@@ -132,7 +82,6 @@ function AlertDialog({
   )
 }
 
-// Compound components
 const Root = BaseAlertDialog.Root
 const Trigger = BaseAlertDialog.Trigger
 const Portal = BaseAlertDialog.Portal

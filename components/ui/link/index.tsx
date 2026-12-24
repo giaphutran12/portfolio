@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react'
 
-// Helper to extract props safe for button elements
 function getButtonProps(props: Record<string, unknown>) {
   const {
     href,
@@ -22,7 +21,6 @@ function getButtonProps(props: Record<string, unknown>) {
   return buttonProps
 }
 
-// Helper to extract props safe for div elements
 function getDivProps(props: Record<string, unknown>) {
   const {
     href,
@@ -34,8 +32,6 @@ function getDivProps(props: Record<string, unknown>) {
   } = props
   return divProps
 }
-
-// import { usePageTransitionNavigate } from '../page-transition/context'
 
 type CustomLinkProps = Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
@@ -51,29 +47,24 @@ export function Link({
   href,
   children,
   onClick,
-  scroll = false, // Default to false to prevent scroll restoration warnings with fixed/sticky elements
+  scroll = false,
   ...props
 }: CustomLinkProps) {
   const [shouldPrefetch, setShouldPrefetch] = useState(false)
   const [isExternal, setIsExternal] = useState(false)
   const [isActive, setIsActive] = useState(false)
 
-  // Get pathname - deferred to avoid blocking static generation
-  // usePathname is safe to call but we defer the active check to useEffect
   const pathname = usePathname()
 
   useEffect(() => {
-    // Check if this link is active (current page)
     if (href && pathname) {
       setIsActive(pathname === href)
     }
   }, [href, pathname])
 
   useEffect(() => {
-    // Skip if no href
     if (!href) return
 
-    // Check if external link
     try {
       const url = new URL(href, window.location.href)
       setIsExternal(url.host !== window.location.host)
@@ -81,7 +72,6 @@ export function Link({
       setIsExternal(false)
     }
 
-    // Only prefetch on good connections
     const connection = (
       navigator as Navigator & {
         connection?: { effectiveType: string; saveData: boolean }
@@ -91,12 +81,10 @@ export function Link({
       const { effectiveType, saveData } = connection
       setShouldPrefetch(effectiveType === '4g' && !saveData)
     } else {
-      // Default to prefetching if API not available
       setShouldPrefetch(true)
     }
   }, [href])
 
-  // If no href is provided but there's an onClick, render a button
   if (!href && onClick) {
     return (
       <button
@@ -109,12 +97,10 @@ export function Link({
     )
   }
 
-  // If no href and no onClick, render a div
   if (!href) {
     return <div {...getDivProps(props)}>{children}</div>
   }
 
-  // For SSR, check if it's external based on the href pattern
   const isExternalSSR =
     href.startsWith('http://') || href.startsWith('https://')
 

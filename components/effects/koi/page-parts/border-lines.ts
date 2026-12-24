@@ -4,15 +4,12 @@ import type { Drawn } from './under-water'
 
 type Edge = 'Top' | 'Bottom'
 
-/** One thin line of the page: the upper or lower border of an element. */
 export interface BorderLine extends Drawn {
   edge: Edge
   thick: number
-  /** Red, green, blue and how much covers, 0 to 1. */
   paint: readonly [number, number, number, number]
 }
 
-/** Reads `rgb(1, 2, 3)` and `rgba(1, 2, 3, 0.4)`, as styles are given back. */
 function paintOf(color: string): BorderLine['paint'] | null {
   const numbers = color.match(/[\d.]+/g)?.map(Number)
   if (!(numbers && color.startsWith('rgb'))) return null
@@ -20,7 +17,6 @@ function paintOf(color: string): BorderLine['paint'] | null {
   return a > 0 ? [r / 255, g / 255, b / 255, a] : null
 }
 
-/** Every line of `root` and inside it that runs over the bare page. */
 export function findBorderLines(root: HTMLElement): BorderLine[] {
   const rules: BorderLine[] = []
   for (const element of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
@@ -41,7 +37,6 @@ export function findBorderLines(root: HTMLElement): BorderLine[] {
   return rules
 }
 
-/** Where the line is in the window, on whole pixels of the screen. */
 export function borderLineBox(
   { element, edge, thick }: BorderLine,
   pixelRatio: number

@@ -1,17 +1,7 @@
-/**
- * Unit tests for Shopify customer action validation schemas
- *
- * Tests the login and createCustomer Zod schemas in isolation,
- * without requiring Next.js server-side mocks (headers, cookies, etc.).
- *
- * Run with: bun test lib/integrations/shopify/customer/actions.test.ts
- */
-
 import { describe, expect, test } from 'bun:test'
 import { z } from 'zod'
 import { emailSchema } from '@/utils/validation'
 
-// Replicate schemas from actions.ts to test validation in isolation
 const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, { error: 'Password is required' }),
@@ -25,10 +15,6 @@ const createCustomerSchema = z.object({
     .string()
     .min(8, { error: 'Password must be at least 8 characters' }),
 })
-
-// ============================================
-// login schema
-// ============================================
 
 describe('login schema', () => {
   test('valid credentials pass', () => {
@@ -110,10 +96,6 @@ describe('login schema', () => {
     }
   })
 })
-
-// ============================================
-// createCustomer schema
-// ============================================
 
 describe('createCustomer schema', () => {
   test('valid input passes', () => {

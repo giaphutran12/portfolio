@@ -5,21 +5,14 @@ import { CLOSES, OPENS, type Way } from './veil-ways'
 
 const at = (x: number, y: number): Spot => [x / 100, y / 100]
 
-/** The spot the eye goes to, in shares of the drawing, and how close it comes. */
 const PASSAGES: Record<Way, { focus: Record<Shape, Spot>; zoom: number }> = {
-  /** The flame of the lamp. */
   chess: { focus: { tall: at(57, 75.6), wide: at(29.6, 71.5) }, zoom: 9 },
-  /** The lit window. */
   parley: { focus: { tall: at(47.1, 63.4), wide: at(27.8, 59.4) }, zoom: 11 },
-  /** The cross in the floor. */
   around: { focus: { tall: at(52, 85), wide: at(29, 84) }, zoom: 1.5 },
-  /** The cross on the table. */
   upright: { focus: { tall: at(44, 67), wide: at(25.5, 57) }, zoom: 3.2 },
-  /** The glint on the mask. */
   baldwin: { focus: { tall: at(58.9, 56.4), wide: at(34.1, 24.7) }, zoom: 4 },
 }
 
-/** The next scene comes to rest from so much closer. */
 const STARTS_AT = 1.22
 const SETTLES = OPENS + 0.8
 const COMES_CLOSER = {
@@ -31,7 +24,6 @@ const COMES_TO_REST = {
   delay: CLOSES * 1000,
   easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
 }
-/** The veil is soft, so a phone need not draw every pixel of it. */
 const MOST_PIXELS = { tall: 600_000, wide: 1_200_000 } as const
 const LONGEST_TICK_SECONDS = 0.1
 
@@ -73,16 +65,10 @@ function canvasOver(stage: HTMLElement): HTMLCanvasElement {
   return canvas
 }
 
-/**
- * Goes from one scene into the next: the eye moves to one spot of the drawing,
- * a veil comes out of it, and as it clears the next scene is there.
- * Returns what stops it, or null where there is no WebGL.
- */
 export function crossOver(
   stage: HTMLElement,
   leaving: Way,
   arriving: Way,
-  /** Nothing of either scene can be seen: they change places. */
   onCovered: () => void,
   onEnd: () => void
 ): (() => void) | null {
@@ -99,7 +85,6 @@ export function crossOver(
     zoom(stage, to, [`scale(${STARTS_AT})`, 'none'], COMES_TO_REST),
   ]
 
-  /** One clock for the veil and both scenes, so a slow moment cannot part them. */
   let time = 0
   const goOn = (seconds: number) => {
     const wasCovered = time >= CLOSES

@@ -1,6 +1,5 @@
 import { ALONG, CANVAS, PAINT, SKIN, WIND } from './shader-parts'
 
-/** The swept body. Two rows a body: x y z roll, then width depth lean lost. */
 export const BODY_VERTEX = `
 in vec2 grid;
 uniform float long_;
@@ -38,7 +37,6 @@ float hash(vec2 p) {
   p += dot(p, p.yx + 33.33);
   return fract((p.x + p.y) * p.x * 57.31);
 }
-/** The few broken black strokes that stand for scales, in rows on the skin. */
 float marks(float bristle, float clump) {
   float around = coat.y * 9.0;
   float line = floor(around);
@@ -74,7 +72,6 @@ void main() {
   float facing = abs(n.z);
 
   float patch_ = smoothstep(0.44, 0.52, stroke(vec2(coat.x * 0.13 + seed * 0.7, coat.y * 0.5 + seed * 0.3)).g + patches - 0.5);
-  /** The hind part is always white, so the tail never hangs in the dark. */
   patch_ = max(patch_, smoothstep(0.44, 0.60, coat.x / long_ + (dry - 0.5) * 0.3));
   float net = stroke(vec2(coat.x / 1.5, coat.y * 2.0)).a;
   float round_ = rounded(n, dry);
@@ -96,7 +93,6 @@ void main() {
   color = lay(ink, 0.0, fade);
 }`
 
-/** The head: every corner has a home on the koi and one on the dragon. */
 export const HEAD_VERTEX = `
 in vec3 koi;
 in vec3 root;
@@ -136,15 +132,12 @@ void main() {
   vec3 start = root * SCALE, long_ = reach_ * SCALE;
   made = start + long_;
   float skull = grow.x;
-  /** On the koi, seen from above, the buds lean forward and out. */
   if (isAntler) long_ *= mix(vec3(-1.0, 1.0, 1.45), vec3(1.0), skull);
-  /** 1 when it looks straight at the reader. Then the mane lies closer. */
   front = smoothstep(0.58, 0.95, turn[0][2]) * skull;
   if (isMane) long_ *= 1.0 - 0.3 * front;
   float more = kind < 0.5 ? 1.0 : (isAntler ? grow.y : grow.z);
   vec3 spot = mix(fish, start, skull) + long_ * more * (kind < 0.5 ? skull : 1.0);
   vec3 n = normalize(mix(koiWay.xyz, way.xyz, clamp(skull * 1.4 - 0.2, 0.0, 1.0)));
-  /** The mane lies along the neck, and the antlers stand, however the head is held. */
   float back = isMane ? bend.x * smoothstep(0.0, -1.7, made.x) : 0.0;
   back += isAntler ? bend.y * smoothstep(0.0, 0.75, distance(made.xy, vec2(0.24, 0.27))) : 0.0;
   if (back != 0.0) {
@@ -158,20 +151,17 @@ void main() {
   normal_ = turn * n;
   relief = koiWay.w;
   open_ = open;
-  /** How far the hair hangs on the far side of the neck, under it. */
   behind = min(-turn[2][2] * made.z, -0.15 - made.y) * 2.5;
   part = kind;
   vec3 place = at + turn * spot * unit + normal_ * swell;
   float loose = kind > 1.5 ? dot(long_, long_) * more : 0.0;
   place += late * loose * unit * 0.32;
-  /** The locks ripple from root to tip, each a little later than the last. */
   float wave = sin(clock * 5.2 + made.x * 4.0 + made.z * 7.0) + 0.6 * sin(clock * 8.7 + made.y * 9.0 - made.z * 5.0);
   place += turn * vec3(0.25, 1.0, 0.5) * wave * loose * unit * 0.05 * blowing();
   gl_Position = onCanvas(place, swell > 0.0 ? unit * 2.2 : 0.0);
 }`
 
 export const HEAD_FRAGMENT = `
-/** The middle of the eyes, in units of the body. */
 const vec3 EYE = vec3(1.13, -0.43, 0.42);
 in vec3 normal_;
 in vec3 fish;
@@ -194,7 +184,6 @@ void main() {
   if (part > 1.5 && part < 2.5 && behind > hair.r) discard;
   if (swell > 0.0) { color = lay(0.0, 0.0, 1.0); return; }
   vec3 n = normalize(normal_);
-  /** From below we look past the neck into the hollow skull: its far wall is skin too. */
   bool isInside = n.z < -0.12 && skull > 0.5;
   if (isInside) n = -n;
   float around = atan(fish.y - 0.02, abs(fish.z) + 0.12);
@@ -203,7 +192,6 @@ void main() {
   float round_ = rounded(n, dry);
   float koi = mix(0.12, 1.0, smoothstep(0.30, 0.48, relief)) * mix(0.35, 1.0, round_);
 
-  /** Light from the reader would leave a face without shade. */
   float level = part < 0.5 ? 0.475 + 0.12 * front : (part < 1.5 ? 0.38 + 0.08 * front : 0.62 + 0.08 * front);
   float dragon = flat_(n, isInside ? 1.0 : smoothstep(0.10, 0.72, open_), hair.r, level, part > 1.5 ? FRONT : normalize(mix(SUN, vec3(-0.34, -0.66, 0.60), front)));
   float rough = part < 0.5 ? 0.20 : (part < 1.5 ? 0.12 : 0.44);
@@ -225,7 +213,6 @@ void main() {
   color = lay(ink * (1.0 - red), red, 1.0);
 }`
 
-/** One leg mesh, moved by its bones. */
 export const LEG_VERTEX = `
 in vec3 spot;
 in vec4 way;
@@ -265,7 +252,6 @@ ${PAINT}
 void main() {
   vec4 hair = stroke(vec2(made.y * 0.22 + seed, made.x * 0.31 + made.z * 0.27));
   if (lost - 0.45 > hair.g * 0.55) discard;
-  /** The thigh has no end: its brush runs out over the skin of the body. */
   float root_ = made.y - made.x * 0.22 + made.z * 0.30 + (hair.r - 0.5) * 0.62;
   root_ -= 1.0 - smoothstep(0.2, 0.7, thigh);
   if (swell > 0.0) {
@@ -277,7 +263,6 @@ void main() {
   vec3 n = normalize(normal_);
   vec4 fold = stroke(vec2(made.x * 0.13 + made.z * 0.17 + seed, made.y * 0.62));
   float bristle = hair.r * 0.55 + fold.r * 0.45;
-  /** A leg is thin: lit from the front it never falls apart into pieces. */
   n *= n.z < 0.0 ? -1.0 : 1.0;
   float ink = flat_(n, smoothstep(0.12, 0.80, open_), bristle, mix(0.50, 0.36, claw), LEG_SUN);
   float cuff = smoothstep(0.10, 0.30, claw) * smoothstep(0.75, 0.50, claw);

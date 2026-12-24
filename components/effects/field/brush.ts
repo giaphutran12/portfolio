@@ -1,14 +1,11 @@
 import type { Blend } from './strips'
 import type { Piece } from './stroke'
 
-/** Floats per mark: the piece, then four numbers the kind of brush reads. */
 const FLOATS_PER_MARK = 8
 const MOST_MARKS = 96
 
 export interface Mark extends Piece {
-  /** Pixels from the middle of the stroke to where it is soft. */
   radius: number
-  /** See the fragment shaders: what these mean depends on the brush. */
   one: number
   two: number
   three: number
@@ -35,10 +32,6 @@ void main() {
   gl_Position = vec4(place.x / size.x * 2.0 - 1.0, 1.0 - place.y / size.y * 2.0, 0.0, 1.0);
 }`
 
-/**
- * `dose` adds up over touching pieces to one even line, with no dots where they
- * meet. `near` is the plain distance shape, for things that must not add up.
- */
 const HEAD = `
 precision highp float;
 in vec2 place;
@@ -60,7 +53,6 @@ float dose(float radius) {
   return 0.5 * (bell((far - on) / soft) + bell(on / soft)) * exp(-off * off / (soft * soft));
 }`
 
-/** On the water: one is the push, two the groove, three 1 for a round drop. */
 const PRESS_SHADER = `${HEAD}
 void main() {
   float radius = mark.x;
@@ -73,13 +65,11 @@ void main() {
   color = vec4(0.0, -mark.y * share, 0.0, mark.z * near(radius * 0.62));
 }`
 
-/** On the current: one and two are its new speed, three how firmly it takes. */
 const STIR_SHADER = `${HEAD}
 void main() {
   color = vec4(mark.yz, 0.0, mark.w * near(mark.x));
 }`
 
-/** In the ink: one is how much, two how warm. */
 const INK_SHADER = `${HEAD}
 void main() {
   color = vec4(mark.yz * dose(mark.x), 0.0, 1.0);

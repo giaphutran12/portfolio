@@ -27,7 +27,6 @@ export class Layer {
   }
 }
 
-/** One drawing of the lines, for reduced motion and old browsers. */
 export class StillLayer extends Layer {
   constructor(element: HTMLElement) {
     super(element)

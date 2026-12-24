@@ -27,11 +27,9 @@ import { River } from '@/components/effects/koi/water/river'
 import { type Activity, World } from './world'
 
 const SCREEN = { width: 1440, height: 900 }
-/** The page holds still here while the scene plays. */
 const SPAN = { start: 9940, travel: 7200 }
 const AFTER = SPAN.start + SPAN.travel
 const BOTTOM = 29_500
-/** In water heights, which leave out the travel. */
 const PICTURE = 28_450 - 7200
 const inScene = (at: number) => SPAN.start + at * SPAN.travel
 
@@ -55,7 +53,6 @@ function worldAt(top: number, seed = 4, screen = SCREEN) {
   return world
 }
 
-/** Runs a world and notes the beats it goes through. */
 function beatsOf(
   world: World,
   seconds: number,
@@ -71,7 +68,6 @@ function beatsOf(
   return beats
 }
 
-/** Share of the body that is in the window. */
 function seenOf({ mainAnimal, view }: World): number {
   const { spine } = mainAnimal.animalBody
   const inside = spine.filter(
@@ -297,7 +293,6 @@ describe('one animal', () => {
       }
     )
     expect(top).toBeGreaterThanOrEqual(SPAN.start)
-    /** The tip of the tail is quickest, where the coil lets go of it. */
     expect(worst).toBeLessThan(50)
     expect(largest).toBeLessThan(0.05)
   })
@@ -380,7 +375,6 @@ describe('the dragon stays with the reader', () => {
         longest = Math.max(longest, gone)
       }
     )
-    /** While he dances he may be out for a moment, but never for a second. */
     const mostOut = pace > 1000 ? 0.4 : 0.05
     expect(longest).toBeLessThan(pace === 0 ? 1 : mostOut)
     expect(headIn / ticks).toBeGreaterThan(pace > 2000 ? 0.7 : 0.8)
@@ -462,7 +456,6 @@ describe('the dragon stays with the reader', () => {
           x > 0 && x < width && y > view.top && y < view.top + height
         if (!(isIn(flight.jawTips) || isOut)) trips += 1
         isOut = !isIn(flight.jawTips)
-        /** Seconds that nothing of him is to be seen. */
         gone = mainAnimal.animalBody.spine.some(isIn) ? 0 : gone + TICK
         expect(gone).toBeLessThan(1)
       }
@@ -638,7 +631,6 @@ describe('the face on the way down', () => {
       (time) => AFTER + 60 + time * pace,
       () => {
         const { up, side } = animalBody.head.frame
-        /** Tipped farther than this, the brow hides both eyes. */
         spell = up[2] > 0.45 ? spell + TICK : 0
         expect(spell).toBeLessThan(0.36)
         if (pace > 0) expect(up[2]).toBeGreaterThan(-0.6)
@@ -652,7 +644,6 @@ describe('the face on the way down', () => {
         roll = now
       }
     )
-    /** On a phone it flies an upright eight, and turns over in every loop. */
     expect(shown / ticks).toBeGreaterThan(width < 800 ? 0.72 : 0.8)
   })
 })
@@ -660,7 +651,6 @@ describe('the face on the way down', () => {
 describe('feeding', () => {
   const directions = Array.from({ length: 24 }, (_, i) => i * 15)
 
-  /** Feeds from one direction, and watches the head for some seconds. */
   function feedFrom(world: World, way: number, far: number, seconds: number) {
     const { mainAnimal, flight, view } = world
     const { animalBody } = mainAnimal
@@ -722,7 +712,6 @@ describe('feeding', () => {
     const mostTurn = degrees(FASTEST_TURN * WHIPS) * TICK
     expect(turn).toBeLessThanOrEqual(mostTurn + 0.01)
     expect(roll).toBeLessThanOrEqual(degrees(FASTEST_FACE) * TICK + 0.01)
-    /** In degrees a picture. The most is when he slams his upper jaw down. */
     expect(flip).toBeLessThan(18)
     expect(world.bites).toBe(1)
   })

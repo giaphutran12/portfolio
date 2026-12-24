@@ -22,7 +22,6 @@ const linkItems = (
     </li>
   ))
 
-/** The end of the page: a black sky with the links in it, over an engraving. */
 export function SiteFooter() {
   return (
     <footer className={s.footer}>

@@ -1,17 +1,3 @@
-/**
- * What a body does to the picture of the page it passes over. Two maps, both
- * in pixels of the page, both telling where to look instead. A third one, the
- * travelling wave of the pond, comes on top: the same for a click and a body.
- *
- * `wrap` is the round skin. Whatever lies under a body is laid over the tube:
- * larger along the middle, squeezed toward the edges, and carried along with
- * the scales. It is nothing at the edge itself, so a stroke that runs onto the
- * body is never cut.
- *
- * `pull` is the page close by, drawn a little toward the body. It has no edge
- * anywhere, and closes behind the body like water.
- */
-
 import { ON_CANVAS } from './shared-shaders'
 
 const TUBE = `
@@ -53,9 +39,7 @@ void main() {
   gl_Position = onMap(spot.at.xy + spot.right * grid.y * spot.half_, spot.at.z + spot.half_);
 }`
 
-/** How much of itself the middle shows: 0.7 makes letters there 1.4 as large. */
 const MIDDLE = 0.7
-/** How far the skin carries a letter along, in half widths, at full speed. */
 const CARRY = 0.42
 
 export const WRAP_FRAGMENT = `
@@ -102,7 +86,6 @@ void main() {
   color = vec4(normalize(right) * sign(off) * strong * held, far < half_ ? 1.0 : soft, 1.0);
 }`
 
-/** The page gives way at once and comes back slowly, without swinging over. */
 export const CLOSE = `
 in vec2 uv;
 uniform sampler2D before, aim;
@@ -120,14 +103,8 @@ void main() {
   color = vec4(now, 0.0, 1.0);
 }`
 
-/**
- * For everything printed on the page: where to look for what stands here. Both
- * maps meet at the edge of a body whatever their share is, so small letters can
- * be bent less than large ones and still never tear.
- */
 export const LENS = `
 uniform sampler2D wrap, pull, waves;
-/** A coarse map read as one smooth curve, so no letter shows its cells. */
 vec2 smoothAt(sampler2D map, vec2 uv) {
   vec2 cells = vec2(textureSize(map, 0));
   vec2 at = uv * cells - 0.5, cell = floor(at), t = at - cell;
@@ -142,10 +119,8 @@ vec2 smoothAt(sampler2D map, vec2 uv) {
 vec2 lensAt(vec2 uv, float bend, float sway) {
   vec2 skin = textureLod(wrap, uv, 0.0).xy;
   vec2 near = abs(textureLod(pull, uv, 0.0).xy) + abs(textureLod(waves, uv, 0.0).xy);
-  /** Most of the page lies still: it is read once, and that is all. */
   if (near.x + near.y < 0.02) return skin * bend;
   vec2 wave = smoothAt(waves, uv);
-  /** Ten clicks in one place add up. Small crests pass, high ones are pressed. */
   wave /= 1.0 + length(wave) / 20.0;
   return (skin + smoothAt(pull, uv)) * bend - wave * sway;
 }`

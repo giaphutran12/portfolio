@@ -1,6 +1,3 @@
-# Lefthook configuration for git hooks
-# Cross-platform compatible (Windows, macOS, Linux)
-# https://github.com/evilmartians/lefthook
 
 pre-commit:
   parallel: true
@@ -14,15 +11,6 @@ pre-commit:
       run: bunx tsgo --noEmit --incremental false
       stage_fixed: false
 
-# NOTE: Build checks happen in CI, not pre-push (too slow for dev workflow)
-# Uncomment if you want local build verification:
-# pre-push:
-#   commands:
-#     build-check:
-#       run: bun run build
-#       skip:
-#         - merge
-#         - rebase
 
 post-merge:
   commands:

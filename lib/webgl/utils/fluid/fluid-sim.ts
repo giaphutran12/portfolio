@@ -1,10 +1,3 @@
-/**
- * @author pschroen / https://ufo.ai/
- *
- * Based on https://github.com/PavelDoGreat/WebGL-Fluid-Simulation
- * Based on https://oframe.github.io/ogl/examples/?src=post-fluid-distortion.html by gordonnl
- */
-
 import {
   BufferGeometry,
   Color,
@@ -51,7 +44,6 @@ interface FluidOptions {
   radius?: number
 }
 
-// From https://github.com/alienkitty/space.js/blob/main/src/three/utils/Utils3D.js
 function getDoubleRenderTarget(
   width: number,
   height: number,
@@ -78,7 +70,6 @@ function getDoubleRenderTarget(
   return renderTarget
 }
 
-// From https://github.com/alienkitty/space.js/blob/main/src/three/utils/Utils3D.js
 function getFullscreenTriangle(): BufferGeometry {
   const geometry = new BufferGeometry()
   geometry.setAttribute(
@@ -90,7 +81,7 @@ function getFullscreenTriangle(): BufferGeometry {
   return geometry
 }
 
-const baseVertexShader = /* glsl */ `
+const baseVertexShader = `
 precision highp float;
 
 in vec3 position;
@@ -115,7 +106,7 @@ void main () {
 }
 `
 
-const clearShader = /* glsl */ `
+const clearShader = `
 precision mediump float;
 precision mediump sampler2D;
 
@@ -131,7 +122,7 @@ void main () {
 }
 `
 
-const splatShader = /* glsl */ `
+const splatShader = `
 precision highp float;
 precision highp sampler2D;
 
@@ -155,7 +146,7 @@ void main () {
 }
 `
 
-const advectionShader = /* glsl */ `
+const advectionShader = `
 precision highp float;
 precision highp sampler2D;
 
@@ -177,7 +168,7 @@ void main () {
 }
 `
 
-const divergenceShader = /* glsl */ `
+const divergenceShader = `
 precision mediump float;
 precision mediump sampler2D;
 
@@ -207,7 +198,7 @@ void main () {
 }
 `
 
-const curlShader = /* glsl */ `
+const curlShader = `
 precision mediump float;
 precision mediump sampler2D;
 
@@ -232,7 +223,7 @@ void main () {
 }
 `
 
-const vorticityShader = /* glsl */ `
+const vorticityShader = `
 precision highp float;
 precision highp sampler2D;
 
@@ -265,7 +256,7 @@ void main () {
 }
 `
 
-const pressureShader = /* glsl */ `
+const pressureShader = `
 precision mediump float;
 precision mediump sampler2D;
 
@@ -293,7 +284,7 @@ void main () {
 }
 `
 
-const gradientSubtractShader = /* glsl */ `
+const gradientSubtractShader = `
 precision mediump float;
 precision mediump sampler2D;
 
@@ -320,16 +311,12 @@ void main () {
 }
 `
 
-/**
- * A class for fluid distortion.
- */
 export class Fluid {
   private renderer: WebGLRenderer
   private simRes: number
   private dyeRes: number
   private iterations: number
 
-  // Make these public so they can be edited at runtime via the controller
   public densityDissipation: number
   public velocityDissipation: number
   public pressureDissipation: number
@@ -338,16 +325,14 @@ export class Fluid {
 
   private splats: Splat[]
 
-  // Render targets
   private density: DoubleRenderTarget
   private velocity: DoubleRenderTarget
   private pressure: DoubleRenderTarget
   private divergence: WebGLRenderTarget
   private curl: WebGLRenderTarget
 
-  // Materials
   private clearMaterial: RawShaderMaterial
-  public splatMaterial: RawShaderMaterial // Made public for aspect ratio access in controller
+  public splatMaterial: RawShaderMaterial
   private advectionMaterial: RawShaderMaterial
   private divergenceMaterial: RawShaderMaterial
   private curlMaterial: RawShaderMaterial
@@ -355,12 +340,10 @@ export class Fluid {
   private pressureMaterial: RawShaderMaterial
   private gradientSubtractMaterial: RawShaderMaterial
 
-  // Screen rendering
   private screenCamera: OrthographicCamera
   private screenTriangle: BufferGeometry
   private screen: Mesh
 
-  // Output uniform
   public uniform: { value: Texture }
 
   constructor(
@@ -388,7 +371,6 @@ export class Fluid {
 
     this.splats = []
 
-    // Fluid simulation render targets
     this.density = getDoubleRenderTarget(dyeRes, dyeRes, {
       type: HalfFloatType,
       depthBuffer: false,
@@ -424,13 +406,10 @@ export class Fluid {
       depthBuffer: false,
     })
 
-    // Output uniform containing render target textures
     this.uniform = { value: this.density.read.texture }
 
-    // Common uniform
     const texelSize = { value: new Vector2(1 / size, 1 / size) }
 
-    // Fluid simulation materials
     this.clearMaterial = new RawShaderMaterial({
       glslVersion: GLSL3,
       uniforms: {
@@ -549,7 +528,6 @@ export class Fluid {
       depthWrite: false,
     })
 
-    // Fullscreen triangle
     this.screenCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
     this.screenTriangle = getFullscreenTriangle()
     this.screen = new Mesh(this.screenTriangle)
@@ -571,12 +549,10 @@ export class Fluid {
     const curlStrength = this.curlStrength
     const radius = this.radius
 
-    // Renderer state
     const currentRenderTarget = renderer.getRenderTarget()
     const currentAutoClear = renderer.autoClear
     renderer.autoClear = false
 
-    // Render all of the inputs since the last frame
     for (let i = this.splats.length - 1; i >= 0; i--) {
       const splat = this.splats.splice(i, 1)[0]
       if (!splat) continue
@@ -598,7 +574,6 @@ export class Fluid {
       this.density.swap()
     }
 
-    // Perform all of the fluid simulation renders
     this.curlMaterial.uniforms.uVelocity!.value = this.velocity.read.texture
     this.screen.material = this.curlMaterial
     renderer.setRenderTarget(this.curl)
@@ -674,7 +649,6 @@ export class Fluid {
 
     this.uniform.value = this.density.read.texture
 
-    // Restore renderer settings
     renderer.autoClear = currentAutoClear
     renderer.setRenderTarget(currentRenderTarget)
   }
@@ -697,7 +671,6 @@ export class Fluid {
 
     this.screenTriangle.dispose()
 
-    // Clear all references
     Object.assign(this, {
       renderer: null,
       density: null,

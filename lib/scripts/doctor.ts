@@ -1,9 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Doctor Script - Diagnose common setup issues
- *
- * Run with: bun run doctor
- */
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

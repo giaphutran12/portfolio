@@ -7,11 +7,8 @@ const FRAME_GAP_MS = 28
 const FRESH_MS = 1200
 const STALE_STRENGTH = 0.35
 
-// Thin lines are cheap to draw on the CPU. Asking for a GPU canvas instead made
-// the whole page wait on machines with a slow or missing graphics chip.
 export const SOFTWARE_DRAWING = { willReadFrequently: true } as const
 
-/** The gold lines without WebGL: same shapes, no smoke. */
 export class Cloth extends Field {
   readonly name = 'plain'
   private context: Context
@@ -37,7 +34,6 @@ export class Cloth extends Field {
     this.paint()
   }
 
-  /** Without graphics the finger pushes the lines themselves, as cloth. */
   private pusherAt(now: number): Pusher | null {
     const { at } = this.finger
     const from = this.finger.take(1 / 60)[0]?.from ?? at

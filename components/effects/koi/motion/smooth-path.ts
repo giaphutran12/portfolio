@@ -7,10 +7,6 @@ import type { Vec } from '@/components/effects/koi/shared/vectors'
 
 const STEPS = 26
 
-/**
- * A designed path for the head: a smooth curve through a few spots, walked by
- * distance so the speed stays in the hands of the flyer.
- */
 export class SmoothPath {
   private spots: Vec[] = []
   private far: number[] = [0]
@@ -31,7 +27,6 @@ export class SmoothPath {
     this.measure()
   }
 
-  /** The whole path moves along with the window. */
   shift(dx: number, dy: number) {
     this.spots = this.spots.map(([x, y, z]): Vec => [x + dx, y + dy, z])
   }
@@ -53,7 +48,6 @@ export class SmoothPath {
     return this.far.at(-1) ?? 0
   }
 
-  /** How much the way turns within the next stretch, in radians. */
   turnAt(distance: number, stretch: number): number {
     const from = Math.min(distance, this.length - stretch)
     const a = this.at(from)
@@ -93,7 +87,6 @@ const mirror = (at: Vec, other: Vec): Vec => [
   2 * at[2] - other[2],
 ]
 
-/** A curve that does not loop or overshoot when spots stand unevenly. */
 function centripetal(a: Vec, b: Vec, c: Vec, d: Vec, t: number): Vec {
   const gap = (p: Vec, q: Vec) =>
     Math.max(1e-3, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])) ** 0.5

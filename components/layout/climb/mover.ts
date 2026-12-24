@@ -11,13 +11,11 @@ import { LEFT_AT } from '@/lib/climb-start'
 import { Finger, GLIDE } from './finger'
 import { belongsTo, strideOf } from './keys'
 
-/** How much of the way that is left goes by in one sixtieth of a second. */
 const SOFTNESS = 0.16
 const TRAVEL_SECONDS = 1.2
 const REST_MS = 160
 const settle = (share: number) => 1 - (1 - share) ** 4
 
-/** A box in the way that can still roll by itself, such as the chat. */
 function rollsInside(event: WheelEvent | TouchEvent, by: number) {
   for (const node of event.composedPath()) {
     if (node === document.body || !(node instanceof HTMLElement)) continue
@@ -32,16 +30,11 @@ function rollsInside(event: WheelEvent | TouchEvent, by: number) {
 const isInDialog = (target: EventTarget | null) =>
   target instanceof Element && target.closest('[role="dialog"]') !== null
 
-/** While the page is covered or the menu is open nothing moves. */
 function isLocked() {
   const { dataset, classList } = document.documentElement
   return dataset.opening === 'yes' || classList.contains('overflow-hidden')
 }
 
-/**
- * Turns the wheel and the keys over, moves the page, and keeps the reader at
- * the same words when the page grows above or below them.
- */
 export class PageMover implements Mover {
   private lenis: Lenis
   private place: Place | null = null
@@ -72,7 +65,6 @@ export class PageMover implements Mover {
     else window.addEventListener('load', this.readdress, { once: true, signal })
   }
 
-  /** Wheel down is on along the story, and that is up the page. */
   private turn(data: { deltaY: number; event: WheelEvent | TouchEvent }) {
     const { event, deltaY } = data
     if ('touches' in event) return this.drag(data, event)
@@ -87,7 +79,6 @@ export class PageMover implements Mover {
     return true
   }
 
-  /** A finger that goes up is on along the story, just as the wheel down. */
   private drag(data: { deltaY: number }, event: TouchEvent): boolean {
     const { finger, lenis } = this
     const { type, touches, target, timeStamp } = event
@@ -109,7 +100,6 @@ export class PageMover implements Mover {
     }
     if (type === 'touchstart') {
       finger.begin(touch.clientY, timeStamp)
-      /** Lenis stops the page under a finger that comes down. */
       return true
     }
     finger.move(touch.clientY, timeStamp)
@@ -168,7 +158,6 @@ export class PageMover implements Mover {
     this.resting = window.setTimeout(this.save, REST_MS)
   }
 
-  /** For the way back inside this page, and for a reload of it. */
   private save = () => {
     const { place } = this
     if (!place) return
@@ -184,7 +173,6 @@ export class PageMover implements Mover {
     }
   }
 
-  /** The start took the section out of the address. The router gets it back. */
   private readdress = () => {
     const { dataset } = document.documentElement
     const { climbHash } = dataset
@@ -192,7 +180,6 @@ export class PageMover implements Mover {
     if (climbHash) history.replaceState({ climb: this.place }, '', climbHash)
   }
 
-  /** The page may have another height now. */
   private keep() {
     const size = `${window.innerHeight}x${document.documentElement.scrollHeight}`
     if (size === this.laidFor) return
@@ -210,11 +197,9 @@ export class PageMover implements Mover {
     const there = target ? beginningOf(target) : scrollAt(0)
     const top = place ? topFor(place) : there
     this.aim = null
-    // The browser has its own idea of the way back. This comes after it.
     requestAnimationFrame(() => this.jump(top ?? there))
   }
 
-  /** Links to a section. The bar has its own way, as it closes the menu too. */
   private follow = (event: MouseEvent) => {
     const { target } = event
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)

@@ -4,23 +4,15 @@ import { TICK } from '@/components/effects/koi/shared/clock'
 import { UP } from '@/components/effects/koi/shared/numbers'
 import type { World } from './world'
 
-/** So long it glides on straight before it goes its own way. */
 const GLIDES = 1.6
-/** How slowly, in lengths a second. */
 const GLIDE = 0.06
 
-/**
- * The koi of the loading screen swims into the pond. While it is there the real
- * one lies exactly under it. Then it is gone, and the real one swims on.
- */
 export class Arrival {
-  /** Where the koi of the loading screen is now, if there is one. */
   guide: () => LoaderKoi | null = () => null
   private isLed = false
   private speed = 0
   private glideLeft = 0
 
-  /** True while the koi of the loading screen says where the real one is. */
   leads(world: World): boolean {
     const guide = this.guide()
     if (guide) {
@@ -64,6 +56,5 @@ function layUnder({ mainAnimal, view }: World, { spine, speed }: LoaderKoi) {
   swimmingBody.lay(way, speed)
   swimmingBody.through = swimmingBody.velocity
   mainAnimal.pose(TICK)
-  /** Its photo has quiet fins. They would fly forward when it slows down. */
   animalBody.settle()
 }

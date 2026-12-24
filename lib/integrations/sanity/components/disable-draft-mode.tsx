@@ -8,7 +8,6 @@ export function DisableDraftMode() {
   const environment = useDraftModeEnvironment()
   const pathname = usePathname()
 
-  // Only show the disable draft mode button when outside of Presentation Tool
   if (environment !== 'live' && environment !== 'unknown') {
     return null
   }

@@ -67,7 +67,6 @@ const typography: TypeStyles = {
 
 export { fonts, typography }
 
-// UTIL TYPES
 type TypeStyles = Record<
   string,
   {

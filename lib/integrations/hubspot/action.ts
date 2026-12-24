@@ -13,7 +13,6 @@ const hubspotNewsletterSchema = z.object({
 })
 
 export async function HubspotNewsletterAction(_: unknown, formData: FormData) {
-  // Rate limit to prevent newsletter subscription abuse
   const headersList = await headers()
   const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
   const rateLimitResult = rateLimit(`hubspot:${ip}`, rateLimiters.standard)
@@ -25,7 +24,6 @@ export async function HubspotNewsletterAction(_: unknown, formData: FormData) {
     }
   }
 
-  // Validate input
   const parsed = hubspotNewsletterSchema.safeParse({
     email: formData.get('email'),
     formId: formData.get('formId'),
@@ -67,7 +65,7 @@ export async function HubspotNewsletterAction(_: unknown, formData: FormData) {
       headers: {
         'Content-Type': 'application/json',
       },
-      timeout: 8000, // 8 second timeout for HubSpot API
+      timeout: 8000,
     })
 
     if (!response.ok) {

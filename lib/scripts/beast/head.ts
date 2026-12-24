@@ -12,17 +12,14 @@ import { largestOf, normalsOf, type RawMesh, type Triangle, tidy } from './glb'
 import { koiHead } from './koi-head'
 import { opennessOf } from './shade'
 
-/** The mesh looks a little to one side, and stands off its middle. */
 const YAW = (16 * Math.PI) / 180
 const OFF = 0.08
-/** The neck enters here, in the mesh's own size. One of it is this many units. */
 const NAPE: Vec = [0.141, 0.28, 0]
 const HEAD_SIZE = 2.43
 const HINGE = { x: 0.4, y: -0.1 } as const
 const LIGHT_REACH = 0.45
 const SHADE_OF_CUT = 0.09
 const RELIEF_REACH = 0.12
-/** Steps of the part and of the jaw's share, together in one byte. */
 const PART_STEP = 24
 const JAW_STEPS = 23
 
@@ -38,7 +35,6 @@ function readMarks(marks: Marks, at: number, column = 1): number {
   return mix(from[column] ?? 0, to[column] ?? 0, share)
 }
 
-/** The neck that came with the mesh: its depth, middle (x, z) and half widths (x, z). */
 // biome-ignore format: a table reads best in rows
 const NECK = [
   [-0.02, -0.3, 0, 0.3, 0.36],
@@ -84,7 +80,6 @@ const isAntler = (point: Vec) => {
   return isHigh || (y > 0.4 && x < 0.3 && distanceToAntler(point) < 0.085)
 }
 
-/** Antlers grow out from their tips' corners down to their foot. */
 function findAntlers({ points, triangles }: RawMesh): Set<number> {
   const neighbours = points.map((): number[] => [])
   for (const triangle of triangles) {
@@ -102,7 +97,6 @@ function findAntlers({ points, triangles }: RawMesh): Set<number> {
   return found
 }
 
-/** From the length of the dragon's head to the length of the koi's. */
 const SHORTER = [
   [-2.4, -0.34],
   [-0.6, -0.16],
@@ -112,7 +106,6 @@ const SHORTER = [
   [2.02, 1.03],
 ] as const
 
-/** The skin of the koi's head where a ray from its middle leaves it. */
 function koiSpot(clay: Clay, [x, y, z]: Vec): Vec {
   const koiX = readMarks(SHORTER, x)
   const middle = mix(0.24, -0.12, rise(0, 1.2, x)) - 0.632
@@ -134,7 +127,6 @@ function koiSpot(clay: Clay, [x, y, z]: Vec): Vec {
   return spotAt(inside)
 }
 
-/** Corners on an edge that only one triangle has: where the mesh was cut. */
 function cutCornersOf(triangles: readonly Triangle[]): number[] {
   const edges = new Map<string, { ends: number[]; times: number }>()
   for (const [a, b, c] of triangles) {
@@ -196,7 +188,6 @@ const inUnits = (point: Vec): Vec => {
   return [x * HEAD_SIZE, y * HEAD_SIZE, z * HEAD_SIZE]
 }
 
-/** Where one corner of the dragon's head has its home on the koi. */
 function bakeCorner(point: Vec, isOnAntler: boolean) {
   const part = partOf(point, isOnAntler)
   const root = inUnits(rootOf(point, part))
@@ -233,7 +224,6 @@ function withoutNeck({ points, triangles }: RawMesh): Triangle[] {
   )
 }
 
-/** Locks of the mane that touch an antler must not be pulled up with it. */
 function withoutTornLocks(
   triangles: Triangle[],
   points: readonly Vec[],
@@ -247,7 +237,6 @@ function withoutTornLocks(
   return largestOf(triangles.filter((triangle) => !isTorn(triangle)))
 }
 
-/** The cut to the old neck lies in the shade, so its corners never show. */
 function shadeOfCut(point: Vec, cut: readonly Vec[]) {
   const toCut = Math.min(...cut.map((edge) => lengthOf(minus(point, edge))))
   return rise(0.02, SHADE_OF_CUT, toCut)

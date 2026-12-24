@@ -1,12 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Generate Page Module
- *
- * Generates new pages with pre-configured templates through interactive prompts.
- * Used by the unified generator: `bun run generate`
- *
- * Cross-platform compatible (Windows, macOS, Linux)
- */
 
 import * as p from '@clack/prompts'
 import { createDir } from './utils'
@@ -24,9 +16,6 @@ export interface PageConfig {
   options: PageOptions
 }
 
-/**
- * Interactive prompts for page configuration
- */
 export const promptPageConfig = async (): Promise<PageConfig> => {
   const name = await p.text({
     message: 'What should the page be called?',
@@ -97,24 +86,18 @@ export const promptPageConfig = async (): Promise<PageConfig> => {
   }
 }
 
-/**
- * Generate page.tsx content
- */
 const generatePageContent = (
   pageName: string,
   options: PageOptions
 ): string => {
   const { webgl, sanity, shopify, theme = 'dark' } = options
 
-  // Capitalize first letter for title
   const title = pageName.charAt(0).toUpperCase() + pageName.slice(1)
 
-  // Build imports
   const imports: string[] = []
   imports.push(`import type { Metadata } from 'next'`)
   imports.push(`import { Wrapper } from '@/components/layout/wrapper'`)
 
-  // Integration-specific imports
   if (sanity || shopify) {
     imports.push(
       `import { NotConfigured } from '@/components/ui/not-configured'`
@@ -144,19 +127,15 @@ const generatePageContent = (
     imports.push(`import { Cart } from '@/lib/integrations/shopify/cart'`)
   }
 
-  // Build wrapper props
   const wrapperProps: string[] = [`theme="${theme}"`]
   if (webgl) {
     wrapperProps.push('webgl')
   }
 
-  // Build component body based on integrations
   let componentBody: string
 
   if (sanity && shopify) {
-    // Both integrations
-    componentBody = `  // Show setup instructions if integrations are not configured
-  if (!isSanityConfigured()) {
+    componentBody = `  if (!isSanityConfigured()) {
     return (
       <Wrapper theme="${theme}">
         <NotConfigured integration="Sanity" />
@@ -183,17 +162,13 @@ const generatePageContent = (
         <section className="dr-py-100">
           <div className="container">
             <h1>${title}</h1>
-            {/* Your content here */}
-            {/* Use data from Sanity: {data?.title} */}
           </div>
         </section>
       </Cart>
     </Wrapper>
   )`
   } else if (sanity) {
-    // Sanity only
-    componentBody = `  // Show setup instructions if Sanity is not configured
-  if (!isSanityConfigured()) {
+    componentBody = `  if (!isSanityConfigured()) {
     return (
       <Wrapper theme="${theme}">
         <NotConfigured integration="Sanity" />
@@ -211,16 +186,12 @@ const generatePageContent = (
       <section className="dr-py-100">
         <div className="container">
           <h1>${title}</h1>
-          {/* Your content here */}
-          {/* Use data from Sanity: {data?.title} */}
         </div>
       </section>
     </Wrapper>
   )`
   } else if (shopify) {
-    // Shopify only
-    componentBody = `  // Show setup instructions if Shopify is not configured
-  if (!isShopifyConfigured()) {
+    componentBody = `  if (!isShopifyConfigured()) {
     return (
       <Wrapper theme="${theme}">
         <NotConfigured integration="Shopify" />
@@ -234,27 +205,23 @@ const generatePageContent = (
         <section className="dr-py-100">
           <div className="container">
             <h1>${title}</h1>
-            {/* Your content here */}
           </div>
         </section>
       </Cart>
     </Wrapper>
   )`
   } else {
-    // No integrations
     componentBody = `  return (
     <Wrapper ${wrapperProps.join(' ')}>
       <section className="dr-py-100">
         <div className="container">
           <h1>${title}</h1>
-          {/* Your content here */}
         </div>
       </section>
     </Wrapper>
   )`
   }
 
-  // Build metadata export
   let metadataExport: string
   if (sanity) {
     metadataExport = `
@@ -292,7 +259,6 @@ export const metadata: Metadata = {
 }`
   }
 
-  // Determine if component should be async
   const isAsync = sanity || shopify
 
   return `${imports.join('\n')}
@@ -304,9 +270,6 @@ ${componentBody}
 `
 }
 
-/**
- * Create page files and directories
- */
 export const createPage = async (
   pageName: string,
   options: PageOptions
@@ -314,31 +277,22 @@ export const createPage = async (
   const s = p.spinner()
 
   try {
-    // Create directory structure
     const pageDir = `app/${pageName}`
     const componentsDir = `${pageDir}/_components`
 
     s.start(`Creating page structure for "${pageName}"`)
 
-    // Create main page directory (cross-platform)
     await createDir(pageDir)
 
-    // Create _components subdirectory (cross-platform)
     await createDir(componentsDir)
 
-    // Create .gitkeep in _components
     await Bun.write(`${componentsDir}/.gitkeep`, '')
 
-    // Generate and write page.tsx
     const pageContent = generatePageContent(pageName, options)
     await Bun.write(`${pageDir}/page.tsx`, pageContent)
 
-    // Create CSS module if requested
     if (options.css) {
-      const cssContent = `/* ${pageName}.module.css */
-
-.container {
-  /* Add your styles here */
+      const cssContent = `.container {
 }
 `
       await Bun.write(`${pageDir}/${pageName}.module.css`, cssContent)
@@ -346,7 +300,6 @@ export const createPage = async (
 
     s.stop(`Page "${pageName}" generated successfully!`)
 
-    // Show what was created
     p.log.success(`Generated files:`)
     p.log.message(`  📄 ${pageDir}/page.tsx`)
     p.log.message(`  📁 ${componentsDir}/`)
@@ -354,7 +307,6 @@ export const createPage = async (
       p.log.message(`  🎨 ${pageDir}/${pageName}.module.css`)
     }
 
-    // Build next steps message
     const nextSteps = [`1. Customize ${pageDir}/page.tsx`]
 
     if (options.sanity) {
@@ -376,5 +328,3 @@ export const createPage = async (
     throw error
   }
 }
-
-// Export functions for use by unified generate script
