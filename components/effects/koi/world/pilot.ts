@@ -2,13 +2,10 @@ import { Dance } from '@/components/effects/koi/dancing/dance'
 import { Feeding } from '@/components/effects/koi/eating/food-planner'
 import type { Meal } from '@/components/effects/koi/eating/meal'
 import type { Room } from '@/components/effects/koi/flying/empty-space'
-import {
-  type Course,
-  DIVE_TURN,
-  type Flight,
-} from '@/components/effects/koi/flying/flight'
+import { DIVE_TURN, type Flight } from '@/components/effects/koi/flying/flight'
 import { Brushwork } from '@/components/effects/koi/flying/roaming-path'
 import { type Dive, Lag } from '@/components/effects/koi/flying/scroll-dive'
+import type { Course } from '@/components/effects/koi/motion/flight-motion'
 import type { Box } from '@/components/effects/koi/shared/box'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import {

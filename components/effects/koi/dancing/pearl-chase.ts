@@ -1,4 +1,5 @@
-import { fly, type Motion } from '@/components/effects/koi/flying/flight'
+import { fly, type Motion } from '@/components/effects/koi/motion/flight-motion'
+
 import {
   clamp,
   mix,

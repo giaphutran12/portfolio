@@ -3,7 +3,8 @@ import { SAMPLES } from '@/components/effects/koi/body/animal-body'
 import { crosses } from '@/components/effects/koi/eating/food-planner'
 import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
 import { Room } from '@/components/effects/koi/flying/empty-space'
-import { FASTEST_TURN } from '@/components/effects/koi/flying/flight'
+import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
+
 import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,

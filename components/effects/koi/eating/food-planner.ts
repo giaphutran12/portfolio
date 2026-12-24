@@ -2,7 +2,8 @@ import {
   type Course,
   fly,
   type Motion,
-} from '@/components/effects/koi/flying/flight'
+} from '@/components/effects/koi/motion/flight-motion'
+
 import type { Crumb } from '@/components/effects/koi/shared/food'
 import {
   mix,

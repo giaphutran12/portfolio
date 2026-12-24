@@ -1,11 +1,14 @@
 import type { Room } from '@/components/effects/koi/flying/empty-space'
-import type { Course, Motion } from '@/components/effects/koi/flying/flight'
 import {
   type Calls,
   type Ground,
   groundFor,
   wordsIn,
 } from '@/components/effects/koi/flying/flying-area'
+import type {
+  Course,
+  Motion,
+} from '@/components/effects/koi/motion/flight-motion'
 import {
   clamp,
   type Point,

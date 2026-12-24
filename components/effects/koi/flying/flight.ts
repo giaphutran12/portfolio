@@ -5,6 +5,11 @@ import {
   type Sample,
 } from '@/components/effects/koi/body/animal-body'
 import { Bite, GAPE } from '@/components/effects/koi/eating/chewing'
+import {
+  type Course,
+  FASTEST_TURN,
+  fly,
+} from '@/components/effects/koi/motion/flight-motion'
 import type { Ride } from '@/components/effects/koi/motion/smooth-path'
 import {
   clamp,
@@ -33,8 +38,6 @@ interface Step {
 const STRIDE = 6
 const LOOK = 14
 const MEMORY = 1400
-/** Quickest it ever turns, in radians a second. 2.4 degrees a picture. */
-export const FASTEST_TURN = 2.5
 /** Quickest it rolls over its back to the other side. */
 export const FASTEST_ROLL = 2.2
 const UPRIGHT = 1.42
@@ -59,26 +62,6 @@ const DIVE_BEND = 5
 /** The tail swings so far in the fastest dive, in units of the body. */
 const WHIP = 1.2
 
-export interface Course {
-  /** Where it wants to go, as a heading on the page. */
-  heading: number
-  /** Speed it settles at in level flight. */
-  speed: number
-  jaw?: number
-  /** Air pushed by hand, pixels a second squared, along its course. */
-  drive?: number
-  /** Where it looks, on the page. */
-  look?: { x: number; y: number }
-  /** 1 when that is food within reach: then the whole face turns to it. */
-  hungry?: number
-  /** The turn still to make, when it must go round on one side. */
-  off?: number
-  /** The circle it turns on, in pixels, if not the smallest. */
-  radius?: number
-  /** 1 keeps to the course exactly, 0 sways about it. */
-  steady?: number
-}
-
 /** What a dive asks for in one tick. */
 export interface Plunge {
   heading: number
@@ -96,40 +79,6 @@ export interface Plunge {
   /** The side to turn to when the way leads right back: -1 or 1. */
   side: number
   jaw: number
-}
-
-/** Where something flies, and how. */
-export interface Motion {
-  x: number
-  y: number
-  heading: number
-  spin: number
-  speed: number
-}
-
-/**
- * One moment of flight: it has weight, so it leans into a turn and builds up
- * speed. Used to fly, and to think ahead about how a flight would go.
- */
-export function fly(
-  motion: Motion,
-  seconds: number,
-  {
-    off,
-    speed,
-    radius,
-    drive = 0,
-  }: { off: number; speed: number; radius: number; drive?: number }
-) {
-  const fastest = Math.min(FASTEST_TURN, motion.speed / radius)
-  const wanted = clamp(off * 2.8, -fastest, fastest)
-  const slew = FASTEST_TURN * seconds * 3.6
-  motion.spin += clamp(wanted - motion.spin, -slew, slew)
-  motion.heading += motion.spin * seconds
-  const push = clamp((speed - motion.speed) * 1.9, -1100, 1500) + drive
-  motion.speed = clamp(motion.speed + push * seconds, 90, 2600)
-  motion.x += Math.cos(motion.heading) * motion.speed * seconds
-  motion.y += Math.sin(motion.heading) * motion.speed * seconds
 }
 
 /**
