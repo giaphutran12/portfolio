@@ -1,3 +1,5 @@
+import { mix, noiseBetween, smoothstep } from './numbers'
+
 /** Points along the flag from the pole, and points down it. */
 export const ACROSS = 24
 export const DOWN = 17
@@ -80,27 +82,16 @@ function dice(x: number, y: number, z: number): number {
   return ((n ^ (n >>> 13)) >>> 0) / 2147483648 - 1
 }
 
-const mix = (a: number, b: number, share: number) => a + (b - a) * share
-const ease = (share: number) => share * share * (3 - 2 * share)
-
 /** Air that turns this way and that, without a pattern. */
 function eddy(x: number, y: number, z: number): number {
-  const left = Math.floor(x)
-  const top = Math.floor(y)
   const near = Math.floor(z)
-  const u = ease(x - left)
-  const v = ease(y - top)
   const plane = (depth: number) =>
-    mix(
-      mix(dice(left, top, depth), dice(left + 1, top, depth), u),
-      mix(dice(left, top + 1, depth), dice(left + 1, top + 1, depth), u),
-      v
-    )
-  return mix(plane(near), plane(near + 1), ease(z - near))
+    noiseBetween((column, row) => dice(column, row, depth), x, y)
+  return mix(plane(near), plane(near + 1), smoothstep(0, 1, z - near))
 }
 
 /** How strong the wind is: gusts, and a lull now and then. */
-export const gustAt = (time: number) =>
+const gustAt = (time: number) =>
   Math.max(
     0.12,
     0.86 + 0.75 * eddy(time * 0.36, 3.5, 0) + 0.2 * eddy(time * 1.3, 8.5, 0)

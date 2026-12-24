@@ -1,3 +1,5 @@
+import { clamp, mix, noiseBetween, scatter, smoothstep } from './numbers'
+
 /** The part of the picture the canvas covers, from its top, in heights. */
 export const BOX = { top: 0.66, height: 0.28 } as const
 
@@ -66,29 +68,9 @@ interface Puff {
   seed: number
 }
 
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
-const mix = (a: number, b: number, share: number) => a + (b - a) * share
-const smooth = (a: number, b: number, v: number) => {
-  const t = clamp((v - a) / (b - a))
-  return t * t * (3 - 2 * t)
-}
-
-const hash = (x: number, y: number) => {
-  const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
-  return v - Math.floor(v)
-}
-
-function noise(x: number, y: number): number {
-  const i = Math.floor(x)
-  const j = Math.floor(y)
-  const u = smooth(0, 1, x - i)
-  const v = smooth(0, 1, y - j)
-  return mix(
-    mix(hash(i, j), hash(i + 1, j), u),
-    mix(hash(i, j + 1), hash(i + 1, j + 1), u),
-    v
-  )
-}
+const cornerAt = (column: number, row: number) =>
+  scatter(column * 127.1 + row * 311.7)
+const noise = (x: number, y: number) => noiseBetween(cornerAt, x, y)
 
 /** Everything near is larger, and passes faster. */
 const scaleOf = (deep: number) => mix(0.45, 1.7, deep)
@@ -139,7 +121,7 @@ export class Dust {
     for (const gust of this.gusts) {
       const behind = gust.front - x
       if (behind < 0) continue
-      const along = smooth(0, 0.12, behind) * Math.exp(-behind / gust.long)
+      const along = smoothstep(0, 0.12, behind) * Math.exp(-behind / gust.long)
       const across = Math.exp(-(((deep - gust.lane) / gust.breadth) ** 2))
       most = Math.max(most, gust.force * along * across)
     }
@@ -178,7 +160,7 @@ export class Dust {
     const { time } = this
     const bend = noise(x * 2.3 - time * 0.55, 4.1) * 1.9
     const thread = noise(deep * 13 + bend, x * 0.9 - time * 0.42)
-    return smooth(0.5, 0.82, thread)
+    return smoothstep(0.5, 0.82, thread)
   }
 
   private lift() {
@@ -302,7 +284,8 @@ export class Dust {
       const wide = size * (1 + 2.3 * Math.sqrt(age))
       const y = groundOf(deep) - high - wide * 0.28
       const spread = (size / wide) ** 0.9
-      const seen = smooth(0, 0.14, share) * (1 - share) ** 1.4 * thick * spread
+      const seen =
+        smoothstep(0, 0.14, share) * (1 - share) ** 1.4 * thick * spread
       const lit = this.lightAt(x, y + wide * 0.4)
       put([x, y, wide * 2.3, 0, wide, seen * lit * 2, seed, 1])
     }

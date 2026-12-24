@@ -1,3 +1,5 @@
+import { scatter } from './numbers'
+
 /** The open floor around the cross, on the wide drawing or the tall one. */
 export interface Floor {
   /** So many places, and the floor is full. PETALS can be shared out evenly. */
@@ -102,10 +104,8 @@ export interface Fallen {
 }
 
 /** A number of its own for every petal and every use, from 0 to 1. */
-export function chance(petal: number, use: number): number {
-  const wave = Math.sin(petal * 12.9898 + use * 78.233) * 43758.5453
-  return wave - Math.floor(wave)
-}
+export const chance = (petal: number, use: number) =>
+  scatter(petal * 12.9898 + use * 78.233)
 
 /**
  * Where a petal comes to lie. The same petal always lies in the same place, so

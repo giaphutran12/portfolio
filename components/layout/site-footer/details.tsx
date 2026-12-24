@@ -5,6 +5,7 @@ import s from './details.module.css'
 import { dustPainter } from './dust-paint'
 import { flagPainter, type Hang } from './flag-paint'
 import type { Color, Painter, Tones } from './gl'
+import { mix } from './numbers'
 import { WIDE } from './wide'
 
 const LONGEST_TICK = 0.05
@@ -17,9 +18,9 @@ const TONES: Record<'black' | 'night' | 'gold', Tones> = {
 }
 
 const blend = (a: Color, b: Color, share: number): Color => [
-  a[0] + (b[0] - a[0]) * share,
-  a[1] + (b[1] - a[1]) * share,
-  a[2] + (b[2] - a[2]) * share,
+  mix(a[0], b[0], share),
+  mix(a[1], b[1], share),
+  mix(a[2], b[2], share),
 ]
 
 /** The colours of the picture right now, while one shade fades into the next. */

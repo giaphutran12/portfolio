@@ -1,4 +1,5 @@
 import { chance } from './fallen'
+import { clamp } from './numbers'
 
 /** The way down of one petal, from the first moment to the last. */
 export interface Flight {
@@ -52,7 +53,7 @@ function turned(angle: number, petal: number): Flight['lean'] {
  * away toward the end, so it lands softly and exactly as it will lie.
  */
 export function flightOf(petal: number, share: number, drop: number): Flight {
-  const still = Math.min(Math.max(share, 0), 1)
+  const still = clamp(share)
   const left = 1 - still
   const side = chance(petal, 153) > 0.5 ? 1 : -1
   const swing = Math.sin((still * SWINGS + chance(petal, 154)) * Math.PI * 2)

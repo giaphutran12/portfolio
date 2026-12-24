@@ -1,4 +1,5 @@
 import { programOf } from './gl'
+import { clamp } from './numbers'
 
 /** How one scene gives way to the next, by the scene it starts from. */
 export const WAYS = {
@@ -241,8 +242,6 @@ export interface Veil {
   draw: (now: number) => void
   end: () => void
 }
-
-const clamp = (value: number) => Math.min(1, Math.max(0, value))
 
 /** Null where the browser has no WebGL: the scenes fade into each other. */
 export function veilOn(
