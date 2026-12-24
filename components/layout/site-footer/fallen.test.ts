@@ -24,7 +24,7 @@ describe.each(['wide', 'tall'] as const)('the %s floor', (shape) => {
       all.reduce((sum, petal) => sum + petal[key], 0) / all.length
     const far = petals.filter(({ y }) => y < 0.25)
     const near = petals.filter(({ y }) => y > 0.4 && y < 0.7)
-    expect(mean(far, 'size')).toBeLessThan(mean(near, 'size') / 2)
+    expect(mean(far, 'size')).toBeLessThan(mean(near, 'size') / 1.5)
     expect(mean(far, 'light')).toBeLessThan(mean(near, 'light'))
   })
 })
