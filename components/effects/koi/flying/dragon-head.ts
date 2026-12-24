@@ -14,10 +14,11 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 
 const FACE = { roll: 1.62, yaw: 0.5, nod: 0.3, lift: 0.98, jaw: 0.3 } as const
+const STARE = { yaw: 1.25, nod: 0.15, lift: 0.98 } as const
 const AT_HOME = { yaw: 0.24, nod: 0.3, lift: 0 } as const
 export const FASTEST_FACE = 3.5
 const FACE_PULL = 60
-export const DANCE_ROLL = 9
+export const DANCE_ROLL = 18
 const UPPER_JAW_LIFTS = 0.55
 const FASTEST_NOD = 2.1
 
@@ -125,9 +126,10 @@ export class DragonHead {
   private aim(
     seconds: number,
     carrier: Carrier,
-    { look, hungry = 0 }: Partial<FlightCourse>
+    { look, hungry = 0, stares = false }: Partial<FlightCourse>
   ) {
-    const held = carrier.isGoingHome ? AT_HOME : FACE
+    const face = stares ? STARE : FACE
+    const held = carrier.isGoingHome ? AT_HOME : face
     const yaw = held.yaw * (look ? 0.85 : 1)
     const nod = held.nod + (look ? nodToward(look, carrier, hungry) : 0)
     this.yaw = easeToward(this.yaw, yaw, 3, seconds)

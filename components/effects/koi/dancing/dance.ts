@@ -1,78 +1,35 @@
-import type { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import type { Flight } from '@/components/effects/koi/flying/flight'
-import {
-  type AreaClaims,
-  flyingAreaFor,
-  lastWordsInWindow,
-} from '@/components/effects/koi/flying/flying-area'
+import { lastWordsInWindow } from '@/components/effects/koi/flying/flying-area'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
-import {
-  type Pose,
-  shortestTurnPath,
-} from '@/components/effects/koi/motion/shortest-turn-path'
-import { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
-import {
-  clamp,
-  mix,
-  type Point,
-  rise,
-} from '@/components/effects/koi/shared/numbers'
+import { clamp, mix } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
-import type { Vec } from '@/components/effects/koi/shared/vectors'
-import {
-  HEADER_PX,
-  type WindowView,
-} from '@/components/effects/koi/shared/window-view'
-import {
-  FIGURES,
-  FLIPS,
-  LAP,
-  type Move,
-  ROUND_AND_ACROSS,
-  spotsOf,
-} from './dance-moves'
+import { DanceGround, type Floor } from './dance-ground'
+import { MOVES, MOVES_ROUND_WORDS, type Move } from './dance-moves'
+import { Flow } from './flow'
+import { type Phrase, type PhraseWish, phraseOf } from './phrase'
+import { costOf } from './phrase-cost'
+import { PhraseUnderWay } from './phrase-under-way'
+import { DANCE_TURN } from './strokes'
 
-export const DANCE_TURN = 5.4
-const TOP_SPEED = 4
-const BEND_PX = 80
 const FALLS = 0.2
 const BANKS = 1.42
 const JAW = 0.45
-const HEAD_UNITS = 2.1
-const WAYS_TO_TRY = 16
-const HEEDS_EDGE = 4
-const HEEDS_WORDS = 900
-const CHANCE = 260
+const WAYS_TO_TRY = 20
+const WHIM = 5
+const BORES = 8
+const UNWISE = 28
+const BRAKES = 12
+const SPEEDS_UP = 3
 
-export interface Floor extends AreaClaims {
-  view: WindowView
-  emptySpace: EmptySpace
-  gaze: Point | null
-}
-
-interface DanceArea {
-  one: number
-  wide: number
-  high: number
-  flat: number
-  centre: Point
-}
-
-interface Line {
-  move: Move
-  path: SmoothPath
-  from: number
-  one: number
+interface Priced {
+  phrase: Phrase
   cost: number
 }
 
 export class Dance {
   private readonly dice: Dice
-  private flips: readonly Move[] = []
-  private figures: readonly Move[] = []
-  private dealt = 0
-  private line: Line | null = null
-  private share = 0
+  private readonly flow = new Flow()
+  private phrase: PhraseUnderWay | null = null
   private isRoundWords = false
   private bankSide = 1
 
@@ -81,19 +38,19 @@ export class Dance {
   }
 
   get name(): string {
-    return this.line?.move.name ?? ''
+    return this.phrase?.name ?? ''
   }
 
   get isOn(): boolean {
-    return this.line !== null
+    return this.phrase !== null
   }
 
   stop() {
-    this.line = null
+    this.phrase = null
   }
 
   shift(along: number) {
-    this.line?.path.shift(0, along)
+    this.phrase?.path.shift(0, along)
   }
 
   perform(
@@ -103,38 +60,35 @@ export class Dance {
     most = Number.POSITIVE_INFINITY
   ) {
     this.noticeTheWords(floor)
-    if (!this.line || this.isOver(this.line, flight.speed * seconds)) {
-      this.line = this.nextLine(flight, floor)
-      this.share = 0
+    this.flow.live(seconds, flight, floor.view)
+    if (!this.phrase || this.phrase.isOver(flight.speed * seconds)) {
+      this.phrase = this.nextPhrase(flight, floor)
       flight.startPath()
     }
-    const { path, one } = this.line
-    this.share = flight.follow(seconds, path, {
-      speed:
-        this.fallAt(flight, floor) *
-        Math.min(
-          most,
-          TOP_SPEED * one,
-          this.bendAhead(this.line, flight.speed)
-        ),
-      eager: 3,
+    this.flyOn(this.phrase, seconds, flight, floor, most)
+  }
+
+  private flyOn(
+    phrase: PhraseUnderWay,
+    seconds: number,
+    flight: Flight,
+    floor: Floor,
+    most: number
+  ) {
+    const { gesture, path } = phrase
+    if (gesture === 'shake') flight.bodyShake.start()
+    const speed = Math.min(most, phrase.speedPx * this.fallAt(flight, floor))
+    const share = flight.follow(seconds, path, {
+      speed,
+      eager: speed < flight.speed ? BRAKES : SPEEDS_UP,
       jaw: JAW,
       nimble: (DANCE_TURN * 1.3) / FASTEST_TURN,
-      roll: this.rollOn(this.line, flight.turnSpeed),
+      roll: this.rollOn(phrase, flight),
+      stares: gesture === 'stare',
+      whips: gesture === 'whip',
       ...(floor.gaze ? { look: floor.gaze } : {}),
     })
-  }
-
-  private bendAhead({ path }: Line, speed: number): number {
-    const at = this.share * path.length
-    const turns = [0, 0.1, 0.2, 0.3].map((seconds) =>
-      path.turnAt(at + seconds * speed, BEND_PX)
-    )
-    return (DANCE_TURN * BEND_PX) / Math.max(1e-3, ...turns)
-  }
-
-  private isOver({ path }: Line, stepPx: number): boolean {
-    return (1 - this.share) * path.length < stepPx
+    phrase.ride(share)
   }
 
   private noticeTheWords(floor: Floor) {
@@ -148,156 +102,52 @@ export class Dance {
     return mix(1 - FALLS, 1 + FALLS, depth)
   }
 
-  private rollOn({ move, from }: Line, turnSpeed: number): number {
-    const { rolls = 0 } = move
-    const done = rolls * rise(from, 1, this.share)
-    if (done === 0 && Math.abs(turnSpeed) > 1) {
+  private rollOn(phrase: PhraseUnderWay, flight: Flight): number {
+    const { turnSpeed, heading } = flight
+    const across = -Math.cos(heading)
+    if (phrase.isCalm && Math.abs(across) > 0.3) {
+      this.bankSide = Math.sign(across)
+    } else if (phrase.rolled === 0 && Math.abs(turnSpeed) > 1) {
       this.bankSide = Math.sign(turnSpeed)
     }
-    return this.bankSide * (BANKS + done * Math.PI * 2)
+    return this.bankSide * (BANKS + phrase.rolled * Math.PI * 2)
   }
 
-  private nextLine(flight: Flight, floor: Floor): Line {
-    const move = this.isRoundWords ? ROUND_AND_ACROSS : this.deal()
-    const ground = this.groundIn(floor, flight)
-    const lines = Array.from({ length: WAYS_TO_TRY }, (_, way) =>
-      this.lineInto(move, way, ground, flight, floor.emptySpace)
+  private nextPhrase(flight: Flight, floor: Floor): PhraseUnderWay {
+    const { dice, flow } = this
+    const ground = new DanceGround(floor, flight)
+    flow.sense(flight, ground)
+    const moves = this.isRoundWords ? MOVES_ROUND_WORDS : MOVES
+    const isNew = moves.filter((move) => !flow.didLately(move))
+    const wish = { ground, flight, dice }
+    const felt = this.bestOf(
+      isNew.filter(({ canStart }) => canStart(flow)),
+      wish,
+      floor
     )
-    return lines.reduce((best, line) => (line.cost < best.cost ? line : best))
+    const isWise = felt && felt.cost < UNWISE
+    const best = isWise ? felt : this.bestOf(isNew, wish, floor)
+    if (!best) throw new Error('no move is left to choose from')
+    flow.remember(best.phrase.move)
+    return new PhraseUnderWay(best.phrase, flight)
   }
 
-  private groundIn(floor: Floor, flight: Flight): DanceArea {
-    const { view } = floor
-    const area = flyingAreaFor(floor, view)
-    const wide = view.width * area.wide
-    const high = view.height * area.high
-    const one = Math.min(wide, high) / 2
-    const down = view.height * area.y
-    const { flat, lower } = this.isRoundWords
-      ? lapBelowTheHeader(one, down, view.height, flight)
-      : { flat: 1, lower: 0 }
-    const centre = { x: view.width * area.x, y: view.top + down + lower }
-    return { one, wide, high, flat, centre }
-  }
-
-  private lineInto(
-    move: Move,
-    way: number,
-    ground: DanceArea,
-    flight: Flight,
-    emptySpace: EmptySpace
-  ): Line {
-    const jitter = this.isRoundWords ? 0 : 1
-    const spots = laidOut(spotsOf(move), ground, {
-      along: way % 2 === 0 ? 1 : -1,
-      across: way % 4 < 2 ? 1 : -1,
-      aside: {
-        x: jitter * (this.dice() - 0.5),
-        y: jitter * (this.dice() - 0.5),
-      },
-    })
-    const { one } = ground
-    const radius = Math.max(one / 2, flight.speed / DANCE_TURN)
-    const there = shortestTurnPath(flight, poseAt(spots), radius)
-    const line = [...there.map(([x, y]) => ({ x, y })), ...spots]
-    const path = sinkingPath(flight, line)
-    const own = one * lengthOf(spotsOf(move))
-    const cost =
-      path.length -
-      own +
-      shareOutside(line, ground) * path.length * HEEDS_EDGE +
-      emptySpace.costAlong(spots) * HEEDS_WORDS +
-      this.dice() * CHANCE
-    return { move, path, one, from: clamp(1 - own / path.length), cost }
-  }
-
-  private deal(): Move {
-    if (this.dealt === 0) {
-      this.flips = shuffled(FLIPS, this.dice)
-      this.figures = shuffled(FIGURES, this.dice)
+  private bestOf(
+    moves: readonly Move[],
+    wish: PhraseWish,
+    { emptySpace }: Floor
+  ): Priced | null {
+    const { dice, flow } = this
+    const { sidePull } = flow
+    let best: Priced | null = null
+    for (const move of moves) {
+      const whim = dice() * WHIM + flow.howLatelyDid(move) * BORES
+      for (let way = 0; way < WAYS_TO_TRY; way++) {
+        const phrase = phraseOf(move, wish)
+        const cost = whim + costOf(phrase, wish, { emptySpace, sidePull })
+        if (!best || cost < best.cost) best = { phrase, cost }
+      }
     }
-    const cards = this.dealt % 2 === 0 ? this.flips : this.figures
-    const card = Math.floor(this.dealt / 2) % cards.length
-    this.dealt += 1
-    return cards[card] ?? FLIPS[0]
+    return best
   }
-}
-
-const shuffled = (moves: readonly Move[], dice: Dice): Move[] =>
-  moves
-    .map((move) => ({ move, at: dice() }))
-    .toSorted((a, b) => a.at - b.at)
-    .map(({ move }) => move)
-
-function lengthOf(spots: readonly Point[]): number {
-  return spots.reduce((sum, { x, y }, i) => {
-    const last = spots[i - 1] ?? { x, y }
-    return sum + Math.hypot(x - last.x, y - last.y)
-  }, 0)
-}
-
-function poseAt(spots: readonly Point[]): Pose {
-  const [first = { x: 0, y: 0 }, next = first] = spots
-  return { ...first, heading: Math.atan2(next.y - first.y, next.x - first.x) }
-}
-
-const sinkingPath = ({ spot, z }: Flight, line: readonly Point[]) =>
-  new SmoothPath([
-    spot,
-    ...line.map(({ x, y }, i): Vec => [x, y, z * (1 - (i + 1) / line.length)]),
-  ])
-
-const shareOutside = (
-  line: readonly Point[],
-  { centre, wide, high }: DanceArea
-): number =>
-  line.filter(
-    ({ x, y }) =>
-      Math.abs(x - centre.x) > wide / 2 || Math.abs(y - centre.y) > high / 2
-  ).length / line.length
-
-function lapBelowTheHeader(
-  one: number,
-  words: number,
-  height: number,
-  { animalBody, tightest }: Flight
-): { flat: number; lower: number } {
-  const lapPx = LAP * one
-  const headPx = animalBody.unit * HEAD_UNITS
-  const roomAt = (centre: number) =>
-    Math.min(centre - HEADER_PX, height - centre) - headPx
-  const lack = Math.max(0, lapPx - roomAt(words))
-  const toMiddle = Math.max(0, (HEADER_PX + height) / 2 - words)
-  const lower = Math.min(lack, toMiddle, animalBody.unit)
-  const least = (tightest * 2) / one
-  const flat = Math.min(1, Math.max(least, roomAt(words + lower) / lapPx))
-  return { flat, lower }
-}
-
-function laidOut(
-  drawn: readonly Point[],
-  ground: DanceArea,
-  { along, across, aside }: { along: number; across: number; aside: Point }
-): Point[] {
-  const { one, flat, centre } = ground
-  const spots = drawn.map(({ x, y }) => ({ x, y: y * flat }))
-  const xs = spots.map(({ x }) => x)
-  const ys = spots.map(({ y }) => y)
-  const [left, right] = [Math.min(...xs), Math.max(...xs)]
-  const [top, low] = [Math.min(...ys), Math.max(...ys)]
-  const long = (right - left) * one
-  const short = (low - top) * one
-  const isUpright = long > ground.wide && ground.high > ground.wide
-  const [wide, high] = isUpright ? [short, long] : [long, short]
-  const middle = {
-    x: centre.x + aside.x * Math.max(0, ground.wide - wide),
-    y: centre.y + aside.y * Math.max(0, ground.high - high),
-  }
-  return spots.map(({ x, y }) => {
-    const a = (x - (left + right) / 2) * one * along
-    const b = (y - (top + low) / 2) * one * across
-    return isUpright
-      ? { x: middle.x + b, y: middle.y + a }
-      : { x: middle.x + a, y: middle.y + b }
-  })
 }

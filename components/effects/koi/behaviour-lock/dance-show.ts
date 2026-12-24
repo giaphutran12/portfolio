@@ -1,3 +1,4 @@
+import type { Box } from '@/components/effects/koi/shared/box'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,
@@ -9,26 +10,27 @@ import { COMPUTER, PHONE, type Screen } from './page'
 const TOP_PX = 40_000
 const SETTLES_SECONDS = 4
 const WINDOW_SECONDS = 12
-const LEAST_SEEN_SECONDS = 0.8
-const LEAST_FLIP_SECONDS = 0.1
+const TURNS = 1
 
 const HALF_WORDS = new Map<Screen, Point>([
   [COMPUTER, { x: 478, y: 60 }],
   [PHONE, { x: 152, y: 20 }],
 ])
 
-interface Moment {
-  move: string
-  isUpsideDown: boolean
-  isCruising: boolean
-  lengthsPerSecond: number
-}
+export type Place =
+  | 'over the page'
+  | 'at the last words'
+  | 'in the last picture'
 
 export interface RestShow {
-  fewestMoves: number
-  fewestFlips: number
-  lengthsPerSecond: number
-  cruisingShare: number
+  moves: string[]
+  turningShare: number
+  leftShare: number
+  headOutShare: number
+  longestGoneSeconds: number
+  longestPassSeconds: number
+  bentOverKingShare: number
+  slowestOverKingPx: number
 }
 
 export interface WordsShow {
@@ -44,7 +46,18 @@ const SILENT = {
   streak: () => undefined,
 }
 
-export function openDance(screen: Screen, seed: number, atWords: boolean) {
+function kingIn({ view }: World, { width, height }: Screen): Box {
+  const isPhone = height > width
+  const share = isPhone ? 0.5 : 0.9
+  return {
+    left: 0,
+    top: view.top + height * (1 - share),
+    width: isPhone ? width : width / 2,
+    height: height * share,
+  }
+}
+
+export function openDance(screen: Screen, seed: number, place: Place) {
   const { width, height } = screen
   const view = { width, height, top: TOP_PX }
   const world = new World(view, SILENT, { seed, most: 0 })
@@ -53,71 +66,27 @@ export function openDance(screen: Screen, seed: number, atWords: boolean) {
   world.fallScene.planCamera(width, height)
   world.fallStretch = { start: 1000, travel: 2000 }
   world.start(TOP_PX)
-  if (atWords) {
+  if (place === 'at the last words') {
     world.lastWords = { x: width / 2, y: world.view.top + height / 2 }
   }
+  if (place === 'in the last picture') world.people = kingIn(world, screen)
   for (let i = 0; i < SETTLES_SECONDS / TICK; i++) world.tick(TOP_PX)
   return world
 }
 
 export const tickAtRest = (world: World) => world.tick(TOP_PX)
 
+interface Dancer {
+  pilot: { dance: { name: string; phrase: { name: string } | null } }
+}
+
 const moveOf = (world: World): string =>
-  (world as unknown as { pilot: { dance: { name: string } } }).pilot.dance.name
+  (world as unknown as Dancer).pilot.dance.name
 
 export const isDancing = (world: World): boolean => moveOf(world) !== ''
 
-function backUp({ flight }: World): number {
-  return -Math.sin(flight.roll) * Math.cos(flight.heading)
-}
-
-const lengthPxOf = (line: readonly Point[]) =>
-  line.reduce((sum, { x, y }, i) => {
-    const last = line[i - 1] ?? { x, y }
-    return sum + Math.hypot(x - last.x, y - last.y)
-  }, 0)
-
-function watch(world: World, seconds: number): Moment[] {
-  const { flight, mainAnimal } = world
-  const bodyPx = lengthPxOf(mainAnimal.animalBody.spine)
-  const headings: number[] = []
-  let last = flight.heading
-  let turned = 0
-  return Array.from({ length: Math.round(seconds / TICK) }, (_, i) => {
-    tickAtRest(world)
-    turned += turnBetween(last, flight.heading)
-    last = flight.heading
-    headings.push(turned)
-    const lengthsPerSecond = flight.speed / bodyPx
-    const before = headings[Math.max(0, i - 60)] ?? 0
-    return {
-      move: moveOf(world),
-      isUpsideDown: backUp(world) < -0.7,
-      isCruising: Math.abs(turned - before) < 1 && lengthsPerSecond < 0.5,
-      lengthsPerSecond,
-    }
-  })
-}
-
 const average = (values: readonly number[]) =>
   values.reduce((sum, value) => sum + value, 0) / values.length
-
-function movesSeen(moments: readonly Moment[]): number {
-  const ticks = new Map<string, number>()
-  for (const { move } of moments) ticks.set(move, (ticks.get(move) ?? 0) + 1)
-  return [...ticks.values()].filter((n) => n * TICK >= LEAST_SEEN_SECONDS)
-    .length
-}
-
-function flipsSeen(moments: readonly Moment[]): number {
-  let flips = 0
-  let held = 0
-  for (const { isUpsideDown } of moments) {
-    held = isUpsideDown ? held + TICK : 0
-    if (held >= LEAST_FLIP_SECONDS && held < LEAST_FLIP_SECONDS + TICK) flips++
-  }
-  return flips
-}
 
 function fewestInAnyWindow<T>(
   moments: readonly T[],
@@ -131,17 +100,66 @@ function fewestInAnyWindow<T>(
   return fewest
 }
 
+export function movesOf(world: World): () => string[] {
+  const moves: string[] = []
+  let last: unknown = null
+  return () => {
+    const { phrase } = (world as unknown as Dancer).pilot.dance
+    if (phrase && phrase !== last) moves.push(phrase.name)
+    last = phrase
+    return moves
+  }
+}
+
 export function watchRest(
   screen: Screen,
   seed: number,
-  seconds = 36
+  place: Place,
+  seconds = 120
 ): RestShow {
-  const moments = watch(openDance(screen, seed, false), seconds)
+  const world = openDance(screen, seed, place)
+  const { flight, mainAnimal, view } = world
+  const king = place === 'in the last picture' ? kingIn(world, screen) : null
+  const isIn = ({ x, y }: Point, { left, top, width, height }: Box) =>
+    x > left && x < left + width && y > top && y < top + height
+  const window = { left: 0, top: view.top, ...screen }
+  const noteMove = movesOf(world)
+  const seen = { turning: 0, left: 0, headOut: 0, overKing: 0, bent: 0 }
+  const longest = { gone: 0, pass: 0 }
+  let slowestOverKingPx = Number.POSITIVE_INFINITY
+  let gone = 0
+  let pass = 0
+  let { heading } = flight
+  const ticks = Math.round(seconds / TICK)
+  for (let i = 0; i < ticks; i++) {
+    tickAtRest(world)
+    noteMove()
+    const isTurning =
+      Math.abs(turnBetween(heading, flight.heading)) / TICK > TURNS
+    heading = flight.heading
+    if (isTurning) seen.turning++
+    if (flight.x < screen.width / 2) seen.left++
+    if (!isIn(flight, window)) seen.headOut++
+    const isGone = !mainAnimal.animalBody.spine.some((at) => isIn(at, window))
+    gone = isGone ? gone + TICK : 0
+    longest.gone = Math.max(longest.gone, gone)
+    const isOverKing = king !== null && isIn(flight, king)
+    pass = isOverKing ? pass + TICK : 0
+    longest.pass = Math.max(longest.pass, pass)
+    if (!isOverKing) continue
+    seen.overKing++
+    if (isTurning) seen.bent++
+    slowestOverKingPx = Math.min(slowestOverKingPx, flight.speed)
+  }
   return {
-    fewestMoves: fewestInAnyWindow(moments, movesSeen),
-    fewestFlips: fewestInAnyWindow(moments, flipsSeen),
-    lengthsPerSecond: average(moments.map((m) => m.lengthsPerSecond)),
-    cruisingShare: average(moments.map((m) => Number(m.isCruising))),
+    moves: noteMove(),
+    turningShare: seen.turning / ticks,
+    leftShare: seen.left / ticks,
+    headOutShare: seen.headOut / ticks,
+    longestGoneSeconds: longest.gone,
+    longestPassSeconds: longest.pass,
+    bentOverKingShare: seen.bent / Math.max(1, seen.overKing),
+    slowestOverKingPx,
   }
 }
 
@@ -209,7 +227,7 @@ export function watchWords(
   seed: number,
   seconds = 36
 ): WordsShow {
-  const world = openDance(screen, seed, true)
+  const world = openDance(screen, seed, 'at the last words')
   const { flight, lastWords } = world
   const words = lastWords ?? { x: 0, y: 0 }
   const fromWords = () => ({ x: flight.x - words.x, y: flight.y - words.y })

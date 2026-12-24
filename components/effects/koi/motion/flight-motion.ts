@@ -8,6 +8,7 @@ export interface FlightCourse {
   speed: number
   jaw?: number
   look?: { x: number; y: number }
+  stares?: boolean
   hungry?: number
   roll?: number
   turnToMake?: number
