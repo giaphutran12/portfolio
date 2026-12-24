@@ -60,6 +60,7 @@
       "correctness": {
         "noUnusedImports": "error",
         "noUnusedVariables": "error",
+        "noUnusedPrivateClassMembers": "off",
         "noUnusedFunctionParameters": "warn",
         "useExhaustiveDependencies": "warn",
         "noUnknownMediaFeatureName": "off",

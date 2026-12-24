@@ -35,6 +35,7 @@ const STRIKES = { from: 5, each: 7, most: 6.5 } as const
 const SAVOURS = 0.62
 const FEASTS_IN = 0.36
 const CHEWS_AT = 1.3
+const SHAKEN_OFF = { count: 3, force: 320, wide: Math.PI * 2 } as const
 
 export class Pilot {
   private readonly world: World
@@ -168,6 +169,15 @@ export class Pilot {
     }
     this.follow(world.scrolledPx)
     this.diving.brake(inwardStroke.heading, this.cruiseSpeed)
+  }
+
+  flingDrops() {
+    const { flight, world } = this
+    const { spine } = world.mainAnimal.animalBody
+    if (!flight.bodyShake.isOn) return
+    const share = clamp(flight.bodyShake.place)
+    const spot = spine[Math.round(share * (spine.length - 1))]
+    if (spot) world.waterEffects.splash(spot.x, spot.y, SHAKEN_OFF)
   }
 
   wind() {

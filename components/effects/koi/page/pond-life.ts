@@ -21,6 +21,8 @@ const MARGIN = 0.14
 const MOST_TICKS = 4
 const TIDY = 0.85
 
+const newSeed = () => Math.floor(Math.random() * 2 ** 32)
+
 const tallFor = (height: number) => Math.round(height * (1 + MARGIN * 2))
 
 export function sizeCanvas(canvas: HTMLCanvasElement) {
@@ -68,7 +70,7 @@ export class PondLife {
         ring: (...spot) => this.stirred.ring(...spot),
         streak: (...spot) => this.pond.water.streak(...spot),
       },
-      { seed: 4, most: this.isSmall ? 1 : 3, beast }
+      { seed: newSeed(), most: this.isSmall ? 1 : 3, beast }
     )
     this.pond = new Pond(gl, this.world.river)
     this.pieces = new PagePieces(gl)

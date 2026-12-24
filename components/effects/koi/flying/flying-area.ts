@@ -39,16 +39,31 @@ export function lastWordsInWindow(
   return isNear ? { x: lastWords.x / view.width, y } : null
 }
 
+const heightInWindow = (people: Box, view: WindowView) => ({
+  top: clamp((people.top - view.top) / view.height),
+  low: clamp((people.top + people.height - view.top) / view.height),
+})
+
+export function peopleBeside(
+  { people }: AreaClaims,
+  view: WindowView
+): Box | null {
+  if (!people) return null
+  const { top, low } = heightInWindow(people, view)
+  const isSeen = low - top >= LEAST_PEOPLE
+  const isBeside = (people.left + people.width) / view.width < 0.9
+  return isSeen && isBeside ? people : null
+}
+
 export function flyingAreaFor(calls: AreaClaims, view: WindowView): FlyingArea {
   const words = lastWordsInWindow(calls, view)
   if (words) return { ...WHOLE_WINDOW, ...words }
   const { people } = calls
   if (!people) return WHOLE_WINDOW
-  const top = clamp((people.top - view.top) / view.height)
-  const low = clamp((people.top + people.height - view.top) / view.height)
+  const { top, low } = heightInWindow(people, view)
   if (low - top < LEAST_PEOPLE) return WHOLE_WINDOW
-  const right = (people.left + people.width) / view.width
-  if (right < 0.9) {
+  if (peopleBeside(calls, view)) {
+    const right = (people.left + people.width) / view.width
     const wide = Math.max(LEAST_GROUND, 1 - right)
     return { ...WHOLE_WINDOW, x: 1 - wide / 2, wide }
   }

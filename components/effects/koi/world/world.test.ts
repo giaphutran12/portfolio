@@ -5,6 +5,7 @@ import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import {
   DANCE_ROLL,
   FASTEST_FACE,
+  FASTEST_SHAKE,
 } from '@/components/effects/koi/flying/flight'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 import { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
@@ -486,7 +487,8 @@ describe('the dragon stays with the reader', () => {
       ({ flight, lastWords, mainAnimal }) => {
         const speed = Math.hypot(flight.x - x, flight.y - y) / TICK
         ;({ x, y } = flight)
-        still = speed < 120 ? still + TICK : 0
+        const isStopped = speed < 120 && !flight.bodyShake.isOn
+        still = isStopped ? still + TICK : 0
         expect(still).toBeLessThan(0.6)
         ticks++
         if (speed > (width < 800 ? 230 : 400)) fast++
@@ -511,7 +513,7 @@ describe('the dragon stays with the reader', () => {
   test.each([
     [1440, 810],
     [360, 780],
-  ])('in the last picture, %d wide, his head keeps off the people', (width, height) => {
+  ])('in the last picture, %d wide, he uses the whole width of a computer and keeps off the people on a phone', (width, height) => {
     const end = AFTER + 6000
     const world = worldAt(end - 3000, 4, { width, height })
     const top = world.waterHeightOf(end)
@@ -535,7 +537,8 @@ describe('the dragon stays with the reader', () => {
         if (isOver) over++
       }
     )
-    expect(over / ticks).toBeLessThan(0.1)
+    expect(over / ticks).toBeLessThan(isPhone ? 0.1 : 0.6)
+    if (!isPhone) expect(over / ticks).toBeGreaterThan(0.25)
   })
 
   test.each([
@@ -637,7 +640,9 @@ describe('the face on the way down', () => {
         ticks += 1
         if (Math.abs(side[2]) > 0.6) shown += 1
         const now = animalBody.spine[0]?.roll ?? 0
-        const fastest = pace === 0 ? DANCE_ROLL : FASTEST_FACE
+        const turns = isDancing(world) ? DANCE_ROLL : FASTEST_FACE
+        const { isOn } = world.flight.bodyShake
+        const fastest = turns + (isOn ? FASTEST_SHAKE : 0)
         expect(Math.abs(turnBetween(roll, now))).toBeLessThan(
           fastest * TICK * 1.01
         )

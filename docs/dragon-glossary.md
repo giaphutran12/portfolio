@@ -82,11 +82,25 @@ One thing, one name. Look here before you name something in
 | `WaterEffects` | Splashes, rings and wind streaks the world asks for. | `Stage` |
 | `BorderLine`, `Covers` | Thin lines of the page, and what hides words. | `Rule`, `Lids` |
 
+## The dance
+
+| Name | Means | Retired |
+|------|-------|---------|
+| `Flow` | How he feels in the dance: energy, speed, room ahead, what he did lately, where he came in. It answers questions such as `isTired()`. | the dealt list of moves |
+| `Move` | A name, what it costs him, when he may start it (`canCorkscrew`), and its strokes. | |
+| `Stroke` | One piece of a move, drawn from ranges: ahead, until the edge, a turn, or a climb, with a speed. | |
+| `Phrase` | One move as it is laid out now, from where he is. `PhraseUnderWay` is the one he flies. | |
+| `Gesture` | What the body does during a stroke: `shake`, `stare` or `whip`. | |
+| `isShow` | A stroke that only counts when the whole head is in sight. | |
+| `DanceGround` | Where he dances. Its edges keep his whole head in the window, below the header. | |
+| `one` | Half the shorter side of the ground. Every length in a move is measured in it. | |
+| `king` | The people beside the free part of the last picture. He crosses them fast and never stops there. | |
+| `BodyShake` | The shake of a wet dog, from head to tail. | |
+
 ## Still to be renamed, by the lane that owns the file
 
 `Mark` and `Trail` (swimming), `Laid` (falling and flying),
-`one` for half the shorter side (dancing),
 `flow` for the current, `glide` and `peak` in `Diving`,
-`Way` in dancing and in the turn path, `rise` for a smooth step, and the locals still called
+`Way` in the turn path, `rise` for a smooth step, and the locals still called
 `maw`, `crumb`, `rail`, `figure` and `off`. Constants without a unit get one when their
 lane touches them: `Px`, `Seconds`, `PerSecond`, `Radians`.

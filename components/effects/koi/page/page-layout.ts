@@ -27,13 +27,7 @@ export function* layRoom(
   world.lastWords = middleOfLastWords(world)
   const people = peopleIn(boxOfFirst(LAST_PICTURE))
   world.people = people && inWater(world, people)
-  const occupied = [
-    ...linesOfWords(world, found),
-    ...floatingThings(world),
-    ...(world.people
-      ? [{ ...world.people, isPicture: false, isPeople: true }]
-      : []),
-  ]
+  const occupied = [...linesOfWords(world, found), ...floatingThings(world)]
   const { scrollHeight } = document.documentElement
   yield
   yield* world.emptySpace.lay(width, scrollHeight, occupied)

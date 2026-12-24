@@ -24,9 +24,11 @@ import {
 import { makeDice, Wander } from '@/components/effects/koi/shared/random'
 import type { Vec3 } from '@/components/effects/koi/shared/vectors'
 import { BodyCrossing, heightOver } from './body-crossing'
+import { BodyShake } from './body-shake'
 import { bendLead, DragonHead, danceRollToward } from './dragon-head'
 import { FlownTrack, STRIDE_PX, type TrackPoint } from './flown-track'
 
+export { FASTEST_SHAKE } from './body-shake'
 export { DANCE_ROLL, FASTEST_FACE } from './dragon-head'
 
 const LOOK_PX = 14
@@ -36,6 +38,8 @@ export const DIVE_TURN = 13
 const HEAVY = 3.4
 const DIVE_BEND = 5
 const WHIP = 1.2
+const DANCE_WHIP = 3.5
+const SHAKES_ASIDE = 0.35
 const NECK = 0.2
 const SECONDS_TO_FLY_FREELY = 2.6
 
@@ -62,6 +66,7 @@ export class Flight {
   y = 0
   z = 0
   private readonly crossing = new BodyCrossing()
+  readonly bodyShake = new BodyShake()
   heading = 0
   turnSpeed = 0
   speed = 200
@@ -146,12 +151,14 @@ export class Flight {
     })
     this.z = easeToward(this.z, 0, 1.4, seconds)
     this.leaveDive(seconds)
+    this.bodyShake.fade(seconds)
     this.finishTick(seconds, course)
   }
 
   flyDive(seconds: number, course: DiveCourse) {
     const { speed, eager, acceleration, stretch, jaw } = course
     this.clock += seconds
+    this.bodyShake.fade(seconds)
     this.speed = stepToward(
       this.speed,
       easeToward(this.speed, speed, eager, seconds),
@@ -178,15 +185,18 @@ export class Flight {
       speed,
       nimble,
       eager,
+      whips = false,
       ...course
     }: Partial<FlightCourse> & {
       speed: number
       nimble: number
       eager: number
+      whips?: boolean
     }
   ): number {
     this.clock += seconds
-    this.leaveDive(seconds)
+    this.leaveDive(seconds, whips ? DANCE_WHIP : 0)
+    this.bodyShake.step(seconds)
     const ahead = path.turnAt(this.riddenPx, LOOK_PX * 2)
     const slowest =
       (FASTEST_TURN * nimble * LOOK_PX * 2) / Math.max(1e-3, ahead)
@@ -214,9 +224,9 @@ export class Flight {
     this.extendTrack(this.speed * seconds)
   }
 
-  private leaveDive(seconds: number) {
+  private leaveDive(seconds: number, tailWhip = 0) {
     this.diveBlend = easeToward(this.diveBlend, 0, 5, seconds)
-    this.tailWhip = easeToward(this.tailWhip, 0, 5, seconds)
+    this.tailWhip = easeToward(this.tailWhip, tailWhip, 5, seconds)
   }
 
   get radius() {
@@ -424,7 +434,7 @@ export class Flight {
   }
 
   private layBody() {
-    const { animalBody, flownTrack, spans } = this
+    const { animalBody, flownTrack, spans, bodyShake } = this
     const gap = animalBody.length / (SPINE_POINTS - 1)
     let far = 0
     let last = flownTrack.at(0)
@@ -448,7 +458,9 @@ export class Flight {
       spot.y = here.y - Math.cos(way) * aside
       spot.z = here.z - share * 60 * this.flightBlend
       spot.roll =
-        here.roll + (this.head.roll - this.roll) * rise(NECK, 0, share)
+        here.roll +
+        (this.head.roll - this.roll) * rise(NECK, 0, share) +
+        bodyShake.at(share)
       spot.perspective = perspective
       spot.faded = 0
       last = here
@@ -480,7 +492,8 @@ export class Flight {
       tailWhip *
       perspective *
       share ** 1.5
-    return wave + whip - this.neckAsidePx * rise(NECK, 0, share)
+    const shake = this.bodyShake.at(share) * unit * SHAKES_ASIDE
+    return wave + whip + shake - this.neckAsidePx * rise(NECK, 0, share)
   }
 
   private get bearing(): Bearing {

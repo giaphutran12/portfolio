@@ -162,7 +162,7 @@ The words: [dragon-glossary.md](dragon-glossary.md).
 | `water/touched-areas.ts` | Boxes round a body, and where its skin stirs the water. |
 | `flying/scroll-dive.ts` | When the page runs so fast that the dragon dives along, and which way. `motion/window-lag.ts` says how far anything may lag behind the window. |
 | `flying/roaming-path.ts`, `flying/body-crossing.ts` | The line the dragon draws while the page moves slowly, and how it rolls over its own body. |
-| `dancing/dance.ts`, `dancing/dance-moves.ts` | His dragon dance (múa rồng) while nobody scrolls. `dancing/dance-moves.ts` draws every move with strokes (ahead, right, left), `dancing/dance.ts` deals them, lays one line from where he is through the move, and `Flight.follow` flies it. |
+| `dancing/dance.ts`, `dancing/dance-moves.ts` | His dragon dance (múa rồng) while nobody scrolls. `dancing/dance-moves.ts` holds every move as a few strokes drawn from ranges, `dancing/flow.ts` is how he feels, `dancing/dance.ts` picks what follows, and `Flight.follow` flies it. |
 | `flying/flying-area.ts` | Which part of the window he may fly in: round the last words, off the people, or all of it. |
 | `eating/food-planner.ts` | How the dragon reaches food: one turn, one rush, one bite. |
 | `flying/empty-space.ts` | Where the page is empty, and how to stay there. |
@@ -326,14 +326,16 @@ that plays the photo itself.
 ### The end
 
 A second after the last scroll the dragon dances (`dancing/dance.ts`), as in a múa rồng.
-The moves are dealt like cards, a flip and a figure by turns: flip, double flip and barrel
-roll; eight, coil, climb and drop, and through the ring. He looks at sixteen ways into a move
-and takes the shortest that stays on his ground and leaves the words free. His back keeps to
+No list is worked through. What he does next follows from his speed, the room ahead, his energy
+(it grows while he glides, tricks spend it) and what he did lately: never one of the last three
+moves again. He looks at twenty ways into every move he feels like and takes the one that turns
+least, stays in the window and leaves the words free. He only stares, shakes or chases his tail
+where his whole head is in sight. Beside the king he has the whole window, and crosses him fast. His back keeps to
 the inside of the bend, as a plane in a loop, so every loop is a flip. Moves are measured in
 halves of the window's shorter side, so they fit any screen, and the bend ahead sets the
-speed (`DANCE_TURN`). A scroll ends it. Food breaks it off at once. At "Let's connect" he flies one closed line again and again
-(`ROUND_AND_ACROSS` in `dancing/dance-moves.ts`): round the words in about two seconds, then
-twice right across them. Those words are a button: the contact links open under them, and the footer
+speed (`DANCE_TURN`). A scroll ends it. Food breaks it off at once. At "Let's connect" he has moves of
+his own (`MOVES_ROUND_WORDS` in `dancing/dance-moves.ts`): fast laps round the words, changes of
+direction, a burst right through them, and a shake as the finish. Those words are a button: the contact links open under them, and the footer
 has the same list (`contactLinks`). Where its way crosses its own body the head
 rises over it (`flying/body-crossing.ts`). The two legs of a pair sit at one place and row together. Beyond
 the words it stays with the reader over the footer: `page/page-layout.ts` measures `floor`, where

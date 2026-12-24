@@ -459,6 +459,7 @@ export class World {
     } else this.pilot.fly()
     this.flight.pose(TICK)
     if (this.activity === 'fly') this.findAgain()
+    this.pilot.flingDrops()
     this.pilot.wind()
   }
 
