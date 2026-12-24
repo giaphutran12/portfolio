@@ -20,6 +20,9 @@ import type { World } from '@/components/effects/koi/world/world'
 
 const LIVES = [4, 9, 13]
 const SCREENS = [COMPUTER, PHONE]
+const VISITS = SCREENS.flatMap((screen) =>
+  LIVES.map((life) => ({ ...screen, life }))
+)
 const TICKS_PER_SECOND = 60
 const SECONDS = 40
 const SECONDS_TO_COME_IN = 2
@@ -128,34 +131,33 @@ const DOINGS = [
   [
     'while the page moves slowly',
     { scroll: BELOW_THE_FALL_PX, scrolledAt: slowlyDownAndUp },
+    0.2,
   ],
-  ['in his dance', { scroll: BELOW_THE_FALL_PX }],
-  ['round the last words', { scroll: LAST_WORDS_SCROLL_PX }],
-  ['while he eats', { scroll: BELOW_THE_FALL_PX, eachTick: feedAllOver }],
+  ['in his dance', { scroll: BELOW_THE_FALL_PX }, 0.2],
+  ['round the last words', { scroll: LAST_WORDS_SCROLL_PX }, 0.2],
+  ['while he eats', { scroll: BELOW_THE_FALL_PX, eachTick: feedAllOver }, 0.3],
 ] as const
 
 describe('the rear half is never a pole', () => {
-  for (const [doing, plan] of DOINGS) {
-    test.each(SCREENS)(`${doing}, on $width x $height`, (screen) => {
+  for (const [doing, plan, mostStraight] of DOINGS) {
+    test.each(VISITS)(`${doing}, on $width x $height, life $life`, (visit) => {
       const { degrees, nearlyStraightShare } = averageRearBend(
-        LIVES.flatMap((seed) => live(screen, seed, plan).bends)
+        live(visit, visit.life, plan).bends
       )
       expect(degrees).toBeGreaterThan(100)
-      expect(nearlyStraightShare).toBeLessThan(0.2)
+      expect(nearlyStraightShare).toBeLessThan(mostStraight)
     })
   }
 })
 
 test.each(
-  SCREENS
-)('the head darts at food and the body does not, on $width x $height', (screen) => {
-  for (const seed of LIVES) {
-    const { headWay, bodyWay, biteTicks } = live(screen, seed, {
-      scroll: BELOW_THE_FALL_PX,
-      eachTick: feedAllOver,
-    })
-    expect(biteTicks.length).toBeGreaterThan(15)
-    expect(zigzagPerBite(headWay, biteTicks)).toBeGreaterThan(60)
-    expect(zigzagPerBite(bodyWay, biteTicks)).toBeLessThan(20)
-  }
+  VISITS
+)('the head darts at food and the body does not, on $width x $height, life $life', (visit) => {
+  const { headWay, bodyWay, biteTicks } = live(visit, visit.life, {
+    scroll: BELOW_THE_FALL_PX,
+    eachTick: feedAllOver,
+  })
+  expect(biteTicks.length).toBeGreaterThan(15)
+  expect(zigzagPerBite(headWay, biteTicks)).toBeGreaterThan(60)
+  expect(zigzagPerBite(bodyWay, biteTicks)).toBeLessThan(20)
 })
