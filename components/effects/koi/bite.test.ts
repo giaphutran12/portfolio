@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { makeBeast, Scene } from './beast/scene'
 import { Figure } from './figure'
-import { TICK } from './stage'
+import { TICK } from './shared/water-effects'
 import { World } from './world'
 
 const TOP = 40_000

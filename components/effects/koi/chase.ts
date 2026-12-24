@@ -1,6 +1,6 @@
 import { fly, type Motion } from './flight'
-import { clamp, mix, type Point, rise, turnBetween } from './numbers'
 import type { PearlLine } from './pearl'
+import { clamp, mix, type Point, rise, turnBetween } from './shared/numbers'
 
 /** The pearl flies so many seconds ahead of him, and at least so many pixels. */
 const LEAD = { seconds: 0.43, least: 90 } as const

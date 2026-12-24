@@ -1,4 +1,4 @@
-import { clamp } from './numbers'
+import { clamp } from './shared/numbers'
 
 /** Where the falling water is on the page, in pixels of the water. */
 export interface Fall {

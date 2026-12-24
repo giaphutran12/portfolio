@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Figure } from './figure'
 import { bodySpots, ROWS, SPOTS, writeTubes } from './lens-tubes'
-import { TICK } from './stage'
+import { TICK } from './shared/water-effects'
 
 /** A figure laid out straight, its head to the right, moved on by `by`. */
 function straight(by = 0): Figure {

@@ -1,4 +1,4 @@
-import type { Vec3 } from './vectors'
+import type { Vec3 } from '@/components/effects/koi/shared/vectors'
 
 /**
  * The bones of the leg mesh as it was modelled, in the mesh's own size. The

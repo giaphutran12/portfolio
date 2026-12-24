@@ -22,10 +22,10 @@ import {
   type Stance,
   seatOf,
 } from './beast/leg'
-import { add, from, spin, unit as unitWay, type Vec3 } from './beast/vectors'
-import { chance, clamp, mix, type Point } from './numbers'
 import type { Vec } from './sculpt/clay'
-import { dot, type Frame, frameOf, plus, turned, unit } from './space'
+import { dot, type Frame, frameOf, plus, turned, unit } from './shared/frame'
+import { chance, clamp, mix, type Point } from './shared/numbers'
+import { add, from, spin, unit as unitWay, type Vec3 } from './shared/vectors'
 import { Strand } from './strands'
 
 /** Places along the body that are written down for the painter. */

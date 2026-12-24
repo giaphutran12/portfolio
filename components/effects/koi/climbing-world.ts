@@ -1,4 +1,4 @@
-import { clamp } from './numbers'
+import { clamp } from './shared/numbers'
 import { type Span, World } from './world'
 
 /**

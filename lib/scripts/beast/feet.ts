@@ -17,7 +17,7 @@ import {
   take,
   unit,
   type Vec3,
-} from '@/components/effects/koi/beast/vectors'
+} from '@/components/effects/koi/shared/vectors'
 
 /**
  * Lays the modelled foot over the four drawn feet, and prints the turns that

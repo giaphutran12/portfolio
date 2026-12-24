@@ -1,10 +1,10 @@
 import { Appetite } from './appetite'
 import type { Bite } from './bite'
-import { clamp, mix, type Point, rise } from './numbers'
-import type { Dice } from './random'
 import type { River } from './river'
 import type { View } from './room'
-import { type Morsel, type Stage, TICK } from './stage'
+import { clamp, mix, type Point, rise } from './shared/numbers'
+import type { Dice } from './shared/random'
+import { type Morsel, type Stage, TICK } from './shared/water-effects'
 import type { Crumb, Swimmer } from './swimmer'
 
 const MOST_CRUMBS = 9

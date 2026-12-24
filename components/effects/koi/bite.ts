@@ -1,5 +1,5 @@
 import type { Lump } from './figure'
-import { clamp, mix, rise } from './numbers'
+import { clamp, mix, rise } from './shared/numbers'
 
 /** How wide the jaws go for something big. */
 export const GAPE = 1.45

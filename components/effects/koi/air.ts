@@ -1,4 +1,4 @@
-import { clamp, type Point } from './numbers'
+import { clamp, type Point } from './shared/numbers'
 
 /** So many cells of air lie over the window, whatever its shape. */
 const CELLS = 760

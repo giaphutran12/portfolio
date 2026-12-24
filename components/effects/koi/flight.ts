@@ -1,10 +1,10 @@
-import type { Vec3 } from './beast/vectors'
 import { Bite, GAPE } from './bite'
 import { type Bearing, type Figure, SAMPLES, type Sample } from './figure'
-import { clamp, mix, rise, turnBetween } from './numbers'
 import { heightOver } from './over'
-import { type Dice, makeDice, Wander } from './random'
 import type { Ride } from './ride'
+import { clamp, mix, rise, turnBetween } from './shared/numbers'
+import { type Dice, makeDice, Wander } from './shared/random'
+import type { Vec3 } from './shared/vectors'
 import { Spine } from './spine'
 
 /** One place the head has been. The body comes through the same place. */

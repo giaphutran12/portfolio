@@ -6,9 +6,9 @@ import {
   type Surface,
   sendCopies,
 } from './graphics'
-import { chance, mix } from './numbers'
-import { type Dice, makeDice } from './random'
 import type { River } from './river'
+import { chance, mix } from './shared/numbers'
+import { type Dice, makeDice } from './shared/random'
 import * as shaders from './water-shaders'
 
 interface Drop {

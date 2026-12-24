@@ -1,4 +1,4 @@
-import { mix, type Point, rise, turnBetween } from './numbers'
+import { mix, type Point, rise, turnBetween } from './shared/numbers'
 
 /** Right behind the head the body bends as the head did, up to this share. */
 const NECK = 0.1

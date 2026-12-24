@@ -12,12 +12,12 @@ import {
   type Texture,
 } from './graphics'
 import { Lens } from './lens'
-import { clamp, mix, rise } from './numbers'
 import * as shaders from './pond-shaders'
 import * as prints from './print-shaders'
 import type { River } from './river'
 import type { Rule } from './rules'
-import type { Morsel } from './stage'
+import { clamp, mix, rise } from './shared/numbers'
+import type { Morsel } from './shared/water-effects'
 import { type FallView, Water } from './water'
 import type { Box, Words } from './words'
 

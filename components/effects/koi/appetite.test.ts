@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Appetite, mostOn } from './appetite'
-import { type Stage, TICK } from './stage'
+import { type Stage, TICK } from './shared/water-effects'
 import { World } from './world'
 
 const LAPTOP = { width: 1440, height: 810 }

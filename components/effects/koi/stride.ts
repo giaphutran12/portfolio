@@ -1,6 +1,6 @@
 import type { Scene } from './beast/scene'
 import { riddenAt } from './beast/story'
-import type { Point } from './numbers'
+import type { Point } from './shared/numbers'
 
 /** Farthest the head goes in a tick of the story, in pixels of the window. */
 const STRIDE = 86

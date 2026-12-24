@@ -1,4 +1,4 @@
-import { mix, rise } from './numbers'
+import { mix, rise } from './shared/numbers'
 
 /** Every bite makes him bigger by this share of his first size. */
 const EACH = 0.05

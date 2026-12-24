@@ -1,9 +1,17 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { Figure, SAMPLES } from '@/components/effects/koi/figure'
+import {
+  cross,
+  dot,
+  from,
+  size,
+  take,
+  unit,
+  type Vec3,
+} from '@/components/effects/koi/shared/vectors'
 import { LEGS, LIMITS, seatOf } from './leg'
 import { makeBeast, Scene } from './scene'
 import { growthAt, lengthAt, POSED, riddenAt, SLICES, unitAt } from './story'
-import { cross, dot, from, size, take, unit, type Vec3 } from './vectors'
 
 const STEPS = 200
 const WINDOW = { width: 1440, height: 900 }

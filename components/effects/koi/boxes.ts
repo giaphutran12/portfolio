@@ -1,6 +1,6 @@
 import type { Figure } from './figure'
-import { rise } from './numbers'
 import type { Calm, Push } from './pond'
+import { rise } from './shared/numbers'
 import { type Box, PADDING } from './words'
 
 /**

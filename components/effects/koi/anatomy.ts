@@ -1,5 +1,5 @@
-import { chance, mix } from './numbers'
 import type { Vec } from './sculpt/clay'
+import { chance, mix } from './shared/numbers'
 import type { StrandPlan } from './strands'
 
 /** Where a soft part is rooted: on the head, the jaw, the tail, or a fin. */

@@ -1,4 +1,4 @@
-import { clamp, type Point, turnBetween } from './numbers'
+import { clamp, type Point, turnBetween } from './shared/numbers'
 
 /** Something on the page that people came to read or see, in page pixels. */
 export interface Taken {

@@ -1,5 +1,5 @@
-import { clamp, mix, turnBetween } from './numbers'
 import type { Vec } from './sculpt/clay'
+import { clamp, mix, turnBetween } from './shared/numbers'
 
 const STEPS = 26
 /** Pixels between two places, and how often a tight turn is opened. */

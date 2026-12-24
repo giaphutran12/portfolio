@@ -1,5 +1,5 @@
-import { clamp, type Point } from './numbers'
 import type { View } from './room'
+import { clamp, type Point } from './shared/numbers'
 import type { Box } from './words'
 
 /** Above people on a tall window he keeps high up, so his body clears them. */

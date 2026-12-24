@@ -1,5 +1,5 @@
 import type { LoaderKoi } from './loader-koi'
-import { TICK } from './stage'
+import { TICK } from './shared/water-effects'
 import type { Swimmer } from './swimmer'
 
 /** So long it glides on straight before it goes its own way. */

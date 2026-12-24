@@ -1,4 +1,4 @@
-import { clamp, type Point, turnBetween } from './numbers'
+import { clamp, type Point, turnBetween } from './shared/numbers'
 
 /** Pixels between two spots of a line, once it is drawn out. */
 const STEP = 12

@@ -1,5 +1,4 @@
-import { clamp, mix, rise } from '@/components/effects/koi/numbers'
-import { BONES, REST, REST_TOES, TOES } from './skeleton'
+import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import {
   type Axes,
   across,
@@ -14,7 +13,8 @@ import {
   take,
   unit,
   type Vec3,
-} from './vectors'
+} from '@/components/effects/koi/shared/vectors'
+import { BONES, REST, REST_TOES, TOES } from './skeleton'
 
 const DEGREE = Math.PI / 180
 

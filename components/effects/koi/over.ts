@@ -1,4 +1,4 @@
-import { clamp } from './numbers'
+import { clamp } from './shared/numbers'
 
 /** A place on a body that is already laid, seen from the head. */
 export interface Laid {

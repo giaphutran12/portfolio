@@ -1,7 +1,7 @@
 import type { Air } from './air'
-import type { Point } from './numbers'
 import type { Vec } from './sculpt/clay'
-import { type Frame, plus, spotIn, wayIn } from './space'
+import { type Frame, plus, spotIn, wayIn } from './shared/frame'
+import type { Point } from './shared/numbers'
 
 /**
  * Soft things: mane, beard, whiskers, tufts and the rays of fins. Each is a

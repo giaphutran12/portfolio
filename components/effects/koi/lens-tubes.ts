@@ -1,5 +1,5 @@
 import type { Figure, Rows } from './figure'
-import { clamp, mix } from './numbers'
+import { clamp, mix } from './shared/numbers'
 
 /** Places along one tube, from before the snout to the tip of the tail. */
 export const SPOTS = 96

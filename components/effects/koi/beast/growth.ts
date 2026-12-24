@@ -1,4 +1,4 @@
-import { clamp, mix, rise } from '@/components/effects/koi/numbers'
+import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 
 /** How grown one leg is. */
 export interface LegGrowth {

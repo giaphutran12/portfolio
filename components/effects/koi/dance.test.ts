@@ -5,10 +5,10 @@ import { crosses } from './feeding'
 import { SAMPLES } from './figure'
 import { FASTEST_TURN } from './flight'
 import { FINALE, SHOW } from './moves'
-import { type Point, turnBetween } from './numbers'
-import { makeDice } from './random'
 import { Room } from './room'
-import { type Stage, TICK } from './stage'
+import { type Point, turnBetween } from './shared/numbers'
+import { makeDice } from './shared/random'
+import { type Stage, TICK } from './shared/water-effects'
 import { World } from './world'
 
 const TOP = 40_000

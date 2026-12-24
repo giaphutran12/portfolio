@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { FITS, LONG } from '@/components/layout/opening/ring'
 import type { LoaderKoi } from './loader-koi'
-import { clamp, type Point } from './numbers'
-import { TICK } from './stage'
+import { clamp, type Point } from './shared/numbers'
+import { TICK } from './shared/water-effects'
 import { World } from './world'
 
 const UP = -Math.PI / 2

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { turnBetween } from './numbers'
+import { turnBetween } from './shared/numbers'
 import { Spine } from './spine'
 
 const PIECES = 160

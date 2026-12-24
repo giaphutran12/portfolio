@@ -1,5 +1,5 @@
-import type { Point } from './numbers'
 import type { Vec } from './sculpt/clay'
+import type { Point } from './shared/numbers'
 
 const TURN = Math.PI * 2
 /** Radians between two places on a turn. */

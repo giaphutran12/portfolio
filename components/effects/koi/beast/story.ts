@@ -1,4 +1,4 @@
-import { clamp, mix, rise } from '@/components/effects/koi/numbers'
+import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import type { Growth, LegGrowth } from './growth'
 import type { Rail } from './rail'
 import { CLIMB, FULL_UNIT } from './rail'

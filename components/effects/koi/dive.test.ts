@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { makeBeast } from './beast/scene'
 import { Lag } from './dive'
 import { DIVE_TURN, FASTEST_TURN } from './flight'
-import { type Point, turnBetween } from './numbers'
-import { type Stage, TICK } from './stage'
+import { type Point, turnBetween } from './shared/numbers'
+import { type Stage, TICK } from './shared/water-effects'
 import { type Beat, World } from './world'
 
 const SCREEN = { width: 1440, height: 900 }

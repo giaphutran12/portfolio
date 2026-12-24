@@ -1,4 +1,4 @@
-import { clamp, mix, rise } from './numbers'
+import { clamp, mix, rise } from './shared/numbers'
 
 /** The page has to run so fast before it dives, in pixels a second. */
 const STARTS = 550

@@ -1,10 +1,10 @@
 import type { Scene } from './beast/scene'
 import type { Flight } from './flight'
 import { roundWay } from './homeward'
-import { clamp, mix, rise } from './numbers'
 import { Ride } from './ride'
 import type { Vec } from './sculpt/clay'
-import { TICK } from './stage'
+import { clamp, mix, rise } from './shared/numbers'
+import { TICK } from './shared/water-effects'
 
 /** Quickest way home, in pixels a second. */
 const FASTEST_HOME = 4900

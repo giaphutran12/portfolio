@@ -1,6 +1,6 @@
-import { clamp, mix, rise } from './numbers'
 import { type Beat, Rhythm } from './rhythm'
 import type { Flow } from './river'
+import { clamp, mix, rise } from './shared/numbers'
 import { type Mark, Trail } from './trail'
 
 /** Found by search on the bench, against measured fish. See docs. */

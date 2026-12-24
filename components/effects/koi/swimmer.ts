@@ -1,8 +1,15 @@
 import { Body, type Drive } from './body'
 import { type Bearing, Figure, SAMPLES } from './figure'
-import { chance, clamp, mix, type Point, rise, turnBetween } from './numbers'
-import { type Dice, makeDice, Wander } from './random'
 import type { Flow, River } from './river'
+import {
+  chance,
+  clamp,
+  mix,
+  type Point,
+  rise,
+  turnBetween,
+} from './shared/numbers'
+import { type Dice, makeDice, Wander } from './shared/random'
 
 /** Head of a koi, in its own units. */
 const KOI_HEAD = 1.05

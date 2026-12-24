@@ -1,6 +1,6 @@
 import { type Calls, type Ground, groundFor, WHOLE } from './ground'
-import { mix, type Point, rise, turnBetween } from './numbers'
 import type { View } from './room'
+import { mix, type Point, rise, turnBetween } from './shared/numbers'
 
 /**
  * How the flight fills the window: shares of its width and height. The loops

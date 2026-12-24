@@ -2,10 +2,10 @@ import { Chase, steering } from './chase'
 import type { Course, Motion } from './flight'
 import { type Calls, type Ground, groundFor, wordsIn } from './ground'
 import { FINALE, type Move, SHOW, type Spot } from './moves'
-import { clamp, type Point, turnBetween } from './numbers'
 import { PearlLine } from './pearl'
-import type { Dice } from './random'
 import type { Room, View } from './room'
+import { clamp, type Point, turnBetween } from './shared/numbers'
+import type { Dice } from './shared/random'
 
 /** After so many moves he holds a pose. */
 const MOVES_IN_A_ROW = 2

@@ -9,7 +9,6 @@ import { Floats } from './floats'
 import { Judge } from './judge'
 import { groundOf, layRiver, layRoom, openFalls } from './layout'
 import { Lids } from './lids'
-import { clamp, mix, rise } from './numbers'
 import {
   type Band,
   type Calm,
@@ -19,7 +18,8 @@ import {
   type Push,
 } from './pond'
 import { findRules, putUnder, type Rule, ruleBox } from './rules'
-import { type Stage, TICK } from './stage'
+import { clamp, mix, rise } from './shared/numbers'
+import { type Stage, TICK } from './shared/water-effects'
 import type { Swimmer } from './swimmer'
 import type { FallView } from './water'
 import { type Box, boxOf, findWords, WordPictures, type Words } from './words'
