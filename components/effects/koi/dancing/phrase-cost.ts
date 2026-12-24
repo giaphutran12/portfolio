@@ -85,7 +85,9 @@ function rudeSpots(
   const nearTheKing = [...slowOrBent.flatMap((stroke) => stroke.spots), ...ends]
   return (
     nearTheKing.filter((spot) => ground.isOverTheKing(spot)).length +
-    spots.filter((spot) => ground.isUnderTheHeader(spot)).length
+    spots.filter((spot) => ground.isUnderTheHeader(spot)).length +
+    spots.filter((spot) => ground.outsidePx(spot) > ground.one).length +
+    unseenShow(strokes, ground)
   )
 }
 
@@ -101,3 +103,9 @@ function passesTheKingFast(
     comesAtPx > COMES_TO_THE_KING_AT * topPx
   )
 }
+
+const unseenShow = (strokes: readonly LaidStroke[], ground: DanceGround) =>
+  strokes
+    .filter(({ gesture }) => gesture === 'shake' || gesture === 'stare')
+    .flatMap(({ spots }) => spots)
+    .filter((spot) => ground.outsidePx(spot) > 0).length

@@ -18,7 +18,7 @@ const WAYS_TO_TRY = 20
 const WHIM = 5
 const BORES = 8
 const UNWISE = 28
-const BRAKES = 12
+const BRAKES = 8
 const SPEEDS_UP = 3
 
 interface Priced {
@@ -77,10 +77,11 @@ export class Dance {
   ) {
     const { gesture, path } = phrase
     if (gesture === 'shake') flight.bodyShake.start()
-    const speed = Math.min(most, phrase.speedPx * this.fallAt(flight, floor))
+    const planned = phrase.speedPx * this.fallAt(flight, floor)
+    const isBraking = planned < flight.speed && planned < most
     const share = flight.follow(seconds, path, {
-      speed,
-      eager: speed < flight.speed ? BRAKES : SPEEDS_UP,
+      speed: Math.min(most, planned),
+      eager: isBraking ? BRAKES : SPEEDS_UP,
       jaw: JAW,
       nimble: (DANCE_TURN * 1.3) / FASTEST_TURN,
       roll: this.rollOn(phrase, flight),
