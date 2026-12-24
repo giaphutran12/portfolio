@@ -156,8 +156,10 @@ export function Scene() {
     const [leaving, arriving] = [shotOf(before(coming)), shotOf(coming)]
     const stop =
       leaving && arriving
-        ? crossOver(stage, leaving, arriving, {
+        ? crossOver(stage, {
             shape: shapeNow(),
+            leaving,
+            arriving,
             onCovered: () => setCurrent(coming),
             onEnd: () => {
               setLoaded([coming])

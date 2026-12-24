@@ -1,5 +1,6 @@
+import { everyFrame, fitCanvas } from './canvas'
 import type { Shape } from './screen'
-import { type Spot, veilOn } from './veil-paint'
+import { type Spot, type Veil, veilOn } from './veil-paint'
 import { CLOSES, OPENS, type Way } from './veil-ways'
 
 interface Passage {
@@ -29,7 +30,7 @@ const STARTS_AT = 1.22
 const SETTLES = OPENS + 0.8
 /** The veil is soft, so a phone need not draw every pixel of it. */
 const MOST_PIXELS = { tall: 600_000, wide: 1_200_000 } as const
-const LONGEST_TICK = 0.1
+const LONGEST_TICK_SECONDS = 0.1
 
 /** A scene on the stage: the drawing, and the box around it that moves. */
 export interface Shot {
@@ -57,6 +58,68 @@ function holdAt(stage: HTMLElement, box: HTMLElement, { x, y }: Spot) {
   box.style.transformOrigin = `${percent(left / box.offsetWidth)} ${percent(top / box.offsetHeight)}`
 }
 
+/** A zoom that waits for the clock of the veil to move it on. */
+function zoom(
+  box: HTMLElement,
+  [from, to]: readonly [string, string],
+  timing: KeyframeAnimationOptions
+): Animation {
+  const move = box.animate([{ transform: from }, { transform: to }], {
+    ...timing,
+    fill: 'both',
+  })
+  move.pause()
+  return move
+}
+
+const comeCloser = ({ box, way }: Shot) =>
+  zoom(box, ['none', `scale(${PASSAGES[way].zoom})`], {
+    duration: CLOSES * 1000,
+    easing: 'cubic-bezier(0.55, 0, 0.8, 0.45)',
+  })
+
+const comeToRest = ({ box }: Shot) =>
+  zoom(box, [`scale(${STARTS_AT})`, 'none'], {
+    duration: SETTLES * 1000,
+    delay: CLOSES * 1000,
+    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+  })
+
+/** A veil over the whole stage, on a canvas of its own. */
+function hangVeil(
+  stage: HTMLElement,
+  shape: Shape,
+  way: Way,
+  from: Spot,
+  to: Spot
+): Veil | null {
+  const canvas = document.createElement('canvas')
+  const pixels = stage.clientWidth * stage.clientHeight
+  fitCanvas(canvas, stage, { sharpest: Math.sqrt(MOST_PIXELS[shape] / pixels) })
+  const veil = veilOn(canvas, way, from, to)
+  if (!veil) return null
+  stage.append(canvas)
+  return {
+    draw(time) {
+      if (time < CLOSES + OPENS) veil.draw(time)
+      else canvas.style.visibility = 'hidden'
+    },
+    end() {
+      veil.end()
+      canvas.remove()
+    },
+  }
+}
+
+interface Crossing {
+  shape: Shape
+  leaving: Shot
+  arriving: Shot
+  /** Nothing of either scene can be seen: they change places. */
+  onCovered: () => void
+  onEnd: () => void
+}
+
 /**
  * Goes from one scene into the next: the eye moves to one spot of the drawing,
  * a veil comes out of it, and as it clears the next scene is there.
@@ -64,86 +127,33 @@ function holdAt(stage: HTMLElement, box: HTMLElement, { x, y }: Spot) {
  */
 export function crossOver(
   stage: HTMLElement,
-  leaving: Shot,
-  arriving: Shot,
-  {
-    shape,
-    onCovered,
-    onEnd,
-  }: {
-    shape: Shape
-    /** Nothing of either scene can be seen: they change places. */
-    onCovered: () => void
-    onEnd: () => void
-  }
+  { shape, leaving, arriving, onCovered, onEnd }: Crossing
 ): (() => void) | null {
-  const passage = PASSAGES[leaving.way]
-  const from = spotOn(stage, leaving, passage.focus[shape])
+  const from = spotOn(stage, leaving, PASSAGES[leaving.way].focus[shape])
   const to = spotOn(stage, arriving, PASSAGES[arriving.way].focus[shape])
-
-  const canvas = document.createElement('canvas')
-  const pixels = stage.clientWidth * stage.clientHeight
-  const sharp = Math.min(
-    window.devicePixelRatio,
-    Math.sqrt(MOST_PIXELS[shape] / pixels)
-  )
-  canvas.width = Math.max(1, Math.round(stage.clientWidth * sharp))
-  canvas.height = Math.max(1, Math.round(stage.clientHeight * sharp))
-  const veil = veilOn(canvas, leaving.way, from, to)
+  const veil = hangVeil(stage, shape, leaving.way, from, to)
   if (!veil) return null
-  stage.append(canvas)
-
   holdAt(stage, leaving.box, from)
   holdAt(stage, arriving.box, to)
-  const moves = [
-    leaving.box.animate(
-      [{ transform: 'none' }, { transform: `scale(${passage.zoom})` }],
-      {
-        duration: CLOSES * 1000,
-        easing: 'cubic-bezier(0.55, 0, 0.8, 0.45)',
-        fill: 'both',
-      }
-    ),
-    arriving.box.animate(
-      [{ transform: `scale(${STARTS_AT})` }, { transform: 'none' }],
-      {
-        duration: SETTLES * 1000,
-        delay: CLOSES * 1000,
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-        fill: 'both',
-      }
-    ),
-  ]
-  for (const move of moves) move.pause()
+  const moves = [comeCloser(leaving), comeToRest(arriving)]
 
-  let frame = 0
-  let last = performance.now()
+  /** One clock for the veil and both scenes, so a slow moment cannot part them. */
   let time = 0
-  let isCovered = false
+  const goOn = (seconds: number) => {
+    const wasCovered = time >= CLOSES
+    time += seconds
+    for (const move of moves) move.currentTime = time * 1000
+    veil.draw(time)
+    if (!wasCovered && time >= CLOSES) onCovered()
+    if (time < CLOSES + SETTLES) return
+    stop()
+    onEnd()
+  }
+  const stopClock = everyFrame(goOn, LONGEST_TICK_SECONDS)
   const stop = () => {
-    cancelAnimationFrame(frame)
+    stopClock()
     for (const move of moves) move.cancel()
     veil.end()
-    canvas.remove()
   }
-  /** One clock for the veil and both scenes, so a slow moment cannot part them. */
-  const tick = (now: number) => {
-    time += Math.min((now - last) / 1000, LONGEST_TICK)
-    last = now
-    for (const move of moves) move.currentTime = time * 1000
-    if (time < CLOSES + OPENS) veil.draw(time)
-    else canvas.style.visibility = 'hidden'
-    if (!isCovered && time >= CLOSES) {
-      isCovered = true
-      onCovered()
-    }
-    if (time >= CLOSES + SETTLES) {
-      stop()
-      onEnd()
-      return
-    }
-    frame = requestAnimationFrame(tick)
-  }
-  frame = requestAnimationFrame(tick)
   return stop
 }
