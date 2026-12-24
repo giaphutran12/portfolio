@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { getGraphics, onGraphics } from '@/components/effects/field/signal'
 import s from './koi.module.css'
-import { noteProgress, skipProgress } from './progress'
+import { noteProgress, skipProgress } from './page/loading-progress'
 
 const STILL = '(prefers-reduced-motion: reduce), (forced-colors: active)'
 /** After this long without word of a graphics card there is none. */
@@ -39,7 +39,7 @@ export function Koi() {
     let close: (() => void) | undefined
     let isGone = false
 
-    Promise.all([import('./run'), document.fonts.ready])
+    Promise.all([import('./page/open-pond'), document.fonts.ready])
       .then(async ([{ openPond }]) => {
         if (isGone) return
         const closePond = await openPond(canvas)

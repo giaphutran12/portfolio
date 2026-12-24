@@ -1,6 +1,10 @@
-import { LEG_SCALE, type Shape } from '@/components/effects/koi/beast/shapes'
-import { REST, REST_TOES } from '@/components/effects/koi/beast/skeleton'
-import type { Vec } from '@/components/effects/koi/sculpt/clay'
+import { REST, REST_TOES } from '@/components/effects/koi/body/leg-skeleton'
+import {
+  LEG_SCALE,
+  type Shape,
+} from '@/components/effects/koi/drawing/packed-shapes'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
+
 import { normalsOf, type RawMesh, tidy } from './glb'
 import { opennessOf } from './shade'
 
