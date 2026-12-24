@@ -1,7 +1,7 @@
-import type { Growth, LegGrowth } from '@/components/effects/koi/body/growth'
+import { type Growth, KOI } from '@/components/effects/koi/body/growth'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { CLIMB, FULL_UNIT } from './fall-drawing'
 import type { FallPath } from './fall-path'
-import { CLIMB, FULL_UNIT } from './fall-path'
 
 /**
  * Every change has its own slice of the scroll through the falls, 0 to 1. They
@@ -39,7 +39,7 @@ export type Slice = keyof typeof SLICES
 /** The finished pose stands still between these two. */
 export const POSED = [0.9, 0.93] as const
 /** The coil begins here, right after the run to the side. */
-export const COIL_FROM = 0.47
+const COIL_FROM = 0.47
 const CLIMB_ENDS = 0.34
 
 /** Starts and ends without a jolt. */
@@ -48,44 +48,40 @@ export const ease = (share: number) => {
   return t * t * t * (t * (t * 6 - 15) + 10)
 }
 
+export const easeBetween = (start: number, end: number, at: number) =>
+  ease((at - start) / (end - start))
+
 export const partOf = (at: number, slice: Slice) => {
   const [start, end] = SLICES[slice]
-  return ease((at - start) / (end - start))
+  return easeBetween(start, end, at)
+}
+
+type Marks = readonly (readonly [at: number, value: number])[]
+
+/** How steep the values are at a mark. Level at both ends and at every turn. */
+function slopeAt(marks: Marks, k: number): number {
+  const [last, here, next] = [marks[k - 1], marks[k], marks[k + 1]]
+  if (!(last && here && next)) return 0
+  const before = (here[1] - last[1]) / (here[0] - last[0])
+  const after = (next[1] - here[1]) / (next[0] - here[0])
+  return before * after <= 0 ? 0 : (2 * before * after) / (before + after)
 }
 
 /** A value at any place between a few marks, smooth through all of them. */
-export function through(
-  marks: readonly (readonly [at: number, value: number])[],
-  at: number
-): number {
-  const [first] = marks
-  const last = marks.at(-1)
-  if (!(first && last)) return 0
-  if (at <= first[0]) return first[1]
-  if (at >= last[0]) return last[1]
-  let i = 0
-  while (i < marks.length - 2 && (marks[i + 1]?.[0] ?? 0) <= at) i++
-  const a = marks[i] ?? first
-  const b = marks[i + 1] ?? last
-  const slope = (k: number) => {
-    const p = marks[k - 1]
-    const c = marks[k]
-    const n = marks[k + 1]
-    if (!(p && c && n)) return 0
-    const before = (c[1] - p[1]) / (c[0] - p[0])
-    const after = (n[1] - c[1]) / (n[0] - c[0])
-    if (before * after <= 0) return 0
-    return (2 * before * after) / (before + after)
-  }
-  const wide = b[0] - a[0]
-  const t = (at - a[0]) / wide
+export function through(marks: Marks, at: number): number {
+  const i = marks.findLastIndex(([start]) => start <= at)
+  const [from, to] = [marks[i], marks[i + 1]]
+  if (!from) return marks[0]?.[1] ?? 0
+  if (!to) return from[1]
+  const wide = to[0] - from[0]
+  const t = (at - from[0]) / wide
   const t2 = t * t
   const t3 = t2 * t
   return (
-    (2 * t3 - 3 * t2 + 1) * a[1] +
-    (t3 - 2 * t2 + t) * wide * slope(i) +
-    (-2 * t3 + 3 * t2) * b[1] +
-    (t3 - t2) * wide * slope(i + 1)
+    (2 * t3 - 3 * t2 + 1) * from[1] +
+    (t3 - 2 * t2 + t) * wide * slopeAt(marks, i) +
+    (-2 * t3 + 3 * t2) * to[1] +
+    (t3 - t2) * wide * slopeAt(marks, i + 1)
   )
 }
 
@@ -100,8 +96,6 @@ const UNIT = [
 ] as const
 
 export const unitAt = (at: number) => through(UNIT, at)
-
-export const KOI_LENGTH = 3.7
 
 /** Share of the coil behind the head. Even, and it comes to rest softly. */
 const COIL = [
@@ -118,7 +112,7 @@ const COIL = [
 export function headDistanceAt(rail: FallPath, at: number): number {
   if (at > COIL_FROM && at < POSED[0]) return rail.coilAt(through(COIL, at))
   const { foot, top } = CLIMB
-  const neck = rail.distanceAt(rail.neck)
+  const neck = rail.neckDistance
   const marks = [
     [0, rail.climbTo(foot - 60)],
     [0.17, rail.climbTo(mix(foot, top, 0.52))],
@@ -134,10 +128,10 @@ export function headDistanceAt(rail: FallPath, at: number): number {
 
 /** The body before the coil: it only gets a little longer on the climb. */
 const EARLY = [
-  [SLICES.length[0], KOI_LENGTH],
-  [0.2, KOI_LENGTH * 1.75],
-  [CLIMB_ENDS, KOI_LENGTH * 2.7],
-  [COIL_FROM, KOI_LENGTH * 4.4],
+  [SLICES.length[0], KOI.length],
+  [0.2, KOI.length * 1.75],
+  [CLIMB_ENDS, KOI.length * 2.7],
+  [COIL_FROM, KOI.length * 4.4],
 ] as const
 
 /**
@@ -146,13 +140,13 @@ const EARLY = [
  */
 export function lengthAt(rail: FallPath, at: number): number {
   if (at <= COIL_FROM) return through(EARLY, at)
-  const tip = rail.distanceAt(rail.tip)
+  const tip = rail.tipDistance
   const start =
     headDistanceAt(rail, COIL_FROM) -
     through(EARLY, COIL_FROM) * unitAt(COIL_FROM)
   const share = clamp((at - COIL_FROM) / (POSED[0] - COIL_FROM))
   const tail = mix(start, tip, share ** 1.5 * (2.5 - 1.5 * share))
-  const head = Math.min(headDistanceAt(rail, at), rail.distanceAt(rail.neck))
+  const head = Math.min(headDistanceAt(rail, at), rail.neckDistance)
   return (head - tail) / unitAt(at)
 }
 
@@ -200,17 +194,13 @@ export const koiSizeAt = (size: number, at: number) =>
 export const thicknessAt = (size: number, at: number) =>
   size ** (partOf(at, 'longer') - partOf(at, 'fed') + partOf(at, 'leave'))
 
-const legAt = (at: number): LegGrowth => ({
-  grown: through(LEGS_GROW, at),
-  claws: through(LEGS_GROW, at),
-  loose: 1 - partOf(at, 'settle') + partOf(at, 'leave'),
-})
-
 /** Everything about the animal but its line, at a place in the story. */
 export function growthAt(rail: FallPath, at: number): Growth {
-  const leg = legAt(at)
+  const grown = through(LEGS_GROW, at)
+  const loose = 1 - partOf(at, 'settle') + partOf(at, 'leave')
+  const leg = { grown, claws: grown, loose }
   return {
-    unit: 60,
+    unit: KOI.unit,
     length: lengthAt(rail, at),
     girth: partOf(at, 'girth'),
     coat: partOf(at, 'coat'),

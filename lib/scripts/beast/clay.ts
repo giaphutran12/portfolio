@@ -1,6 +1,5 @@
-import { plus, unit } from '@/components/effects/koi/shared/frame'
 import { clamp, mix } from '@/components/effects/koi/shared/numbers'
-import type { Vec } from '@/components/effects/koi/shared/vectors'
+import { add, unit, type Vec } from '@/components/effects/koi/shared/vectors'
 import { nearestOnLine } from './geometry'
 
 /** Clay: a shape as a distance. Negative inside, zero on the skin. */
@@ -115,8 +114,8 @@ export function reliefAt(
   for (let step = 1; step <= RELIEF_STEPS; step++) {
     const far = (reach * step) / RELIEF_STEPS
     const weight = 1 / step
-    const outside = clay(...plus(point, out, far)) / far
-    const inside = -clay(...plus(point, out, -far)) / far
+    const outside = clay(...add(point, out, far)) / far
+    const inside = -clay(...add(point, out, -far)) / far
     sum += weight * (Math.min(1, outside) - Math.min(1, inside) * 0.35)
     weights += weight
   }

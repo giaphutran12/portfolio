@@ -1,9 +1,9 @@
 import { DRAGON, KOI } from '@/components/effects/koi/body/growth'
 import { Meal } from '@/components/effects/koi/eating/meal'
+import { fitOf } from '@/components/effects/koi/falling/fall-camera'
 import {
   type DragonRig,
   FallScene,
-  fitOf,
   makeDragonRig,
 } from '@/components/effects/koi/falling/fall-scene'
 import { limitStoryStep } from '@/components/effects/koi/falling/story-step'

@@ -3,6 +3,8 @@ export interface Point {
   y: number
 }
 
+export const DEGREE = Math.PI / 180
+
 export function clamp(value: number, low = 0, high = 1): number {
   return Math.max(low, Math.min(high, value))
 }

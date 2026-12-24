@@ -1,4 +1,5 @@
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { spline } from './along-line'
 
 /** How grown one leg is. */
 export interface LegGrowth {
@@ -87,19 +88,10 @@ export const DRAGON: Growth = {
 const read = (table: readonly number[], share: number) => {
   const place = clamp(share) * (table.length - 1)
   const i = Math.min(table.length - 2, Math.floor(place))
-  const a = table[Math.max(0, i - 1)] ?? 0
   const b = table[i] ?? 0
   const c = table[i + 1] ?? 0
-  const d = table[Math.min(table.length - 1, i + 2)] ?? 0
-  const t = place - i
-  return Math.max(
-    0,
-    0.5 *
-      (2 * b +
-        (c - a) * t +
-        (2 * a - 5 * b + 4 * c - d) * t * t +
-        (3 * b - a - 3 * c + d) * t * t * t)
-  )
+  const a = i > 0 ? (table[i - 1] ?? 0) : b
+  return Math.max(0, spline(a, b, c, table[i + 2] ?? c, place - i))
 }
 
 /** Half width and half depth of a koi along its body, in units. */
@@ -128,7 +120,7 @@ export function girthAt(girth: number, share: number): [number, number] {
 }
 
 /** Where the fins sit that the legs grow out of, on a koi. */
-export const FIN_SEATS = [0.05, 0.05, 0.46, 0.46] as const
+const FIN_SEATS = [0.05, 0.05, 0.46, 0.46] as const
 
 /**
  * Where the legs sit in the air: two pairs, at the places of the finished pose.

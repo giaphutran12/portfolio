@@ -1,10 +1,9 @@
-import { plus } from '@/components/effects/koi/shared/frame'
 import { clamp } from '@/components/effects/koi/shared/numbers'
-import type { Vec } from '@/components/effects/koi/shared/vectors'
+import { take, type Vec } from '@/components/effects/koi/shared/vectors'
 
 export const ORIGIN: Vec = [0, 0, 0]
 
-export const minus = (a: Vec, b: Vec): Vec => plus(a, b, -1)
+export const minus: (a: Vec, b: Vec) => Vec = take
 
 export const lengthOf = ([x, y, z]: Vec) => Math.hypot(x, y, z)
 

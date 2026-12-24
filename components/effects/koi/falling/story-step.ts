@@ -1,4 +1,5 @@
 import type { Point } from '@/components/effects/koi/shared/numbers'
+import { inWindow } from './fall-camera'
 import type { FallScene } from './fall-scene'
 import { headDistanceAt } from './fall-story'
 
@@ -10,15 +11,12 @@ const JOINING = 0.029
 const LEAP = 170
 
 /** Where the story has the head at a moment, in pixels of the window. */
-function headAt(scene: FallScene, at: number): Point {
-  const { fallPath, place, window: size } = scene
-  const shot = scene.shotAt(at)
-  fallPath.read(headDistanceAt(fallPath, at), place)
-  return {
-    x: (place.x - shot.x) * shot.zoom + size.width / 2,
-    y: (place.y - shot.y) * shot.zoom + size.height / 2,
-  }
-}
+const headAt = (scene: FallScene, at: number): Point =>
+  inWindow(
+    scene.fallPath.read(headDistanceAt(scene.fallPath, at)),
+    scene.shotAt(at),
+    scene.window
+  )
 
 /** So much of a step in the story that the head does not leap. */
 export function limitStoryStep(

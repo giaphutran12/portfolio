@@ -1,5 +1,9 @@
-import { cross, dot, plus } from '@/components/effects/koi/shared/frame'
-import type { Vec } from '@/components/effects/koi/shared/vectors'
+import {
+  add,
+  cross,
+  dot,
+  type Vec,
+} from '@/components/effects/koi/shared/vectors'
 import { minus, ORIGIN } from './geometry'
 import type { RawMesh } from './glb'
 
@@ -81,7 +85,7 @@ class TriangleGrid {
     const steps = Math.ceil(this.reach / stride)
     let last = -1
     for (let step = 0; step <= steps; step++) {
-      const key = cellKey(this.cellAt(plus(from, way, step * stride)))
+      const key = cellKey(this.cellAt(add(from, way, step * stride)))
       if (key === last) continue
       last = key
       if (this.isHitInCell(key, from, way)) return true
@@ -111,7 +115,7 @@ function boundsOf(points: readonly Vec[]): [low: Vec, high: Vec] {
 
 /** 0 deep in a fold, 1 out in the open. Rays are sent from the skin and counted. */
 function opennessAt(point: Vec, normal: Vec, grid: TriangleGrid): number {
-  const from = plus(point, normal, STARTS_ABOVE_SKIN)
+  const from = add(point, normal, STARTS_ABOVE_SKIN)
   let open = 0
   let all = 0
   for (const way of RAY_WAYS) {

@@ -3,7 +3,9 @@ import {
   AnimalBody,
   SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
-import { LEGS, LIMITS, seatOf } from '@/components/effects/koi/body/leg'
+import { gapToSkin } from '@/components/effects/koi/body/body-legs'
+import { LIMITS, seatOf } from '@/components/effects/koi/body/leg'
+import { LEGS } from '@/components/effects/koi/body/leg-drawings'
 import {
   cross,
   dot,
@@ -86,10 +88,9 @@ describe('one rope, at 200 steps through the whole change', () => {
   beforeAll(() => {
     const { rail, figure, scene } = made
     const way: { x: number; y: number }[] = []
-    const place = { x: 0, y: 0, z: 0, roll: 0, perspective: 1, faded: 0 }
     const start = headDistanceAt(rail, 0) - lengthAt(rail, 0) * unitAt(0)
     for (let far = start; far < headDistanceAt(rail, 1); far += 14) {
-      const { x, y } = rail.read(far, place)
+      const { x, y } = rail.read(far)
       way.push({ x, y })
     }
     for (let step = 0; step <= STEPS; step++) {
@@ -268,7 +269,7 @@ describe('the legs, at 200 steps', () => {
         if (before) jump = Math.max(jump, angle(before, way))
         last.set(leg, way)
         if (grown < 1) continue
-        deepest = Math.min(deepest, figure.gapAt(shape, share).gap / half)
+        deepest = Math.min(deepest, gapToSkin(figure, shape, share).gap / half)
       }
     }
     expect(deepest).toBeGreaterThan(-0.12)

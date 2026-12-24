@@ -5,7 +5,7 @@ import { WindField } from './wind'
 const LAPTOP = { width: 1440, height: 810, top: 5000 }
 const PHONE = { width: 360, height: 780, top: 5000 }
 const speedAt = (air: WindField, x: number, y: number) => {
-  const { x: u, y: v } = air.at(x, y, { x: 0, y: 0 })
+  const { x: u, y: v } = air.at(x, y)
   return Math.hypot(u, v)
 }
 
@@ -26,9 +26,7 @@ describe('the wind', () => {
       for (let i = 0; i < 60 * 30; i++) {
         air.step(1 / 60, wallIn(sky))
         if (i % 30 === 0) {
-          seen.push(
-            air.at(sky.width * 0.8, sky.top + sky.height / 2, { x: 0, y: 0 })
-          )
+          seen.push(air.at(sky.width * 0.8, sky.top + sky.height / 2))
         }
       }
       const all = seen.flatMap(({ x, y }) => [x, y])
