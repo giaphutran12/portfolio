@@ -46,8 +46,10 @@ describe('the dust', () => {
   test('no wind, no sand: a grain is only where a gust has been', () => {
     const dust = new Dust(16 / 9, diceOf(5))
     for (let i = 0; i < 1200; i++) dust.move(1 / 60)
-    expect(dust.windAt(1e6, 0.5)).toBe(0)
-    const winds = Array.from({ length: 50 }, (_, i) => dust.windAt(i / 28, 0.5))
+    expect(dust.wind.at(1e6, 0.5)).toBe(0)
+    const winds = Array.from({ length: 50 }, (_, i) =>
+      dust.wind.at(i / 28, 0.5)
+    )
     expect(Math.max(...winds)).toBeLessThanOrEqual(1.05)
   })
 })

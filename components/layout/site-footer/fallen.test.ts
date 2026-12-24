@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { FLOORS, PETALS, placeOf } from './fallen'
+import { FAR_END, FLOORS, PETALS, placeOf } from './fallen'
 
 describe.each(['wide', 'tall'] as const)('the %s floor', (shape) => {
   const floor = FLOORS[shape]
@@ -13,7 +13,7 @@ describe.each(['wide', 'tall'] as const)('the %s floor', (shape) => {
     const { man, wall } = floor
     for (const { x, y } of petals) {
       expect(y).toBeGreaterThan(wall.deep - wall.steep * x)
-      expect(y).toBeGreaterThanOrEqual(floor.begins)
+      expect(y).toBeGreaterThanOrEqual(FAR_END)
       expect(y).toBeLessThanOrEqual(1)
       expect(x > man.left && x < man.right && y < man.feet).toBe(false)
     }

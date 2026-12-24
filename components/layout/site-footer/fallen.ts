@@ -1,3 +1,6 @@
+import { mix, scatter } from './numbers'
+import type { Shape } from './screen'
+
 /** The open floor around the cross, on the wide drawing or the tall one. */
 export interface Floor {
   /** So many places, and the floor is full. PETALS can be shared out evenly. */
@@ -11,8 +14,6 @@ export interface Floor {
   /** Width of a petal at the far end and up front, in widths of the floor. */
   far: number
   front: number
-  /** Where the far end lies, in heights of the floor. */
-  begins: number
   /** The light falls here, and so wide. */
   light: { x: number; y: number; wide: number; high: number }
   spread: number
@@ -23,7 +24,7 @@ export interface Floor {
 }
 
 /** The box is `.petals` in details.module.css: the floor and the air over it. */
-export const FLOORS: Record<'wide' | 'tall', Floor> = {
+export const FLOORS: Record<Shape, Floor> = {
   wide: {
     most: 3400,
     inAir: 90,
@@ -31,7 +32,6 @@ export const FLOORS: Record<'wide' | 'tall', Floor> = {
     horizon: 0.6067,
     far: 0.0036,
     front: 0.0125,
-    begins: 0.08,
     light: { x: 0.26, y: 0.5, wide: 0.42, high: 0.75 },
     spread: 0.2,
     man: { left: 0.118, right: 0.19, feet: 0.47 },
@@ -44,7 +44,6 @@ export const FLOORS: Record<'wide' | 'tall', Floor> = {
     horizon: 0.5912,
     far: 0.0085,
     front: 0.031,
-    begins: 0.08,
     light: { x: 0.5, y: 0.5, wide: 0.72, high: 0.8 },
     spread: 0.3,
     man: { left: 0.16, right: 0.31, feet: 0.37 },
@@ -58,7 +57,11 @@ export const FLOORS: Record<'wide' | 'tall', Floor> = {
  */
 export const PETALS = 3400
 
+/** Where the far end lies, in heights of the floor. */
+export const FAR_END = 0.08
+
 const TRIES = 24
+const ROLLS_A_TRY = 4
 const DIMMEST = 0.2
 /** The pile thins out toward the far end of the floor, over so much of it. */
 const THINS = 0.2
@@ -101,10 +104,70 @@ export interface Fallen {
   light: number
 }
 
+const DICE = {
+  size: 140,
+  turn: 141,
+  isTurnedRound: 142,
+  shape: 143,
+  pace: 150,
+  axisY: 151,
+  axisZ: 152,
+  side: 153,
+  swing: 154,
+  roll: 155,
+  start: 156,
+} as const
+
+const rollOf = (petal: number, use: number) =>
+  scatter(petal * 12.9898 + use * 78.233)
+
 /** A number of its own for every petal and every use, from 0 to 1. */
-export function chance(petal: number, use: number): number {
-  const wave = Math.sin(petal * 12.9898 + use * 78.233) * 43758.5453
-  return wave - Math.floor(wave)
+export const chance = (petal: number, use: keyof typeof DICE) =>
+  rollOf(petal, DICE[use])
+
+type Spot = Pick<Fallen, 'x' | 'y' | 'size'>
+
+const canLieAt = (spot: Spot, floor: Floor, thinning: number) =>
+  isOnFloor(spot) &&
+  !isOnSaladin(spot, floor) &&
+  !isOnWall(spot, floor) &&
+  !isTooFar(spot, thinning)
+
+const isOnFloor = ({ x }: Spot) => x > 0 && x < 1
+
+const isOnSaladin = ({ x, y, size }: Spot, { man }: Floor) =>
+  x + size / 2 > man.left && x - size / 2 < man.right && y < man.feet
+
+const isOnWall = ({ x, y }: Spot, { wall }: Floor) =>
+  y < wall.deep - wall.steep * x
+
+const isTooFar = ({ y }: Spot, thinning: number) =>
+  (y - FAR_END) / THINS < thinning
+
+/** As many on every stone, and the far stones are small. */
+function trySpot(petal: number, use: number, floor: Floor): Spot {
+  const { far, front, light, spread } = floor
+  const size = 1 / mix(1 / far, 1 / front, rollOf(petal, use))
+  const y = mix(FAR_END, 1, (size - far) / (front - far))
+  const bell =
+    Math.sqrt(-2 * Math.log(1 - rollOf(petal, use + 1) * 0.98)) *
+    Math.cos(rollOf(petal, use + 2) * Math.PI * 2)
+  return { x: light.x + bell * spread, y, size }
+}
+
+function findSpot(petal: number, floor: Floor): Spot {
+  for (let go = 0; ; go++) {
+    const use = go * ROLLS_A_TRY
+    const spot = trySpot(petal, use, floor)
+    const isLastTry = go === TRIES - 1
+    if (isLastTry || canLieAt(spot, floor, rollOf(petal, use + 3))) return spot
+  }
+}
+
+function lightAt({ x, y }: Spot, { light }: Floor): number {
+  const across = (x - light.x) / light.wide
+  const down = (y - light.y) / light.high
+  return mix(DIMMEST, 1, Math.exp(-(Math.hypot(across, down) ** 2.6)))
 }
 
 /**
@@ -113,38 +176,15 @@ export function chance(petal: number, use: number): number {
  */
 export function placeOf(anyPetal: number, floor: Floor): Fallen {
   const petal = anyPetal % floor.most
-  const { far, front, begins, light, spread, man, wall } = floor
-  let x = light.x
-  let y = 1
-  let size = front
-  for (let go = 0; go < TRIES; go++) {
-    const use = go * 4
-    /** As many on every stone, and the far stones are small. */
-    const deep = chance(petal, use)
-    size = 1 / (1 / far + (1 / front - 1 / far) * deep)
-    y = begins + ((size - far) / (front - far)) * (1 - begins)
-    const bell =
-      Math.sqrt(-2 * Math.log(1 - chance(petal, use + 1) * 0.98)) *
-      Math.cos(chance(petal, use + 2) * Math.PI * 2)
-    x = light.x + bell * spread
-    const isOnHim =
-      x + size / 2 > man.left && x - size / 2 < man.right && y < man.feet
-    const isOnWall = y < wall.deep - wall.steep * x
-    const isTooFar = (y - begins) / THINS < chance(petal, use + 3)
-    if (x > 0 && x < 1 && !(isOnHim || isOnWall || isTooFar)) break
-  }
-  const away = Math.hypot(
-    (x - light.x) / light.wide,
-    (y - light.y) / light.high
-  )
+  const spot = findSpot(petal, floor)
   return {
-    x,
-    y,
-    size: size * (0.8 + chance(petal, 140) * 0.4),
+    x: spot.x,
+    y: spot.y,
+    size: spot.size * mix(0.8, 1.2, chance(petal, 'size')),
     turn:
-      (chance(petal, 141) - 0.5) * 1.1 +
-      (chance(petal, 142) > 0.5 ? Math.PI : 0),
-    shape: Math.floor(chance(petal, 143) * SHAPES.length),
-    light: DIMMEST + (1 - DIMMEST) * Math.exp(-(away ** 2.6)),
+      (chance(petal, 'turn') - 0.5) * 1.1 +
+      (chance(petal, 'isTurnedRound') > 0.5 ? Math.PI : 0),
+    shape: Math.floor(chance(petal, 'shape') * SHAPES.length),
+    light: lightAt(spot, floor),
   }
 }

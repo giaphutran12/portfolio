@@ -1,102 +1,79 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { everyFrame, fitCanvas, onResize } from './canvas'
 import s from './details.module.css'
-import { FLOORS } from './fallen'
-import { petalFall } from './falling'
-import { petalPainter } from './petal-paint'
-import { WIDE } from './wide'
+import { FLOORS, type Floor } from './fallen'
+import { PetalFall } from './falling'
+import { PetalPainter } from './petal-paint'
+import { prefersStillness, shapeNow } from './screen'
 
 /** The floor and the air are pictures of at most so many pixels across. */
 const SHARPEST = 2
 const WIDEST = 2048
-const LONGEST_TICK = 0.05
 /** With reduced motion nothing falls, and so many petals simply lie there. */
-const CALM = 90
+const CALM_PETALS = Array.from({ length: 90 }, (_, petal) => petal)
 
 /** One for the whole visit: what fell still lies there when the scene is back. */
-const fall = petalFall()
+const fall = new PetalFall()
 
-const floorNow = () => FLOORS[window.matchMedia(WIDE).matches ? 'wide' : 'tall']
+const floorNow = () => FLOORS[shapeNow()]
 
-/** Puts the petals on two canvases, one over the other: the floor and the air. */
-function petalStage(
-  floorCanvas: HTMLCanvasElement,
-  airCanvas: HTMLCanvasElement
-) {
-  const floorPainter = petalPainter(floorCanvas)
-  const airPainter = petalPainter(airCanvas)
-  if (!(floorPainter && airPainter)) {
-    console.warn('footer: no canvas here, no petals fall')
-    return null
-  }
-  const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** The petals on two canvases, one over the other: the floor and the air. */
+class PetalStage {
+  private readonly isCalm = prefersStillness()
+  private readonly stopFitting: () => void
 
-  const drawAir = () => {
-    const floor = floorNow()
-    airPainter.clear()
-    for (const { petal, since, lasts } of fall.air) {
-      airPainter.falling(petal, since / lasts, floor)
-    }
+  constructor(
+    private readonly ground: PetalPainter,
+    private readonly air: PetalPainter
+  ) {
+    this.stopFitting = onResize(ground.canvas, () => this.fit())
+    ground.canvas.addEventListener('contextrestored', this.drawAll)
   }
 
-  const drawAll = () => {
+  /** Lets them fall until what it returns is called. */
+  run() {
+    if (this.isCalm) return undefined
+    return everyFrame((seconds) => {
+      const floor = floorNow()
+      const landed = fall.pass(seconds, floor.inAir)
+      this.drawLying(landed, floor)
+      this.drawAir(floor)
+    })
+  }
+
+  end() {
+    const { ground, air } = this
+    this.stopFitting()
+    ground.canvas.removeEventListener('contextrestored', this.drawAll)
+    ground.canvas.width = 0
+    air.canvas.width = 0
+  }
+
+  private fit() {
+    const box = this.ground.canvas
+    fitCanvas(this.air.canvas, box, SHARPEST, WIDEST)
+    if (fitCanvas(box, box, SHARPEST, WIDEST)) this.drawAll()
+  }
+
+  private readonly drawAll = () => {
     const floor = floorNow()
-    floorPainter.clear()
-    const lying = isCalm
-      ? Array.from({ length: CALM }, (_, i) => i)
-      : fall.lying
-    for (const petal of lying) floorPainter.lying(petal, floor)
-    if (!isCalm) drawAir()
+    this.ground.clear()
+    this.drawLying(this.isCalm ? CALM_PETALS : fall.lying, floor)
+    if (!this.isCalm) this.drawAir(floor)
     console.info(`footer: ${fall.lying.size} petals on the floor`)
   }
 
-  /** A canvas that changes its size is empty, so it is filled again at once. */
-  const fit = () => {
-    const { clientWidth, clientHeight } = floorCanvas
-    if (!(clientWidth && clientHeight)) return
-    const sharp = Math.min(
-      window.devicePixelRatio,
-      SHARPEST,
-      WIDEST / clientWidth
-    )
-    const width = Math.round(clientWidth * sharp)
-    const height = Math.round(clientHeight * sharp)
-    if (floorCanvas.width === width && floorCanvas.height === height) return
-    for (const canvas of [floorCanvas, airCanvas]) {
-      canvas.width = width
-      canvas.height = height
-    }
-    drawAll()
+  private drawLying(petals: Iterable<number>, floor: Floor) {
+    for (const petal of petals) this.ground.draw(petal, 1, floor)
   }
-  const resizer = new ResizeObserver(fit)
-  resizer.observe(floorCanvas)
-  floorCanvas.addEventListener('contextrestored', drawAll)
 
-  return {
-    /** Lets them fall until what it returns is called. */
-    run() {
-      if (isCalm) return undefined
-      let last = performance.now()
-      const tick = (now: number) => {
-        frame = requestAnimationFrame(tick)
-        const seconds = Math.min((now - last) / 1000, LONGEST_TICK)
-        last = now
-        const floor = floorNow()
-        for (const petal of fall.pass(Math.max(0, seconds), floor.inAir)) {
-          floorPainter.lying(petal, floor)
-        }
-        drawAir()
-      }
-      let frame = requestAnimationFrame(tick)
-      return () => cancelAnimationFrame(frame)
-    },
-    end() {
-      resizer.disconnect()
-      floorCanvas.removeEventListener('contextrestored', drawAll)
-      floorCanvas.width = 0
-      airCanvas.width = 0
-    },
+  private drawAir(floor: Floor) {
+    this.air.clear()
+    for (const { petal, since, lasts } of fall.air) {
+      this.air.draw(petal, since / lasts, floor)
+    }
   }
 }
 
@@ -107,14 +84,22 @@ function petalStage(
 export function Petals({ isFalling }: { isFalling: boolean }) {
   const floorRef = useRef<HTMLCanvasElement>(null)
   const airRef = useRef<HTMLCanvasElement>(null)
-  const stageRef = useRef<ReturnType<typeof petalStage>>(null)
+  const stageRef = useRef<PetalStage>(null)
 
   useEffect(() => {
-    if (!(floorRef.current && airRef.current)) return
-    const stage = petalStage(floorRef.current, airRef.current)
+    const ground = floorRef.current?.getContext('2d')
+    const air = airRef.current?.getContext('2d')
+    if (!(ground && air)) {
+      console.warn('footer: no canvas here, no petals fall')
+      return
+    }
+    const stage = new PetalStage(
+      new PetalPainter(ground),
+      new PetalPainter(air)
+    )
     stageRef.current = stage
     return () => {
-      stage?.end()
+      stage.end()
       stageRef.current = null
     }
   }, [])
