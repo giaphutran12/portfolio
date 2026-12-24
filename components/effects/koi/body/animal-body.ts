@@ -12,7 +12,13 @@ import {
   type Point,
 } from '@/components/effects/koi/shared/numbers'
 import { add, type Vec } from '@/components/effects/koi/shared/vectors'
-import { carryPoint, splineAlong, straightenFold } from './along-line'
+import {
+  carried,
+  carryPoint,
+  rowBefore,
+  splineAlong,
+  straightenFold,
+} from './along-line'
 import { BodyLegs } from './body-legs'
 import { FREE_SEATS, type Growth, girthAt, KOI, seatAt } from './growth'
 import type { Hold, Leg, LegShape } from './leg'
@@ -242,27 +248,17 @@ export class AnimalBody {
 
   /** How big it looks there, by distance and by how it is filled out. */
   private bulkAt(share: number): number {
-    const place = clamp(share) * (SPINE_POINTS - 1)
-    const i = Math.min(SPINE_POINTS - 2, Math.floor(place))
-    return mix(
-      this.bulkOf(this.spine[i]),
-      this.bulkOf(this.spine[i + 1]),
-      place - i
-    )
+    const [i, toNext] = rowBefore(SPINE_POINTS, share)
+    const { [i]: spot, [i + 1]: next } = this.spine
+    return mix(this.bulkOf(spot), this.bulkOf(next), toNext)
   }
 
   frameAt(share: number): Frame {
-    const place = clamp(share) * (SPINE_POINTS - 1)
-    const i = Math.min(SPINE_POINTS - 2, Math.floor(place))
-    const t = place - i
+    const [i, t] = rowBefore(SPINE_POINTS, share)
     const spotAt = (k: number) =>
       this.spine[clamp(k, 0, SPINE_POINTS - 1)] as SpinePoint
-    const [near, a, b, far] = [i - 1, i, i + 1, i + 2].map(spotAt) as [
-      SpinePoint,
-      SpinePoint,
-      SpinePoint,
-      SpinePoint,
-    ]
+    const [near, far] = [spotAt(i - 1), spotAt(i + 2)]
+    const [a, b] = [spotAt(i), spotAt(i + 1)]
     return frameOf(
       [mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)],
       [mix(near.x - b.x, a.x - far.x, t), mix(near.y - b.y, a.y - far.y, t), 0],
@@ -395,8 +391,7 @@ export class AnimalBody {
       for (const strand of strands) strand.carry(by, dx, dy)
     }
     const { frame } = this.head
-    const [x, y, z] = frame.at
-    this.head.frame = { ...frame, at: [x * by + dx, y * by + dy, z * by] }
+    this.head.frame = { ...frame, at: carried(frame.at, by, dx, dy) }
   }
 
   shift(dx: number, dy: number) {
@@ -420,12 +415,10 @@ export class AnimalBody {
     for (const { strands, row } of this.rooted) {
       for (const [i, { knots }] of strands.entries()) {
         const start = (first + row + i) * width
-        const last = knots.length - 1
         for (let k = 0; k < width; k++) {
-          const place = (k / (width - 1)) * last
-          const from = Math.min(last - 1, Math.floor(place))
+          const [from, toNext] = rowBefore(knots.length, k / (width - 1))
           const along = (read: (knot: Knot) => number) =>
-            splineAlong(knots, from, place - from, read)
+            splineAlong(knots, from, toNext, read)
           data.set(
             [along(({ x }) => x), along(({ y }) => y), along(({ z }) => z), 1],
             (start + k) * 4

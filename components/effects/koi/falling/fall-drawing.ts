@@ -1,5 +1,5 @@
 import { splineAlong } from '@/components/effects/koi/body/along-line'
-import { mix, rise } from '@/components/effects/koi/shared/numbers'
+import { DEGREE, mix, rise } from '@/components/effects/koi/shared/numbers'
 
 /** The finished pose was drawn on a sheet of this size. All of it is in its pixels. */
 export const SHEET = { width: 2688, height: 1520 } as const
@@ -77,7 +77,6 @@ const POSE: readonly PoseRow[] = [
   [2524, 588, 2.8, 270, 0, 0], [2452, 580, 1.6, 270, 0, 0],
 ]
 
-const DEGREE = Math.PI / 180
 /** The loops lie so much farther apart in depth than they were drawn. */
 export const DEPTH = 1.8
 /** Pixels between two places of the track. */

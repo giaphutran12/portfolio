@@ -1,5 +1,17 @@
 import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
-import { dot, size, type Vec3 } from '@/components/effects/koi/shared/vectors'
+import {
+  dot,
+  size,
+  type Vec,
+  type Vec3,
+} from '@/components/effects/koi/shared/vectors'
+
+/** The row before a share of a line, and how far it is on to the next. */
+export function rowBefore(count: number, share: number): [number, number] {
+  const place = clamp(share) * (count - 1)
+  const i = Math.min(count - 2, Math.floor(place))
+  return [i, place - i]
+}
 
 /** A smooth way from row `i` to the next that also respects their neighbours. */
 export function splineAlong<Row>(
@@ -40,6 +52,9 @@ export function carryPoint(point: Point, by: number, dx: number, dy: number) {
   point.x = point.x * by + dx
   point.y = point.y * by + dy
 }
+
+export const carried = ([x, y, z]: Vec, by: number, dx: number, dy: number) =>
+  [x * by + dx, y * by + dy, z * by] as const
 
 interface Spot extends Point {
   z: number

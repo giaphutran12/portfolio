@@ -10,6 +10,7 @@ import {
   type Vec,
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
+import { carried } from './along-line'
 import type { WindField } from './wind'
 
 /**
@@ -38,9 +39,8 @@ export interface Knot {
   x: number
   y: number
   z: number
-  px: number
-  py: number
-  pz: number
+  /** Where it was a tick ago. */
+  last: Vec
 }
 
 export interface StrandWeather {
@@ -64,21 +64,12 @@ const HAND_BACK = 0.86
 
 const spotOf = ({ x, y, z }: Knot): Vec => [x, y, z]
 
-function moveTo(knot: Knot, [x, y, z]: Vec) {
-  const { x: px, y: py, z: pz } = knot
-  Object.assign(knot, { x, y, z, px, py, pz })
-}
+const moveTo = (knot: Knot, [x, y, z]: Vec, last = spotOf(knot)) =>
+  Object.assign(knot, { x, y, z, last })
 
 function atReach(from: Vec, to: Vec, reach: number): Vec {
   const away = take(to, from)
   return add(from, away, reach / (Math.hypot(...away) || 1))
-}
-
-/** The knot before gives way by a part of what the length took from this one. */
-function handBack(before: Knot, pushed: Vec, kept: Vec) {
-  before.px += (kept[0] - pushed[0]) * HAND_BACK
-  before.py += (kept[1] - pushed[1]) * HAND_BACK
-  before.pz += (kept[2] - pushed[2]) * HAND_BACK
 }
 
 export class Strand {
@@ -90,14 +81,10 @@ export class Strand {
   constructor(plan: StrandPlan, phase: number) {
     this.plan = plan
     this.phase = phase
-    this.knots = Array.from({ length: plan.knots }, () => ({
-      x: 0,
-      y: 0,
-      z: 0,
-      px: 0,
-      py: 0,
-      pz: 0,
-    }))
+    this.knots = Array.from(
+      { length: plan.knots },
+      (): Knot => ({ x: 0, y: 0, z: 0, last: [0, 0, 0] })
+    )
   }
 
   /** From knot to knot, in pixels. */
@@ -111,8 +98,7 @@ export class Strand {
     let spot = spotIn(frame, this.plan.root)
     for (const [i, knot] of this.knots.entries()) {
       if (i > 0) spot = add(spot, this.restWay(frame, i), reach)
-      const [x, y, z] = spot
-      Object.assign(knot, { x, y, z, px: x, py: y, pz: z })
+      moveTo(knot, spot, spot)
     }
     this.isFresh = false
   }
@@ -136,7 +122,10 @@ export class Strand {
         const pushed = this.pushed(i, rest, frame.unit, seconds, weather)
         const kept = atReach(spotOf(before), pushed, reach)
         moveTo(knot, kept)
-        if (i > 1) handBack(before, pushed, kept)
+        /** The knot before gives way by a part of what this one was held back. */
+        if (i > 1) {
+          before.last = add(before.last, take(kept, pushed), HAND_BACK)
+        }
       } else moveTo(knot, spotIn(frame, this.plan.root))
       before = knot
     }
@@ -148,49 +137,46 @@ export class Strand {
     rest: Vec,
     unit: number,
     seconds: number,
-    { clock, rush, flow, air, wind }: StrandWeather
+    weather: StrandWeather
   ): Vec {
-    const { knots, phase, plan } = this
-    const { firm, drag } = plan
-    const { x, y, z, px, py, pz } = knots[i] as Knot
-    const share = i / (knots.length - 1)
-    const squared = seconds * seconds
+    const { firm, drag } = this.plan
+    const knot = this.knots[i] as Knot
+    const spot = spotOf(knot)
+    const share = i / (this.knots.length - 1)
     const keep = Math.exp(-seconds * drag)
-    const hold = REST_PULL * firm * (1.05 - share) ** 1.6 * squared
-    const sway = FLUTTER * (0.25 + rush) * share * (1 - firm * 0.8) * squared
+    const hold = REST_PULL * firm * (1.05 - share) ** 1.6 * seconds ** 2
+    const swung = add(spot, take(spot, knot.last), keep)
+    const [x, y, z] = add(swung, take(rest, spot), hold)
+    const fall = weather.flow * seconds * (1 - keep)
+    const shaken = this.shaken(share, spot, unit, weather)
+    return add([x, y + fall, z], shaken, seconds ** 2)
+  }
+
+  /** What its flutter and the wind do to its speed, each second. */
+  private shaken(
+    share: number,
+    [x, y]: Vec,
+    unit: number,
+    { clock, rush, air, wind }: StrandWeather
+  ): Vec {
+    const { phase, plan } = this
+    const sway = FLUTTER * (0.25 + rush) * share * (1 - plan.firm * 0.8)
     const beat = clock * (2.1 + rush * 3) - share * 4.2 + phase
+    const caught = (0.3 + 0.7 * share) * (1 - plan.firm * 0.45)
+    const push = BLOWS * wind * unit * caught
     const blown = air.at(x, y)
-    const caught = (0.3 + 0.7 * share) * (1 - firm * 0.45)
-    const push = BLOWS * wind * unit * caught * squared
-    const fall = flow * seconds * (1 - keep)
     return [
-      x +
-        (x - px) * keep +
-        (rest[0] - x) * hold +
-        Math.sin(beat) * sway +
-        blown.x * push,
-      y +
-        (y - py) * keep +
-        fall +
-        (rest[1] - y) * hold +
-        Math.cos(beat * 0.83 + phase) * sway +
-        blown.y * push,
-      z +
-        (z - pz) * keep +
-        (rest[2] - z) * hold +
-        Math.sin(beat * 0.61 + phase * 2) * sway,
+      Math.sin(beat) * sway + blown.x * push,
+      Math.cos(beat * 0.83 + phase) * sway + blown.y * push,
+      Math.sin(beat * 0.61 + phase * 2) * sway,
     ]
   }
 
   /** Moves everything at once, size and place, without shaking it. */
   carry(by: number, dx: number, dy: number) {
     for (const knot of this.knots) {
-      knot.x = knot.x * by + dx
-      knot.px = knot.px * by + dx
-      knot.y = knot.y * by + dy
-      knot.py = knot.py * by + dy
-      knot.z *= by
-      knot.pz *= by
+      const last = carried(knot.last, by, dx, dy)
+      moveTo(knot, carried(spotOf(knot), by, dx, dy), last)
     }
   }
 }

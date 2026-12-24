@@ -1,4 +1,8 @@
-import type { Growth, LegGrowth } from '@/components/effects/koi/body/growth'
+import {
+  type Growth,
+  KOI,
+  type LegGrowth,
+} from '@/components/effects/koi/body/growth'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import { CLIMB, FULL_UNIT } from './fall-drawing'
 import type { FallPath } from './fall-path'
@@ -95,8 +99,6 @@ const UNIT = [
 
 export const unitAt = (at: number) => through(UNIT, at)
 
-export const KOI_LENGTH = 3.7
-
 /** Share of the coil behind the head. Even, and it comes to rest softly. */
 const COIL = [
   [0.47, 0.01],
@@ -128,10 +130,10 @@ export function headDistanceAt(rail: FallPath, at: number): number {
 
 /** The body before the coil: it only gets a little longer on the climb. */
 const EARLY = [
-  [SLICES.length[0], KOI_LENGTH],
-  [0.2, KOI_LENGTH * 1.75],
-  [CLIMB_ENDS, KOI_LENGTH * 2.7],
-  [COIL_FROM, KOI_LENGTH * 4.4],
+  [SLICES.length[0], KOI.length],
+  [0.2, KOI.length * 1.75],
+  [CLIMB_ENDS, KOI.length * 2.7],
+  [COIL_FROM, KOI.length * 4.4],
 ] as const
 
 /**
@@ -204,7 +206,7 @@ const legAt = (at: number): LegGrowth => ({
 export function growthAt(rail: FallPath, at: number): Growth {
   const leg = legAt(at)
   return {
-    unit: 60,
+    unit: KOI.unit,
     length: lengthAt(rail, at),
     girth: partOf(at, 'girth'),
     coat: partOf(at, 'coat'),

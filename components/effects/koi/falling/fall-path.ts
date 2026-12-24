@@ -22,17 +22,6 @@ interface TrackPlace extends Place, Draft {
   distance: number
 }
 
-const PARTS = ['x', 'y', 'z', 'roll', 'perspective', 'faded'] as const
-
-export const newPlace = (): Place => ({
-  x: 0,
-  y: 0,
-  z: 0,
-  roll: 0,
-  perspective: 1,
-  faded: 0,
-})
-
 /**
  * The one track. It climbs the water in long bends, turns over the top, runs
  * on, and goes through every place the finished dragon lies on, tail first.
@@ -143,10 +132,16 @@ export class FallPath {
     return low + clamp((distance - start) / gap)
   }
 
-  read(distance: number, into: Place = newPlace()): Place {
+  read(distance: number): Place {
     const index = this.indexAt(distance)
-    for (const part of PARTS) into[part] = this.valueAt(index, part)
-    return into
+    return {
+      x: this.valueAt(index, 'x'),
+      y: this.valueAt(index, 'y'),
+      z: this.valueAt(index, 'z'),
+      roll: this.valueAt(index, 'roll'),
+      perspective: this.valueAt(index, 'perspective'),
+      faded: this.valueAt(index, 'faded'),
+    }
   }
 
   /** Turn of the head when it is here. */

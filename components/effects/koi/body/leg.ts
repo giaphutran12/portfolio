@@ -1,5 +1,10 @@
 import type { Frame } from '@/components/effects/koi/shared/frame'
-import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import {
+  clamp,
+  DEGREE,
+  mix,
+  rise,
+} from '@/components/effects/koi/shared/numbers'
 import {
   type Axes,
   across,
@@ -25,8 +30,6 @@ import {
   scaled,
   TOES,
 } from './leg-skeleton'
-
-const DEGREE = Math.PI / 180
 
 /**
  * What a joint may do, in degrees. A knee or elbow only ever closes one way,

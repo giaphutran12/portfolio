@@ -1,3 +1,4 @@
+import { rowBefore } from '@/components/effects/koi/body/along-line'
 import type { Shot } from '@/components/effects/koi/shared/camera-shot'
 import {
   clamp,
@@ -139,13 +140,12 @@ export function planShots(fallPath: FallPath, view: WindowSize): Shot[] {
 
 /** The shot at a moment of the story, between the two that were planned. */
 export function shotBetween(shots: readonly Shot[], at: number): Shot | null {
-  const place = clamp(at) * SHOTS
-  const i = Math.min(SHOTS - 1, Math.floor(place))
+  const [i, share] = rowBefore(SHOTS + 1, at)
   const [from, to] = [shots[i], shots[i + 1]]
   if (!(from && to)) return null
   return {
-    x: mix(from.x, to.x, place - i),
-    y: mix(from.y, to.y, place - i),
-    zoom: from.zoom * (to.zoom / from.zoom) ** (place - i),
+    x: mix(from.x, to.x, share),
+    y: mix(from.y, to.y, share),
+    zoom: from.zoom * (to.zoom / from.zoom) ** share,
   }
 }

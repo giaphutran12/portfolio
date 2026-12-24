@@ -1,4 +1,4 @@
-import { clamp, mix } from '@/components/effects/koi/shared/numbers'
+import { clamp, DEGREE, mix } from '@/components/effects/koi/shared/numbers'
 import {
   type Axes,
   across,
@@ -23,8 +23,6 @@ import {
   type Stance,
   seatOf,
 } from './leg'
-
-const DEGREE = Math.PI / 180
 
 interface AirStance {
   thigh: Vec3

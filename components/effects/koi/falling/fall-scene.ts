@@ -19,7 +19,7 @@ import {
 import type { Vec } from '@/components/effects/koi/shared/vectors'
 import { inWindow, planShots, shotBetween } from './fall-camera'
 import { DEPTH, FULL_UNIT, type Place } from './fall-drawing'
-import { FallPath, newPlace } from './fall-path'
+import { FallPath } from './fall-path'
 import {
   ease,
   effortAt,
@@ -122,7 +122,6 @@ export class FallScene {
   shot: Shot = { x: 0, y: 0, zoom: 1 }
   private shots: Shot[] = []
   window = { width: 1, height: 1 }
-  readonly place = newPlace()
   private join: RailJoin | null = null
   private top = 0
   private isNew = false

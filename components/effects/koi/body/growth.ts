@@ -1,4 +1,5 @@
-import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { mix, rise } from '@/components/effects/koi/shared/numbers'
+import { rowBefore, splineAlong } from './along-line'
 
 /** How grown one leg is. */
 export interface LegGrowth {
@@ -85,20 +86,10 @@ export const DRAGON: Growth = {
 }
 
 const read = (table: readonly number[], share: number) => {
-  const place = clamp(share) * (table.length - 1)
-  const i = Math.min(table.length - 2, Math.floor(place))
-  const a = table[Math.max(0, i - 1)] ?? 0
-  const b = table[i] ?? 0
-  const c = table[i + 1] ?? 0
-  const d = table[Math.min(table.length - 1, i + 2)] ?? 0
-  const t = place - i
+  const [i, toNext] = rowBefore(table.length, share)
   return Math.max(
     0,
-    0.5 *
-      (2 * b +
-        (c - a) * t +
-        (2 * a - 5 * b + 4 * c - d) * t * t +
-        (3 * b - a - 3 * c + d) * t * t * t)
+    splineAlong(table, i, toNext, (value) => value)
   )
 }
 
