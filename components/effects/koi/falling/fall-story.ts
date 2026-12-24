@@ -51,8 +51,10 @@ export const ease = (share: number) => {
 export const easeBetween = (start: number, end: number, at: number) =>
   ease((at - start) / (end - start))
 
-export const partOf = (at: number, slice: Slice) =>
-  easeBetween(...SLICES[slice], at)
+export const partOf = (at: number, slice: Slice) => {
+  const [start, end] = SLICES[slice]
+  return easeBetween(start, end, at)
+}
 
 type Marks = readonly (readonly [at: number, value: number])[]
 
