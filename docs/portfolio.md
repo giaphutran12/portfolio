@@ -4,7 +4,7 @@
 
 Everything the page says about Edward lives in `lib/content/portfolio.ts`: jobs,
 projects, links, dates, skills, other experience. The page and the chat both
-read that file, so one edit updates both. Sanity is not read by the page.
+read that file, so one edit updates both.
 
 `**bold**` and `[label](url)` work inside summaries, details and job points.
 
@@ -15,7 +15,8 @@ The build picks the first one it finds for each project (`lib/content/demos.ts`)
 1. `public/demos/<slug>.mp4` and `.avif`: a new silent demo clip, 1600x1000,
    8 to 15 s, under 4 MB. Drop the files in and rebuild. No code change.
 2. `public/films/<slug>.mp4` and `.avif`: Edward's own film with sound, made
-   small from `public/project-videos`. The page adds a sound button.
+   small. The page adds a sound button. The large originals are in the history of
+   the repo, up to b3172b6, under `public/project-videos`.
 3. `currentPicture`: a still.
 
 `components/ui/demo-clip` shows the poster first, asks for the video within 500px

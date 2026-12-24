@@ -1,112 +1,41 @@
-[![SATUS](https://assets.darkroom.engineering/satus/banner.gif)](https://github.com/darkroomengineering/satus)
+# Edward Tran's portfolio
 
-# Satūs
-
-A modern Next.js 16 starter with React 19, Tailwind CSS v4, and optional WebGL. *Satūs* means "beginning" in Latin.
-
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/darkroomengineering/satus)
-
-> **Note**: This README is for template developers. For client handoff, see [PROD-README.md](PROD-README.md).
-
-## Requirements
-
-| Tool | Version | Notes |
-|------|---------|-------|
-| Node.js | >= 22.0.0 | Required for native fetch and modern APIs |
-| Bun | >= 1.3.5 | Package manager & runtime |
-
-## Quick Start
+The site at https://www.edwardtran.ca: one page that climbs, a koi that turns into a
+dragon, and a chat with the dragon.
 
 ```bash
 bun install
-bun run setup:project    # Interactive setup - choose integrations
-cp .env.example .env.local
+cp .env.example .env.local   # only the chat needs a key
 bun dev
 ```
 
-Or skip setup and keep everything: `bun install && bun dev`
-
-## Tech Stack
-
-| Category | Technologies |
-|----------|--------------|
-| Framework | Next.js 16, React 19.2, TypeScript |
-| Styling | Tailwind CSS v4, CSS Modules |
-| Optional | React Three Fiber, GSAP, Sanity, Shopify, HubSpot |
-| Tooling | Bun, Biome, Turbopack |
-
-## Project Structure
+- [docs/portfolio.md](docs/portfolio.md): change the words, add a clip, and how each part works
+- [CLAUDE.md](CLAUDE.md): rules for code in this repo
+- [CHANGELOG.md](CHANGELOG.md)
 
 ```
-app/                    # Next.js pages and routes
-components/             # UI components
-lib/                    # Everything non-UI
-  ├── hooks/           # Custom React hooks
-  ├── integrations/    # Third-party services
-  ├── styles/          # CSS & Tailwind
-  ├── webgl/           # 3D graphics (optional)
-  └── dev/             # Debug tools (optional)
+app/          the page, the chat route, metadata, icons
+components/
+  sections/   hero, about, projects, falls, experience, activities, contact
+  layout/     header, opening, climb, footer, the shell round them
+  effects/    the gold lines (field), the koi and the dragon (koi)
+  ui/         link, picture, demo clip, chat
+lib/
+  content/    every word about Edward
+  chat/       what the dragon knows and may say
+  styles/     colours, fonts, global CSS
+  scripts/    dev server, and the tools of the dragon
 ```
 
-> **Mental model:** UI → `components/`, everything else → `lib/`
+| Command | What |
+|---------|------|
+| `bun dev` | Dev server, and rebuilds the generated CSS |
+| `bun run check` | Biome, types and tests, the same as CI |
+| `bun run build` | Production build |
+| `bun run setup:styles` | Writes `tailwind.css` and `root.css` from `lib/styles` |
+| `bun run ask:dragon` | Asks the real model 15 questions |
 
-## Documentation
+Vercel deploys `main`. Every pull request gets a preview and a Lighthouse run
+(needs the `VERCEL_TOKEN` secret).
 
-| Area | Documentation |
-|------|---------------|
-| The portfolio page | [docs/portfolio.md](docs/portfolio.md): change the words, add a demo clip |
-| Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) — Key decisions & patterns |
-| Customization | [BOUNDARIES.md](BOUNDARIES.md) — What to modify vs what's framework |
-| Components | [COMPONENTS.md](COMPONENTS.md) — Complete component/hook/utility inventory |
-| Patterns | [PATTERNS.md](PATTERNS.md) — Recurring code patterns guide |
-| AI Agents | [CLAUDE.md](CLAUDE.md) — Agent-readable project configuration |
-| App Router | [app/README.md](app/README.md) — Pages, layouts, routing |
-| Components | [components/README.md](components/README.md) — UI reference |
-| Library | [lib/README.md](lib/README.md) — Hooks, utils, integrations |
-| Integrations | [lib/integrations/README.md](lib/integrations/README.md) — Sanity, Shopify, etc. |
-
-## Scripts
-
-```bash
-bun dev              # Development server
-bun build            # Production build
-bun lint             # Biome linter
-bun run generate     # Generate pages/components
-bun run setup:project  # Configure integrations
-bun run handoff      # Prepare for client delivery
-```
-
-## Client Handoff
-
-Prepare the codebase for client delivery:
-
-```bash
-bun run handoff
-```
-
-This interactive script:
-- Removes example pages and Satūs branding
-- Swaps README with production version
-- Generates component inventory
-- Updates package.json with project name
-
-## Key Conventions
-
-- **Images**: Use `@/components/ui/image` (never `next/image` directly)
-- **Links**: Use `@/components/ui/link` (auto-handles external links)
-- **CSS Modules**: Import as `s` → `import s from './component.module.css'`
-- **Debug Tools**: Toggle with `Cmd/Ctrl + O`
-
-## Deployment
-
-```bash
-vercel
-```
-
-**Required GitHub Secret**: `VERCEL_TOKEN` for Lighthouse CI workflow.
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for deployment checklist and cache strategies.
-
-## License
-
-MIT — Built by [darkroom.engineering](https://darkroom.engineering)
+Started from [Satūs](https://github.com/darkroomengineering/satus) by darkroom.engineering (MIT).

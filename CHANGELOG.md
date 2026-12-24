@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Removed
+- Everything left of the starter template that the site never used: its page wrapper, WebGL canvas, UI kit, Sanity, Shopify, HubSpot and Mailchimp code, command line tools, 24 packages, and old pictures and films. The broken `/studio` page and the draft and revalidate routes of Sanity went with it.
+
 ### Changed
 - Footer: the flag is real cloth now, drawn where the cloth is instead of a still picture that bends. It is tied to the pole by its upper half, so its lower corner there swings free on a cord. It folds over, shows its back, and sinks when the wind drops. The painted one is gone from the drawings.
 - When a fast scroll stops, the dragon leaves his dive in one wide bend instead of tight rings over his own body.
