@@ -17,19 +17,3 @@ export function resolveKimiConfig(env: EnvMap = process.env): KimiConfig {
     model: env.KIMI_MODEL || DEFAULT_KIMI_MODEL,
   }
 }
-
-export function isKimiAuthError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
-
-  const maybeError = error as {
-    status?: unknown
-    type?: unknown
-    error?: { type?: unknown } | null
-  }
-
-  return (
-    maybeError.status === 401 ||
-    maybeError.type === 'invalid_authentication_error' ||
-    maybeError.error?.type === 'invalid_authentication_error'
-  )
-}

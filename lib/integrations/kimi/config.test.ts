@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import {
   DEFAULT_KIMI_BASE_URL,
   DEFAULT_KIMI_MODEL,
-  isKimiAuthError,
   resolveKimiConfig,
 } from './config'
 
@@ -40,23 +39,5 @@ describe('resolveKimiConfig', () => {
       baseURL: DEFAULT_KIMI_BASE_URL,
       model: DEFAULT_KIMI_MODEL,
     })
-  })
-})
-
-describe('isKimiAuthError', () => {
-  test('matches auth failures by status or type', () => {
-    expect(isKimiAuthError({ status: 401 })).toBe(true)
-    expect(isKimiAuthError({ type: 'invalid_authentication_error' })).toBe(true)
-    expect(
-      isKimiAuthError({
-        error: { type: 'invalid_authentication_error' },
-      })
-    ).toBe(true)
-  })
-
-  test('ignores other failures', () => {
-    expect(isKimiAuthError({ status: 429 })).toBe(false)
-    expect(isKimiAuthError(new Error('boom'))).toBe(false)
-    expect(isKimiAuthError(null)).toBe(false)
   })
 })
