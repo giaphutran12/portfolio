@@ -86,8 +86,8 @@ export function visitAt(screen: Screen, scroll: number): Visit {
   })
   world.span = { start: FALL_START_PX, travel: FALL_TRAVEL_PX }
   layPage(world, screen)
-  const lastWordsTop = world.wet(LAST_WORDS_SCROLL_PX)
-  world.words = {
+  const lastWordsTop = world.waterHeightOf(LAST_WORDS_SCROLL_PX)
+  world.lastWords = {
     x: screen.width / 2,
     y: lastWordsTop + screen.height / 2,
   }

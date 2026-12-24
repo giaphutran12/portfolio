@@ -43,7 +43,8 @@ function dancing(screen: Screen, { seed = 4, atWords = false } = {}) {
   world.fallScene.planCamera(width, height)
   world.span = { start: 1000, travel: 2000 }
   world.start(TOP)
-  if (atWords) world.words = { x: width / 2, y: world.view.top + height / 2 }
+  if (atWords)
+    world.lastWords = { x: width / 2, y: world.view.top + height / 2 }
   for (let i = 0; i < 240; i++) world.tick(TOP)
   return world
 }
@@ -162,8 +163,8 @@ test.each(SCREENS.map((screen) => [screen.width, screen] as const))(
     const { wide, high } = screen.words
     for (const seed of [2, 5, 11]) {
       const world = dancing(screen, { seed, atWords: true })
-      const { flight, mainAnimal, words } = world
-      const { x, y } = words ?? { x: 0, y: 0 }
+      const { flight, mainAnimal, lastWords } = world
+      const { x, y } = lastWords ?? { x: 0, y: 0 }
       let hidden = 0
       let crossings = 0
       let wasAbove = flight.y < y

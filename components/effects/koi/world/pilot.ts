@@ -74,16 +74,16 @@ export interface PilotSurroundings {
   /** How big a creature is on this screen. */
   readonly fit: number
   readonly gaze: Point | null
-  readonly words: Point | null
+  readonly lastWords: Point | null
   readonly people: Box | null
   /** How fast the reader moves down the page. */
-  pace: number
+  scrollSpeed: number
   /** Seconds since the reader last scrolled. */
-  readonly still: number
+  readonly secondsSinceScroll: number
   /** How far the window moved in this tick. */
-  readonly moved: number
+  readonly scrolledPx: number
   /** The reader jumped in this very tick. */
-  readonly hasLeapt: boolean
+  readonly readerJumped: boolean
 }
 
 /** Flies the dragon over the page: where to, how fast, and never out of sight. */
@@ -166,15 +166,15 @@ export class Pilot {
   /** The usual flight: over the page, softly along with the window. */
   private cruise() {
     const { flight, air, surroundings } = this
-    const { view, moved } = surroundings
+    const { view, scrolledPx } = surroundings
     if (this.wasDiving) {
       this.wasDiving = false
-      surroundings.pace = moved / TICK
-      air.settle(moved)
+      surroundings.scrollSpeed = scrolledPx / TICK
+      air.settle(scrolledPx)
     }
-    const along = surroundings.hasLeapt
-      ? moved
-      : air.follow(moved, view.height * SLACK) * GRIP
+    const along = surroundings.readerJumped
+      ? scrolledPx
+      : air.follow(scrolledPx, view.height * SLACK) * GRIP
     this.follow(along)
     flight.step(TICK, this.chooseCourse())
   }
@@ -195,7 +195,7 @@ export class Pilot {
    */
   private plunge() {
     const { flight, surroundings } = this
-    const { dive, view, moved } = surroundings
+    const { dive, view, scrolledPx } = surroundings
     const { direction, power } = dive
     if (!this.wasDiving) {
       this.wasDiving = true
@@ -234,7 +234,7 @@ export class Pilot {
       side: Math.sin(flight.heading) > 0 ? -inward : inward,
       jaw: 0.25,
     })
-    this.follow(moved)
+    this.follow(scrolledPx)
     const fast = Math.sin(flight.heading) * direction * flight.speed
     /** Where it would be if the air took back all of this tick. */
     const place = flight.y - direction * Math.max(0, fast) * TICK
@@ -273,7 +273,7 @@ export class Pilot {
   private brake() {
     this.diving = 0
     const { flight, surroundings } = this
-    const { dive, moved } = surroundings
+    const { dive, scrolledPx } = surroundings
     if (!this.exit) {
       const { view } = surroundings
       this.exit = {
@@ -283,7 +283,7 @@ export class Pilot {
       }
       this.roamingPath.rejoin()
     }
-    this.follow(moved)
+    this.follow(scrolledPx)
     const cruise = CRUISE * Math.max(0.7, surroundings.fit)
     const { x, y } = this.exit
     flight.plunge(TICK, {
@@ -335,7 +335,7 @@ export class Pilot {
     }
     this.isOut = false
     this.gone = 0
-    const isResting = surroundings.still > RESTS
+    const isResting = surroundings.secondsSinceScroll > RESTS
     const margin = isResting ? LOOSE : MARGIN
     /** Turning round in a dive, it would slip under the bar of the page. */
     const roof = dive.isBusy ? HEADER + MARGIN / 2 : margin
@@ -376,7 +376,7 @@ export class Pilot {
   /** Over the page: food first, else long curves through the window. */
   private chooseCourse(): FlightCourse {
     const { flight, surroundings } = this
-    const { view, pace, gaze } = surroundings
+    const { view, scrollSpeed, gaze } = surroundings
     const food = this.goForFood()
     if (food) {
       this.exit = null
@@ -384,7 +384,8 @@ export class Pilot {
     }
     const cruise = CRUISE * Math.max(0.7, surroundings.fit)
     const look = gaze ? { look: gaze } : {}
-    const isDancing = surroundings.still > DANCES && !flight.chewing.isFull
+    const isDancing =
+      surroundings.secondsSinceScroll > DANCES && !flight.chewing.isFull
     if (this.gone > 0 || (!isDancing && (this.isOut || this.isLeaving))) {
       this.exit = null
       return this.comeBack(this.gone > 0 ? cruise * HURRY : cruise)
@@ -392,8 +393,8 @@ export class Pilot {
     if (isDancing) {
       this.exit = null
       this.roamingPath.rejoin()
-      const { emptySpace, words, people } = surroundings
-      const floor = { view, room: emptySpace, words, people, cruise }
+      const { emptySpace, lastWords, people } = surroundings
+      const floor = { view, room: emptySpace, words: lastWords, people, cruise }
       return { ...this.dance.next(TICK, flight, floor), ...look }
     }
     this.dance.stop()
@@ -423,7 +424,7 @@ export class Pilot {
     const goal = this.roamingPath.ahead(flight, view, TICK, surroundings)
     const wish = Math.atan2(goal.y - flight.y, goal.x - flight.x)
     const vx = Math.cos(wish)
-    const vy = Math.sin(wish) + clamp(pace / 2400, -0.35, 0.35)
+    const vy = Math.sin(wish) + clamp(scrollSpeed / 2400, -0.35, 0.35)
     return {
       heading: surroundings.emptySpace.steer(
         flight,
@@ -432,7 +433,8 @@ export class Pilot {
       ),
       steady: 0.6,
       speed:
-        cruise * this.roamingPath.tempo + Math.min(90, Math.abs(pace) * 0.1),
+        cruise * this.roamingPath.tempo +
+        Math.min(90, Math.abs(scrollSpeed) * 0.1),
       ...look,
     }
   }
@@ -492,7 +494,7 @@ export class Pilot {
   /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
   private goForFood(): FlightCourse | null {
     const { flight, foodPlanner, surroundings } = this
-    const { meal, view, mainAnimal, pace } = surroundings
+    const { meal, view, mainAnimal, scrollSpeed } = surroundings
     const { jawTips, betweenJaws, heading } = flight
     const { unit, spine } = mainAnimal.animalBody
     const reach = unit * 1.3 + 14
@@ -508,7 +510,7 @@ export class Pilot {
       motion: flight,
       foodPieces: meal.foodPieces,
       view,
-      carried: pace * GRIP,
+      carried: scrollSpeed * GRIP,
       neck: Math.hypot(jawTips.x - flight.x, jawTips.y - flight.y),
       aside:
         (betweenJaws.y - flight.y) * Math.cos(heading) -

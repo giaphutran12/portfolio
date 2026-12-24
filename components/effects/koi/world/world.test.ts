@@ -471,7 +471,7 @@ describe('the dragon stays with the reader', () => {
   ])('at the last words, %d wide, he flies hard over them and never stops', (width, height) => {
     const end = AFTER + 6000
     const world = worldAt(end - 4000, 4, { width, height })
-    world.words = { x: width / 2, y: world.wet(end) + height / 2 }
+    world.lastWords = { x: width / 2, y: world.waterHeightOf(end) + height / 2 }
     beatsOf(world, 3, () => end - 4000)
     beatsOf(world, 1.6, (time) => Math.min(end, end - 4000 + time * 2500))
     let { x, y } = world.flight
@@ -484,14 +484,14 @@ describe('the dragon stays with the reader', () => {
       world,
       24,
       () => end,
-      ({ flight, words, mainAnimal }) => {
+      ({ flight, lastWords, mainAnimal }) => {
         const speed = Math.hypot(flight.x - x, flight.y - y) / TICK
         ;({ x, y } = flight)
         still = speed < 120 ? still + TICK : 0
         expect(still).toBeLessThan(0.6)
         ticks++
         if (speed > (width < 800 ? 230 : 400)) fast++
-        const high = Math.abs(y - (words?.y ?? 0))
+        const high = Math.abs(y - (lastWords?.y ?? 0))
         if (high < height * 0.1) over++
         const { animalBody } = mainAnimal
         const now = animalBody.shapes.map(({ palm }, i) => {
@@ -515,7 +515,7 @@ describe('the dragon stays with the reader', () => {
   ])('in the last picture, %d wide, his head keeps off the people', (width, height) => {
     const end = AFTER + 6000
     const world = worldAt(end - 3000, 4, { width, height })
-    const top = world.wet(end)
+    const top = world.waterHeightOf(end)
     const isPhone = width < 800
     world.people = isPhone
       ? { left: 0, top: top + height / 2, width, height: height / 2 }
@@ -544,7 +544,7 @@ describe('the dragon stays with the reader', () => {
     const end = AFTER + 6000
     for (const seed of [2, 4, 7]) {
       const world = worldAt(end - 3000, seed, { width, height })
-      const top = world.wet(end) + height / 2
+      const top = world.waterHeightOf(end) + height / 2
       world.people = { left: 0, top, width, height: height / 2 }
       beatsOf(world, 1.5, (time) => end - 3000 + time * 2000)
       beatsOf(world, 3, () => end)
@@ -573,7 +573,7 @@ describe('the dragon stays with the reader', () => {
     const end = AFTER + 6000
     for (const seed of [2, 4, 7]) {
       const world = worldAt(end - 3000, seed, { width, height })
-      const top = world.wet(end) + height / 2
+      const top = world.waterHeightOf(end) + height / 2
       world.people = { left: 0, top, width, height: height / 2 }
       const across: number[] = []
       const { flight } = world

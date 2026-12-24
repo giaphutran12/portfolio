@@ -16,7 +16,7 @@ const LEAST_GROUND = 0.34
 /** What calls for another place in the window than its middle. */
 export interface AreaClaims {
   /** The last words, by their middle: he dances round them. */
-  words: Point | null
+  lastWords: Point | null
   /** People of a picture, whom he leaves in peace. */
   people: Box | null
 }
@@ -41,13 +41,13 @@ export const WHOLE_WINDOW: FlyingArea = {
 
 /** The last words in shares of the window, while they are well inside it. */
 export function lastWordsInWindow(
-  { words }: AreaClaims,
+  { lastWords }: AreaClaims,
   view: WindowView
 ): Point | null {
-  if (!words) return null
-  const y = (words.y - view.top) / view.height
+  if (!lastWords) return null
+  const y = (lastWords.y - view.top) / view.height
   const isNear = y > NEAR_WORDS[0] && y < NEAR_WORDS[1]
-  return isNear ? { x: words.x / view.width, y } : null
+  return isNear ? { x: lastWords.x / view.width, y } : null
 }
 
 /** Where he may fly now: round the words, beside the people, or anywhere. */

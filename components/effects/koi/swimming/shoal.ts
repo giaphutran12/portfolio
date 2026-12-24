@@ -20,7 +20,7 @@ export interface Waters {
   /** Brings a fish in again from below. */
   catchUp: (fish: Swimmer) => void
   /** A body was put down somewhere else, out of view. */
-  jumped: boolean
+  bodyWasMovedUnseen: boolean
 }
 
 /** The other koi. They come and go, the one animal never does. */
@@ -51,7 +51,7 @@ export class Shoal {
         const y = view.top + view.height * 0.7
         river.flowAt(x, y, flow)
         fish.place(x, y, UP + 0.6, fish.length * 0.5, flow)
-        waters.jumped = true
+        waters.bodyWasMovedUnseen = true
       } else waters.catchUp(fish)
     }
     const pool = waters.pool()
@@ -60,7 +60,7 @@ export class Shoal {
       if (fish.outOfView(TICK, pool) < 0.3) continue
       if (i >= wanted) {
         others.splice(i, 1)
-        waters.jumped = true
+        waters.bodyWasMovedUnseen = true
         break
       }
       waters.catchUp(fish)

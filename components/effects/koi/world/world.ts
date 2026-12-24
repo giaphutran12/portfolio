@@ -120,7 +120,7 @@ export class World {
   /** How much of the scene is behind the reader, 0 to 1, smoothed. */
   storyProgress = 0
   /** How fast the reader moves down the page, smoothed. */
-  pace = 0
+  scrollSpeed = 0
   rush: Rush | null = null
   activity: Activity = 'swim'
   /** Seconds in this beat. */
@@ -128,7 +128,7 @@ export class World {
   /** Where the reader points, on the page, or null. */
   gaze: Point | null = null
   /** The last words of the page. It flies hard round them, and over them. */
-  words: Point | null = null
+  lastWords: Point | null = null
   /** The people of the last picture, in the water. */
   people: Box | null = null
   /** The picture at the end of the page. It keeps above that. */
@@ -140,18 +140,18 @@ export class World {
   /** Whether the page runs so fast that the dragon dives along with it. */
   readonly dive = new ScrollDive()
   /** How far the window moved in this tick, in the water. */
-  moved = 0
+  scrolledPx = 0
   private readonly water = new WindowLag()
   /** The reader jumped instead of scrolling, so the story has to leap. */
-  private isLeaping = false
+  private isCatchingUpJump = false
   /** It jumped in this very tick. */
-  hasLeapt = false
+  readerJumped = false
   readonly waterEffects: WaterEffects
   readonly dice: Dice
   /** A body was put down somewhere else, out of view. */
-  jumped = false
+  bodyWasMovedUnseen = false
   /** Seconds since the reader last scrolled. */
-  still = 0
+  secondsSinceScroll = 0
   isLate = false
   private unseen = 0
   private readonly fullLength: number
@@ -183,7 +183,7 @@ export class World {
   // ------------------------------------------------------------ page and water
 
   /** From a height on the page to a height in the water. */
-  wet(y: number): number {
+  waterHeightOf(y: number): number {
     const { span } = this
     return span ? y - clamp(y - span.start, 0, span.travel) : y
   }
@@ -202,7 +202,7 @@ export class World {
   /** Called once the river is laid and the screen is known. */
   start(scroll = this.view.top) {
     const { view, mainAnimal, river } = this
-    view.top = this.wet(scroll)
+    view.top = this.waterHeightOf(scroll)
     const at = this.storyProgressAt(scroll)
     if (at >= 1) {
       this.flyIn()
@@ -227,8 +227,8 @@ export class World {
 
   /** True once when a body was put down somewhere else, out of view. */
   takeJump() {
-    const was = this.jumped
-    this.jumped = false
+    const was = this.bodyWasMovedUnseen
+    this.bodyWasMovedUnseen = false
     return was
   }
 
@@ -249,19 +249,20 @@ export class World {
   /** One sixtieth of a second. `scroll` is where the reader is now. */
   tick(scroll: number) {
     const { view } = this
-    const top = this.wet(scroll)
+    const top = this.waterHeightOf(scroll)
     const scrolled = top - view.top
     view.top = top
     const isJump = Math.abs(scrolled) > Math.max(LEAST_JUMP, view.height * JUMP)
-    this.moved = scrolled
-    this.hasLeapt = isJump
+    this.scrolledPx = scrolled
+    this.readerJumped = isJump
     this.dive.sense(isJump ? 0 : scrolled, TICK)
-    if (this.activity !== 'scene') this.isLeaping = false
-    else if (isJump) this.isLeaping = true
+    if (this.activity !== 'scene') this.isCatchingUpJump = false
+    else if (isJump) this.isCatchingUpJump = true
     const pace = isJump ? 0 : scrolled / TICK
-    this.pace += (pace - this.pace) * 0.13
-    if (Math.abs(this.pace) < 1) this.pace = 0
-    this.still = Math.abs(this.pace) > 40 ? 0 : this.still + TICK
+    this.scrollSpeed += (pace - this.scrollSpeed) * 0.13
+    if (Math.abs(this.scrollSpeed) < 1) this.scrollSpeed = 0
+    this.secondsSinceScroll =
+      Math.abs(this.scrollSpeed) > 40 ? 0 : this.secondsSinceScroll + TICK
     this.clock += TICK
     this.age += TICK
     if (this.rush) this.rush.speed *= 0.82
@@ -288,12 +289,12 @@ export class World {
   }
 
   pool(): Pool {
-    const { mainAnimal, river, foodPieces, rush, view, pace } = this
+    const { mainAnimal, river, foodPieces, rush, view, scrollSpeed } = this
     const isSwimming = this.activity === 'swim'
     return {
       river,
       view,
-      pace: clamp(pace, -HEEDS, HEEDS),
+      scrollSpeed: clamp(scrollSpeed, -HEEDS, HEEDS),
       foodPieces,
       rush,
       fish: isSwimming ? [mainAnimal, ...this.others] : this.others,
@@ -364,19 +365,19 @@ export class World {
    * lower it has fallen in it, the more the window takes it along.
    */
   private takenAlong(): number {
-    const { mainAnimal, view, moved } = this
-    if (moved >= 0 || this.hasLeapt) return 0
+    const { mainAnimal, view, scrolledPx } = this
+    if (scrolledPx >= 0 || this.readerJumped) return 0
     const [from, to] = this.climbs ? CLIMBS_ALONG : TAKEN_ALONG
-    const parts = Math.ceil(-moved / 12)
-    const part = -moved / parts
-    let y = (mainAnimal.nose.y - (view.top - moved)) / view.height
+    const parts = Math.ceil(-scrolledPx / 12)
+    const part = -scrolledPx / parts
+    let y = (mainAnimal.nose.y - (view.top - scrolledPx)) / view.height
     let along = 0
     for (let i = 0; i < parts; i++) {
       const share = rise(from, to, y)
       along -= part * share
       y += (part * (1 - share)) / view.height
     }
-    return Math.min(along, moved + MOST_SLIP_PX)
+    return Math.min(along, scrolledPx + MOST_SLIP_PX)
   }
 
   /** It never swims out of the window by itself: near an edge it is held. */
@@ -385,7 +386,10 @@ export class World {
     const { x, y } = mainAnimal.nose
     /** To the side it wanders a little farther, and is led back softly. */
     const aside = clamp(x, LED, view.width - LED) - x
-    const wide = this.still < RESTS ? clamp(x, MARGIN, view.width - MARGIN) : x
+    const wide =
+      this.secondsSinceScroll < RESTS
+        ? clamp(x, MARGIN, view.width - MARGIN)
+        : x
     const across = clamp((aside || wide - x) * 0.25, -LED, LED)
     if (across !== 0) {
       mainAnimal.swimmingBody.shift(across, 0)
@@ -393,7 +397,8 @@ export class World {
     }
     const high = view.top + HEADER + MARGIN
     /** It swims nose up, so its neck is the lower end of the head. */
-    const skull = this.still < RESTS ? mainAnimal.length * mainAnimal.skull : 0
+    const skull =
+      this.secondsSinceScroll < RESTS ? mainAnimal.length * mainAnimal.skull : 0
     const low = view.top + view.height - MARGIN - skull
     const off = clamp(y, high, low) - y
     if (off !== 0 && Math.abs(off) < view.height * 0.5) {
@@ -413,7 +418,7 @@ export class World {
     river.flowAt(x, y, flow)
     const lean = (dice() - 0.5) * 0.3
     fish.place(x, y, UP + lean, flow.y + fish.length * 1.3, flow)
-    this.jumped = true
+    this.bodyWasMovedUnseen = true
   }
 
   // ---------------------------------------------------------------- the scene
@@ -423,7 +428,7 @@ export class World {
     const isFar = this.isOutOfSight()
     this.storyProgress = at
     this.fallScene.take(at, this.view.top, isFar)
-    if (isFar) this.jumped = true
+    if (isFar) this.bodyWasMovedUnseen = true
     this.startActivity('scene')
   }
 
@@ -442,10 +447,11 @@ export class World {
     const wanted = Math.sign(left) * Math.max(Math.abs(step), least)
     this.storyProgress += limitStoryStep(fallScene, this.storyProgress, {
       step: clamp(wanted, -most, most),
-      isLeaping: this.isLeaping,
+      isLeaping: this.isCatchingUpJump,
     })
     if (Math.abs(goal - this.storyProgress) < 1e-5) this.storyProgress = goal
-    if (Math.abs(goal - this.storyProgress) < 0.01) this.isLeaping = false
+    if (Math.abs(goal - this.storyProgress) < 0.01)
+      this.isCatchingUpJump = false
     const look = gaze
       ? {
           x: clamp((gaze.x / view.width) * 2 - 1, -1, 1),
@@ -522,16 +528,16 @@ export class World {
 
   /** The reader jumped past the fall, or left it behind. It comes in flying. */
   private flyIn() {
-    const { flight, mainAnimal, pace } = this
+    const { flight, mainAnimal, scrollSpeed } = this
     const { animalBody } = mainAnimal
     animalBody.growth = { ...DRAGON, length: this.fullLength }
     animalBody.scale = this.airScale
-    const isUp = pace < (this.climbs ? 60 : -60)
+    const isUp = scrollSpeed < (this.climbs ? 60 : -60)
     this.pilot.comeIn(isUp)
     flight.isGoingHome = false
     flight.isOnFallPath = false
     flight.perspectiveNow = 1
-    this.jumped = true
+    this.bodyWasMovedUnseen = true
     this.unseen = -1
     this.startActivity('fly')
   }
@@ -543,7 +549,7 @@ export class World {
     const wasHome = this.activity === 'home'
     if (at < 1 && !wasHome) {
       /** The way home is laid in the window as it is now. */
-      this.pilot.follow(this.moved)
+      this.pilot.follow(this.scrolledPx)
       if (this.wayHome.begin(view.top)) this.startActivity('home')
     }
     if (at >= 1 && this.activity === 'home') this.takeOffAgain()
@@ -555,8 +561,8 @@ export class World {
     animalBody.thickness = this.meal.appetite.size
     this.mainAnimal.animalBody.windField.over(view)
     if (this.activity === 'home') {
-      if (wasHome && this.moved !== 0) {
-        this.wayHome.shift(this.moved)
+      if (wasHome && this.scrolledPx !== 0) {
+        this.wayHome.shift(this.scrolledPx)
       }
       if (at < 0 && this.isOutOfSight()) {
         this.backToKoi()
@@ -577,7 +583,7 @@ export class World {
   /** Only when the window itself changed can it be out of it for long. */
   private findAgain() {
     this.unseen = this.isOutOfSight() ? this.unseen + TICK : 0
-    const most = this.still > RESTS ? DANCES_OUT : MOST_UNSEEN
+    const most = this.secondsSinceScroll > RESTS ? DANCES_OUT : MOST_UNSEEN
     if (this.unseen <= most) return
     this.flyIn()
     this.flight.pose(TICK)

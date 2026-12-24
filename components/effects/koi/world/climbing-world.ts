@@ -8,7 +8,7 @@ import { type Span, World } from './world'
  */
 export class ClimbingWorld extends World {
   /** Heights below the fall are those of the page. */
-  override wet(y: number): number {
+  override waterHeightOf(y: number): number {
     const { span } = this
     return span ? y + clamp(span.start - y, 0, -span.travel) : y
   }

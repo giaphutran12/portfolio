@@ -52,7 +52,7 @@ export interface Pool {
   /** The part of the page on screen. */
   view: { width: number; height: number; top: number }
   /** How fast the screen travels down the page, smoothed. */
-  pace: number
+  scrollSpeed: number
   fish: readonly Swimmer[]
   foodPieces: readonly FoodPiece[]
   rush: Rush | null
@@ -268,7 +268,7 @@ export class Swimmer {
     pool.river.flowAt(x, y, flow)
     const pull = Math.hypot(flow.x, flow.y)
     const against = clamp(
-      Math.max((pull - 19) / 14, Math.max(0, pool.pace) / 140)
+      Math.max((pull - 19) / 14, Math.max(0, pool.scrollSpeed) / 140)
     )
     const free = this.roam(seconds, pool)
     const held = this.hold(seconds, pool, flow)
@@ -375,7 +375,7 @@ export class Swimmer {
    */
   private hold(
     seconds: number,
-    { view, pace }: Pool,
+    { view, scrollSpeed }: Pool,
     flow: Flow,
     goal: Point | null = null
   ): SwimCourse {
@@ -394,7 +394,7 @@ export class Swimmer {
       this.burst = mix(0.72, 1.34, this.dice())
       this.moodLeft = mix(0.5, 1.7, this.dice())
     }
-    const hard = Math.max(0, pace) * 0.22
+    const hard = Math.max(0, scrollSpeed) * 0.22
     const speed = Math.hypot(wantX * 0.7, effort) * this.burst + hard
     return {
       heading: Math.atan2(-Math.max(effort, length * 0.5), wantX * 0.7),

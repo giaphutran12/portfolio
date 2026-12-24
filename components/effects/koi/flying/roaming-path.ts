@@ -123,7 +123,7 @@ export class RoamingPath {
     flyer: Flyer,
     view: WindowView,
     seconds: number,
-    calls: AreaClaims = { words: null, people: null }
+    calls: AreaClaims = { lastWords: null, people: null }
   ): Point {
     this.clock += seconds
     this.moveField(calls, view, seconds)

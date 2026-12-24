@@ -19,10 +19,10 @@ export function* layRoom(
   const { scrollY } = window
   const last = document.querySelector(LAST_WORDS)
   const end = last?.getBoundingClientRect()
-  world.words = end?.width
+  world.lastWords = end?.width
     ? {
         x: end.left + end.width / 2,
-        y: world.wet(end.top + scrollY + end.height / 2),
+        y: world.waterHeightOf(end.top + scrollY + end.height / 2),
       }
     : null
   const words = found.flatMap(({ element, lines }) => {
@@ -32,7 +32,7 @@ export function* layRoom(
     return lines.map((line) => ({
       ...line,
       left: home.left + line.left,
-      top: world.wet(home.top + scrollY + line.top),
+      top: world.waterHeightOf(home.top + scrollY + line.top),
       isPicture: false,
     }))
   })
@@ -41,7 +41,7 @@ export function* layRoom(
     const box = element.getBoundingClientRect()
     return {
       left: box.left,
-      top: world.wet(box.top + scrollY),
+      top: world.waterHeightOf(box.top + scrollY),
       width: box.width,
       height: box.height,
       isPicture: box.height >= LEAST_PICTURE,
@@ -50,13 +50,13 @@ export function* layRoom(
   const people = peopleIn(document.querySelector('footer [role="img"]'))
   world.people = people && {
     ...people,
-    top: world.wet(people.top + scrollY),
+    top: world.waterHeightOf(people.top + scrollY),
   }
   const crowd = people
     ? [
         {
           ...people,
-          top: world.wet(people.top + scrollY),
+          top: world.waterHeightOf(people.top + scrollY),
           isPicture: false,
           isPeople: true,
         },
@@ -96,7 +96,7 @@ export function layRiver(
   /** On a page that climbs the last picture is above everything. */
   const hasFloor = !climbs && picture?.height
   world.floor = hasFloor
-    ? world.wet(picture.top + scrollY)
+    ? world.waterHeightOf(picture.top + scrollY)
     : Number.POSITIVE_INFINITY
 }
 

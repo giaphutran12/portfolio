@@ -12,7 +12,7 @@ const UP = -Math.PI / 2
 interface Waters {
   readonly mainAnimal: Swimmer
   readonly view: { top: number }
-  jumped: boolean
+  bodyWasMovedUnseen: boolean
   catchUp(fish: Swimmer): void
 }
 
@@ -31,7 +31,7 @@ export class Arrival {
   leads(waters: Waters): boolean {
     const guide = this.guide()
     if (guide) {
-      if (!this.isLed) waters.jumped = true
+      if (!this.isLed) waters.bodyWasMovedUnseen = true
       this.isLed = true
       this.speed = guide.speed
       layUnder(waters, guide)

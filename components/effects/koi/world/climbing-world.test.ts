@@ -53,10 +53,10 @@ describe('the fall, met from below', () => {
 
   test('the water holds still while the reader climbs through the fall', () => {
     const world = worldAt(HERO)
-    expect(world.wet(LOWER_END + 500)).toBe(LOWER_END + 500)
-    expect(world.wet(LOWER_END - 3000)).toBe(LOWER_END)
-    expect(world.wet(FALL.top)).toBe(LOWER_END)
-    expect(world.wet(FALL.top - 500)).toBe(LOWER_END - 500)
+    expect(world.waterHeightOf(LOWER_END + 500)).toBe(LOWER_END + 500)
+    expect(world.waterHeightOf(LOWER_END - 3000)).toBe(LOWER_END)
+    expect(world.waterHeightOf(FALL.top)).toBe(LOWER_END)
+    expect(world.waterHeightOf(FALL.top - 500)).toBe(LOWER_END - 500)
   })
 
   test('its story plays forward on the way up', () => {
