@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { colors, Report } from './utils'
 
 const ROOT = process.cwd()
-const DOCS = ['COMPONENTS.md', 'CLAUDE.md', 'PATTERNS.md']
+const DOCS = ['COMPONENTS.md', 'AGENTS.md', 'PATTERNS.md']
 
 const report = new Report()
 
