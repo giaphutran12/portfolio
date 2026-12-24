@@ -42,7 +42,8 @@ bun test components/effects/koi/behaviour-lock -t dance
 - Hair blown by wind is compared for ten seconds only. After that the last digit of a
   sine, which differs between machines, has grown into pixels.
 - `water.test.ts` beside it plays the water on a fake graphics card and sums every number
-  the card is told, picture by picture. For `drawing/`, `animal-painter.test.ts` compares
+  the card is told, picture by picture. When motion changes on purpose, run it with `-u`.
+  For `drawing/`, `animal-painter.test.ts` compares
   them with `lib/scripts/beast-bench/painter-lock/recorded-numbers.txt` (`record.ts`
   beside it writes a new one). Neither sees the shaders: look at those.
 - Nothing here sees `page/` and `page-parts/`: look at the page.
