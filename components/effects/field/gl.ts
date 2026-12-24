@@ -1,14 +1,10 @@
-export interface Target {
-  texture: WebGLTexture
-  frame: WebGLFramebuffer
+export type Size = [width: number, height: number]
+
+/** Something to draw on. The canvas has no frame of its own. */
+export interface Area {
+  frame: WebGLFramebuffer | null
   width: number
   height: number
-}
-
-export interface DoubleTarget {
-  read: Target
-  write: Target
-  swap: () => void
 }
 
 /** Two numbers per cell, or four. */
@@ -95,6 +91,19 @@ export class Program {
     return true
   }
 
+  fill(values: Values, area: Area) {
+    const { gl } = this
+    this.use(values)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, area.frame)
+    gl.viewport(0, 0, area.width, area.height)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+
+  advance(values: Values, pair: DoubleTarget) {
+    this.fill(values, pair.write)
+    pair.swap()
+  }
+
   use(values: Values) {
     const { gl } = this
     gl.useProgram(this.program)
@@ -118,74 +127,83 @@ export class Program {
 export const fullScreen = (gl: WebGL2RenderingContext, fragment: string) =>
   new Program(gl, FULL_SCREEN, FULL_SCREEN_HEAD + fragment)
 
+const EDGES = [
+  ['TEXTURE_MIN_FILTER', 'LINEAR'],
+  ['TEXTURE_MAG_FILTER', 'LINEAR'],
+  ['TEXTURE_WRAP_S', 'CLAMP_TO_EDGE'],
+  ['TEXTURE_WRAP_T', 'CLAMP_TO_EDGE'],
+] as const
+
 /** Half floats. EXT_color_buffer_float promises that these can be drawn on. */
-export function makeTarget(
-  gl: WebGL2RenderingContext,
-  width: number,
-  height: number,
-  cells: Cells = 'pair'
-): Target {
-  const texture = gl.createTexture()
-  const frame = gl.createFramebuffer()
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  for (const [name, value] of [
-    [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
-    [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-  ] as const) {
-    gl.texParameteri(gl.TEXTURE_2D, name, value)
+export class Target implements Area {
+  readonly gl: WebGL2RenderingContext
+  readonly texture: WebGLTexture
+  readonly frame: WebGLFramebuffer
+  readonly width: number
+  readonly height: number
+
+  constructor(
+    gl: WebGL2RenderingContext,
+    [width, height]: Size,
+    cells: Cells = 'pair'
+  ) {
+    this.gl = gl
+    this.width = width
+    this.height = height
+    this.texture = gl.createTexture()
+    this.frame = gl.createFramebuffer()
+    const kind = cells === 'pair' ? gl.RG16F : gl.RGBA16F
+    const flat = gl.TEXTURE_2D
+    gl.bindTexture(flat, this.texture)
+    for (const [name, value] of EDGES)
+      gl.texParameteri(flat, gl[name], gl[value])
+    gl.texStorage2D(flat, 1, kind, width, height)
+    this.clear()
   }
-  const kind = cells === 'pair' ? gl.RG16F : gl.RGBA16F
-  gl.texStorage2D(gl.TEXTURE_2D, 1, kind, width, height)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
-  gl.framebufferTexture2D(
-    gl.FRAMEBUFFER,
-    gl.COLOR_ATTACHMENT0,
-    gl.TEXTURE_2D,
-    texture,
-    0
-  )
-  gl.clearColor(0, 0, 0, 0)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-  return { texture, frame, width, height }
-}
 
-export function makeDouble(
-  gl: WebGL2RenderingContext,
-  width: number,
-  height: number,
-  cells: Cells = 'pair'
-): DoubleTarget {
-  const pair: DoubleTarget = {
-    read: makeTarget(gl, width, height, cells),
-    write: makeTarget(gl, width, height, cells),
-    swap: () => {
-      const { read } = pair
-      pair.read = pair.write
-      pair.write = read
-    },
+  get texel(): Size {
+    return [1 / this.width, 1 / this.height]
   }
-  return pair
-}
 
-export function dropTarget(gl: WebGL2RenderingContext, target: Target) {
-  gl.deleteTexture(target.texture)
-  gl.deleteFramebuffer(target.frame)
-}
-
-export function dropDouble(gl: WebGL2RenderingContext, pair: DoubleTarget) {
-  dropTarget(gl, pair.read)
-  dropTarget(gl, pair.write)
-}
-
-export const texelOf = ({ width, height }: Target) => [1 / width, 1 / height]
-
-/** Runs the program in use over all of `target`, or the bound canvas. */
-export function fill(gl: WebGL2RenderingContext, target: Target | null) {
-  if (target) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame)
-    gl.viewport(0, 0, target.width, target.height)
+  free() {
+    this.gl.deleteTexture(this.texture)
+    this.gl.deleteFramebuffer(this.frame)
   }
-  gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+  private clear() {
+    const { gl, texture } = this
+    const { FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D } = gl
+    gl.bindFramebuffer(FRAMEBUFFER, this.frame)
+    gl.framebufferTexture2D(
+      FRAMEBUFFER,
+      COLOR_ATTACHMENT0,
+      TEXTURE_2D,
+      texture,
+      0
+    )
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+  }
+}
+
+/** One to read from while the other is written. */
+export class DoubleTarget {
+  read: Target
+  write: Target
+
+  constructor(gl: WebGL2RenderingContext, size: Size, cells?: Cells) {
+    this.read = new Target(gl, size, cells)
+    this.write = new Target(gl, size, cells)
+  }
+
+  swap() {
+    const { read, write } = this
+    this.read = write
+    this.write = read
+  }
+
+  free() {
+    this.read.free()
+    this.write.free()
+  }
 }

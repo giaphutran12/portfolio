@@ -1,4 +1,4 @@
-import { fill, fullScreen, makeTarget, type Program } from './gl'
+import { fullScreen, type Program, Target } from './gl'
 
 const SIDE = 512
 const ROUNDS = 2
@@ -31,13 +31,12 @@ export async function whenReady(programs: readonly Program[]): Promise<void> {
 export async function timeGraphics(
   gl: WebGL2RenderingContext
 ): Promise<number> {
-  const target = makeTarget(gl, SIDE, SIDE, 'four')
+  const target = new Target(gl, [SIDE, SIDE], 'four')
   const program = fullScreen(gl, HARD_WORK)
   await whenReady([program])
   const pixel = new Float32Array(4)
   const draw = (seed: number) => {
-    program.use({ seed })
-    fill(gl, target)
+    program.fill({ seed }, target)
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel)
   }
 

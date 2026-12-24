@@ -1,4 +1,4 @@
-import { Program, type Target, type Values } from './gl'
+import { type Area, Program, type Values } from './gl'
 
 const BLENDS = {
   add: ['ONE', 'ONE', 'FUNC_ADD', 'FUNC_ADD'],
@@ -17,10 +17,6 @@ export interface Shape {
   floatsPerInput: number
   floatsPerStrip: number
   blend: Blend
-}
-
-export type Area = Pick<Target, 'width' | 'height'> & {
-  frame: WebGLFramebuffer | null
 }
 
 /** Draws strips straight into the simulation, only where they are. */

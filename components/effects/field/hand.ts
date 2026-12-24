@@ -1,5 +1,6 @@
 import { lerp } from '@/utils/math'
 import type { Mark } from './brush'
+import { leftAfter } from './numbers'
 import { CURRENT_ROWS } from './smoke'
 import { lengthOf, type Piece, type Point, pathLength } from './stroke'
 import { STEP } from './surface'
@@ -129,7 +130,7 @@ export function dropMark(at: Point, age: number, strength: number): Mark {
     from: at,
     to: at,
     radius: DROP_RADIUS,
-    one: DROP_PUSH * strength * beat * Math.exp(-age / DROP_LIFE),
+    one: DROP_PUSH * strength * beat * leftAfter(age, DROP_LIFE),
     two: age < STEP ? 0.5 * strength : 0,
     three: 1,
   }

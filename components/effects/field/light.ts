@@ -1,5 +1,3 @@
-import { fill, fullScreen, type Program, type Target } from './gl'
-
 /**
  * The brightest any channel of the background may get, 0 to 1. Cream words keep
  * a contrast of 4.5 to 1 over it.
@@ -33,7 +31,7 @@ vec4 smoothly(sampler2D from, vec2 uv, vec2 cells) {
 }`
 
 /** Water and the ink in it, as one thing: the same slope bends and lights both. */
-const SHOW = `
+export const LIGHT = `
 uniform sampler2D surface;
 uniform sampler2D ink;
 uniform vec2 size;
@@ -78,28 +76,3 @@ void main() {
   seen = max(seen + (noise(gl_FragCoord.xy) - 0.5) / 255.0, 0.0);
   color = vec4(seen, max(seen.r, max(seen.g, seen.b)));
 }`
-
-export interface Scene {
-  surface: Target
-  ink: Target
-  size: [number, number]
-  /** Height of the navigation bar in pixels. No ink behind it. */
-  bar: number
-  water: number
-  smoke: number
-}
-
-/** Draws the pond on whatever framebuffer is bound. */
-export class Light {
-  readonly program: Program
-
-  constructor(gl: WebGL2RenderingContext) {
-    this.program = fullScreen(gl, SHOW)
-  }
-
-  paint({ surface, ...scene }: Scene) {
-    const cells = [surface.width, surface.height]
-    this.program.use({ surface, cells, ...scene })
-    fill(this.program.gl, null)
-  }
-}

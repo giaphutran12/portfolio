@@ -1,7 +1,9 @@
 import type { Mark } from './brush'
+import { fullScreen, type Program, type Size } from './gl'
 import { dropMark, KOI, type Marks, wakeOf } from './hand'
-import { Light } from './light'
+import { LIGHT } from './light'
 import type { FieldSize, SwimmerSpot } from './messages'
+import { rise } from './numbers'
 import { paintPlain, SOFTWARE_DRAWING } from './plain'
 import { RIBBONS } from './ribbons'
 import { Smoke } from './smoke'
@@ -58,17 +60,12 @@ interface Ring {
   strength: number
 }
 
-const between = (from: number, to: number, value: number) => {
-  const share = Math.max(0, Math.min(1, (value - from) / (to - from)))
-  return share * share * (3 - 2 * share)
-}
-
 interface Pond {
   name: 'webgl'
   gl: WebGL2RenderingContext
   surface: Surface
   smoke: Smoke
-  light: Light
+  light: Program
   ribbons: Strips
 }
 
@@ -108,15 +105,15 @@ async function pickRenderer(
     const pond: Pond = {
       name: 'webgl',
       gl,
-      surface: new Surface(gl),
-      smoke: new Smoke(gl),
-      light: new Light(gl),
+      surface: new Surface(gl, [1, 1], false),
+      smoke: new Smoke(gl, [1, 1], LEVELS[0].ink),
+      light: fullScreen(gl, LIGHT),
       ribbons: new Strips(gl, RIBBONS),
     }
     await whenReady([
       ...pond.surface.programs,
       ...pond.smoke.programs,
-      pond.light.program,
+      pond.light,
       pond.ribbons.program,
     ])
     const took = (performance.now() - began).toFixed(0)
@@ -195,7 +192,6 @@ export class Field {
     } else {
       // A phone's address bar comes and goes. That must not empty the pond.
       const isSmallChange =
-        renderer.surface.look !== null &&
         size.width === before.width &&
         Math.abs(size.height / before.height - 1) < 0.2
       this.setSharpness()
@@ -296,10 +292,10 @@ export class Field {
     const { renderer, size } = this
     const level = LEVELS[this.level]
     if (renderer.name !== 'webgl' || !level) return
-    const { width, height } = size
-    renderer.surface.resize(width, height, level.isSimple)
-    renderer.smoke.resize(width, height, level.ink)
-    if (renderer.smoke.current) renderer.surface.measure(this.clock, 1)
+    const area: Size = [size.width, size.height]
+    renderer.surface.refill(area, level.isSimple)
+    renderer.smoke.refill(area, level.ink)
+    renderer.surface.measure(this.clock, 1)
   }
 
   private tick = (now: number) => {
@@ -401,14 +397,12 @@ export class Field {
 
   /** The ink feels the slope of the last frame, so it is measured once. */
   private step(surface: Surface, smoke: Smoke, press: readonly Mark[]) {
-    if (!smoke.current) return
     surface.step(press, smoke.current)
     this.steps += 1
     if (this.steps % STEPS_PER_CURRENT !== 0) return
     smoke.stir(this.stirs, this.inks)
     this.stirs = []
     this.inks = []
-    if (!surface.look) return
     const seconds = STEP * STEPS_PER_CURRENT
     smoke.step(seconds, this.clock, surface.look, this.leaving)
   }
@@ -431,26 +425,32 @@ export class Field {
     const { gl, light, ribbons } = renderer
     const { look: surface } = renderer.surface
     const { ink } = renderer.smoke
-    if (!(surface && ink)) return
     const view: [number, number] = [size.width, size.height]
     const { bar } = size
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.viewport(0, 0, gl.canvas.width, gl.canvas.height)
-    light.paint({
-      surface,
-      ink,
-      size: view,
-      bar,
-      water: 1 - (1 - BODY_WATER) * between(0.35, 1, leaving),
-      smoke: 1 - between(0.2, 0.8, leaving),
-    })
-    const strength = 1 - between(0.02, LINES_GONE, leaving)
+    const canvas = {
+      frame: null,
+      width: gl.canvas.width,
+      height: gl.canvas.height,
+    }
+    light.fill(
+      {
+        surface,
+        ink,
+        size: view,
+        cells: [surface.width, surface.height],
+        bar,
+        water: 1 - (1 - BODY_WATER) * rise(0.35, 1, leaving),
+        smoke: 1 - rise(0.2, 0.8, leaving),
+      },
+      canvas
+    )
+    const strength = 1 - rise(0.02, LINES_GONE, leaving)
     if (strength <= 0) return
     const ratio = gl.canvas.width / size.width
     ribbons.draw(
       { surface, ink, size: view, ratio, bar, strength },
       wireframe.vertices,
-      { frame: null, width: gl.canvas.width, height: gl.canvas.height }
+      canvas
     )
   }
 

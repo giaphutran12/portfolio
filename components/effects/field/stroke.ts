@@ -1,4 +1,5 @@
 import { lerp } from '@/utils/math'
+import { leftAfter } from './numbers'
 
 export interface Point {
   x: number
@@ -25,6 +26,7 @@ const along = ({ from, to }: Piece, share: number): Point => ({
 /** Pixels between two reports above which a gentle bend is rounded. */
 const LONG = 14
 const BEND_PARTS = 4
+const SPEED_MEMORY_SECONDS = 0.045
 const SHORTEST = 1e-6
 /** Cosine of the sharpest turn that still counts as a bend. */
 const SHARPEST = 0.5
@@ -99,7 +101,8 @@ export class Finger {
     const { path } = this
     this.path = []
     const now = pathLength(path) / seconds
-    this.speed += (now - this.speed) * (1 - Math.exp(-seconds / 0.045))
+    this.speed +=
+      (now - this.speed) * (1 - leftAfter(seconds, SPEED_MEMORY_SECONDS))
     if (this.speed < 1) this.speed = 0
     return path
   }

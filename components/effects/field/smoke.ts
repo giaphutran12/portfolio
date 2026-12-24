@@ -1,16 +1,6 @@
 import { floatsOf, INK, type Mark, STIR } from './brush'
-import {
-  type DoubleTarget,
-  dropDouble,
-  dropTarget,
-  fill,
-  fullScreen,
-  makeDouble,
-  makeTarget,
-  type Program,
-  type Target,
-  texelOf,
-} from './gl'
+import { DoubleTarget, fullScreen, type Program, type Size, Target } from './gl'
+import { leftAfter } from './numbers'
 import { Strips } from './strips'
 
 /**
@@ -106,159 +96,162 @@ void main() {
 /** Rows of the current. Its speeds are in cells a second. */
 export const CURRENT_ROWS = 144
 const PRESSURE_STEPS = 14
+const SWIRL_STRENGTH = 15
+const SLIDE = 70
+const SINK = 26
+/** Seconds until most of it is gone. */
+const CURRENT_LIFE = 1 / 1.05
+const INK_LIFE = 1 / 0.62
+const WARMTH_LIFE = 1 / 1.6
 /** How much ink hangs in water nobody touches. */
 const TRACE = 0.1
 
+function makeTanks(gl: WebGL2RenderingContext, size: Size, inkRows: number) {
+  const [width, height] = size
+  const grid = (rows: number): Size => [
+    Math.max(1, Math.round((rows * width) / height)),
+    rows,
+  ]
+  return {
+    velocity: new DoubleTarget(gl, grid(CURRENT_ROWS)),
+    pressure: new DoubleTarget(gl, grid(CURRENT_ROWS)),
+    scratch: new Target(gl, grid(CURRENT_ROWS)),
+    ink: new DoubleTarget(gl, grid(inkRows)),
+  }
+}
+
+const makeShaders = (gl: WebGL2RenderingContext) => ({
+  advect: fullScreen(gl, ADVECT),
+  carry: fullScreen(gl, CARRY),
+  curl: fullScreen(gl, CURL),
+  swirl: fullScreen(gl, SWIRL),
+  divergence: fullScreen(gl, DIVERGENCE),
+  pressure: fullScreen(gl, PRESSURE),
+  project: fullScreen(gl, PROJECT),
+})
+
 /** Ink in the water, and the current that carries it. */
 export class Smoke {
-  readonly gl: WebGL2RenderingContext
   readonly programs: readonly Program[]
+  private gl: WebGL2RenderingContext
   private stirring: Strips
   private inking: Strips
-  shader: Record<
-    | 'advect'
-    | 'carry'
-    | 'curl'
-    | 'swirl'
-    | 'divergence'
-    | 'pressure'
-    | 'project',
-    Program
-  >
-  velocity: DoubleTarget | null = null
-  pressures: DoubleTarget | null = null
-  scratch: Target | null = null
-  ink_: DoubleTarget | null = null
-  size: [number, number] = [1, 1]
+  private shaders: ReturnType<typeof makeShaders>
+  private tanks: ReturnType<typeof makeTanks>
+  private size: Size
 
-  constructor(gl: WebGL2RenderingContext) {
+  constructor(gl: WebGL2RenderingContext, size: Size, inkRows: number) {
     this.gl = gl
     this.stirring = new Strips(gl, STIR)
     this.inking = new Strips(gl, INK)
-    this.shader = {
-      advect: fullScreen(gl, ADVECT),
-      carry: fullScreen(gl, CARRY),
-      curl: fullScreen(gl, CURL),
-      swirl: fullScreen(gl, SWIRL),
-      divergence: fullScreen(gl, DIVERGENCE),
-      pressure: fullScreen(gl, PRESSURE),
-      project: fullScreen(gl, PROJECT),
-    }
+    this.shaders = makeShaders(gl)
     this.programs = [
-      ...Object.values(this.shader),
       this.stirring.program,
       this.inking.program,
+      ...Object.values(this.shaders),
     ]
+    this.size = size
+    this.tanks = makeTanks(gl, size, inkRows)
   }
 
-  get current() {
-    return this.velocity?.read ?? null
+  get current(): Target {
+    return this.tanks.velocity.read
   }
 
-  get ink() {
-    return this.ink_?.read ?? null
+  get ink(): Target {
+    return this.tanks.ink.read
   }
 
-  resize(width: number, height: number, rows: number) {
-    this.drop()
-    const { gl } = this
-    const columns = (count: number) =>
-      Math.max(1, Math.round((count * width) / height))
-    const wide = columns(CURRENT_ROWS)
-    this.size = [width, height]
-    this.velocity = makeDouble(gl, wide, CURRENT_ROWS)
-    this.pressures = makeDouble(gl, wide, CURRENT_ROWS)
-    this.scratch = makeTarget(gl, wide, CURRENT_ROWS)
-    this.ink_ = makeDouble(gl, columns(rows), rows)
+  refill(size: Size, inkRows: number) {
+    for (const tank of Object.values(this.tanks)) tank.free()
+    this.size = size
+    this.tanks = makeTanks(this.gl, size, inkRows)
   }
 
   /** Drags the water along with whatever moves in it, and leaves some ink. */
   stir(current: readonly Mark[], ink: readonly Mark[]) {
-    const { velocity, ink_, size } = this
-    if (!(velocity && ink_)) return
-    this.stirring.draw({ size }, floatsOf(current), velocity.read)
-    this.inking.draw({ size }, floatsOf(ink), ink_.read)
+    const { size } = this
+    this.stirring.draw({ size }, floatsOf(current), this.current)
+    this.inking.draw({ size }, floatsOf(ink), this.ink)
   }
 
   /** `leaving` 1 is the end of the page's top: the ink sinks and is gone. */
   step(seconds: number, clock: number, surface: Target, leaving: number) {
-    const { gl, shader, velocity, pressures, scratch } = this
-    if (!(velocity && pressures && scratch)) return
-    const texel = texelOf(scratch)
-
-    shader.curl.use({ velocity: velocity.read, texel })
-    fill(gl, scratch)
-    shader.swirl.use({
-      velocity: velocity.read,
-      curl: scratch,
-      surface,
-      texel,
-      strength: 15,
-      slide: 70,
-      sink: 26 * leaving,
-      dt: seconds,
-    })
-    fill(gl, velocity.write)
-    velocity.swap()
-
-    shader.divergence.use({ velocity: velocity.read, texel })
-    fill(gl, scratch)
-    for (let step = 0; step < PRESSURE_STEPS; step++) {
-      shader.pressure.use({
-        pressure: pressures.read,
-        divergence: scratch,
-        texel,
-      })
-      fill(gl, pressures.write)
-      pressures.swap()
-    }
-    shader.project.use({
-      pressure: pressures.read,
-      velocity: velocity.read,
-      texel,
-    })
-    fill(gl, velocity.write)
-    velocity.swap()
+    this.swirl(seconds, surface, leaving)
+    this.pressOutGaps()
     this.drift(seconds, clock, leaving)
   }
 
   /** Only carries what already moves. Enough for water at rest. */
   drift(seconds: number, clock: number, leaving: number) {
-    const { gl, shader, velocity, ink_, size } = this
-    if (!(velocity && ink_)) return
-    const texel = texelOf(velocity.read)
-    shader.advect.use({
-      velocity: velocity.read,
-      texel,
-      dt: seconds,
-      keep: Math.exp(-seconds * 1.05),
-    })
-    fill(gl, velocity.write)
-    velocity.swap()
-
-    shader.carry.use({
-      velocity: velocity.read,
-      ink: ink_.read,
-      texel,
-      size,
-      keep: [Math.exp(-seconds * 0.62), Math.exp(-seconds * 1.6)],
-      dt: seconds,
-      clock,
-      trace: TRACE * (1 - leaving),
-    })
-    fill(gl, ink_.write)
-    ink_.swap()
+    this.carryCurrent(seconds)
+    this.carryInk(seconds, clock, leaving)
   }
 
-  drop() {
-    const { gl, velocity, pressures, scratch, ink_ } = this
-    for (const pair of [velocity, pressures, ink_]) {
-      if (pair) dropDouble(gl, pair)
+  private swirl(seconds: number, surface: Target, leaving: number) {
+    const { shaders, tanks } = this
+    const { velocity, scratch } = tanks
+    const { texel } = scratch
+    shaders.curl.fill({ velocity: velocity.read, texel }, scratch)
+    shaders.swirl.advance(
+      {
+        velocity: velocity.read,
+        curl: scratch,
+        surface,
+        texel,
+        strength: SWIRL_STRENGTH,
+        slide: SLIDE,
+        sink: SINK * leaving,
+        dt: seconds,
+      },
+      velocity
+    )
+  }
+
+  private pressOutGaps() {
+    const { shaders, tanks } = this
+    const { velocity, pressure, scratch } = tanks
+    const { texel } = scratch
+    shaders.divergence.fill({ velocity: velocity.read, texel }, scratch)
+    for (let step = 0; step < PRESSURE_STEPS; step++) {
+      shaders.pressure.advance(
+        { pressure: pressure.read, divergence: scratch, texel },
+        pressure
+      )
     }
-    if (scratch) dropTarget(gl, scratch)
-    this.velocity = null
-    this.pressures = null
-    this.scratch = null
-    this.ink_ = null
+    shaders.project.advance(
+      { pressure: pressure.read, velocity: velocity.read, texel },
+      velocity
+    )
+  }
+
+  private carryCurrent(seconds: number) {
+    const { velocity } = this.tanks
+    this.shaders.advect.advance(
+      {
+        velocity: velocity.read,
+        texel: velocity.read.texel,
+        dt: seconds,
+        keep: leftAfter(seconds, CURRENT_LIFE),
+      },
+      velocity
+    )
+  }
+
+  private carryInk(seconds: number, clock: number, leaving: number) {
+    const { velocity, ink } = this.tanks
+    this.shaders.carry.advance(
+      {
+        velocity: velocity.read,
+        ink: ink.read,
+        texel: velocity.read.texel,
+        size: this.size,
+        keep: [leftAfter(seconds, INK_LIFE), leftAfter(seconds, WARMTH_LIFE)],
+        dt: seconds,
+        clock,
+        trace: TRACE * (1 - leaving),
+      },
+      ink
+    )
   }
 }
