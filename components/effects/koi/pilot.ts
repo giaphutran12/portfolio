@@ -27,6 +27,12 @@ export const RESTS = 1.5
 export const PUSH = 60
 /** It dives as fast as the reader goes, but never slower than this. */
 const LEAST_DIVE = 330
+/** In a dive he leans in from the side so much at most, in radians. */
+const LEANS = 0.7
+/** And so far in, as a share of the window's width. */
+const COMES_IN = 0.2
+/** How fast he comes across, pixels a second. */
+const COMES_AT = { least: 160, most: 900 } as const
 /** Seconds a dive may take to bring him in from outside. */
 const SETTLED = 1.2
 /** How much faster he flies when all of him is out of the window. */
@@ -37,8 +43,6 @@ const BITES = 0.7
 const STRIKES = { from: 5, each: 7, most: 6.5 } as const
 /** He flies slower while he eats, so that he is seen eating. */
 const SAVOURS = 0.62
-/** Fastest he is lifted off the people of a picture, pixels a second. */
-const LIFTS = 260
 /** The bar of the page lies over the top of the window. */
 export const HEADER = 60
 const UP = -Math.PI / 2
@@ -79,12 +83,12 @@ export class Pilot {
   private exit: (Point & { left: number }) | null = null
   /** How fast the head moves through the window in a dive, pixels a second. */
   private glide = 0
+  /** He dives in from outside a side of the window. */
+  private isLeaning = false
   /** Seconds in this dive and the fastest the page has run during it. */
   private diving = 0
   private peak = 0
   private wasDiving = false
-  /** How fast he is moved off the people right now, pixels a second, down is more. */
-  private lifting = 0
   /** His head is out of the window. */
   private isOut = false
   /** Seconds since all of him is. */
@@ -157,36 +161,6 @@ export class Pilot {
       : air.follow(moved, view.height * SLACK) * GRIP
     this.follow(along)
     flight.step(TICK, this.roam())
-    this.clearPeople()
-  }
-
-  /**
-   * On a tall window the people stand right across it. His head keeps off them,
-   * but a body that has just come in can still hang there. It is moved off, up
-   * or down, whichever side of them the reader sees more of.
-   */
-  private clearPeople() {
-    const { flight, sky } = this
-    const { leader, people, view } = sky
-    let over = 0
-    const end = view.top + view.height
-    const foot = people ? people.top + people.height : 0
-    const isAbove = people !== null && people.top - view.top < end - foot
-    if (people && people.width > view.width * 0.9) {
-      const low = Math.min(end, foot)
-      for (const { x, y } of leader.figure.line) {
-        if (x > 0 && x < view.width && y > view.top && y < low) {
-          over = Math.max(over, isAbove ? foot - y : y - people.top)
-        }
-      }
-    }
-    const room = isAbove
-      ? end - MARGIN - flight.y
-      : flight.y - view.top - HEADER - MARGIN
-    const wanted =
-      clamp(Math.min(over, room) * 2.4, 0, LIFTS) * (isAbove ? 1 : -1)
-    this.lifting += (wanted - this.lifting) * TICK * 5
-    if (Math.abs(this.lifting) > 0.5) this.follow(this.lifting * TICK)
   }
 
   /** It moves with the window, and so does the place it is on its way to. */
@@ -226,8 +200,9 @@ export class Pilot {
       Math.max(dive.speed, LEAST_DIVE, stream),
       ahead ** 12
     )
+    const lean = this.leanIn()
     flight.plunge(TICK, {
-      heading: way * DOWN,
+      heading: way * (DOWN - lean),
       speed: wanted,
       nimble: DIVE_TURN,
       keen: 14,
@@ -249,11 +224,26 @@ export class Pilot {
     this.glide += (clamp(left * 9, -500, 3600) - this.glide) * 0.5
     const slip = Math.max(0, fast - this.glide) * TICK
     if (slip > 0) {
-      flight.shift(
-        -Math.cos(flight.heading) * slip,
-        -Math.sin(flight.heading) * slip
-      )
+      /** On a slant his way across is his own: only the height is taken back. */
+      const across = this.isLeaning ? 0 : Math.cos(flight.heading)
+      flight.shift(-across * slip, -Math.sin(flight.heading) * slip)
     }
+  }
+
+  /** From outside a side he slants well in by himself, then dives straight. */
+  private leanIn(): number {
+    const { flight, sky } = this
+    const { width } = sky.view
+    if (flight.x < 0 || flight.x > width) this.isLeaning = true
+    const inner = width * COMES_IN
+    const off = clamp(flight.x, inner, width - inner) - flight.x
+    if (off === 0) this.isLeaning = false
+    if (!this.isLeaning) return 0
+    const aside = Math.min(COMES_AT.most, COMES_AT.least + Math.abs(off) * 5)
+    const fast = Math.max(flight.speed, LEAST_DIVE)
+    return (
+      Math.sign(off) * Math.min(LEANS, Math.asin(Math.min(1, aside / fast)))
+    )
   }
 
   /** Only a fast flick needs a sharper change of speed, both in and out. */
@@ -315,24 +305,11 @@ export class Pilot {
     this.holding = 0
   }
 
-  /** The footer has a box even when it is pages away. */
-  private get overPicture() {
-    const { people, view } = this.sky
-    return (
-      people &&
-      people.top < view.top + view.height &&
-      people.top + people.height > view.top
-    )
-  }
-
-  /** The last word in a dive: the head is inside the window, with a margin. */
+  /** In a dive the head keeps its height in the window. Sideways nothing holds it. */
   private keepIn() {
     const { flight, sky } = this
     const { view, leader, dive } = sky
-    /** Where the picture fills a phone, there is no room for wide turns. */
-    const isCrowded =
-      this.overPicture && sky.people && sky.people.width > view.width * 0.9
-    if (!(dive.isOn || this.isEntering || isCrowded)) {
+    if (!(dive.isOn || this.isEntering)) {
       this.watch()
       return
     }
@@ -343,14 +320,12 @@ export class Pilot {
     /** Turning round in a dive, it would slip under the bar of the page. */
     const roof = dive.isBusy ? HEADER + MARGIN / 2 : margin
     const face = isResting ? 0 : leader.figure.unit * 1.5
-    const fx = flight.x + Math.cos(flight.heading) * face
     const fy = flight.y + Math.sin(flight.heading) * face
     const back = (a: number, b: number, low: number, high: number) =>
       Math.max(0, low - Math.min(a, b)) - Math.max(0, Math.max(a, b) - high)
-    const dx = back(flight.x, fx, margin, view.width - margin)
     const low = view.top + view.height - margin
     const dy = back(flight.y, fy, view.top + roof, low)
-    if (dx === 0 && dy === 0) {
+    if (dy === 0) {
       this.holding = SETTLED
       this.isEntering = false
       return
@@ -360,7 +335,7 @@ export class Pilot {
     /** Taken by surprise outside, he comes in softly. */
     this.holding += TICK
     const most = PUSH * mix(0.06, 1, rise(0.1, SETTLED, this.holding))
-    flight.shift(clamp(dx, -most, most), clamp(dy, -most, most))
+    flight.shift(0, clamp(dy, -most, most))
   }
 
   /** Wind runs along its flanks when it is fast. */

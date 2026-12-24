@@ -9,6 +9,8 @@ import type { Box } from './words'
 const FILLS = { width: 0.525, height: 0.465, middle: 0.54 } as const
 /** Beside people, or in any smaller part, it stays well inside. */
 const CLOSE = { width: 0.38, height: 0.31 } as const
+/** Above people on a tall window: a flat line, high up, so his body clears them. */
+const ABOVE = { height: 0.2, lifted: 0.05 } as const
 /** The line changes its shape slowly and never comes round to the same. */
 const DRIFT = 0.24
 const BREATH = 0.41
@@ -38,9 +40,11 @@ interface Field {
   y: number
   wide: number
   high: number
+  /** 1 where its line lies flat, above or below people. */
+  flat: number
 }
 
-const WHOLE: Field = { x: 0.5, y: FILLS.middle, wide: 1, high: 1 }
+const WHOLE: Field = { x: 0.5, y: FILLS.middle, wide: 1, high: 1, flat: 0 }
 /** People count once so much of the window is theirs, in height or width. */
 const LEAST_PEOPLE = 0.18
 /** It always keeps so much of the window for itself. */
@@ -72,7 +76,11 @@ export class Brushwork {
     const lean = 0.3 * Math.sin(clock * DRIFT)
     const free = rise(0.92, 1, field.wide * field.high)
     const wide = mix(CLOSE.width, FILLS.width, free)
-    const high = mix(CLOSE.height, FILLS.height, free)
+    const high = mix(
+      mix(CLOSE.height, ABOVE.height, field.flat),
+      FILLS.height,
+      free
+    )
     const isTall = view.height * field.high > view.width * field.wide
     const across = isTall ? short : long * loop
     const down = isTall ? long * loop : short
@@ -143,7 +151,8 @@ export class Brushwork {
       return { ...WHOLE, x: 1 - wide / 2, wide }
     }
     const high = Math.max(LEAST_FIELD, top, 1 - low)
-    return { ...WHOLE, y: top >= 1 - low ? high / 2 : 1 - high / 2, high }
+    const middle = high / 2 - ABOVE.lifted
+    return { ...WHOLE, y: top >= 1 - low ? middle : 1 - middle, high, flat: 1 }
   }
 
   /** Its line moves over there slowly, so the flight never breaks. */
@@ -151,7 +160,7 @@ export class Brushwork {
     const { field } = this
     const wanted = this.fieldFor(calls, view)
     const share = Math.min(1, seconds * 1.6)
-    for (const side of ['x', 'y', 'wide', 'high'] as const) {
+    for (const side of ['x', 'y', 'wide', 'high', 'flat'] as const) {
       field[side] += (wanted[side] - field[side]) * share
     }
     const y = calls.words ? (calls.words.y - view.top) / view.height : -1
