@@ -12,7 +12,6 @@ const FRAME = 1 / 60
 const TONES = {
   ink: [0.12, 0.1, 0.07],
   paper: [0.88, 0.85, 0.8],
-  shades: [1, 0, 0],
 } as const
 
 /** The boxes of the footer in a window of 1440 x 810 and one of 360 x 780. */
