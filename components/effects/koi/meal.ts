@@ -7,6 +7,11 @@ import { type Morsel, type Stage, TICK } from './stage'
 import type { Crumb, Swimmer } from './swimmer'
 
 const MOST_CRUMBS = 9
+/** Between his jaws a pearl is this small, so that they are seen to chomp. */
+const CAUGHT = 0.62
+/** Every slam leaves so much of it, and never less than the least. */
+const BITTEN = 0.74
+const LEAST_LEFT = 0.4
 /** Pieces that wait in his mouth lie so far from the first one, in pixels. */
 const TUCKED = 7
 
@@ -15,7 +20,7 @@ export class Meal {
   crumbs: Crumb[] = []
   bites = 0
   /** What lies between his jaws. Every last slam takes one of them. */
-  mouthfuls: Crumb[] = []
+  mouthfuls: (Crumb & { left: number })[] = []
   private slams = 0
   private eaten = 0
   private readonly stage: Stage
@@ -81,7 +86,7 @@ export class Meal {
       crumb.isEaten = true
       caught += 1
       this.bites += 1
-      this.mouthfuls.push({ ...crumb, age: 0 })
+      this.mouthfuls.push({ ...crumb, age: 0, left: 1 })
     }
     return caught
   }
@@ -100,8 +105,10 @@ export class Meal {
       stage.ring(maw.x, maw.y, 1.6 * force)
       mouthfuls.splice(0, gone)
     } else if (bite.slams > this.slams) {
-      stage.splash(maw.x, maw.y, { count: 5, force: 200, wide: 4 })
+      stage.splash(maw.x, maw.y, { count: 9, force: 240, wide: 5 })
       stage.ring(maw.x, maw.y, 0.8)
+      const [first] = mouthfuls
+      if (first) first.left = Math.max(LEAST_LEFT, first.left * BITTEN)
     }
     this.eaten = bite.eaten
     this.slams = bite.slams
@@ -120,16 +127,24 @@ export class Meal {
     const pearl = Math.max(9, unit * 0.38)
     const grain = 5 * Math.max(0.8, fit)
     const { mouthfuls } = this
-    const seen = this.crumbs.filter(({ isEaten }) => !isEaten)
-    seen.push(...mouthfuls)
-    return seen.map((crumb) => ({
-      x: crumb.x,
-      y: crumb.y,
-      seed: crumb.seed,
-      kind: crumb.kind,
-      size:
-        (crumb.kind === 'pearl' ? pearl : grain) *
-        (mouthfuls.includes(crumb) ? 1 : rise(0, 0.22, crumb.age)),
-    }))
+    const whole = (kind: Crumb['kind']) => (kind === 'pearl' ? pearl : grain)
+    return [
+      ...this.crumbs
+        .filter(({ isEaten }) => !isEaten)
+        .map(({ x, y, seed, kind, age }) => ({
+          x,
+          y,
+          seed,
+          kind,
+          size: whole(kind) * rise(0, 0.22, age),
+        })),
+      ...mouthfuls.map(({ x, y, seed, kind, age, left }) => ({
+        x,
+        y,
+        seed,
+        kind,
+        size: whole(kind) * mix(1, CAUGHT, rise(0, 0.12, age)) * left,
+      })),
+    ]
   }
 }
