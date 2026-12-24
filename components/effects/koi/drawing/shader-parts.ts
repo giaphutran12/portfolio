@@ -25,14 +25,33 @@ vec4 along(sampler2D sheet, int row, float share) {
   vec4 d = i + 2 <= last ? texelFetch(sheet, ivec2(i + 2, row), 0) : 2.0 * c - b;
   return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t
     + (3.0 * b - a - 3.0 * c + d) * t * t * t);
-}
-void axes(vec4 near, vec4 far, float roll, out vec3 ahead, out vec3 up, out vec3 side) {
-  ahead = normalize(near.xyz - far.xyz);
-  vec3 right = normalize(vec3(-ahead.y, ahead.x, 0.0));
-  vec3 lift = cross(ahead, right);
-  up = lift * cos(roll) + right * sin(roll);
-  side = cross(ahead, up);
 }`
+
+export const SKIN = `
+uniform sampler2D bones;
+uniform int row;
+struct Skin { vec4 here; vec4 girth; vec3 ahead; vec3 right; vec3 up; vec3 side; float taper; };
+Skin skinAt(float share) {
+  float e = 0.35 / float(textureSize(bones, 0).x);
+  float nearer = max(0.0, share - e), farther = min(1.0, share + e);
+  vec4 near = along(bones, row, nearer), far = along(bones, row, farther);
+  Skin skin;
+  skin.here = along(bones, row, share);
+  skin.girth = along(bones, row + 1, share);
+  skin.ahead = normalize(near.xyz - far.xyz);
+  skin.right = normalize(vec3(-skin.ahead.y, skin.ahead.x, 0.0));
+  vec3 lift = cross(skin.ahead, skin.right);
+  skin.up = lift * cos(skin.here.w) + skin.right * sin(skin.here.w);
+  skin.side = cross(skin.ahead, skin.up);
+  float narrows = along(bones, row + 1, nearer).x - along(bones, row + 1, farther).x;
+  skin.taper = clamp(narrows / max(0.5, distance(near.xyz, far.xyz)), -1.0, 1.0);
+  return skin;
+}`
+
+export const WIND = `
+uniform float clock;
+uniform vec2 breeze;
+float blowing() { return min(1.4, length(breeze)); }`
 
 export const PAINT = `
 uniform sampler2D brush;
@@ -54,6 +73,9 @@ float flat_(vec3 n, float open, float bristle, float level, vec3 sun) {
   float lit = dot(n, sun) * 0.5 + 0.5;
   float got = lit * mix(0.42, 1.0, open) + (bristle - 0.5) * 0.26;
   return torn_(got - level);
+}
+float rounded(vec3 n, float dry) {
+  return smoothstep(-0.25, 0.85, dot(n, normalize(vec3(-0.25, -0.45, 0.85))) + (dry - 0.5) * 0.35);
 }
 /** From one coat to the other in patches that spread like wet ink. */
 float spread_(float share, float noise) {

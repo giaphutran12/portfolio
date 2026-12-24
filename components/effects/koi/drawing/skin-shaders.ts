@@ -1,10 +1,8 @@
-import { ALONG, CANVAS, PAINT } from './shader-parts'
+import { ALONG, CANVAS, PAINT, SKIN, WIND } from './shader-parts'
 
 /** The swept body. Two rows a body: x y z roll, then width depth lean lost. */
 export const BODY_VERTEX = `
 in vec2 grid;
-uniform sampler2D bones;
-uniform int row;
 uniform float long_;
 uniform float swell;
 out vec3 normal_;
@@ -12,25 +10,17 @@ out vec2 coat;
 out float lost;
 ${CANVAS}
 ${ALONG}
+${SKIN}
 void main() {
   float share = grid.x;
-  float e = 0.35 / float(textureSize(bones, 0).x);
-  vec4 here = along(bones, row, share);
-  vec4 near = along(bones, row, max(0.0, share - e));
-  vec4 far = along(bones, row, min(1.0, share + e));
-  vec4 girth = along(bones, row + 1, share);
-  vec4 before = along(bones, row + 1, max(0.0, share - e));
-  vec4 after = along(bones, row + 1, min(1.0, share + e));
-  vec3 ahead, up, side;
-  axes(near, far, here.w, ahead, up, side);
+  Skin skin = skinAt(share);
   float turn = grid.y * 6.2831853;
   float c = cos(turn), s = sin(turn);
-  vec2 half_ = max(girth.xy, 0.15) + swell;
-  vec3 spot = here.xyz + side * c * half_.x + up * s * half_.y;
-  float taper = clamp((before.x - after.x) / max(0.5, distance(near.xyz, far.xyz)), -1.0, 1.0);
-  normal_ = normalize(side * c * half_.y + up * s * half_.x - ahead * taper * half_.x);
+  vec2 half_ = max(skin.girth.xy, 0.15) + swell;
+  vec3 spot = skin.here.xyz + skin.side * c * half_.x + skin.up * s * half_.y;
+  normal_ = normalize(skin.side * c * half_.y + skin.up * s * half_.x - skin.ahead * skin.taper * half_.x);
   coat = vec2(share * long_, grid.y);
-  lost = girth.w;
+  lost = skin.girth.w;
   gl_Position = onCanvas(spot, swell * 4.0);
 }`
 
@@ -87,7 +77,7 @@ void main() {
   /** The hind part is always white, so the tail never hangs in the dark. */
   patch_ = max(patch_, smoothstep(0.44, 0.60, coat.x / long_ + (dry - 0.5) * 0.3));
   float net = stroke(vec2(coat.x / 1.5, coat.y * 2.0)).a;
-  float round_ = smoothstep(-0.25, 0.85, dot(n, normalize(vec3(-0.25, -0.45, 0.85))) + (dry - 0.5) * 0.35);
+  float round_ = rounded(n, dry);
   float fish = mix(0.10 + 0.20 * net * wet, 1.0 - 0.30 * net * smoothstep(0.35, 0.7, wet), patch_) * mix(0.35, 1.0, round_);
   fish = max(fish, pow(1.0 - facing, 2.0) * 0.6);
 
@@ -118,9 +108,8 @@ uniform mat3 turn;
 uniform vec3 at;
 uniform float unit;
 uniform vec3 jaw;
-uniform vec4 grow;
+uniform vec3 grow;
 uniform vec3 late;
-uniform vec3 stir;
 uniform vec2 bend;
 uniform float swell;
 out vec3 normal_;
@@ -132,38 +121,40 @@ out float behind;
 flat out float front;
 flat out float part;
 ${CANVAS}
+${WIND}
 const float SCALE = 3.2767;
+vec2 turned(vec2 v, float angle) {
+  float c = cos(angle), s = sin(angle);
+  return vec2(v.x * c - v.y * s, v.x * s + v.y * c);
+}
 void main() {
   float code = floor(way.w * 127.0 + 0.5);
   float kind = floor(code / 24.0);
   float onJaw = (code - kind * 24.0) / 23.0;
+  bool isAntler = kind > 0.5 && kind < 1.5, isMane = kind > 1.5 && kind < 2.5;
   fish = koi * SCALE;
   vec3 start = root * SCALE, long_ = reach_ * SCALE;
   made = start + long_;
   float skull = grow.x;
   /** On the koi, seen from above, the buds lean forward and out. */
-  if (kind > 0.5 && kind < 1.5) long_ *= mix(vec3(-1.0, 1.0, 1.45), vec3(1.0), skull);
+  if (isAntler) long_ *= mix(vec3(-1.0, 1.0, 1.45), vec3(1.0), skull);
   /** 1 when it looks straight at the reader. Then the mane lies closer. */
   front = smoothstep(0.58, 0.95, turn[0][2]) * skull;
-  if (kind > 1.5 && kind < 2.5) long_ *= 1.0 - 0.3 * front;
-  float more = kind < 0.5 ? 1.0 : (kind < 1.5 ? grow.y : grow.z);
+  if (isMane) long_ *= 1.0 - 0.3 * front;
+  float more = kind < 0.5 ? 1.0 : (isAntler ? grow.y : grow.z);
   vec3 spot = mix(fish, start, skull) + long_ * more * (kind < 0.5 ? skull : 1.0);
   vec3 n = normalize(mix(koiWay.xyz, way.xyz, clamp(skull * 1.4 - 0.2, 0.0, 1.0)));
   /** The mane lies along the neck, and the antlers stand, however the head is held. */
-  float back = kind > 1.5 && kind < 2.5 ? bend.x * smoothstep(0.0, -1.7, made.x) : 0.0;
-  back += kind > 0.5 && kind < 1.5 ? bend.y * smoothstep(0.0, 0.75, distance(made.xy, vec2(0.24, 0.27))) : 0.0;
+  float back = isMane ? bend.x * smoothstep(0.0, -1.7, made.x) : 0.0;
+  back += isAntler ? bend.y * smoothstep(0.0, 0.75, distance(made.xy, vec2(0.24, 0.27))) : 0.0;
   if (back != 0.0) {
     vec2 pivot = kind < 1.5 ? vec2(0.24, 0.27) : vec2(-0.3, -0.35);
-    float cb = cos(back), sb = sin(back);
-    vec2 rel = spot.xy - pivot;
-    spot.xy = pivot + vec2(rel.x * cb - rel.y * sb, rel.x * sb + rel.y * cb);
-    n.xy = vec2(n.x * cb - n.y * sb, n.x * sb + n.y * cb);
+    spot.xy = pivot + turned(spot.xy - pivot, back);
+    n.xy = turned(n.xy, back);
   }
   float shut = jaw.z * onJaw * skull;
-  float c = cos(shut), s = sin(shut);
-  vec2 arm = spot.xy - jaw.xy;
-  spot.xy = jaw.xy + vec2(arm.x * c - arm.y * s, arm.x * s + arm.y * c);
-  n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
+  spot.xy = jaw.xy + turned(spot.xy - jaw.xy, shut);
+  n.xy = turned(n.xy, shut);
   normal_ = turn * n;
   relief = koiWay.w;
   open_ = open;
@@ -174,13 +165,13 @@ void main() {
   float loose = kind > 1.5 ? dot(long_, long_) * more : 0.0;
   place += late * loose * unit * 0.32;
   /** The locks ripple from root to tip, each a little later than the last. */
-  float wave = sin(stir.x * 5.2 + made.x * 4.0 + made.z * 7.0) + 0.6 * sin(stir.x * 8.7 + made.y * 9.0 - made.z * 5.0);
-  place += turn * vec3(0.25, 1.0, 0.5) * wave * loose * unit * 0.05 * stir.y;
+  float wave = sin(clock * 5.2 + made.x * 4.0 + made.z * 7.0) + 0.6 * sin(clock * 8.7 + made.y * 9.0 - made.z * 5.0);
+  place += turn * vec3(0.25, 1.0, 0.5) * wave * loose * unit * 0.05 * blowing();
   gl_Position = onCanvas(place, swell > 0.0 ? unit * 2.2 : 0.0);
 }`
 
 /** The middle of the eyes, in units of the body. */
-export const EYE_AT = [1.13, -0.43, 0.42] as const
+const EYE_AT = [1.13, -0.43, 0.42] as const
 
 export const HEAD_FRAGMENT = `
 const vec3 EYE = vec3(${EYE_AT.join(', ')});
@@ -193,13 +184,14 @@ in float behind;
 flat in float front;
 flat in float part;
 uniform float seed;
-uniform float skull;
+uniform vec3 grow;
 uniform float fire;
 uniform float mark;
 uniform float lost;
 ${PAINT}
 void main() {
   if (lost > 0.6) discard;
+  float skull = grow.x;
   vec4 hair = stroke(vec2(made.x * 0.13 + made.y * 0.05 + seed, made.z * 0.46 + made.y * 0.52));
   if (part > 1.5 && part < 2.5 && behind > hair.r) discard;
   if (swell > 0.0) { color = lay(0.0, 0.0, 1.0); return; }
@@ -208,7 +200,7 @@ void main() {
   float around = atan(fish.y - 0.02, abs(fish.z) + 0.12);
   vec4 wide = stroke(vec2(fish.x * 0.42 + seed, around * 0.42 + fish.x * 0.05));
   float dry = wide.r;
-  float round_ = smoothstep(-0.25, 0.85, dot(n, normalize(vec3(-0.25, -0.45, 0.85))) + (dry - 0.5) * 0.35);
+  float round_ = rounded(n, dry);
   float koi = mix(0.12, 1.0, smoothstep(0.30, 0.48, relief)) * mix(0.35, 1.0, round_);
 
   /** Light from the reader would leave a face without shade. */

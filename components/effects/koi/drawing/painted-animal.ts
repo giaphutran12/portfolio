@@ -21,7 +21,6 @@ import * as skin from './skin-shaders'
 
 /** Black around everything, so a coil stands clear of the one behind it. */
 const OUTLINE_PX = 1.3
-const MOST_BLOWS = 1.4
 
 /** What all animals share: their shapes, the brush, and the numbers of all bodies. */
 export interface PaintBox {
@@ -142,20 +141,17 @@ export class PaintedAnimal {
 
   private showGrowth() {
     const { growth, clock, breeze, canGrow, spine } = this.body
-    const { x, y } = breeze
     this.fur.visible = growth.ridge > 0.01
     setValues(this.uniforms, {
       long_: growth.length,
       grown: growth.coat,
       amount: growth.ridge,
-      grow: [growth.skull, growth.antlers, growth.mane, 0],
-      skull: growth.skull,
+      grow: [growth.skull, growth.antlers, growth.mane],
       fire: growth.eyes,
       mark: canGrow ? growth.mark : 0,
       lost: spine[0]?.faded ?? 0,
       clock,
-      breeze: [x, y],
-      stir: [clock, Math.min(MOST_BLOWS, Math.hypot(x, y)), 0],
+      breeze: [breeze.x, breeze.y],
     })
   }
 
@@ -222,11 +218,9 @@ const uniformsOf = (
   at: { value: [0, 0, 0] },
   unit: { value: 1 },
   jaw: { value: [...HINGE, 0] },
-  grow: { value: [0, 0, 0, 0] },
+  grow: { value: [0, 0, 0] },
   late: { value: [0, 0, 0] },
-  stir: { value: [0, 0, 0] },
   bend: { value: [0, 0] },
-  skull: { value: 0 },
   fire: { value: 0 },
   mark: { value: 0 },
   lost: { value: 0 },

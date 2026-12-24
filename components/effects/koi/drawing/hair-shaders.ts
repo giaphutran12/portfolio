@@ -1,4 +1,4 @@
-import { ALONG, CANVAS, PAINT } from './shader-parts'
+import { ALONG, CANVAS, PAINT, SKIN, WIND } from './shader-parts'
 
 /** A fin between two rays, or one hair or whisker along one strand. */
 export const RIBBON_VERTEX = `
@@ -76,37 +76,30 @@ export const FUR_VERTEX = `
 in vec2 grid;
 in vec4 root;
 in vec4 more;
-uniform sampler2D bones;
-uniform int row;
 uniform float amount;
-uniform float clock;
-uniform vec2 breeze;
 out vec2 place;
 flat out float seed_;
 ${CANVAS}
 ${ALONG}
+${SKIN}
+${WIND}
 void main() {
-  float e = 0.35 / float(textureSize(bones, 0).x);
-  vec4 here = along(bones, row, root.x);
-  vec4 near = along(bones, row, max(0.0, root.x - e));
-  vec4 far = along(bones, row, min(1.0, root.x + e));
-  vec4 girth = along(bones, row + 1, root.x);
-  vec3 ahead, up, side;
-  axes(near, far, here.w, ahead, up, side);
+  Skin body = skinAt(root.x);
+  vec4 girth = body.girth;
+  vec3 ahead = body.ahead, right = body.right;
   float c = cos(root.y), s = sin(root.y);
-  vec3 out3 = normalize(side * c + up * s);
-  vec3 right = normalize(vec3(-ahead.y, ahead.x, 0.0));
+  vec3 out3 = normalize(body.side * c + body.up * s);
   float more_ = 1.0;
   if (more.z > 0.5) {
     /** Along the two edges we see, whatever way the body is turned. */
     out3 = normalize(right * sign(root.y) + vec3(0.0, 0.0, 0.22));
-    more_ = mix(0.72, 1.3, smoothstep(-0.5, 0.6, dot(right * sign(root.y), up)));
+    more_ = mix(0.72, 1.3, smoothstep(-0.5, 0.6, dot(right * sign(root.y), body.up)));
   }
-  vec3 skin = here.xyz + out3 * girth.x * 0.84;
+  vec3 skin = body.here.xyz + out3 * girth.x * 0.84;
   float t = grid.x;
   float long_ = root.z * girth.x * amount * more_;
   /** Hair lies back. Wind from behind gets under it and lifts it. */
-  float blows = min(1.4, length(breeze));
+  float blows = blowing();
   float under = max(0.0, dot(ahead.xy, breeze));
   float loose = 0.5 + 0.5 * sin(more.y * 57.0);
   /** A gust runs down the body, and between two of them the hair lies still. */
