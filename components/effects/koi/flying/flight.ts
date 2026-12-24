@@ -24,7 +24,7 @@ import {
 import { makeDice, Wander } from '@/components/effects/koi/shared/random'
 import type { Vec3 } from '@/components/effects/koi/shared/vectors'
 import { BodyCrossing, heightOver } from './body-crossing'
-import { bendLead, danceRollToward, DragonHead } from './dragon-head'
+import { bendLead, DragonHead, danceRollToward } from './dragon-head'
 import { FlownTrack, STRIDE_PX, type TrackPoint } from './flown-track'
 
 export { DANCE_ROLL, FASTEST_FACE } from './dragon-head'

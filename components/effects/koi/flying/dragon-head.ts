@@ -159,12 +159,12 @@ export class DragonHead {
   }
 }
 
-export const danceRollToward = (roll: number, wanted: number, seconds: number) =>
-  stepToward(
-    roll,
-    easeToward(roll, wanted, 14, seconds),
-    DANCE_ROLL * seconds
-  )
+export const danceRollToward = (
+  roll: number,
+  wanted: number,
+  seconds: number
+) =>
+  stepToward(roll, easeToward(roll, wanted, 14, seconds), DANCE_ROLL * seconds)
 
 /** How far the face looks into a bend, in radians. */
 export const bendLead = (turnSpeed: number) =>
