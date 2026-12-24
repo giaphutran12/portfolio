@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react'
 import { crossOver } from './crossing'
-import { Dust, Flag, Glint, Motes, Window } from './details'
+import { DETAILS } from './details'
 import { Petals } from './petals'
 import s from './scene.module.css'
 import {
@@ -24,28 +24,6 @@ import {
 
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
-
-const DETAILS = {
-  chess: (
-    <>
-      <div className={s.glow} />
-      <div className={s.flame} />
-    </>
-  ),
-  parley: (
-    <>
-      <Window />
-      <Dust />
-    </>
-  ),
-  upright: <Motes />,
-  baldwin: (
-    <>
-      <Flag />
-      <Glint />
-    </>
-  ),
-}
 
 interface Show {
   phase: 'far' | 'resting' | 'crossing' | 'uncovering' | 'faded'

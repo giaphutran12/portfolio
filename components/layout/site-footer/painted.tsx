@@ -7,19 +7,20 @@ import { prefersStillness } from './screen'
 import { tonesOf } from './tones'
 
 interface Painting {
+  className: string | undefined
   painterOn: (canvas: HTMLCanvasElement) => Painter | null
   sharpest: number
-  /** With reduced motion there is one calm picture instead of none. */
-  hasCalm: boolean
+  /** With reduced motion nothing is drawn, or one calm picture. */
+  hasCalm?: boolean
 }
 
 function paintIn(
   holder: HTMLElement,
   picture: Element,
-  { painterOn, sharpest, hasCalm }: Painting
+  painterOn: Painting['painterOn'],
+  sharpest: number,
+  isCalm: boolean
 ): (() => void) | undefined {
-  const isCalm = prefersStillness()
-  if (isCalm && !hasCalm) return undefined
   /** A new canvas each time: one that was let go cannot be drawn on again. */
   const canvas = document.createElement('canvas')
   const painter = painterOn(canvas)
@@ -63,20 +64,16 @@ function paintIn(
  * Draws on a canvas that lies on a picture, whatever the size of that, and only
  * while somebody looks. Without WebGL the holder is marked as still.
  */
-export function Painted({
-  className,
-  painterOn,
-  sharpest = 2,
-  hasCalm = false,
-}: Pick<Painting, 'painterOn'> &
-  Partial<Painting> & { className: string | undefined }) {
+export function Painted(painting: Painting) {
+  const { className, painterOn, sharpest, hasCalm } = painting
   const holderRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const holder = holderRef.current
     const picture = holder?.closest('[data-scene]')
-    if (!(holder && picture)) return
-    return paintIn(holder, picture, { painterOn, sharpest, hasCalm })
+    const isCalm = prefersStillness()
+    if (!(holder && picture) || (isCalm && !hasCalm)) return
+    return paintIn(holder, picture, painterOn, sharpest, isCalm)
   }, [painterOn, sharpest, hasCalm])
 
   return <div ref={holderRef} className={className} />

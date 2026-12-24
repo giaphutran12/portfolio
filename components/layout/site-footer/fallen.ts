@@ -14,8 +14,6 @@ export interface Floor {
   /** Width of a petal at the far end and up front, in widths of the floor. */
   far: number
   front: number
-  /** Where the far end lies, in heights of the floor. */
-  begins: number
   /** The light falls here, and so wide. */
   light: { x: number; y: number; wide: number; high: number }
   spread: number
@@ -34,7 +32,6 @@ export const FLOORS: Record<Shape, Floor> = {
     horizon: 0.6067,
     far: 0.0036,
     front: 0.0125,
-    begins: 0.08,
     light: { x: 0.26, y: 0.5, wide: 0.42, high: 0.75 },
     spread: 0.2,
     man: { left: 0.118, right: 0.19, feet: 0.47 },
@@ -47,7 +44,6 @@ export const FLOORS: Record<Shape, Floor> = {
     horizon: 0.5912,
     far: 0.0085,
     front: 0.031,
-    begins: 0.08,
     light: { x: 0.5, y: 0.5, wide: 0.72, high: 0.8 },
     spread: 0.3,
     man: { left: 0.16, right: 0.31, feet: 0.37 },
@@ -60,6 +56,9 @@ export const FLOORS: Record<Shape, Floor> = {
  * onto the very place where it lies: nothing under it changes or shows.
  */
 export const PETALS = 3400
+
+/** Where the far end lies, in heights of the floor. */
+export const FAR_END = 0.08
 
 const TRIES = 24
 const ROLLS_A_TRY = 4
@@ -132,7 +131,7 @@ const canLieAt = (spot: Spot, floor: Floor, thinning: number) =>
   isOnFloor(spot) &&
   !isOnSaladin(spot, floor) &&
   !isOnWall(spot, floor) &&
-  !isTooFar(spot, floor, thinning)
+  !isTooFar(spot, thinning)
 
 const isOnFloor = ({ x }: Spot) => x > 0 && x < 1
 
@@ -142,14 +141,14 @@ const isOnSaladin = ({ x, y, size }: Spot, { man }: Floor) =>
 const isOnWall = ({ x, y }: Spot, { wall }: Floor) =>
   y < wall.deep - wall.steep * x
 
-const isTooFar = ({ y }: Spot, { begins }: Floor, thinning: number) =>
-  (y - begins) / THINS < thinning
+const isTooFar = ({ y }: Spot, thinning: number) =>
+  (y - FAR_END) / THINS < thinning
 
 /** As many on every stone, and the far stones are small. */
 function trySpot(petal: number, use: number, floor: Floor): Spot {
-  const { far, front, begins, light, spread } = floor
+  const { far, front, light, spread } = floor
   const size = 1 / mix(1 / far, 1 / front, rollOf(petal, use))
-  const y = begins + ((size - far) / (front - far)) * (1 - begins)
+  const y = mix(FAR_END, 1, (size - far) / (front - far))
   const bell =
     Math.sqrt(-2 * Math.log(1 - rollOf(petal, use + 1) * 0.98)) *
     Math.cos(rollOf(petal, use + 2) * Math.PI * 2)

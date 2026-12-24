@@ -15,8 +15,8 @@
   aspect-ratio: 1320 / 2347;
 }
 
-/* The veil between two scenes, see crossing.ts */
-.stage > canvas {
+/* The veil between two scenes, see crossing.ts, and every canvas on a drawing. */
+.stage canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -70,38 +70,6 @@
   animation-play-state: running;
 }
 
-.flame,
-.glow {
-  position: absolute;
-}
-
-.flame {
-  top: 75.1%;
-  left: 56.06%;
-  width: 2.12%;
-  height: 1.83%;
-  background-image: url("/footer/flame.webp");
-  background-size: 100% 100%;
-  transform-origin: 48% 96%;
-  animation: flicker 3.7s ease-in-out infinite;
-}
-
-.glow {
-  top: 75.9%;
-  left: 57.1%;
-  width: 60%;
-  aspect-ratio: 1;
-  background: radial-gradient(
-    closest-side,
-    rgb(200 169 126 / 0.3),
-    rgb(200 169 126 / 0.09) 42%,
-    transparent
-  );
-  mix-blend-mode: screen;
-  translate: -50% -50%;
-  animation: glow 5.3s ease-in-out infinite;
-}
-
 @keyframes closer {
   to {
     transform: scale(1.12);
@@ -115,52 +83,6 @@
 
   to {
     opacity: 1;
-  }
-}
-
-@keyframes flicker {
-  0%,
-  100% {
-    transform: none;
-  }
-
-  18% {
-    transform: skewX(-4deg) scaleY(1.07);
-  }
-
-  37% {
-    transform: skewX(3deg) scaleY(0.95);
-  }
-
-  58% {
-    transform: skewX(-2deg) scaleY(1.1);
-  }
-
-  79% {
-    transform: skewX(5deg) scaleY(0.98);
-  }
-}
-
-@keyframes glow {
-  0%,
-  100% {
-    opacity: 0.7;
-  }
-
-  23% {
-    opacity: 1;
-  }
-
-  41% {
-    opacity: 0.78;
-  }
-
-  64% {
-    opacity: 0.94;
-  }
-
-  82% {
-    opacity: 0.62;
   }
 }
 
@@ -189,19 +111,6 @@
   .shade {
     background-image: var(--wide);
   }
-
-  .flame {
-    top: 69.86%;
-    left: 28.83%;
-    width: 1.953%;
-    height: 4.236%;
-  }
-
-  .glow {
-    top: 72.6%;
-    left: 29.8%;
-    width: 26%;
-  }
 }
 
 @media (width >= 1000px) {
@@ -212,9 +121,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .picture,
-  .flame,
-  .glow {
+  .picture {
     animation: none;
   }
 

@@ -60,10 +60,8 @@ class PetalStage {
 
   private fit() {
     const box = this.ground.canvas
-    const emptied = [box, this.air.canvas].filter((canvas) =>
-      fitCanvas(canvas, box, SHARPEST, WIDEST)
-    )
-    if (emptied.length > 0) this.drawAll()
+    fitCanvas(this.air.canvas, box, SHARPEST, WIDEST)
+    if (fitCanvas(box, box, SHARPEST, WIDEST)) this.drawAll()
   }
 
   private readonly drawAll = () => {

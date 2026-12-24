@@ -85,19 +85,13 @@ export interface Spot {
   y: number
 }
 
-/** The veil between two scenes. Spots are shares of the stage. */
-export interface Veil {
-  draw: (now: number) => void
-  end: () => void
-}
-
-/** Null where the browser has no WebGL: the scenes fade into each other. */
+/** Spots are shares of the stage. Null where the browser has no WebGL: the scenes fade into each other. */
 export function veilOn(
   canvas: HTMLCanvasElement,
   way: Way,
   from: Spot,
   to: Spot
-): Veil | null {
+) {
   const brush = Brush.on(canvas, 'veil', VERTEX, fragmentOf(way), false)
   if (!brush) return null
   const { gl } = brush
@@ -110,7 +104,7 @@ export function veilOn(
   /** The way into the flame, or the window, is seen before it is covered. */
   const late = way === 'chess' || way === 'parley' ? 0.46 : 0.25
   return {
-    draw: (now) => {
+    draw: (now: number) => {
       brush.clear()
       brush.set({
         now: [now],

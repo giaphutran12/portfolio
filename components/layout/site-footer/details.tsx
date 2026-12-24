@@ -11,31 +11,9 @@ const HANGS: Record<Shape, Hang> = {
   tall: { x: 211 / 270, y: 29 / 270, height: 172 / 270 },
 }
 
-const hang = () => HANGS[shapeNow()]
-const flagOn = (canvas: HTMLCanvasElement) => flagPainter(canvas, hang)
-
-/** The flag of Jerusalem, as cloth in the wind. */
-export const Flag = () => (
-  <Painted className={s.flag} painterOn={flagOn} sharpest={3} hasCalm />
-)
-
+const flagOn = (canvas: HTMLCanvasElement) =>
+  flagPainter(canvas, () => HANGS[shapeNow()])
 const dustOn = (canvas: HTMLCanvasElement) => dustPainter(canvas, Math.random)
-
-/** Dust that gusts lift from the ground between the two armies. */
-export const Dust = () => <Painted className={s.dust} painterOn={dustOn} />
-
-/** One tiny spark on the silver mask, now and then. */
-export const Glint = () => <div className={s.glint} />
-
-/** The one lit window of the castle: a candle behind it swells and sinks. */
-export function Window() {
-  return (
-    <>
-      <div className={s.halo} />
-      <div className={s.shutter} />
-    </>
-  )
-}
 
 const percent = (share: number) => `${(share * 100).toFixed(3)}%`
 
@@ -45,7 +23,7 @@ const spread = (i: number, by: number) => (i * by + 0.37) % 1
 const MOTES = 14
 
 /** Motes in the light. */
-export function Motes() {
+function Motes() {
   return (
     <div className={s.motes}>
       {Array.from({ length: MOTES }, (_, i) => {
@@ -68,4 +46,28 @@ export function Motes() {
       })}
     </div>
   )
+}
+
+/** What moves on each still drawing. The petals are in petals.tsx. */
+export const DETAILS = {
+  chess: (
+    <>
+      <div className={s.glow} />
+      <div className={s.flame} />
+    </>
+  ),
+  parley: (
+    <>
+      <div className={s.halo} />
+      <div className={s.shutter} />
+      <Painted className={s.dust} painterOn={dustOn} sharpest={2} />
+    </>
+  ),
+  upright: <Motes />,
+  baldwin: (
+    <>
+      <Painted className={s.flag} painterOn={flagOn} sharpest={3} hasCalm />
+      <div className={s.glint} />
+    </>
+  ),
 }

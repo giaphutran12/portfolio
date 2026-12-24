@@ -34,30 +34,25 @@ const blendsOf = (count: number): Blend[] =>
     }
   })
 
-interface Stride {
+interface Net {
+  points: Float32Array
+  /** From one line to the next, and from point to point on it. */
   line: number
   point: number
 }
 
-function smoothLines(
-  lines: number,
-  blends: readonly Blend[],
-  source: Float32Array,
-  from: Stride,
-  target: Float32Array,
-  to: Stride
-) {
-  for (let line = 0; line < lines; line++) {
+function smoothLines(count: number, blends: Blend[], from: Net, to: Net) {
+  for (let line = 0; line < count; line++) {
     const start = line * from.line
     let next = line * to.line
     for (const { near, much } of blends) {
       for (let axis = 0; axis < NUMBERS; axis++) {
         const first = start + axis
-        target[next + axis] =
-          (source[first + near[0] * from.point] as number) * much[0] +
-          (source[first + near[1] * from.point] as number) * much[1] +
-          (source[first + near[2] * from.point] as number) * much[2] +
-          (source[first + near[3] * from.point] as number) * much[3]
+        to.points[next + axis] =
+          (from.points[first + near[0] * from.point] as number) * much[0] +
+          (from.points[first + near[1] * from.point] as number) * much[1] +
+          (from.points[first + near[2] * from.point] as number) * much[2] +
+          (from.points[first + near[3] * from.point] as number) * much[3]
       }
       next += to.point
     }
@@ -66,16 +61,19 @@ function smoothLines(
 
 /** Makes a net of points, three numbers each, finer without a corner in it. */
 export function smoother(across: number, down: number) {
-  const wide = finely(across)
+  const row = finely(across) * NUMBERS
   const sideways = blendsOf(across)
   const downwards = blendsOf(down)
-  const rows = new Float32Array(wide * down * NUMBERS)
-  const net = { line: across * NUMBERS, point: NUMBERS }
-  const byRow = { line: wide * NUMBERS, point: NUMBERS }
-  const byColumn = { line: NUMBERS, point: wide * NUMBERS }
+  const rows = new Float32Array(row * down)
 
-  return (source: Float32Array, target: Float32Array) => {
-    smoothLines(down, sideways, source, net, rows, byRow)
-    smoothLines(wide, downwards, rows, byColumn, target, byColumn)
+  return (points: Float32Array, target: Float32Array) => {
+    const net = { points, line: across * NUMBERS, point: NUMBERS }
+    const wide = { points: rows, line: row, point: NUMBERS }
+    const columns = { points: rows, line: NUMBERS, point: row }
+    smoothLines(down, sideways, net, wide)
+    smoothLines(finely(across), downwards, columns, {
+      ...columns,
+      points: target,
+    })
   }
 }
