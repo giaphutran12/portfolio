@@ -254,7 +254,7 @@ All sizes are in pixels of a sheet 2688 by 1520.
 - While the page moves slowly he looks two thirds of a second ahead (`FORESIGHT` in `world/pilot.ts`)
   and turns before he is far out. In his dance his head may be out for a second.
   Nothing pushes him back. If all of him is gone he turns for the middle and hurries
-  (`noteWhetherOutside` and `chooseCourse` in `world/pilot.ts`). In a dive, and over the footer on a phone, he is held inside (`keepIn`).
+  (`noteWhetherOutside` and `chooseCourse` in `world/pilot.ts`). In a dive, and over the footer on a phone, he is held inside (`keepIn`). A dive that starts at a side turns on the spot there: the air takes back what he flies outward, and he slants in until a whole head fits (`roomAside`, `leanIn`).
 - When the page stops after a dive he swims one wide stroke to the far side of the window (`exit` in `world/pilot.ts`), and only then joins his line again. Straight back to the line made him cross his own body half of the time.
 - The koi drifts and is taken along by the window the same way. In the story the head
   goes at most 86 px a tick (`STRIDE`), so a flick of 2000 px has caught up within half a

@@ -32,7 +32,7 @@ const quiet: WaterEffects = {
   streak: () => undefined,
 }
 
-function worldAt(top: number, { seed = 4, screen = SCREEN } = {}) {
+function worldAt(top: number, { seed = 4, screen = SCREEN, rests = 5 } = {}) {
   const world = new World({ ...screen, top }, quiet, { seed, beast })
   world.river.lay({
     width: screen.width,
@@ -42,7 +42,7 @@ function worldAt(top: number, { seed = 4, screen = SCREEN } = {}) {
   world.fallScene.planCamera(screen.width, screen.height)
   world.fallStretch = SPAN
   world.start(top)
-  for (let time = 0; time < 5; time += TICK) world.tick(top)
+  for (let time = 0; time < rests; time += TICK) world.tick(top)
   return world
 }
 
@@ -154,6 +154,12 @@ const WAYS: readonly [string, (pixels: number) => readonly Part[]][] = [
 ]
 const SEEDS = [4, 9, 13] as const
 
+/** Lives that dance close to a side, and turn there when the page runs. */
+const TURNS_AT_A_SIDE = [
+  [{ width: 1440, height: 810 }, 3.5, [34, 48, 61]],
+  [{ width: 360, height: 780 }, 5, [13, 14, 20]],
+] as const
+
 const flicks = WAYS.flatMap(([name, partsOf]) =>
   LENGTHS.flatMap((pixels) =>
     SEEDS.map((seed) => [name, pixels, seed, partsOf(pixels)] as const)
@@ -225,6 +231,23 @@ describe('the dragon at any speed of the wheel', () => {
         expect((head.y - (back?.y ?? head.y)) * way).toBeGreaterThan(300)
       }
     }
+  })
+
+  test.each(
+    TURNS_AT_A_SIDE.flatMap(([screen, rests, seeds]) =>
+      [-1, 1].flatMap((way) =>
+        seeds.map((seed) => [screen, way, seed, rests] as const)
+      )
+    )
+  )('curling at a side of %o, way %d, his head stays in: life %d after %d s', (screen, way, seed, rests) => {
+    const from = FAR + 15_000
+    const world = worldAt(from, { seed, screen, rests })
+    const seen = flick(world, from, [[way * 4600, 1]], 0)
+    const secondsOut = (spots: readonly Point[]) =>
+      spots.filter(({ x }) => x < 0 || x > screen.width).length * TICK
+    expect(secondsOut(seen.map(({ head }) => head))).toBe(0)
+    /** Turning on the spot, the tips of his jaws may brush the side. */
+    expect(secondsOut(seen.map(({ mouth }) => mouth))).toBeLessThan(0.11)
   })
 
   test('a long dive is straight, and the faster, the more the tail swings', () => {

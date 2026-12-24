@@ -49,12 +49,10 @@ const FORESIGHT = 0.65
 export const PUSH = 60
 /** It dives as fast as the reader goes, but never slower than this. */
 const LEAST_DIVE = 330
+/** In a dive the head nears its place by so many times the way left, a second. */
+const NEARS = 9
 /** In a dive he leans in from the side so much at most, in radians. */
 const LEANS = 0.7
-/** And so far in, as a share of the window's width. */
-const COMES_IN = 0.2
-/** How fast he comes across, pixels a second. */
-const COMES_AT = { least: 160, most: 900 } as const
 /** Seconds a dive may take to bring him in from outside. */
 const SETTLED = 1.2
 /** How much faster he flies when all of him is out of the window. */
@@ -109,8 +107,6 @@ export class Pilot {
   private exit: (Point & { left: number }) | null = null
   /** How fast the head moves through the window in a dive, pixels a second. */
   private glide = 0
-  /** He dives in from outside a side of the window. */
-  private isLeaning = false
   /** Seconds in this dive and the fastest the page has run during it. */
   private diving = 0
   private peak = 0
@@ -266,7 +262,9 @@ export class Pilot {
       Math.max(dive.speed, LEAST_DIVE, stream),
       ahead ** 12
     )
-    const lean = this.leanIn()
+    const room = this.roomAside(inward)
+    const lean = inward * this.leanIn(room)
+    const { x } = flight
     flight.flyDive(TICK, {
       heading: direction * (DOWN - lean),
       speed: wanted,
@@ -287,29 +285,33 @@ export class Pilot {
     /** Where it would be if the air took back all of this tick. */
     const place = flight.y - direction * Math.max(0, fast) * TICK
     const left = (view.top + dive.placeIn(view.height) - place) * direction
-    this.glide += (clamp(left * 9, -500, 3600) - this.glide) * 0.5
+    this.glide += (clamp(left * NEARS, -500, 3600) - this.glide) * 0.5
     const slip = Math.max(0, fast - this.glide) * TICK
     if (slip > 0) {
       /** On a slant his way across is his own: only the height is taken back. */
-      const across = this.isLeaning ? 0 : Math.cos(flight.heading)
+      const across = lean ? 0 : Math.cos(flight.heading)
       flight.shift(-across * slip, -Math.sin(flight.heading) * slip)
     }
+    /** Turning at a side he flies outward: the air takes back what has no room. */
+    const outward = (x - flight.x) * inward
+    const spare = outward - Math.max(0, room) * NEARS * TICK
+    if (spare > 0) flight.shift(inward * spare, 0)
   }
 
-  /** From outside a side he slants well in by himself, then dives straight. */
-  private leanIn(): number {
+  /** What is left at the nearer side for a whole head, below 0 too near to it. */
+  private roomAside(inward: number): number {
     const { flight, surroundings } = this
-    const { width } = surroundings.view
-    if (flight.x < 0 || flight.x > width) this.isLeaning = true
-    const inner = width * COMES_IN
-    const off = clamp(flight.x, inner, width - inner) - flight.x
-    if (off === 0) this.isLeaning = false
-    if (!this.isLeaning) return 0
-    const aside = Math.min(COMES_AT.most, COMES_AT.least + Math.abs(off) * 5)
-    const fast = Math.max(flight.speed, LEAST_DIVE)
-    return (
-      Math.sign(off) * Math.min(LEANS, Math.asin(Math.min(1, aside / fast)))
-    )
+    const { view, mainAnimal } = surroundings
+    const face = mainAnimal.animalBody.unit * 1.5
+    const side = inward > 0 ? 0 : view.width
+    return (flight.x - side) * inward - face - MARGIN
+  }
+
+  /** Too near to a side he slants in by himself, less and less, until he fits. */
+  private leanIn(room: number): number {
+    const across = Math.max(0, -room) * NEARS
+    const fast = Math.max(this.flight.speed, LEAST_DIVE)
+    return Math.min(LEANS, Math.asin(Math.min(1, across / fast)))
   }
 
   /** Only a fast flick needs a sharper change of speed, both in and out. */
