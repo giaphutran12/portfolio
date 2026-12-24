@@ -3,7 +3,7 @@
  * into step with its neighbours. Speed and strength change through the chain,
  * so a beat never jumps.
  */
-export interface Beat {
+export interface TailBeat {
   /** Beats a second. */
   rate: number
   /** How strongly it bends, 0 to 1 and a little over. */
@@ -21,7 +21,7 @@ interface Cell {
   gain: number
 }
 
-export class Rhythm {
+export class TailRhythm {
   readonly cells: Cell[]
 
   constructor(count: number, phase: number) {
@@ -32,7 +32,7 @@ export class Rhythm {
     }))
   }
 
-  step(seconds: number, { rate, power, waves }: Beat) {
+  step(seconds: number, { rate, power, waves }: TailBeat) {
     const { cells } = this
     const lag = (waves * 2 * Math.PI) / cells.length
     let before: Cell | undefined

@@ -177,7 +177,7 @@ describe('a minute of feeding', () => {
       expect(ring).toBeGreaterThan(740)
       /** The most is when he throws his head back to bite in a turn. */
       expect(flip).toBeLessThan(6.6)
-      expect(world.beat).toBe('fly')
+      expect(world.activity).toBe('fly')
       expect(share).toBeGreaterThan(0.05)
       expect(Number.isFinite(world.flight.x + world.flight.heading)).toBe(true)
     })
@@ -194,6 +194,6 @@ describe('a minute of feeding', () => {
     }
     for (let i = 0; i < 2 / TICK; i++) world.tick(top)
     expect(flight.y).toBeGreaterThan(view.top - 300)
-    expect(world.beat).toBe('fly')
+    expect(world.activity).toBe('fly')
   })
 })

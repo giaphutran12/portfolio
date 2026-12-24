@@ -309,7 +309,7 @@ export class PondLife {
         top: waterTop,
         shift: i === 0 ? waterTop - this.top : 0,
         current:
-          world.beat === 'swim' ? world.river.speedAt(waterTop) * 0.5 : 0,
+          world.activity === 'swim' ? world.river.speedAt(waterTop) * 0.5 : 0,
       })
       if (i === 0) this.top = waterTop
       this.age()
@@ -340,8 +340,8 @@ export class PondLife {
   }
 
   private cast(): { swimmers: readonly Swimmer[]; figures: AnimalBody[] } {
-    const { mainAnimal, others, beat } = this.world
-    const swimmers = beat === 'swim' ? [mainAnimal, ...others] : others
+    const { mainAnimal, others, activity } = this.world
+    const swimmers = activity === 'swim' ? [mainAnimal, ...others] : others
     return {
       swimmers,
       figures: [
@@ -357,8 +357,8 @@ export class PondLife {
    */
   private pushes(): Push[] {
     const { world } = this
-    const { mainAnimal, others, beat } = world
-    const bodies = beat === 'scene' ? others : [mainAnimal, ...others]
+    const { mainAnimal, others, activity } = world
+    const bodies = activity === 'scene' ? others : [mainAnimal, ...others]
     const found = bodies.flatMap(({ animalBody }) =>
       flanksOf(animalBody, world.clock)
     )
@@ -384,7 +384,7 @@ export class PondLife {
       const ink = clamp((beat / length - 1.1) * 0.045, 0, 0.11)
       if (ink > 0.004) drips.push([tail.x, tail.y, length * 0.045, ink])
     }
-    if (world.isAir) {
+    if (world.isFlying) {
       const tail = world.mainAnimal.animalBody.spine.at(-1)
       const fast = clamp(world.flight.speed / 1100 - 0.2, 0, 1)
       if (tail && fast > 0) drips.push([tail.x, tail.y, 11, 0.12 * fast])
@@ -406,7 +406,7 @@ export class PondLife {
     const boxes = swimmers.map(({ swimmingBody, length }) =>
       around(swimmingBody.links, length * 0.42)
     )
-    if (world.isAir) boxes.push(...alongBody(world.mainAnimal.animalBody))
+    if (world.isFlying) boxes.push(...alongBody(world.mainAnimal.animalBody))
     for (const { x, y } of this.rings) {
       boxes.push({ left: x - 260, top: y - 260, width: 520, height: 520 })
     }
@@ -468,7 +468,7 @@ export class PondLife {
       {
         top,
         fall: this.fallView(),
-        height: world.isAir ? 60 : 0,
+        height: world.isFlying ? 60 : 0,
         river: this.riverStrength(),
         share,
         ahead,
@@ -478,7 +478,7 @@ export class PondLife {
           ...quiet,
           ...[...floats, ...films].map((box) => ({ ...box, soft: 54 })),
         ],
-        tidy: world.isAir || world.isLate ? TIDY : 0,
+        tidy: world.isFlying || world.isLate ? TIDY : 0,
         films,
         rules,
       },
@@ -497,8 +497,8 @@ export class PondLife {
   /** The fall, as the camera of the scene sees it. */
   private fallView(): FallView | null {
     const { world, screen } = this
-    const { span, view, scene, beat, at } = world
-    if (!span || world.isAir) return null
+    const { span, view, scene, activity, storyProgress } = world
+    if (!span || world.isFlying) return null
     const { climbs } = this
     const left = (span.start - view.top) * (climbs ? -1 : 1)
     if (left > screen.height * 1.25) return null
@@ -507,10 +507,10 @@ export class PondLife {
     /** From below all of the fall is in sight, from above its lip comes first. */
     const near = climbs ? 1 : rise(0.55, 0, left / screen.height)
     return {
-      shot: scene.shotAt(beat === 'scene' ? at : 0),
+      shot: scene.shotAt(activity === 'scene' ? storyProgress : 0),
       origin: [screen.width / 2, middle],
       roof: span.start + mix(30, -420, near),
-      dry: beat === 'scene' ? rise(0.35, 0.5, at) : 0,
+      dry: activity === 'scene' ? rise(0.35, 0.5, storyProgress) : 0,
     }
   }
 
@@ -538,8 +538,8 @@ export class PondLife {
     const way = climbs
       ? clamp((page - height * 1.5 - top) / (page - height * 1.5 - fall.bottom))
       : clamp((top - height * 0.5) / (fall.top - height))
-    const { beat, at } = this.world
-    const left = beat === 'scene' ? rise(0.42, 0.28, at) : 1
+    const { activity, storyProgress } = this.world
+    const left = activity === 'scene' ? rise(0.42, 0.28, storyProgress) : 1
     return Math.max(way ** 0.8, this.leastRiver) * left
   }
 

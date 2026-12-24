@@ -84,15 +84,16 @@ function goesBack(
     scroll = Math.max(scroll - speed * TICK, SPAN.start - 1500)
     world.tick(scroll)
     const now = animalBody.halfAt(0.02)
-    if (world.beat === 'home') grows = Math.max(grows, now / size, size / now)
+    if (world.activity === 'home')
+      grows = Math.max(grows, now / size, size / now)
     size = now
-    beats.add(world.beat)
-    if (world.beat === 'home' || world.beat === 'scene') {
+    beats.add(world.activity)
+    if (world.activity === 'home' || world.activity === 'scene') {
       most = Math.max(
         most,
         sharpest(
           { spine: animalBody.spine, halfAt: (at) => animalBody.halfAt(at) },
-          BODY[world.beat]
+          BODY[world.activity]
         )
       )
     }

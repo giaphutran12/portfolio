@@ -73,7 +73,7 @@ const GROWN = 0.5
 const UP = -Math.PI / 2
 
 /** What the one animal is doing. In `scene` the scroll moves it. */
-export type Beat = 'swim' | 'scene' | 'fly' | 'home'
+export type Activity = 'swim' | 'scene' | 'fly' | 'home'
 
 /** Where the page holds still for the scene, in page pixels. */
 export interface Span {
@@ -115,11 +115,11 @@ export class World {
   view: View
   span: Span | null = null
   /** How much of the scene is behind the reader, 0 to 1, smoothed. */
-  at = 0
+  storyProgress = 0
   /** How fast the reader moves down the page, smoothed. */
   pace = 0
   rush: Rush | null = null
-  beat: Beat = 'swim'
+  activity: Activity = 'swim'
   /** Seconds in this beat. */
   age = 0
   /** Where the reader points, on the page, or null. */
@@ -186,7 +186,7 @@ export class World {
   }
 
   /** Share of the scene at a scroll, below 0 before and above 1 after it. */
-  private sceneAt(scroll: number): number {
+  private storyProgressAt(scroll: number): number {
     const { span } = this
     return span ? (scroll - span.start) / span.travel : Number.NEGATIVE_INFINITY
   }
@@ -200,7 +200,7 @@ export class World {
   start(scroll = this.view.top) {
     const { view, mainAnimal, river } = this
     view.top = this.wet(scroll)
-    const at = this.sceneAt(scroll)
+    const at = this.storyProgressAt(scroll)
     if (at >= 1) {
       this.flyIn()
       return
@@ -218,8 +218,8 @@ export class World {
   }
 
   /** True when the animal flies over the page. */
-  get isAir() {
-    return this.beat === 'fly' || this.beat === 'home'
+  get isFlying() {
+    return this.activity === 'fly' || this.activity === 'home'
   }
 
   /** True once when a body was put down somewhere else, out of view. */
@@ -229,16 +229,17 @@ export class World {
     return was
   }
 
-  private go(beat: Beat) {
+  private startActivity(beat: Activity) {
     if (beat !== 'fly') this.pilot.land()
-    this.beat = beat
+    this.activity = beat
     this.age = 0
   }
 
   /** `y` is a height in the water. */
   feed(x: number, y: number) {
     if (y > this.floor) return
-    const isDragon = this.isAir || (this.beat === 'scene' && this.at > GROWN)
+    const isDragon =
+      this.isFlying || (this.activity === 'scene' && this.storyProgress > GROWN)
     this.meal.drop({ x, y }, isDragon ? 'pearl' : 'grain')
   }
 
@@ -252,7 +253,7 @@ export class World {
     this.moved = scrolled
     this.hasLeapt = isJump
     this.dive.sense(isJump ? 0 : scrolled, TICK)
-    if (this.beat !== 'scene') this.isLeaping = false
+    if (this.activity !== 'scene') this.isLeaping = false
     else if (isJump) this.isLeaping = true
     const pace = isJump ? 0 : scrolled / TICK
     this.pace += (pace - this.pace) * 0.13
@@ -262,7 +263,7 @@ export class World {
     this.age += TICK
     if (this.rush) this.rush.speed *= 0.82
     /** Scrolling down is the river running faster. Everything in it goes along. */
-    const isSwimming = this.beat === 'swim'
+    const isSwimming = this.activity === 'swim'
     const flood = isSwimming && !isJump ? Math.max(0, scrolled) : 0
     this.carried = this.water.follow(flood, view.height * SLACK)
     if (!isSwimming || scrolled < 0) {
@@ -275,7 +276,7 @@ export class World {
     this.scene.size = this.meal.appetite.size
     this.shoal.stock(this.wanted(), false)
     this.moveMainAnimal(scroll)
-    if (this.isAir) this.meal.chew(this.flight.held, this.flight.bite)
+    if (this.isFlying) this.meal.chew(this.flight.held, this.flight.bite)
     else this.meal.mouthfuls = []
     this.shoal.step(this.carried, this.nearness > 0)
     for (const fish of this.others) {
@@ -285,7 +286,7 @@ export class World {
 
   pool(): Pool {
     const { mainAnimal, river, crumbs, rush, view, pace } = this
-    const isSwimming = this.beat === 'swim'
+    const isSwimming = this.activity === 'swim'
     return {
       river,
       view,
@@ -298,8 +299,8 @@ export class World {
   }
 
   private moveMainAnimal(scroll: number) {
-    if (this.beat === 'swim') this.swim(scroll)
-    else if (this.beat === 'scene') this.playScene(scroll)
+    if (this.activity === 'swim') this.swim(scroll)
+    else if (this.activity === 'scene') this.playScene(scroll)
     else this.fly(scroll)
   }
 
@@ -327,7 +328,7 @@ export class World {
 
   private swim(scroll: number) {
     const { mainAnimal, view } = this
-    const at = this.sceneAt(scroll)
+    const at = this.storyProgressAt(scroll)
     if (at > 1) {
       this.flyIn()
       return
@@ -417,51 +418,51 @@ export class World {
   private enterScene(at: number) {
     /** After a jump of the reader it is there already, not on its way. */
     const isFar = this.isOutOfSight()
-    this.at = at
+    this.storyProgress = at
     this.scene.take(at, this.view.top, isFar)
     if (isFar) this.jumped = true
-    this.go('scene')
+    this.startActivity('scene')
   }
 
   /** The scroll moves it, and nothing else: on, back, or not at all. */
   private playScene(scroll: number) {
     const { scene, view, mainAnimal, stage, dice, gaze } = this
-    const at = this.sceneAt(scroll)
+    const at = this.storyProgressAt(scroll)
     const goal = clamp(at)
-    const step = (goal - this.at) * (1 - Math.exp(-TICK * FOLLOWING))
+    const step = (goal - this.storyProgress) * (1 - Math.exp(-TICK * FOLLOWING))
     /** The reader has gone on without it: it hurries, behind the words. */
     this.isLate = at > 1.02 || at < -0.02
     const most = FASTEST_STORY * TICK * (this.isLate ? 2.6 : 1)
     /** No soft arrival for somebody who is late. */
-    const left = goal - this.at
+    const left = goal - this.storyProgress
     const least = this.isLate ? Math.min(Math.abs(left), LATE_STEP) : 0
     const wanted = Math.sign(left) * Math.max(Math.abs(step), least)
-    this.at += inStride(scene, this.at, {
+    this.storyProgress += inStride(scene, this.storyProgress, {
       step: clamp(wanted, -most, most),
       isLeaping: this.isLeaping,
     })
-    if (Math.abs(goal - this.at) < 1e-5) this.at = goal
-    if (Math.abs(goal - this.at) < 0.01) this.isLeaping = false
+    if (Math.abs(goal - this.storyProgress) < 1e-5) this.storyProgress = goal
+    if (Math.abs(goal - this.storyProgress) < 0.01) this.isLeaping = false
     const look = gaze
       ? {
           x: clamp((gaze.x / view.width) * 2 - 1, -1, 1),
           y: clamp(1 - ((gaze.y - view.top) / view.height) * 2, -1, 1),
         }
       : { x: 0, y: 0 }
-    scene.pose(this.at, TICK, { top: view.top, look })
-    if (at < 0 && this.at < 0.004) {
+    scene.pose(this.storyProgress, TICK, { top: view.top, look })
+    if (at < 0 && this.storyProgress < 0.004) {
       mainAnimal.takeOver(mainAnimal.length * 1.1)
       mainAnimal.animalBody.growth = KOI
-      this.go('swim')
+      this.startActivity('swim')
       return
     }
-    if (at >= 1 && this.at > 0.995) {
+    if (at >= 1 && this.storyProgress > 0.995) {
       this.takeOff()
       return
     }
-    if (this.at > 0.42) return
+    if (this.storyProgress > 0.42) return
     const [x, y] = mainAnimal.animalBody.head.frame.at
-    const wet = rise(0.42, 0.3, this.at)
+    const wet = rise(0.42, 0.3, this.storyProgress)
     if (dice() < TICK * 26 * wet) {
       const side = dice() < 0.5 ? -1 : 1
       stage.splash(x + side * mainAnimal.animalBody.unit * 0.3, y, {
@@ -513,7 +514,7 @@ export class World {
     this.flight.perspectiveNow = 1
     this.pilot.takeOff()
     this.isLate = false
-    this.go('fly')
+    this.startActivity('fly')
   }
 
   /** The reader jumped past the fall, or left it behind. It comes in flying. */
@@ -529,28 +530,28 @@ export class World {
     flight.perspectiveNow = 1
     this.jumped = true
     this.unseen = -1
-    this.go('fly')
+    this.startActivity('fly')
   }
 
   private fly(scroll: number) {
     const { flight, mainAnimal, view } = this
     const { animalBody } = mainAnimal
-    const at = this.sceneAt(scroll)
-    const wasHome = this.beat === 'home'
+    const at = this.storyProgressAt(scroll)
+    const wasHome = this.activity === 'home'
     if (at < 1 && !wasHome) {
       /** The way home is laid in the window as it is now. */
       this.pilot.follow(this.moved)
-      if (this.wayHome.begin(view.top)) this.go('home')
+      if (this.wayHome.begin(view.top)) this.startActivity('home')
     }
-    if (at >= 1 && this.beat === 'home') this.takeOffAgain()
+    if (at >= 1 && this.activity === 'home') this.takeOffAgain()
     animalBody.growth = { ...DRAGON, length: this.fullLength }
-    if (this.beat === 'fly') {
+    if (this.activity === 'fly') {
       animalBody.scale += (this.airScale - animalBody.scale) * 0.009
     }
 
     animalBody.thickness = this.meal.appetite.size
     this.mainAnimal.animalBody.air.over(view)
-    if (this.beat === 'home') {
+    if (this.activity === 'home') {
       if (wasHome && this.moved !== 0) {
         this.wayHome.shift(this.moved)
       }
@@ -566,7 +567,7 @@ export class World {
       this.pilot.fly()
     }
     flight.pose(TICK)
-    if (this.beat === 'fly') this.findAgain()
+    if (this.activity === 'fly') this.findAgain()
     this.pilot.wind()
   }
 
@@ -596,7 +597,7 @@ export class World {
   private takeOffAgain() {
     this.flight.dismount()
     this.pilot.takeOff()
-    this.go('fly')
+    this.startActivity('fly')
   }
 
   /** Far above the fall, with the dragon out of sight: it is a koi there. */
@@ -605,7 +606,7 @@ export class World {
     mainAnimal.animalBody.growth = KOI
     mainAnimal.animalBody.thickness = 1
     mainAnimal.animalBody.scale = this.koiScale()
-    this.go('swim')
+    this.startActivity('swim')
     this.catchUp(mainAnimal)
   }
 
@@ -614,7 +615,7 @@ export class World {
   /** One at the quiet top, more in the river, none near the fall or after. */
   private wanted(): number {
     const { view, most } = this
-    if (this.beat !== 'swim' || this.nearness > 0) return 0
+    if (this.activity !== 'swim' || this.nearness > 0) return 0
     const gone = this.climbs
       ? this.river.bed.height - view.height - view.top
       : view.top
@@ -624,16 +625,26 @@ export class World {
 
   /** For the bench and the logs. */
   get facts() {
-    const { beat, isAir, flight, mainAnimal, bites, at } = this
-    if (beat === 'scene') {
+    const { activity, isFlying, flight, mainAnimal, bites, storyProgress } =
+      this
+    if (activity === 'scene') {
       const [x, y] = mainAnimal.animalBody.head.frame.at
-      return { beat, bites, at, x, y, heading: 0, vx: 0, vy: 0 }
-    }
-    if (isAir) {
       return {
-        beat,
+        beat: activity,
         bites,
-        at,
+        at: storyProgress,
+        x,
+        y,
+        heading: 0,
+        vx: 0,
+        vy: 0,
+      }
+    }
+    if (isFlying) {
+      return {
+        beat: activity,
+        bites,
+        at: storyProgress,
         x: flight.x,
         y: flight.y,
         heading: flight.heading,
@@ -643,9 +654,9 @@ export class World {
     }
     const { through } = mainAnimal.swimmingBody
     return {
-      beat,
+      beat: activity,
       bites,
-      at,
+      at: storyProgress,
       ...mainAnimal.nose,
       heading: mainAnimal.heading,
       vx: through.x,

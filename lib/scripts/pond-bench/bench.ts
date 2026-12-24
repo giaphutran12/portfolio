@@ -131,9 +131,11 @@ function strokeLine(points: readonly (readonly [number, number])[]) {
 }
 
 function drawBody(top: number) {
-  const { mainAnimal, isAir, flight } = world
-  const spots = isAir ? flight.animalBody.spine : mainAnimal.swimmingBody.links
-  const { girths } = isAir
+  const { mainAnimal, isFlying, flight } = world
+  const spots = isFlying
+    ? flight.animalBody.spine
+    : mainAnimal.swimmingBody.links
+  const { girths } = isFlying
     ? { girths: 46 }
     : { girths: mainAnimal.length * 0.115 }
   pen.lineCap = 'round'
@@ -149,7 +151,7 @@ function drawBody(top: number) {
       [next.x, next.y - top],
     ])
   }
-  if (!hasArrows || isAir) return
+  if (!hasArrows || isFlying) return
   pen.strokeStyle = '#d0402a'
   pen.lineWidth = 1.5
   for (const { x, y, fx, fy } of mainAnimal.swimmingBody.pulls) {
@@ -161,9 +163,9 @@ function drawBody(top: number) {
 }
 
 function measure() {
-  const { mainAnimal, facts, isAir } = world
+  const { mainAnimal, facts, isFlying } = world
   const speed = Math.hypot(facts.vx, facts.vy)
-  if (isAir) return `dragon ${speed.toFixed(0)} px/s`
+  if (isFlying) return `dragon ${speed.toFixed(0)} px/s`
   const last = mainAnimal.swimmingBody.links.at(-1)
   const middle = mainAnimal.middle
   if (last && speed > 5) {
@@ -214,6 +216,6 @@ function frame(now: number) {
     pen.fillRect(x - 3, y - top - 3, 6, 6)
   }
   drawBody(top)
-  readout.textContent = `${world.beat}   ${measure()}`
+  readout.textContent = `${world.activity}   ${measure()}`
 }
 requestAnimationFrame(frame)

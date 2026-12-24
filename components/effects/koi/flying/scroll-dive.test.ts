@@ -8,7 +8,7 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import type { Stage } from '@/components/effects/koi/shared/water-effects'
-import { type Beat, World } from '@/components/effects/koi/world/world'
+import { type Activity, World } from '@/components/effects/koi/world/world'
 import { DIVE_TURN } from './flight'
 
 const SCREEN = { width: 1440, height: 900 }
@@ -53,7 +53,7 @@ interface Seen {
   since: number
   /** Seconds since it began. */
   time: number
-  beat: Beat
+  beat: Activity
   head: Point
   mouth: Point
   /** Pixels the head moved in the window in this frame. */
@@ -89,14 +89,14 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
       scroll += pixels / frames
       world.tick(scroll)
       time += TICK
-      const { mainAnimal, flight, view, beat, at, dive } = world
+      const { mainAnimal, flight, view, activity, storyProgress, dive } = world
       const { animalBody } = mainAnimal
       const [x, y] = animalBody.head.frame.at
       const head = { x, y: y - view.top }
       seen.push({
         since: time - total,
         time,
-        beat,
+        beat: activity,
         head,
         mouth: { x: flight.mouth.x, y: flight.mouth.y - view.top },
         step: last ? Math.hypot(head.x - last.x, head.y - last.y) : 0,
@@ -105,7 +105,7 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
         spin: flight.spin,
         speed: flight.speed,
         isDiving: dive.isOn,
-        at,
+        at: storyProgress,
         line: animalBody.spine.map((spot) => ({
           x: spot.x,
           y: spot.y - view.top,

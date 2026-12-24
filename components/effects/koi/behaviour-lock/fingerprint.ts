@@ -60,8 +60,8 @@ function fingerprintOf({ world, marks }: Visit, second: number): Fingerprint {
   const { frame, jaw } = animalBody.head
   const [headX, headY, headZ] = frame.at
   return {
-    beat: world.beat,
-    'place in the story': written(hundredths(world.at)),
+    beat: world.activity,
+    'place in the story': written(hundredths(world.storyProgress)),
     head: written(
       headX,
       headY - view.top,

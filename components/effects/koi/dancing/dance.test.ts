@@ -216,5 +216,5 @@ test.each([
     expect(Math.abs(flight.speed - speed)).toBeLessThan(40)
     ;({ heading, speed } = flight)
   }
-  expect(world.beat).toBe('fly')
+  expect(world.activity).toBe('fly')
 })

@@ -32,7 +32,7 @@ describe('the bite', () => {
     const world = flying()
     const { flight, view } = world
     const { animalBody } = world.mainAnimal
-    expect(world.beat).toBe('fly')
+    expect(world.activity).toBe('fly')
     world.feed(
       Math.max(120, Math.min(1320, flight.x + Math.cos(flight.heading) * 420)),
       view.top + 400
@@ -252,7 +252,7 @@ test('what he has eaten never hangs in the air', () => {
 
   const climb = flying()
   climb.start(1000 + 2000 * 0.2)
-  expect(climb.beat).toBe('scene')
+  expect(climb.activity).toBe('scene')
   const [x, y] = climb.mainAnimal.animalBody.head.frame.at
   climb.feed(x, y)
   for (let i = 0; i < 5; i++) climb.tick(1400)

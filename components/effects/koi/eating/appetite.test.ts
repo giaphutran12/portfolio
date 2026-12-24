@@ -105,11 +105,15 @@ describe('what he eats makes him bigger', () => {
       const now = headOf(fed)
       if (!fed.takeJump()) worst = Math.max(worst, Math.abs(now / size - 1))
       size = now
-      if (hungry.beat === 'scene' && hungry.at > 0.9 && hungry.at < 0.93) {
+      if (
+        hungry.activity === 'scene' &&
+        hungry.storyProgress > 0.9 &&
+        hungry.storyProgress < 0.93
+      ) {
         expect(now / headOf(hungry)).toBeCloseTo(1, 6)
       }
     }
-    expect(fed.beat).toBe('fly')
+    expect(fed.activity).toBe('fly')
     expect(worst).toBeLessThan(0.05)
     const { animalBody } = fed.mainAnimal
     expect(

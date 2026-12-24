@@ -61,10 +61,14 @@ export class Meal {
   /** It sinks slowly. In the water the river takes it along as well. */
   drift(
     view: View,
-    { river, isAir, carried }: { river: River; isAir: boolean; carried: number }
+    {
+      river,
+      isFlying,
+      carried,
+    }: { river: River; isFlying: boolean; carried: number }
   ) {
     const flow = { x: 0, y: 0 }
-    const slow = isAir ? 0 : 0.5
+    const slow = isFlying ? 0 : 0.5
     for (const crumb of this.crumbs) {
       crumb.age += TICK
       river.flowAt(crumb.x, crumb.y, flow)

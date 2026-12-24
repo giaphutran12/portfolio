@@ -3,7 +3,7 @@ import { TICK } from '@/components/effects/koi/shared/clock'
 
 import { River } from '@/components/effects/koi/water/river'
 import { ClimbingWorld, spanOf } from './climbing-world'
-import type { Beat } from './world'
+import type { Activity } from './world'
 
 const SCREEN = { width: 1440, height: 900 }
 const PAGE = 30_000
@@ -35,12 +35,12 @@ function climb(
   { from, to, speed }: { from: number; to: number; speed: number },
   each: () => void = () => undefined
 ) {
-  const beats: Beat[] = [world.beat]
+  const beats: Activity[] = [world.activity]
   const seconds = Math.abs(to - from) / speed
   const way = Math.sign(to - from)
   for (let time = 0; time < seconds; time += TICK) {
     world.tick(from + way * speed * time)
-    if (beats.at(-1) !== world.beat) beats.push(world.beat)
+    if (beats.at(-1) !== world.activity) beats.push(world.activity)
     each()
   }
   return beats
@@ -66,9 +66,9 @@ describe('the fall, met from below', () => {
       world,
       { from: LOWER_END + 400, to: FALL.top - 900, speed: 1200 },
       () => {
-        if (world.beat !== 'scene') return
-        expect(world.at).toBeGreaterThanOrEqual(last - 1e-9)
-        last = world.at
+        if (world.activity !== 'scene') return
+        expect(world.storyProgress).toBeGreaterThanOrEqual(last - 1e-9)
+        last = world.storyProgress
       }
     )
     expect(beats.slice(0, 3)).toEqual(['swim', 'scene', 'fly'])
@@ -77,7 +77,7 @@ describe('the fall, met from below', () => {
 
   test('and backward on the way down, to a koi again', () => {
     const world = worldAt(FALL.top + 100)
-    expect(world.at).toBeGreaterThan(0.95)
+    expect(world.storyProgress).toBeGreaterThan(0.95)
     const beats = climb(world, {
       from: FALL.top + 100,
       to: LOWER_END + 900,
@@ -91,7 +91,7 @@ describe('the fall, met from below', () => {
     climb(world, { from: HERO, to: HERO - 3000, speed: 300 }, () => {
       expect(world.carried).toBe(0)
     })
-    expect(world.beat).toBe('swim')
+    expect(world.activity).toBe('swim')
   })
 })
 

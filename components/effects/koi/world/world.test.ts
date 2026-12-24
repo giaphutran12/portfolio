@@ -19,7 +19,7 @@ import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { SwimmingBody } from '@/components/effects/koi/swimming/swimming-body'
 import { Trail } from '@/components/effects/koi/swimming/trail'
 import { River } from '@/components/effects/koi/water/river'
-import { type Beat, World } from './world'
+import { type Activity, World } from './world'
 
 const SCREEN = { width: 1440, height: 900 }
 /** The page holds still here while the scene plays. */
@@ -57,10 +57,10 @@ function beatsOf(
   topAt: (seconds: number) => number,
   each: (world: World) => void = () => undefined
 ) {
-  const beats: Beat[] = [world.beat]
+  const beats: Activity[] = [world.activity]
   for (let time = 0; time < seconds; time += TICK) {
     world.tick(topAt(time))
-    if (beats.at(-1) !== world.beat) beats.push(world.beat)
+    if (beats.at(-1) !== world.activity) beats.push(world.activity)
     each(world)
   }
   return beats
@@ -255,13 +255,13 @@ describe('one animal', () => {
       world,
       5,
       (time) => Math.min(inScene(0.2), start + time * 1100),
-      ({ at, beat, others }) => {
-        if (beat === 'scene' && at > 0.05) {
+      ({ storyProgress, activity, others }) => {
+        if (activity === 'scene' && storyProgress > 0.05) {
           expect(others.filter(isSeen)).toHaveLength(0)
         }
       }
     )
-    expect(world.beat).toBe('scene')
+    expect(world.activity).toBe('scene')
   })
 
   test('nothing jumps where one way of moving hands over to the next', () => {
@@ -309,8 +309,8 @@ describe('one animal', () => {
         world,
         (SPAN.start - 2600) / pace,
         (time) => 2600 + time * pace,
-        ({ beat, mainAnimal }) => {
-          if (beat !== 'swim') return
+        ({ activity, mainAnimal }) => {
+          if (activity !== 'swim') return
           worst = Math.max(
             worst,
             Math.abs(turnBetween(-Math.PI / 2, mainAnimal.heading))
@@ -323,10 +323,10 @@ describe('one animal', () => {
 
   test('the picture stands where the scroll stands, and goes back with it', () => {
     const world = worldAt(inScene(0.4))
-    expect(world.beat).toBe('scene')
+    expect(world.activity).toBe('scene')
     for (const at of [0.4, 0.9, 0.3, 0.6]) {
       beatsOf(world, 2.5, () => inScene(at))
-      expect(world.at).toBeCloseTo(at, 3)
+      expect(world.storyProgress).toBeCloseTo(at, 3)
     }
     const beats = beatsOf(world, 9, (time) => inScene(0.6) - time * 700)
     expect(beats).toEqual(['scene', 'swim'])
@@ -335,15 +335,15 @@ describe('one animal', () => {
   test('the picture never runs ahead of the scroll or against it', () => {
     const world = worldAt(inScene(0.1))
     beatsOf(world, 1, () => inScene(0.1))
-    let last = world.at
+    let last = world.storyProgress
     for (let time = 0; time < 5; time += TICK) {
       const top = inScene(0.1 + time * 0.14)
       world.tick(top)
-      expect(world.at).toBeGreaterThanOrEqual(last)
-      expect(world.at).toBeLessThanOrEqual(
+      expect(world.storyProgress).toBeGreaterThanOrEqual(last)
+      expect(world.storyProgress).toBeLessThanOrEqual(
         (top - SPAN.start) / SPAN.travel + 1e-9
       )
-      last = world.at
+      last = world.storyProgress
     }
   })
 })
@@ -365,7 +365,7 @@ describe('the dragon stays with the reader', () => {
       seconds,
       (time) => Math.min(BOTTOM - SCREEN.height, AFTER + 60 + time * pace),
       (now) => {
-        expect(now.isAir).toBe(true)
+        expect(now.isFlying).toBe(true)
         const seen = seenOf(now)
         const { x, y } = now.flight
         const isIn = x > 0 && x < SCREEN.width && y > now.view.top
@@ -389,8 +389,8 @@ describe('the dragon stays with the reader', () => {
     const world = worldAt(0)
     beatsOf(world, 1, () => 0)
     beatsOf(world, 0.1, () => inScene(at))
-    expect(world.beat).toBe('scene')
-    expect(world.at).toBeCloseTo(at, 1)
+    expect(world.activity).toBe('scene')
+    expect(world.storyProgress).toBeCloseTo(at, 1)
     expect(seenOf(world)).toBeGreaterThan(0.5)
   })
 
@@ -400,7 +400,7 @@ describe('the dragon stays with the reader', () => {
     beatsOf(world, 0.1, () => BOTTOM - SCREEN.height)
     expect(world.isLate).toBe(true)
     beatsOf(world, 0.9, () => BOTTOM - SCREEN.height)
-    expect(world.beat).toBe('fly')
+    expect(world.activity).toBe('fly')
     expect(world.isLate).toBe(false)
     expect(seenOf(world)).toBeGreaterThan(0.3)
   })
@@ -409,7 +409,7 @@ describe('the dragon stays with the reader', () => {
     const world = worldAt(0)
     beatsOf(world, 1, () => 0)
     beatsOf(world, 0.5, () => BOTTOM - SCREEN.height)
-    expect(world.beat).toBe('fly')
+    expect(world.activity).toBe('fly')
     expect(seenOf(world)).toBeGreaterThan(0.03)
   })
 
@@ -605,7 +605,7 @@ describe('the dragon stays with the reader', () => {
       Math.max(inScene(0.7), AFTER + 900 - time * 500)
     )
     expect(beats).toEqual(['fly', 'home', 'scene'])
-    expect(world.at).toBeCloseTo(0.7, 2)
+    expect(world.storyProgress).toBeCloseTo(0.7, 2)
   })
 })
 
@@ -653,8 +653,8 @@ describe('feeding', () => {
   function feedFrom(world: World, way: number, far: number, seconds: number) {
     const { mainAnimal, flight, view } = world
     const { animalBody } = mainAnimal
-    const base = world.isAir ? flight.heading : mainAnimal.heading
-    const { x, y } = world.isAir ? flight : mainAnimal.nose
+    const base = world.isFlying ? flight.heading : mainAnimal.heading
+    const { x, y } = world.isFlying ? flight : mainAnimal.nose
     const angle = base + (way * Math.PI) / 180
     const clampTo = (v: number, low: number, high: number) =>
       Math.max(low, Math.min(high, v))
@@ -670,10 +670,10 @@ describe('feeding', () => {
     let flip = 0
     let roll = 0
     let last: number[] | null = null
-    let lastRoll = world.isAir ? flight.roll : 0
+    let lastRoll = world.isFlying ? flight.roll : 0
     let lastHeading = base
     for (let time = 0; time < seconds; time += TICK) {
-      world.tick(view.top + (world.isAir ? SPAN.travel : 0))
+      world.tick(view.top + (world.isFlying ? SPAN.travel : 0))
       const { ahead, up } = animalBody.head.frame
       const now = [...ahead, ...up]
       if (last && !world.takeJump()) {
@@ -686,15 +686,15 @@ describe('feeding', () => {
           Math.acos(Math.min(1, dot(0))),
           Math.acos(Math.min(1, dot(3)))
         )
-        const heading = world.isAir ? flight.heading : mainAnimal.heading
+        const heading = world.isFlying ? flight.heading : mainAnimal.heading
         turn = Math.max(turn, Math.abs(turnBetween(lastHeading, heading)))
-        if (world.isAir) {
+        if (world.isFlying) {
           roll = Math.max(roll, Math.abs(flight.roll - lastRoll))
         }
       }
       last = now
-      lastHeading = world.isAir ? flight.heading : mainAnimal.heading
-      lastRoll = world.isAir ? flight.roll : 0
+      lastHeading = world.isFlying ? flight.heading : mainAnimal.heading
+      lastRoll = world.isFlying ? flight.roll : 0
     }
     return { turn: degrees(turn), flip: degrees(flip), roll: degrees(roll) }
   }

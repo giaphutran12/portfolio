@@ -1,6 +1,6 @@
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import type { Flow } from '@/components/effects/koi/water/river'
-import { type Beat, Rhythm } from './tail-rhythm'
+import { type TailBeat, TailRhythm } from './tail-rhythm'
 import { type Mark, Trail } from './trail'
 
 /** Found by search on the bench, against measured fish. See docs. */
@@ -32,7 +32,7 @@ export interface Build {
 }
 
 export interface Drive {
-  beat: Beat
+  beat: TailBeat
   /** Wanted bend at the neck, one over the radius in pixels. */
   bend: number
   roll: number
@@ -84,7 +84,7 @@ export interface Pull {
  */
 export class SwimmingBody {
   readonly links: Link[]
-  readonly rhythm: Rhythm
+  readonly rhythm: TailRhythm
   readonly trail = new Trail()
   build: Build
   /** Speed of the middle of the body, for measuring. */
@@ -97,7 +97,7 @@ export class SwimmingBody {
 
   constructor(count: number, build: Build, phase: number) {
     this.build = build
-    this.rhythm = new Rhythm(count, phase)
+    this.rhythm = new TailRhythm(count, phase)
     this.links = Array.from({ length: count }, () => ({
       x: 0,
       y: 0,
