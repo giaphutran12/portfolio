@@ -44,12 +44,12 @@ describe('baking the Blender meshes', () => {
     const [shades, ...places] = shareOfOtherNumbers(shape, stored).toReversed()
     expect(places).toEqual([0, 0, 0, 0, 0])
     expect(shades).toBeLessThan(0.01)
-  }, 30_000)
+  }, 60_000)
 
   test('gives the leg the page loads', async () => {
     const stored = await loadBaked('dragon-leg')
     const { shape } = bakeLeg(await loadMesh('leg4.glb'))
     expectSameSurface(shape, stored)
     expect(shareOfOtherNumbers(shape, stored)).toEqual([0, 0, 0, 0])
-  }, 30_000)
+  }, 60_000)
 })

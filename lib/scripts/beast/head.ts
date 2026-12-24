@@ -3,17 +3,10 @@ import {
   HEAD_SCALE,
   type Shape,
 } from '@/components/effects/koi/drawing/packed-shapes'
-import {
-  type Clay,
-  slopeOf,
-} from '@/components/effects/koi/drawing/sculpt/clay'
-import {
-  jawClay,
-  skullClay,
-} from '@/components/effects/koi/drawing/sculpt/head'
-import { reliefAt } from '@/components/effects/koi/drawing/sculpt/skin'
 import type { Vec } from '@/components/effects/koi/shared/vectors'
+import { type Clay, reliefAt, slopeOf } from './clay'
 import { largestOf, normalsOf, type RawMesh, tidy } from './glb'
+import { koiHead } from './koi-head'
 import { opennessOf } from './shade'
 
 /** The mesh looks a little to one side, and stands off its middle. */
@@ -212,10 +205,6 @@ export function bakeHead(raw: RawMesh): HeadBake {
   /** The cut to the old neck lies in the shade, so its corners never show. */
   const cut = edgeOf(whole).map((i) => turned[i] ?? [0, 0, 0])
 
-  const skull = skullClay(0)
-  const jaw = jawClay(0)
-  const koiClay: Clay = (x, y, z) => Math.min(skull(x, y, z), jaw(x, y, z))
-
   const count = order.length
   const spots = new Int16Array(count * 3)
   const roots = new Int16Array(count * 3)
@@ -269,9 +258,9 @@ export function bakeHead(raw: RawMesh): HeadBake {
         : rise(0.44, 0.66, down) * rise(0.2, 0.36, x + (y < -0.3 ? 0.06 : 0))
     const end = unitsOf(point)
     const start = unitsOf(root)
-    const koi = koiSpot(koiClay, start)
-    const koiWay = slopeOf(koiClay, ...koi)
-    const relief = reliefAt(koiClay, koi, 0.12)
+    const koi = koiSpot(koiHead, start)
+    const koiWay = slopeOf(koiHead, koi)
+    const relief = reliefAt(koiHead, koi, koiWay, 0.12)
     const way = normals[corner] ?? [0, 1, 0]
     for (const axis of [0, 1, 2] as const) {
       spots[i * 3 + axis] = Math.round(koi[axis] * HEAD_SCALE)

@@ -11,7 +11,7 @@ A folder may import the folders above it in this table, never one below.
 | `motion/` | How something with weight flies, smooth paths, following the window. Knows no animal. | `flight-motion.ts` | `world/world.test.ts` |
 | `body/` | The shape of the animal: spine, head, legs, fins, hair, and how grown each part is. | `animal-body.ts` | `body/wind.test.ts`, `falling/fall-scene.test.ts` for legs |
 | `page-parts/` | What is read from the page: words, border lines, covers, the koi of the loading screen. | `word-pictures.ts` | none, look at the page |
-| `drawing/` | Paints the animal: WebGL helpers, brush, shaders, packed shapes. `sculpt/` only serves `lib/scripts/beast`. | `animal-painter.ts` | none, look at the page |
+| `drawing/` | Paints the animal: WebGL helpers, brush, shaders, packed shapes. The scripts that bake those shapes are in `lib/scripts/beast`. | `animal-painter.ts` | none, look at the page |
 | `water/` | The river, the drawn water, and how words and films bend. | `pond.ts`, `river.ts` | `water/lens.test.ts` |
 | `swimming/` | A koi in the water: its wishes, its muscles, the other koi. | `swimmer.ts` | the lock, `-t swim` |
 | `eating/` | Food, the way to it, jaws, growing from it. | `food-planner.ts`, `meal.ts` | `eating/` |
