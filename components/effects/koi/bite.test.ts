@@ -154,6 +154,21 @@ test('on a phone every tap is eaten, wherever it lands', () => {
   expect(times[7]).toBeLessThan(2.6)
 }, 60_000)
 
+test('on a phone he still eats when the last picture looks in from above', () => {
+  const screen = { width: 360, height: 780 }
+  const eaten = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
+    const world = flying(screen, seed)
+    const { top } = world.view
+    world.people = { left: 0, top: top - 270, width: 360, height: 400 }
+    for (let time = 0; time < 2; time += TICK) world.tick(TOP)
+    world.feed(180, top + 500)
+    for (let time = 0; world.bites === 0 && time < 8; time += TICK)
+      world.tick(TOP)
+    return world.bites
+  })
+  expect(eaten).toEqual([1, 1, 1, 1, 1, 1, 1, 1])
+}, 60_000)
+
 test('what he has eaten never hangs in the air', () => {
   const flick = flying()
   flick.feed(flick.flight.maw.x, flick.flight.maw.y)
