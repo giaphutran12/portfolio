@@ -169,8 +169,8 @@ export class World {
     const { rail, seats, legs } = beast
     this.fullLength = rail.length
     this.leader = new Swimmer(LEADER, { ...AT_REST }, { legs, seats })
-    this.scene = new Scene(rail, this.leader.figure)
-    this.flight = new Flight(this.leader.figure)
+    this.scene = new Scene(rail, this.leader.animalBody)
+    this.flight = new Flight(this.leader.animalBody)
     this.meal = new Meal(stage, this.dice)
     this.shoal = new Shoal(this)
     this.pilot = new Pilot(this, this.flight)
@@ -206,7 +206,7 @@ export class World {
       return
     }
     const flow = { x: 0, y: 0 }
-    leader.figure.scale = this.koiScale()
+    leader.animalBody.scale = this.koiScale()
     const x = view.width * 0.74
     const y = view.top + view.height * 0.78
     river.flowAt(x, y, flow)
@@ -332,13 +332,13 @@ export class World {
       this.flyIn()
       return
     }
-    const { figure } = leader
-    figure.growth = KOI
+    const { animalBody } = leader
+    animalBody.growth = KOI
     /** After a flick away from the fall it would shrink all at once. */
-    figure.scale = clamp(
+    animalBody.scale = clamp(
       this.koiScale(),
-      figure.scale * (1 - GROWS),
-      figure.scale * (1 + GROWS)
+      animalBody.scale * (1 - GROWS),
+      animalBody.scale * (1 + GROWS)
     )
     if (this.arrival.leads(this)) return
     const { nearness } = this
@@ -384,8 +384,8 @@ export class World {
     const wide = this.still < RESTS ? clamp(x, MARGIN, view.width - MARGIN) : x
     const across = clamp((aside || wide - x) * 0.25, -LED, LED)
     if (across !== 0) {
-      leader.body.shift(across, 0)
-      leader.figure.shift(across, 0)
+      leader.swimmingBody.shift(across, 0)
+      leader.animalBody.shift(across, 0)
     }
     const high = view.top + HEADER + MARGIN
     /** It swims nose up, so its neck is the lower end of the head. */
@@ -451,7 +451,7 @@ export class World {
     scene.pose(this.at, TICK, { top: view.top, look })
     if (at < 0 && this.at < 0.004) {
       leader.takeOver(leader.length * 1.1)
-      leader.figure.growth = KOI
+      leader.animalBody.growth = KOI
       this.go('swim')
       return
     }
@@ -460,11 +460,11 @@ export class World {
       return
     }
     if (this.at > 0.42) return
-    const [x, y] = leader.figure.head.frame.at
+    const [x, y] = leader.animalBody.head.frame.at
     const wet = rise(0.42, 0.3, this.at)
     if (dice() < TICK * 26 * wet) {
       const side = dice() < 0.5 ? -1 : 1
-      stage.splash(x + side * leader.figure.unit * 0.3, y, {
+      stage.splash(x + side * leader.animalBody.unit * 0.3, y, {
         count: 1.6,
         force: 210,
         wide: 0.8,
@@ -472,7 +472,7 @@ export class World {
         size: 0.8,
       })
     }
-    if (this.meal.eatAt({ x, y }, leader.figure.unit * 1.4)) {
+    if (this.meal.eatAt({ x, y }, leader.animalBody.unit * 1.4)) {
       stage.splash(x, y, { count: 9, force: 210, wide: 6 })
       stage.ring(x, y, 1.6)
     }
@@ -481,7 +481,7 @@ export class World {
   /** Food as it is drawn: what floats about, and what is between its jaws. */
   get food(): Morsel[] {
     const { meal, leader, fit } = this
-    return meal.served({ unit: leader.figure.unit, fit })
+    return meal.served({ unit: leader.animalBody.unit, fit })
   }
 
   get crumbs(): readonly Crumb[] {
@@ -519,9 +519,9 @@ export class World {
   /** The reader jumped past the fall, or left it behind. It comes in flying. */
   private flyIn() {
     const { flight, leader, pace } = this
-    const { figure } = leader
-    figure.growth = { ...DRAGON, length: this.fullLength }
-    figure.scale = this.airScale
+    const { animalBody } = leader
+    animalBody.growth = { ...DRAGON, length: this.fullLength }
+    animalBody.scale = this.airScale
     const isUp = pace < (this.climbs ? 60 : -60)
     this.pilot.comeIn(isUp)
     flight.isHoming = false
@@ -534,7 +534,7 @@ export class World {
 
   private fly(scroll: number) {
     const { flight, leader, view } = this
-    const { figure } = leader
+    const { animalBody } = leader
     const at = this.sceneAt(scroll)
     const wasHome = this.beat === 'home'
     if (at < 1 && !wasHome) {
@@ -543,13 +543,13 @@ export class World {
       if (this.wayHome.begin(view.top)) this.go('home')
     }
     if (at >= 1 && this.beat === 'home') this.takeOffAgain()
-    figure.growth = { ...DRAGON, length: this.fullLength }
+    animalBody.growth = { ...DRAGON, length: this.fullLength }
     if (this.beat === 'fly') {
-      figure.scale += (this.airScale - figure.scale) * 0.009
+      animalBody.scale += (this.airScale - animalBody.scale) * 0.009
     }
 
-    figure.stout = this.meal.appetite.size
-    this.leader.figure.air.over(view)
+    animalBody.stout = this.meal.appetite.size
+    this.leader.animalBody.air.over(view)
     if (this.beat === 'home') {
       if (wasHome && this.moved !== 0) {
         this.wayHome.shift(this.moved)
@@ -581,7 +581,7 @@ export class World {
 
   private isOutOfSight(): boolean {
     const { view, leader } = this
-    const { line, unit } = leader.figure
+    const { line, unit } = leader.animalBody
     return !line.some(
       ({ x, y }) =>
         x > -unit &&
@@ -602,9 +602,9 @@ export class World {
   /** Far above the fall, with the dragon out of sight: it is a koi there. */
   private backToKoi() {
     const { leader } = this
-    leader.figure.growth = KOI
-    leader.figure.stout = 1
-    leader.figure.scale = this.koiScale()
+    leader.animalBody.growth = KOI
+    leader.animalBody.stout = 1
+    leader.animalBody.scale = this.koiScale()
     this.go('swim')
     this.catchUp(leader)
   }
@@ -626,7 +626,7 @@ export class World {
   get facts() {
     const { beat, isAir, flight, leader, bites, at } = this
     if (beat === 'scene') {
-      const [x, y] = leader.figure.head.frame.at
+      const [x, y] = leader.animalBody.head.frame.at
       return { beat, bites, at, x, y, heading: 0, vx: 0, vy: 0 }
     }
     if (isAir) {
@@ -641,7 +641,7 @@ export class World {
         vy: Math.sin(flight.heading) * flight.speed,
       }
     }
-    const { through } = leader.body
+    const { through } = leader.swimmingBody
     return {
       beat,
       bites,

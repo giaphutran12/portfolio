@@ -1,6 +1,6 @@
 import type { SwimmerSpot } from '@/components/effects/field/messages'
 import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
-import type { Figure } from '@/components/effects/koi/body/animal-body'
+import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import type { Beast } from '@/components/effects/koi/falling/fall-scene'
 import {
   findRules,
@@ -167,7 +167,7 @@ export class PondLife {
   rehearse() {
     const { pond, world } = this
     const { x, y } = world.leader.nose
-    pond.record([world.leader.figure], true, [
+    pond.record([world.leader.animalBody], true, [
       { x, y, size: 9, seed: 0, kind: 'pearl' },
     ])
     this.draw(this.canvasTop(), 1)
@@ -339,12 +339,15 @@ export class PondLife {
     return { size: [width, height] as const, top }
   }
 
-  private cast(): { swimmers: readonly Swimmer[]; figures: Figure[] } {
+  private cast(): { swimmers: readonly Swimmer[]; figures: AnimalBody[] } {
     const { leader, others, beat } = this.world
     const swimmers = beat === 'swim' ? [leader, ...others] : others
     return {
       swimmers,
-      figures: [leader.figure, ...others.map(({ figure }) => figure)],
+      figures: [
+        leader.animalBody,
+        ...others.map(({ animalBody }) => animalBody),
+      ],
     }
   }
 
@@ -356,7 +359,9 @@ export class PondLife {
     const { world } = this
     const { leader, others, beat } = world
     const bodies = beat === 'scene' ? others : [leader, ...others]
-    const found = bodies.flatMap(({ figure }) => flanksOf(figure, world.clock))
+    const found = bodies.flatMap(({ animalBody }) =>
+      flanksOf(animalBody, world.clock)
+    )
     for (const { x, y, force, age } of this.rings) {
       const near = rise(0.22, 0, age)
       if (near > 0) found.push([x, y, 60 + age * 700, 0, 0, force * 4.4 * near])
@@ -370,8 +375,8 @@ export class PondLife {
     for (const crumb of world.crumbs) {
       if (!crumb.isEaten) drips.push([crumb.x, crumb.y, 7, 0.42])
     }
-    for (const { body, length } of swimmers) {
-      const tail = body.links.at(-1)
+    for (const { swimmingBody, length } of swimmers) {
+      const tail = swimmingBody.links.at(-1)
       if (!tail) continue
       const beat = Math.abs(
         (tail.vx - tail.flow.x) * -tail.ty + (tail.vy - tail.flow.y) * tail.tx
@@ -380,7 +385,7 @@ export class PondLife {
       if (ink > 0.004) drips.push([tail.x, tail.y, length * 0.045, ink])
     }
     if (world.isAir) {
-      const tail = world.leader.figure.line.at(-1)
+      const tail = world.leader.animalBody.line.at(-1)
       const fast = clamp(world.flight.speed / 1100 - 0.2, 0, 1)
       if (tail && fast > 0) drips.push([tail.x, tail.y, 11, 0.12 * fast])
     }
@@ -398,10 +403,10 @@ export class PondLife {
   private wetBoxes(): Box[] {
     const { swimmers } = this.cast()
     const { world } = this
-    const boxes = swimmers.map(({ body, length }) =>
-      around(body.links, length * 0.42)
+    const boxes = swimmers.map(({ swimmingBody, length }) =>
+      around(swimmingBody.links, length * 0.42)
     )
-    if (world.isAir) boxes.push(...alongBody(world.leader.figure))
+    if (world.isAir) boxes.push(...alongBody(world.leader.animalBody))
     for (const { x, y } of this.rings) {
       boxes.push({ left: x - 260, top: y - 260, width: 520, height: 520 })
     }
@@ -559,8 +564,8 @@ export class PondLife {
     const top = this.lastTop
     if (journey() > this.screen.height * 1.2) return
     const { swimmers } = this.cast()
-    const spots = swimmers.map(({ body, nose }): SwimmerSpot => {
-      const { x, y } = body.velocity
+    const spots = swimmers.map(({ swimmingBody, nose }): SwimmerSpot => {
+      const { x, y } = swimmingBody.velocity
       return {
         x: nose.x,
         y: nose.y - top,

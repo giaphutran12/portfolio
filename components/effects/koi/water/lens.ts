@@ -1,4 +1,4 @@
-import type { Figure } from '@/components/effects/koi/body/animal-body'
+import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import { SCREEN } from '@/components/effects/koi/drawing/brush'
 import {
   dropSurface,
@@ -85,7 +85,7 @@ export class Lens {
   }
 
   /** Takes note of where the bodies are, once a tick. */
-  record(figures: readonly Figure[], hasJumped: boolean) {
+  record(figures: readonly AnimalBody[], hasJumped: boolean) {
     const { sheet, last } = this
     last.set(sheet.data)
     sheet.turn()

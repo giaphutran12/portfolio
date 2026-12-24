@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { Figure, SAMPLES } from '@/components/effects/koi/body/animal-body'
+import { AnimalBody, SAMPLES } from '@/components/effects/koi/body/animal-body'
 import { LEGS, LIMITS, seatOf } from '@/components/effects/koi/body/leg'
 import {
   cross,
@@ -25,7 +25,7 @@ const WINDOW = { width: 1440, height: 900 }
 
 function animal(window = WINDOW) {
   const { rail, seats, legs } = makeBeast()
-  const figure = new Figure(3.4, 1.12, { legs, seats })
+  const figure = new AnimalBody(3.4, 1.12, { legs, seats })
   const scene = new Scene(rail, figure)
   scene.lay(window.width, window.height)
   return { rail, figure, scene }

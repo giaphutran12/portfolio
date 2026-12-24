@@ -16,7 +16,7 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import { bell, makeDice, Wander } from '@/components/effects/koi/shared/random'
 import type { Stage } from '@/components/effects/koi/shared/water-effects'
-import { Body } from '@/components/effects/koi/swimming/swimming-body'
+import { SwimmingBody } from '@/components/effects/koi/swimming/swimming-body'
 import { Trail } from '@/components/effects/koi/swimming/trail'
 import { River } from '@/components/effects/koi/water/river'
 import { type Beat, World } from './world'
@@ -68,7 +68,7 @@ function beatsOf(
 
 /** Share of the body that is in the window. */
 function seenOf({ leader, view }: World): number {
-  const { line } = leader.figure
+  const { line } = leader.animalBody
   const inside = line.filter(
     ({ x, y }) =>
       x > 0 && x < view.width && y > view.top && y < view.top + view.height
@@ -79,12 +79,12 @@ function seenOf({ leader, view }: World): number {
 const degrees = (angle: number) => (angle * 180) / Math.PI
 
 function koiBody() {
-  const body = new Body(20, { length: 300, skull: 0.22, dragon: 0 }, 0)
+  const body = new SwimmingBody(20, { length: 300, skull: 0.22, dragon: 0 }, 0)
   body.place(0, 0, 0, 120, { bend: 0, roll: 0, depth: 0 })
   return body
 }
 
-function swim(body: Body, seconds: number, power: number, rate = 1) {
+function swim(body: SwimmingBody, seconds: number, power: number, rate = 1) {
   for (let time = 0; time < seconds; time += 1 / 120) {
     body.step(1 / 120, {
       beat: { rate, power, waves: 0.95 },
@@ -236,12 +236,12 @@ describe('the empty parts of the page', () => {
 describe('one animal', () => {
   test('koi, climber and dragon are the same figure from top to bottom', () => {
     const world = worldAt(0)
-    const { figure } = world.leader
+    const { animalBody } = world.leader
     const beats = beatsOf(world, 26, (time) => time * 760)
     expect(beats).toEqual(['swim', 'scene', 'fly'])
-    expect(world.scene.figure).toBe(figure)
-    expect(world.flight.figure).toBe(figure)
-    expect(figure.shapes).toHaveLength(4)
+    expect(world.scene.animalBody).toBe(animalBody)
+    expect(world.flight.animalBody).toBe(animalBody)
+    expect(animalBody.shapes).toHaveLength(4)
   })
 
   test('only the leader climbs, the others are swept down', () => {
@@ -249,8 +249,8 @@ describe('one animal', () => {
     const world = worldAt(start)
     beatsOf(world, 4, () => start)
     expect(world.others.length).toBeGreaterThan(1)
-    const isSeen = ({ figure }: (typeof world.others)[number]) =>
-      figure.line.some(({ y }) => y < world.view.top + world.view.height)
+    const isSeen = ({ animalBody }: (typeof world.others)[number]) =>
+      animalBody.line.some(({ y }) => y < world.view.top + world.view.height)
     beatsOf(
       world,
       5,
@@ -266,7 +266,7 @@ describe('one animal', () => {
 
   test('nothing jumps where one way of moving hands over to the next', () => {
     const world = worldAt(7000)
-    const { line } = world.leader.figure
+    const { line } = world.leader.animalBody
     let last: { x: number; y: number }[] | null = null
     let top = 0
     let worst = 0
@@ -284,7 +284,7 @@ describe('one animal', () => {
             if (!was) continue
             worst = Math.max(worst, Math.hypot(spot.x - was.x, spot.y - was.y))
           }
-          const unit = leader.figure.head.frame.unit
+          const unit = leader.animalBody.head.frame.unit
           if (size > 0) largest = Math.max(largest, Math.abs(unit / size - 1))
           size = unit
         }
@@ -456,7 +456,7 @@ describe('the dragon stays with the reader', () => {
             if (!(isIn(flight.mouth) || isOut)) trips += 1
             isOut = !isIn(flight.mouth)
             /** Seconds that nothing of him is to be seen. */
-            gone = leader.figure.line.some(isIn) ? 0 : gone + TICK
+            gone = leader.animalBody.line.some(isIn) ? 0 : gone + TICK
             expect(gone).toBeLessThan(1)
           }
         )
@@ -493,13 +493,13 @@ describe('the dragon stays with the reader', () => {
         if (speed > (width < 800 ? 230 : 400)) fast++
         const high = Math.abs(y - (words?.y ?? 0))
         if (high < height * 0.1) over++
-        const { figure } = leader
-        const now = figure.shapes.map(({ palm }, i) => {
-          const { at } = figure.frameAt(figure.seatOf(i))
+        const { animalBody } = leader
+        const now = animalBody.shapes.map(({ palm }, i) => {
+          const { at } = animalBody.frameAt(animalBody.seatOf(i))
           return Math.hypot(palm[0] - at[0], palm[1] - at[1], palm[2] - at[2])
         })
         for (const [i, far] of now.entries()) {
-          const step = Math.abs(far - (feet[i] ?? far)) / figure.unit
+          const step = Math.abs(far - (feet[i] ?? far)) / animalBody.unit
           expect(step).toBeLessThan(0.12)
         }
         feet = now
@@ -557,7 +557,7 @@ describe('the dragon stays with the reader', () => {
         ({ leader }) => {
           ticks++
           const low = Math.max(
-            ...leader.figure.line.map(({ x, y }) =>
+            ...leader.animalBody.line.map(({ x, y }) =>
               x > 0 && x < width && y < top + height / 2 ? y : 0
             )
           )
@@ -622,21 +622,21 @@ describe('the face on the way down', () => {
     let spell = 0
     let ticks = 0
     let shown = 0
-    const { figure } = world.leader
-    let { roll } = figure.line[0] ?? { roll: 0 }
+    const { animalBody } = world.leader
+    let { roll } = animalBody.line[0] ?? { roll: 0 }
     beatsOf(
       world,
       pace === 0 ? 40 : 9000 / pace,
       (time) => AFTER + 60 + time * pace,
       () => {
-        const { up, side } = figure.head.frame
+        const { up, side } = animalBody.head.frame
         /** Tipped farther than this, the brow hides both eyes. */
         spell = up[2] > 0.45 ? spell + TICK : 0
         expect(spell).toBeLessThan(0.36)
         expect(up[2]).toBeGreaterThan(-0.6)
         ticks += 1
         if (Math.abs(side[2]) > 0.6) shown += 1
-        const now = figure.line[0]?.roll ?? 0
+        const now = animalBody.line[0]?.roll ?? 0
         expect(Math.abs(now - roll)).toBeLessThan(FASTEST_FACE * TICK * 1.01)
         roll = now
       }
@@ -652,7 +652,7 @@ describe('feeding', () => {
   /** Feeds from one direction, and watches the head for some seconds. */
   function feedFrom(world: World, way: number, far: number, seconds: number) {
     const { leader, flight, view } = world
-    const { figure } = leader
+    const { animalBody } = leader
     const base = world.isAir ? flight.heading : leader.heading
     const { x, y } = world.isAir ? flight : leader.nose
     const angle = base + (way * Math.PI) / 180
@@ -674,7 +674,7 @@ describe('feeding', () => {
     let lastHeading = base
     for (let time = 0; time < seconds; time += TICK) {
       world.tick(view.top + (world.isAir ? SPAN.travel : 0))
-      const { ahead, up } = figure.head.frame
+      const { ahead, up } = animalBody.head.frame
       const now = [...ahead, ...up]
       if (last && !world.takeJump()) {
         const dot = (from: number) =>
@@ -725,7 +725,7 @@ describe('feeding', () => {
   test('food in the fall is eaten on the way up', () => {
     const world = worldAt(inScene(0.12))
     beatsOf(world, 2, () => inScene(0.12))
-    const [x, y] = world.leader.figure.head.frame.at
+    const [x, y] = world.leader.animalBody.head.frame.at
     world.feed(x, y - 30)
     beatsOf(world, 1, () => inScene(0.12))
     expect(world.bites).toBe(1)
@@ -737,7 +737,7 @@ describe('life', () => {
     const lives = [1, 2].map(() => {
       const world = worldAt(0, 9)
       beatsOf(world, 6, (time) => time * 150)
-      return world.leader.figure.line.map(({ x, y }) => [x, y])
+      return world.leader.animalBody.line.map(({ x, y }) => [x, y])
     })
     expect(lives[0]).toEqual(lives[1] ?? [])
   })

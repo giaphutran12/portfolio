@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { type Figure, SAMPLES } from '@/components/effects/koi/body/animal-body'
+import {
+  type AnimalBody,
+  SAMPLES,
+} from '@/components/effects/koi/body/animal-body'
 import { roundWay } from '@/components/effects/koi/motion/shortest-turn-path'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { turnBetween } from '@/components/effects/koi/shared/numbers'
@@ -20,7 +23,7 @@ const BODY = { home: 1, scene: 0.85 } as const
 
 /** The sharpest turn of the body within three of its own widths, in degrees. */
 function sharpest(
-  { line, halfAt }: Pick<Figure, 'line' | 'halfAt'>,
+  { line, halfAt }: Pick<AnimalBody, 'line' | 'halfAt'>,
   body: number
 ): number {
   const far = [0]
@@ -71,16 +74,16 @@ function goesBack(
   world.span = SPAN
   world.start(far)
   for (let time = 0; time < 5; time += TICK) world.tick(far)
-  const { figure } = world.leader
+  const { animalBody } = world.leader
   const beats = new Set<string>()
   let scroll = far
   let most = 0
   let grows = 1
-  let size = figure.halfAt(0.02)
+  let size = animalBody.halfAt(0.02)
   for (let time = 0; time < 11; time += TICK) {
     scroll = Math.max(scroll - speed * TICK, SPAN.start - 1500)
     world.tick(scroll)
-    const now = figure.halfAt(0.02)
+    const now = animalBody.halfAt(0.02)
     if (world.beat === 'home') grows = Math.max(grows, now / size, size / now)
     size = now
     beats.add(world.beat)
@@ -88,7 +91,7 @@ function goesBack(
       most = Math.max(
         most,
         sharpest(
-          { line: figure.line, halfAt: (at) => figure.halfAt(at) },
+          { line: animalBody.line, halfAt: (at) => animalBody.halfAt(at) },
           BODY[world.beat]
         )
       )

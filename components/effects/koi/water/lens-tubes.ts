@@ -1,4 +1,7 @@
-import type { Figure, Rows } from '@/components/effects/koi/body/animal-body'
+import type {
+  AnimalBody,
+  Rows,
+} from '@/components/effects/koi/body/animal-body'
 import { clamp, mix } from '@/components/effects/koi/shared/numbers'
 
 /** Places along one tube, from before the snout to the tip of the tail. */
@@ -46,7 +49,7 @@ interface Spot {
  * Head and body as one round tube, `SPOTS` places long. The head leads, so
  * there is no seam where the neck begins.
  */
-export function bodySpots(figure: Figure): Spot[] {
+export function bodySpots(figure: AnimalBody): Spot[] {
   const { head, line, growth } = figure
   const { at, ahead, up, unit } = head.frame
   const spots: Spot[] = []
@@ -83,7 +86,7 @@ export function bodySpots(figure: Figure): Spot[] {
 }
 
 /** A leg is a thin tube from the hip to the claws. It ends in nothing. */
-function legSpots(figure: Figure, leg: number): Spot[] {
+function legSpots(figure: AnimalBody, leg: number): Spot[] {
   const shape = figure.shapes[leg]
   if (!shape) return []
   const half = figure.halfAt(figure.seatOf(shape.leg)) * shape.grown
@@ -160,7 +163,7 @@ export interface Tubes {
 export function writeTubes(
   sheet: Rows,
   before: Float32Array,
-  figures: readonly Figure[],
+  figures: readonly AnimalBody[],
   most: number,
   isNew: boolean
 ): Tubes {

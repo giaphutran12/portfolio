@@ -1,6 +1,6 @@
 import {
+  AnimalBody,
   type Bearing,
-  Figure,
   SAMPLES,
 } from '@/components/effects/koi/body/animal-body'
 import type { Crumb } from '@/components/effects/koi/shared/food'
@@ -18,7 +18,7 @@ import {
   Wander,
 } from '@/components/effects/koi/shared/random'
 import type { Flow, River } from '@/components/effects/koi/water/river'
-import { Body, type Drive } from './swimming-body'
+import { type Drive, SwimmingBody } from './swimming-body'
 
 /** Head of a koi, in its own units. */
 const KOI_HEAD = 1.05
@@ -90,8 +90,8 @@ export function characterOf(seed: number, index: number): Character {
 /** One koi: a body that swims, and a mind that decides why. */
 export class Swimmer {
   readonly character: Character
-  readonly figure: Figure
-  readonly body: Body
+  readonly animalBody: AnimalBody
+  readonly swimmingBody: SwimmingBody
   private dice: Dice
   private turning: Wander
   private drift: Wander
@@ -126,7 +126,7 @@ export class Swimmer {
   constructor(
     character: Character,
     station: Point,
-    grows?: ConstructorParameters<typeof Figure>[2]
+    grows?: ConstructorParameters<typeof AnimalBody>[2]
   ) {
     this.character = character
     this.station = station
@@ -134,8 +134,8 @@ export class Swimmer {
     this.turning = new Wander(this.dice, 0.75, 1.7)
     this.drift = new Wander(this.dice, 0.16, 5)
     this.rise_ = new Wander(this.dice, 0.12, 4)
-    this.figure = new Figure(character.seed, character.size, grows)
-    this.body = new Body(
+    this.animalBody = new AnimalBody(character.seed, character.size, grows)
+    this.swimmingBody = new SwimmingBody(
       20,
       { length: this.length, skull: this.skull, dragon: 0 },
       character.seed
@@ -143,22 +143,22 @@ export class Swimmer {
   }
 
   get length() {
-    const { growth } = this.figure
-    return (KOI_HEAD + growth.length) * this.figure.unit
+    const { growth } = this.animalBody
+    return (KOI_HEAD + growth.length) * this.animalBody.unit
   }
 
   get skull() {
-    return KOI_HEAD / (KOI_HEAD + this.figure.growth.length)
+    return KOI_HEAD / (KOI_HEAD + this.animalBody.growth.length)
   }
 
   get nose(): Point {
-    return this.body.at(0)
+    return this.swimmingBody.at(0)
   }
 
   /** Where the skull points right now, wag and all. */
   get bearing(): number {
-    const nose = this.body.at(0)
-    const neck = this.body.at(this.skull * this.length)
+    const nose = this.swimmingBody.at(0)
+    const neck = this.swimmingBody.at(this.skull * this.length)
     return Math.atan2(nose.y - neck.y, nose.x - neck.x)
   }
 
@@ -167,19 +167,19 @@ export class Swimmer {
   }
 
   get middle(): Point {
-    return this.body.at(this.length * 0.4)
+    return this.swimmingBody.at(this.length * 0.4)
   }
 
   /** Puts it down swimming. Only ever used where nobody can see it. */
   place(x: number, y: number, heading: number, speed: number, flow: Flow) {
-    const { body, figure, character } = this
-    body.reshape({ length: this.length, skull: this.skull, dragon: 0 })
-    body.place(x, y, heading, speed, {
+    const { swimmingBody, animalBody, character } = this
+    swimmingBody.reshape({ length: this.length, skull: this.skull, dragon: 0 })
+    swimmingBody.place(x, y, heading, speed, {
       bend: 0,
       roll: 0,
       depth: character.depth,
     })
-    for (const link of body.links) {
+    for (const link of swimmingBody.links) {
       link.vx += flow.x
       link.vy += flow.y
     }
@@ -190,19 +190,19 @@ export class Swimmer {
     this.spin = 0
     this.rate = clamp(speed / (this.length * 0.85), 0.6, 4)
     this.power = 0.8
-    body.rhythm.settle(0.95, this.power)
-    for (const [i, spot] of figure.line.entries()) {
+    swimmingBody.rhythm.settle(0.95, this.power)
+    for (const [i, spot] of animalBody.line.entries()) {
       const far = this.length * mix(this.skull, 1, i / (SAMPLES - 1))
-      Object.assign(spot, body.at(far), { roll: 0, near: 1, lost: 0 })
+      Object.assign(spot, swimmingBody.at(far), { roll: 0, near: 1, lost: 0 })
     }
-    figure.settle()
+    animalBody.settle()
     this.hidden = 0
   }
 
   /** The water it swims in moved with the reader, and it moves along. */
   carry(dy: number) {
-    this.body.shift(0, dy)
-    this.figure.shift(0, dy)
+    this.swimmingBody.shift(0, dy)
+    this.animalBody.shift(0, dy)
   }
 
   /**
@@ -210,19 +210,19 @@ export class Swimmer {
    * moved it. Nothing jumps: same places, same size.
    */
   takeOver(speed: number) {
-    const { body, figure } = this
-    const { line, head } = figure
+    const { swimmingBody, animalBody } = this
+    const { line, head } = animalBody
     const [neck] = line
     if (!neck) return
-    figure.scale *= neck.near
+    animalBody.scale *= neck.near
     const { ahead, at } = head.frame
-    const nose = KOI_HEAD * figure.unit
+    const nose = KOI_HEAD * animalBody.unit
     const way = [
       { x: at[0] + ahead[0] * nose, y: at[1] + ahead[1] * nose },
       ...line.map(({ x, y }) => ({ x, y })),
     ]
-    body.reshape({ length: this.length, skull: this.skull, dragon: 0 })
-    body.lay(way, speed)
+    swimmingBody.reshape({ length: this.length, skull: this.skull, dragon: 0 })
+    swimmingBody.lay(way, speed)
     this.heading = Math.atan2(ahead[1], ahead[0])
     this.aim = this.heading
     this.goalHeading = this.heading
@@ -240,9 +240,9 @@ export class Swimmer {
 
   /** Where the front of the body points, without the wag of the beat. */
   private feel(seconds: number) {
-    const { body, length } = this
-    const nose = body.at(0)
-    const core = body.at(length * CORE)
+    const { swimmingBody, length } = this
+    const nose = swimmingBody.at(0)
+    const core = swimmingBody.at(length * CORE)
     const now = Math.atan2(nose.y - core.y, nose.x - core.x)
     const step = turnBetween(this.heading, now) * Math.min(1, seconds * 11)
     this.heading += step
@@ -334,7 +334,7 @@ export class Swimmer {
   /** How badly it wants to come back into view, and which way that is. */
   private inward({ view, shadow }: Pool): Point {
     const { x, y } = this.nose
-    const { velocity } = this.body
+    const { velocity } = this.swimmingBody
     const { bold } = this.character
     const ahead = 0.9
     const px = x + velocity.x * ahead
@@ -516,9 +516,9 @@ export class Swimmer {
   }
 
   private swim(seconds: number, wish: Order, { river }: Pool) {
-    const { length, body, character } = this
-    if (Math.abs(length - body.build.length) > 0.4) {
-      body.reshape({ length, skull: this.skull, dragon: 0 })
+    const { length, swimmingBody, character } = this
+    if (Math.abs(length - swimmingBody.build.length) > 0.4) {
+      swimmingBody.reshape({ length, skull: this.skull, dragon: 0 })
     }
     const isCurling = this.startle > 0.38
     const turn = turnBetween(this.goalHeading, wish.heading)
@@ -537,8 +537,8 @@ export class Swimmer {
     this.bend += clamp(wanted - this.bend, -slew, slew)
 
     const through =
-      body.through.x * Math.cos(this.heading) +
-      body.through.y * Math.sin(this.heading)
+      swimmingBody.through.x * Math.cos(this.heading) +
+      swimmingBody.through.y * Math.sin(this.heading)
     const need = clamp((wish.speed - through) / length, -1.2, 1.6)
     const wave = length * 1.05
     const rate = clamp(
@@ -567,18 +567,18 @@ export class Swimmer {
       brake: clamp((through - wish.speed) / length - 0.35) * 0.5,
       flowAt: (x, y, flow) => river.flowAt(x, y, flow),
     }
-    body.step(seconds, drive)
+    swimmingBody.step(seconds, drive)
   }
 
   /** Hands the swimming line to the figure, for the skin and the fins. */
   pose(seconds: number) {
-    const { body, figure, length, skull, wish } = this
-    const { line } = figure
+    const { swimmingBody, animalBody, length, skull, wish } = this
+    const { line } = animalBody
     const from = skull * length
     for (const [i, spot] of line.entries()) {
       const far = from + ((length - from) * i) / (SAMPLES - 1)
-      const { x, y } = body.at(far)
-      const mark = body.trail.read(far)
+      const { x, y } = swimmingBody.at(far)
+      const mark = swimmingBody.trail.read(far)
       spot.x = x
       spot.y = y
       spot.roll = mark.roll
@@ -586,9 +586,10 @@ export class Swimmer {
       spot.lost = 0
       spot.near = 1
     }
-    const nose = body.at(0)
-    const neck = body.at(from)
-    const speed = Math.hypot(body.through.x, body.through.y) / length
+    const nose = swimmingBody.at(0)
+    const neck = swimmingBody.at(from)
+    const speed =
+      Math.hypot(swimmingBody.through.x, swimmingBody.through.y) / length
     const bearing: Bearing = {
       heading: Math.atan2(nose.y - neck.y, nose.x - neck.x),
       lift: 0,
@@ -598,7 +599,7 @@ export class Swimmer {
       pace: 0,
       rush: clamp(speed / 2),
     }
-    figure.follow(seconds, bearing)
+    animalBody.follow(seconds, bearing)
   }
 
   /** Seconds since any of it was on screen. */

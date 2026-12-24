@@ -61,12 +61,12 @@ export class Arrival {
 }
 
 function layUnder({ leader, view }: Waters, { spine, speed }: LoaderKoi) {
-  const { body, figure, length, skull } = leader
+  const { swimmingBody, animalBody, length, skull } = leader
   const way = spine.map(({ x, y }) => ({ x, y: y + view.top }))
-  body.reshape({ length, skull, dragon: 0 })
-  body.lay(way, speed)
-  body.through = body.velocity
+  swimmingBody.reshape({ length, skull, dragon: 0 })
+  swimmingBody.lay(way, speed)
+  swimmingBody.through = swimmingBody.velocity
   leader.pose(TICK)
   /** Its photo has quiet fins. They would fly forward when it slows down. */
-  figure.settle()
+  animalBody.settle()
 }

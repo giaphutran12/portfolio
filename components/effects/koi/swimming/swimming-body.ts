@@ -82,7 +82,7 @@ export interface Pull {
  * A body in water. Muscles bend it, water resists, and where it goes comes
  * out of that. Nothing in here moves the body directly.
  */
-export class Body {
+export class SwimmingBody {
   readonly links: Link[]
   readonly rhythm: Rhythm
   readonly trail = new Trail()

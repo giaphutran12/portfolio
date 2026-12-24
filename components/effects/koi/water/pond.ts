@@ -1,4 +1,4 @@
-import type { Figure } from '@/components/effects/koi/body/animal-body'
+import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import type { Painter } from '@/components/effects/koi/drawing/animal-painter'
 import { brushSurface } from '@/components/effects/koi/drawing/brush'
 import {
@@ -223,7 +223,7 @@ export class Pond {
   }
 
   record(
-    figures: readonly Figure[],
+    figures: readonly AnimalBody[],
     hasJumped: boolean,
     food: readonly Morsel[]
   ) {
@@ -320,7 +320,7 @@ export class Pond {
   }
 
   draw(
-    figures: readonly Figure[],
+    figures: readonly AnimalBody[],
     look: Look,
     words: readonly Words[],
     boxes: readonly Box[]

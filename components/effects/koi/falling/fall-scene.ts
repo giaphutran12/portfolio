@@ -1,6 +1,6 @@
 import type {
+  AnimalBody,
   Bearing,
-  Figure,
   Sample,
 } from '@/components/effects/koi/body/animal-body'
 import { SAMPLES } from '@/components/effects/koi/body/animal-body'
@@ -164,7 +164,7 @@ const NOD = [
  */
 export class Scene {
   readonly rail: Rail
-  readonly figure: Figure
+  readonly animalBody: AnimalBody
   shot: Shot = { x: 0, y: 0, zoom: 1 }
   private shots: Shot[] = []
   window = { width: 1, height: 1 }
@@ -182,9 +182,9 @@ export class Scene {
   /** For the bench: holds the head at these angles instead. */
   held: { yaw: number; nod: number; size?: number } | null = null
 
-  constructor(rail: Rail, figure: Figure) {
+  constructor(rail: Rail, figure: AnimalBody) {
     this.rail = rail
-    this.figure = figure
+    this.animalBody = figure
   }
 
   /** Plans the camera for a window of this size. */
@@ -263,7 +263,7 @@ export class Scene {
     this.isNew = !isFar
     if (isFar) {
       this.join = null
-      this.figure.settle()
+      this.animalBody.settle()
     }
     this.shot = this.shotAt(at)
     this.lastTop = top
@@ -271,14 +271,14 @@ export class Scene {
 
   /** Where the koi waits for the scene to begin, in pixels of the window. */
   get start(): { x: number; y: number; scale: number } {
-    const { rail, figure, window: view } = this
+    const { rail, animalBody, window: view } = this
     const shot = this.shotAt(0)
     const unit = unitAt(0)
     const spot = rail.read(riddenAt(rail, 0) - unit * 1.2, newPlace())
     return {
       x: (spot.x - shot.x) * shot.zoom + view.width / 2,
       y: (spot.y - shot.y) * shot.zoom + view.height / 2,
-      scale: (unit * spot.near * shot.zoom) / (60 * figure.size),
+      scale: (unit * spot.near * shot.zoom) / (60 * animalBody.size),
     }
   }
 
@@ -301,7 +301,7 @@ export class Scene {
 
   /** Its size at the end of the scene, as `Figure.scale`. */
   get lastScale() {
-    return (unitAt(1) * this.shotAt(1).zoom) / (60 * this.figure.size)
+    return (unitAt(1) * this.shotAt(1).zoom) / (60 * this.animalBody.size)
   }
 
   shotAt(at: number): Shot {
@@ -330,14 +330,14 @@ export class Scene {
       look = { x: 0, y: 0 },
     }: { top: number; look?: { x: number; y: number } }
   ) {
-    const { rail, figure, place, window: view } = this
+    const { rail, animalBody, place, window: view } = this
     this.effort = effortAt(at)
     const shot = this.shotAt(at)
     const last = this.shot
     const by = shot.zoom / last.zoom
     const { width, height } = view
     if (seconds > 0) {
-      figure.carry(
+      animalBody.carry(
         by,
         width / 2 + (last.x - shot.x) * shot.zoom - (width / 2) * by,
         top +
@@ -351,23 +351,23 @@ export class Scene {
     const toX = (x: number) => (x - shot.x) * shot.zoom + width / 2
     const toY = (y: number) => (y - shot.y) * shot.zoom + height / 2 + top
 
-    figure.air.over({ width, height, top })
+    animalBody.air.over({ width, height, top })
     this.now = at
     if (this.join) this.join.age += seconds
     const growth = growthAt(rail, at)
-    const was = this.isNew ? figure.line.map((spot) => ({ ...spot })) : null
-    const wasScale = figure.scale
-    figure.growth = growth
+    const was = this.isNew ? animalBody.line.map((spot) => ({ ...spot })) : null
+    const wasScale = animalBody.scale
+    animalBody.growth = growth
     const unit = unitAt(at) * koiSizeAt(this.size, at)
-    figure.stout = stoutAt(this.size, at)
-    figure.scale = (unit * shot.zoom) / (growth.unit * figure.size)
+    animalBody.stout = stoutAt(this.size, at)
+    animalBody.scale = (unit * shot.zoom) / (growth.unit * animalBody.size)
     const head = riddenAt(rail, at)
     const long = growth.length * unit
     const side = growth.side
     const face = rail.faceAt(head)
     /** The far loop dries out only once the near coil has closed over it. */
     const drying = mix(0.35, 1.3, rise(0.82, 0.9, at))
-    for (const [i, spot] of figure.line.entries()) {
+    for (const [i, spot] of animalBody.line.entries()) {
       const behind = this.behindOf(i, (i / (SAMPLES - 1)) * long)
       rail.read(head - behind, place)
       spot.x = toX(place.x)
@@ -378,7 +378,7 @@ export class Scene {
       spot.near = place.near
       spot.lost = place.dry * drying
     }
-    fillOut(figure.line, evenAt(at))
+    fillOut(animalBody.line, evenAt(at))
     const isMoving = Math.abs(at - this.lastAt) > 1e-5
     this.lastAt = at
     this.rest = clamp(this.rest + seconds * (isMoving ? -4 : 0.7))
@@ -392,7 +392,7 @@ export class Scene {
           ? this.slidesOf(was, { head, long, toX, toY, zoom: shot.zoom })
           : null
       this.beginJoin(was, {
-        size: wasScale / figure.scale,
+        size: wasScale / animalBody.scale,
         heading,
         from: head,
         slides,
@@ -416,12 +416,12 @@ export class Scene {
         nod: (through(NOD, at) + look.y * 0.08) * Math.abs(sideways),
       },
     }
-    figure.follow(seconds, bearing)
+    animalBody.follow(seconds, bearing)
   }
 
   /** The finished dragon is never quite still. The head keeps its place. */
   private breathe(at: number, unit: number) {
-    const { line, clock } = this.figure
+    const { line, clock } = this.animalBody
     const high =
       BREATH.high *
       unit *
@@ -466,7 +466,7 @@ export class Scene {
       slides: readonly Landing[] | null
     }
   ) {
-    const { line, head } = this.figure
+    const { line, head } = this.animalBody
     const [ax, ay] = head.frame.ahead
     this.isNew = false
     const landed = slides?.[0]?.far ?? 0
@@ -556,10 +556,10 @@ export class Scene {
 
   /** Brings it onto the rail. Returns how far the head is still turned. */
   private stepJoin(): number {
-    const { join, figure } = this
+    const { join, animalBody } = this
     if (!join) return 0
     const left = this.joinLeft
-    for (const [i, spot] of figure.line.entries()) {
+    for (const [i, spot] of animalBody.line.entries()) {
       const off = join.spots[i]
       if (!off) continue
       spot.x += off.x * left

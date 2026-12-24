@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { type Figure, SAMPLES } from '@/components/effects/koi/body/animal-body'
+import {
+  type AnimalBody,
+  SAMPLES,
+} from '@/components/effects/koi/body/animal-body'
 import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import type { Stage } from '@/components/effects/koi/shared/water-effects'
@@ -15,7 +18,7 @@ const quiet: Stage = {
 }
 
 /** How deep two pieces of the body stand in each other: 1 is all the way. */
-function worstBite(figure: Figure): number {
+function worstBite(figure: AnimalBody): number {
   let worst = 0
   const { line } = figure
   for (let i = 0; i < SAMPLES; i += 2) {
@@ -51,12 +54,12 @@ function fliesFor(seconds: number, screen: { width: number; height: number }) {
     for (let time = 0; time < seconds; time += TICK) {
       world.tick(FAR)
       if (time < 3) continue
-      const { figure } = world.leader
-      const bite = worstBite(figure)
+      const { animalBody } = world.leader
+      const bite = worstBite(animalBody)
       seen.frames++
       if (bite > 0.15) seen.bites++
       seen.worst = Math.max(seen.worst, bite)
-      for (const { z } of figure.line) seen.high = Math.max(seen.high, z)
+      for (const { z } of animalBody.line) seen.high = Math.max(seen.high, z)
     }
   }
   return seen
@@ -78,7 +81,7 @@ describe('the dragon does not fly through itself', () => {
     for (let step = 0; step <= 60; step++) {
       const scroll = SPAN.start + SPAN.travel * (step / 60) * 0.999
       for (let i = 0; i < 20; i++) world.tick(scroll)
-      expect(worstBite(world.leader.figure)).toBeLessThan(0.05)
+      expect(worstBite(world.leader.animalBody)).toBeLessThan(0.05)
     }
   }, 60_000)
 

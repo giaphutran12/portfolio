@@ -182,7 +182,7 @@ function curve(a: number, b: number, c: number, d: number, t: number) {
 }
 
 /** Everything on a creature that is not its swimming line. */
-export class Figure {
+export class AnimalBody {
   readonly seed: number
   /** Own size, 1 for the leader. */
   readonly size: number

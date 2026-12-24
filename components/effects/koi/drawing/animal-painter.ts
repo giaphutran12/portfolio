@@ -23,7 +23,7 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import {
-  type Figure,
+  type AnimalBody,
   HINGE,
   JAW_SHUTS,
   KNOTS,
@@ -152,7 +152,7 @@ export class Painter {
   private headShape: BufferGeometry
   private legShape: BufferGeometry
   private furShape: InstancedBufferGeometry
-  private puppets = new Map<Figure, Puppet>()
+  private puppets = new Map<AnimalBody, Puppet>()
   private food: { mesh: Mesh; shape: InstancedBufferGeometry; look: Uniforms }
   private meal: readonly Morsel[] = []
   private mealBefore: readonly Morsel[] = []
@@ -253,7 +253,7 @@ export class Painter {
   }
 
   /** Builds the parts for one animal. Done ahead, not in the middle of a move. */
-  add(figure: Figure): Puppet {
+  add(figure: AnimalBody): Puppet {
     const known = this.puppets.get(figure)
     if (known) return known
     const { scene, brush, bones, ropes } = this
@@ -394,7 +394,7 @@ export class Painter {
 
   /** Takes note of where everything is, once a tick. */
   record(
-    figures: readonly Figure[],
+    figures: readonly AnimalBody[],
     hasJumped: boolean,
     food: readonly Morsel[] = []
   ) {
@@ -436,7 +436,7 @@ export class Painter {
    * Paints between the last two ticks: at `share` 0 the one before, at 1 the
    * last one. Leaves the graphics card as if nothing had been set.
    */
-  draw(figures: readonly Figure[], { size, top }: View, share = 1) {
+  draw(figures: readonly AnimalBody[], { size, top }: View, share = 1) {
     const { renderer, target, bones, ropes, puppets } = this
     if (!target) return
     for (const [figure, { meshes }] of puppets) {
@@ -500,7 +500,7 @@ export class Painter {
     shape.instanceCount = count
   }
 
-  private pose(puppet: Puppet, figure: Figure, share: number) {
+  private pose(puppet: Puppet, figure: AnimalBody, share: number) {
     const { now, before, body, head, legs, legMeshes } = puppet
     const { growth } = figure
     const set = (of: Uniforms, name: string, value: unknown) => {
@@ -550,7 +550,7 @@ export class Painter {
   /** Fins, tail, whiskers and loose hair, eight numbers for each stroke. */
   private listStrokes(
     strokes: InstancedBufferGeometry,
-    figure: Figure,
+    figure: AnimalBody,
     first: number
   ) {
     const a = strokes.getAttribute('strands') as InstancedBufferAttribute

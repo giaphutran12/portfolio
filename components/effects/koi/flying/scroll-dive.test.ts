@@ -90,8 +90,8 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
       world.tick(scroll)
       time += TICK
       const { leader, flight, view, beat, at, dive } = world
-      const { figure } = leader
-      const [x, y] = figure.head.frame.at
+      const { animalBody } = leader
+      const [x, y] = animalBody.head.frame.at
       const head = { x, y: y - view.top }
       seen.push({
         since: time - total,
@@ -100,13 +100,16 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
         head,
         mouth: { x: flight.mouth.x, y: flight.mouth.y - view.top },
         step: last ? Math.hypot(head.x - last.x, head.y - last.y) : 0,
-        length: lengthOf(figure.line),
+        length: lengthOf(animalBody.line),
         heading: flight.heading,
         spin: flight.spin,
         speed: flight.speed,
         isDiving: dive.isOn,
         at,
-        line: figure.line.map((spot) => ({ x: spot.x, y: spot.y - view.top })),
+        line: animalBody.line.map((spot) => ({
+          x: spot.x,
+          y: spot.y - view.top,
+        })),
         hasJumped: world.takeJump(),
       })
       last = head
@@ -163,7 +166,7 @@ describe('the dragon at any speed of the wheel', () => {
   test.each(flicks)('%s %d px, life %d', (name, _, seed, parts) => {
     const from = startOf(name)
     const world = worldAt(from, { seed })
-    const before = lengthOf(world.leader.figure.line)
+    const before = lengthOf(world.leader.animalBody.line)
     const seen = flick(world, from, parts, 1.6)
 
     expect(seen.every(({ beat }) => beat === 'fly')).toBe(true)
@@ -290,7 +293,7 @@ describe('the dragon at any speed of the wheel', () => {
       )
       expect(turned?.time).toBeLessThan(0.3 + 0.32)
       const quickest = DIVE_TURN * TICK + 1e-6
-      const wide = world.leader.figure.halfAt(0.1) * 2
+      const wide = world.leader.animalBody.halfAt(0.1) * 2
       for (const [i, { heading, line }] of seen.entries()) {
         const last = seen[i - 1]
         if (!last) continue

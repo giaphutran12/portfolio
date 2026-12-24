@@ -37,14 +37,14 @@ const written = (...values: number[]) =>
 const hundredths = (value: number) => value * 100
 
 function bodySpots({ leader }: World) {
-  const { line } = leader.figure
+  const { line } = leader.animalBody
   return BODY_SPOTS.flatMap(
     (share) => line[Math.round(share * (line.length - 1))] ?? []
   )
 }
 
 function hairTips({ leader, view }: World): number[] {
-  return leader.figure
+  return leader.animalBody
     .groups()
     .filter(({ strands }) => strands[0]?.isFresh === false)
     .filter((_, i) => i % 3 === 0)
@@ -56,8 +56,8 @@ function hairTips({ leader, view }: World): number[] {
 
 function fingerprintOf({ world, marks }: Visit, second: number): Fingerprint {
   const { leader, view, meal, others } = world
-  const { figure } = leader
-  const { frame, jaw } = figure.head
+  const { animalBody } = leader
+  const { frame, jaw } = animalBody.head
   const [headX, headY, headZ] = frame.at
   return {
     beat: world.beat,
@@ -76,7 +76,7 @@ function fingerprintOf({ world, marks }: Visit, second: number): Fingerprint {
       ...bodySpots(world).map(({ roll }) => hundredths(roll))
     ),
     legs: written(
-      ...figure.shapes.flatMap(({ knee, ankle, toes }) => [
+      ...animalBody.shapes.flatMap(({ knee, ankle, toes }) => [
         knee[0],
         knee[1] - view.top,
         ankle[0],
@@ -87,9 +87,9 @@ function fingerprintOf({ world, marks }: Visit, second: number): Fingerprint {
     ),
     jaw: written(hundredths(jaw)),
     size: written(
-      figure.unit,
+      animalBody.unit,
       frame.unit,
-      ...BODY_SPOTS.map((share) => figure.halfAt(share))
+      ...BODY_SPOTS.map((share) => animalBody.halfAt(share))
     ),
     hair:
       second <= HAIR_IS_REPEATABLE_SECONDS ? written(...hairTips(world)) : '',

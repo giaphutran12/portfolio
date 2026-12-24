@@ -43,7 +43,7 @@ export class Shoal {
         x: mix(0.12, 0.88, dice()),
         y: mix(0.25, 0.82, dice()),
       })
-      fish.figure.scale = waters.fit
+      fish.animalBody.scale = waters.fit
       others.push(fish)
       if (isStart) {
         const flow = { x: 0, y: 0 }
@@ -72,7 +72,7 @@ export class Shoal {
     const { waters } = this
     const pool = waters.pool()
     for (const fish of this.fish) {
-      fish.figure.scale = waters.fit
+      fish.animalBody.scale = waters.fit
       fish.carry(carried + this.sweep(fish, isNearFall))
       for (let i = 0; i < 2; i++) fish.step(PART, pool)
       fish.pose(TICK)

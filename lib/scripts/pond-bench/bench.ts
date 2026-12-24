@@ -117,7 +117,7 @@ for (const [name, range] of [
 ] as const) {
   slider(name, range, TUNE[name], (value) => {
     TUNE[name] = value
-    world.leader.body.reshape(world.leader.body.build)
+    world.leader.swimmingBody.reshape(world.leader.swimmingBody.build)
   })
 }
 canvas.addEventListener('pointerup', ({ clientX, clientY }) => {
@@ -132,7 +132,7 @@ function strokeLine(points: readonly (readonly [number, number])[]) {
 
 function drawBody(top: number) {
   const { leader, isAir, flight } = world
-  const spots = isAir ? flight.figure.line : leader.body.links
+  const spots = isAir ? flight.animalBody.line : leader.swimmingBody.links
   const { girths } = isAir ? { girths: 46 } : { girths: leader.length * 0.115 }
   pen.lineCap = 'round'
   pen.strokeStyle = '#f0e8da'
@@ -150,7 +150,7 @@ function drawBody(top: number) {
   if (!hasArrows || isAir) return
   pen.strokeStyle = '#d0402a'
   pen.lineWidth = 1.5
-  for (const { x, y, fx, fy } of leader.body.pulls) {
+  for (const { x, y, fx, fy } of leader.swimmingBody.pulls) {
     strokeLine([
       [x, y - top],
       [x + fx * 0.05, y - top + fy * 0.05],
@@ -162,7 +162,7 @@ function measure() {
   const { leader, facts, isAir } = world
   const speed = Math.hypot(facts.vx, facts.vy)
   if (isAir) return `dragon ${speed.toFixed(0)} px/s`
-  const last = leader.body.links.at(-1)
+  const last = leader.swimmingBody.links.at(-1)
   const middle = leader.middle
   if (last && speed > 5) {
     const aside =

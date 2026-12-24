@@ -68,14 +68,14 @@ const beside = ({ flight }: World, degrees: number, far: number): Point => {
 function minuteOf(seed: number, drops: Drops) {
   const world = flying(seed)
   const { flight, leader, view } = world
-  const { figure } = leader
+  const { animalBody } = leader
   const seen = { turning: 0, ring: Number.POSITIVE_INFINITY, flip: 0, fed: 0 }
   let turned = 0
   let low = 0
   let high = 0
   let { heading } = flight
   let { bites } = world
-  let ahead = [...figure.head.frame.ahead]
+  let ahead = [...animalBody.head.frame.ahead]
   for (let tick = 0; tick < MINUTE; tick++) {
     const drop = drops(world, tick)
     if (drop) {
@@ -100,7 +100,7 @@ function minuteOf(seed: number, drops: Drops) {
     low = Math.min(low, turned)
     high = Math.max(high, turned)
     seen.turning = Math.max(seen.turning, (high - low) * DEGREES)
-    const now = [...figure.head.frame.ahead]
+    const now = [...animalBody.head.frame.ahead]
     const same = now.reduce((sum, v, i) => sum + v * (ahead[i] ?? 0), 0)
     /** What he holds in his teeth he shakes, faster than he ever turns. */
     const calm = world.meal.mouthfuls.length > 0 ? 0.6 : 1
@@ -112,17 +112,17 @@ function minuteOf(seed: number, drops: Drops) {
     }
     ahead = now
     if (isHungry && tick % 6 === 0) {
-      seen.ring = Math.min(seen.ring, smallestRing(figure.line))
+      seen.ring = Math.min(seen.ring, smallestRing(animalBody.line))
     }
   }
-  const inside = figure.line.filter(
+  const inside = animalBody.line.filter(
     ({ x, y }) =>
       x > 0 && x < view.width && y > view.top && y < view.top + view.height
   )
   return {
     ...seen,
     world,
-    share: inside.length / figure.line.length,
+    share: inside.length / animalBody.line.length,
   }
 }
 
@@ -142,7 +142,7 @@ describe('a minute of feeding', () => {
       3,
       ({ leader }, tick) =>
         tick < 960 && tick % 240 === 0
-          ? { ...(leader.figure.line[60] as Point) }
+          ? { ...(leader.animalBody.line[60] as Point) }
           : null,
     ],
     [

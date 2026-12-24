@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { Figure } from '@/components/effects/koi/body/animal-body'
+import { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import { TICK } from '@/components/effects/koi/shared/clock'
 
 import { bodySpots, ROWS, SPOTS, writeTubes } from './lens-tubes'
 
 /** A figure laid out straight, its head to the right, moved on by `by`. */
-function straight(by = 0): Figure {
-  const figure = new Figure(3, 1)
+function straight(by = 0): AnimalBody {
+  const figure = new AnimalBody(3, 1)
   const gap = figure.length / (figure.line.length - 1)
   for (const [i, spot] of figure.line.entries()) {
     Object.assign(spot, { x: 900 + by - i * gap, y: 400, z: 0, near: 1 })

@@ -1,6 +1,6 @@
 import {
+  type AnimalBody,
   type Bearing,
-  type Figure,
   SAMPLES,
   type Sample,
 } from '@/components/effects/koi/body/animal-body'
@@ -114,7 +114,7 @@ const airNear = (share: number) => mix(1, 0.36, rise(0.04, 1, share))
  * and it rolls to its other side slowly, over its back.
  */
 export class Flight {
-  readonly figure: Figure
+  readonly animalBody: AnimalBody
   private track: Step[] = []
   /** Distance flown since the last written step. */
   private since = 0
@@ -172,15 +172,15 @@ export class Flight {
   /** How much the tail swings. It waits until the body is straight. */
   private whip = 0
 
-  constructor(figure: Figure) {
-    this.figure = figure
+  constructor(figure: AnimalBody) {
+    this.animalBody = figure
     this.dice = makeDice(figure.seed + 0.77)
     this.waver = new Wander(this.dice, 0.5, 2.4)
   }
 
   /** Flies on from the line it lies on right now, head first. */
   begin(speed: number, heading?: number) {
-    const { line } = this.figure
+    const { line } = this.animalBody
     const [neck, second] = line
     if (!(neck && second)) return
     const turns = Math.round(neck.roll / (Math.PI * 2)) * Math.PI * 2
@@ -210,8 +210,8 @@ export class Flight {
     this.rolling = 0
     this.face = this.roll
     this.facing = 0
-    this.yaw = this.figure.head.yaw / (Math.sin(this.face) || 1)
-    this.nod = this.figure.head.nod
+    this.yaw = this.animalBody.head.yaw / (Math.sin(this.face) || 1)
+    this.nod = this.animalBody.head.nod
     this.lift = 0
     this.spin = 0
     this.lead = 0
@@ -222,20 +222,20 @@ export class Flight {
     this.airy = 0
     this.loose = 0
     this.sized = 0
-    this.jaw = this.figure.head.jaw
+    this.jaw = this.animalBody.head.jaw
     this.bite.forget()
     this.leapt = 0
-    this.figure.lump = null
+    this.animalBody.lump = null
   }
 
   /** A whole body laid out behind a spot, for an entrance from out of view. */
   enter(x: number, y: number, heading: number, speed: number) {
-    const { figure } = this
+    const { animalBody } = this
     this.flank = Math.cos(heading) <= 0 ? 1 : -1
     const roll = this.flank * UPRIGHT
-    for (const [i, spot] of figure.line.entries()) {
+    for (const [i, spot] of animalBody.line.entries()) {
       const share = i / (SAMPLES - 1)
-      const far = share * figure.length * 0.7
+      const far = share * animalBody.length * 0.7
       const bend = Math.sin(far / 230) * 46 * rise(0, 300, far)
       spot.x = x - Math.cos(heading) * far - Math.sin(heading) * bend
       spot.y = y - Math.sin(heading) * far + Math.cos(heading) * bend
@@ -250,12 +250,12 @@ export class Flight {
     this.sized = 1
     this.stretch = 0
     this.whip = 0
-    figure.settle()
+    animalBody.settle()
   }
 
   /** Smallest circle it can fly, in pixels. */
   get radius() {
-    const least = Math.max(80, this.figure.halfAt(0.1) * 2.6)
+    const least = Math.max(80, this.animalBody.halfAt(0.1) * 2.6)
     return Math.max(least, this.speed / FASTEST_TURN)
   }
 
@@ -353,7 +353,7 @@ export class Flight {
 
   /** The tightest bend of a dive, in pixels. */
   get tightest() {
-    return Math.max(85, this.figure.halfAt(0.1) * DIVE_BEND)
+    return Math.max(85, this.animalBody.halfAt(0.1) * DIVE_BEND)
   }
 
   private ending(seconds: number, course: Partial<Course>) {
@@ -367,7 +367,7 @@ export class Flight {
 
   /** He leaps to the side of his back, with the head and the neck alone. */
   private leap(seconds: number) {
-    this.leapt += this.bite.leap(seconds, this.figure.unit * this.flank)
+    this.leapt += this.bite.leap(seconds, this.animalBody.unit * this.flank)
   }
 
   /** Off its way, to the right. */
@@ -379,14 +379,14 @@ export class Flight {
   /** Where the food lies that he holds: in his teeth, or tossed up before them. */
   get held(): { x: number; y: number } {
     const { x, y } = this.maw
-    const { ahead, unit } = this.figure.head.frame
+    const { ahead, unit } = this.animalBody.head.frame
     const far = this.bite.ahead * unit
     return { x: x + ahead[0] * far, y: y + ahead[1] * far }
   }
 
   /** Like a snake: where its way leads over its own body, the head goes higher. */
   private rollOver(seconds: number) {
-    const { figure, x, y, heading, spin, speed } = this
+    const { animalBody, x, y, heading, spin, speed } = this
     const height = heightOver(
       {
         x,
@@ -394,13 +394,13 @@ export class Flight {
         heading,
         spin,
         speed,
-        half: Math.max(figure.halfAt(0.1), figure.unit * HEAD),
+        half: Math.max(animalBody.halfAt(0.1), animalBody.unit * HEAD),
       },
       this.track,
       {
         stride: STRIDE,
-        length: figure.length,
-        halfAt: (share) => figure.halfAt(share),
+        length: animalBody.length,
+        halfAt: (share) => animalBody.halfAt(share),
       }
     )
     /** The track home has its own depth, and its loops are clear of each other. */
@@ -426,7 +426,7 @@ export class Flight {
     const meal = this.bite.chew(seconds, { jaw: this.jaw, hungry })
     if (meal) {
       this.jaw = meal.jaw
-      this.figure.lump = meal.lump
+      this.animalBody.lump = meal.lump
     }
     this.bite.throwHead(seconds)
     this.gape(seconds)
@@ -467,7 +467,7 @@ export class Flight {
   /** Starts along the way home, where `scale` is the size of the animal. */
   mount(scale: number) {
     this.ridden = 0
-    const { spans, track, figure } = this
+    const { spans, track, animalBody } = this
     let i = 0
     for (const [k, step] of track.entries()) {
       const far = this.since + (k - 1) * STRIDE
@@ -475,7 +475,7 @@ export class Flight {
       const start = spans[i] ?? 0
       const gap = (spans[i + 1] ?? 0) - start
       const share = gap > 0 ? clamp((far - start) / gap) : 0
-      const { line } = figure
+      const { line } = animalBody
       step.near = mix(line[i]?.near ?? 1, line[i + 1]?.near ?? 1, share)
     }
     this.isHoming = true
@@ -487,7 +487,7 @@ export class Flight {
   dismount() {
     this.isHoming = false
     this.isOnRail = false
-    this.resize(this.figure.scale * this.nearHere)
+    this.resize(this.animalBody.scale * this.nearHere)
     this.nearNow = 1
   }
 
@@ -497,10 +497,10 @@ export class Flight {
 
   /** Another scale, and nothing looks any bigger or smaller for it. */
   private resize(scale: number) {
-    const { figure, track } = this
-    const by = figure.scale / scale
+    const { animalBody, track } = this
+    const by = animalBody.scale / scale
     for (const step of track) step.near *= by
-    figure.scale = scale
+    animalBody.scale = scale
   }
 
   /** Follows a designed path at its own speed. Returns the share behind it. */
@@ -618,7 +618,7 @@ export class Flight {
   private bodyAt(far: number): Step {
     const here = this.placeAt(far)
     const wide =
-      Math.min(far * 0.4, this.figure.unit * HEAVY) *
+      Math.min(far * 0.4, this.animalBody.unit * HEAVY) *
       this.airy *
       (1 - this.stretch)
     if (wide < 1) return here
@@ -642,9 +642,9 @@ export class Flight {
 
   /** Lays the body out behind the head. A slow wave runs down it. */
   pose(seconds: number) {
-    const { figure, speed, airy, sized, spans, clock, stretch } = this
-    const { line, unit } = figure
-    const gap = figure.length / (SAMPLES - 1)
+    const { animalBody, speed, airy, sized, spans, clock, stretch } = this
+    const { line, unit } = animalBody
+    const gap = animalBody.length / (SAMPLES - 1)
     const calm = clamp(1.1 - speed / 1100, 0.2, 1) * airy
     let far = 0
     let last = this.placeAt(0)
@@ -712,8 +712,8 @@ export class Flight {
       wind: 1,
       look: this.gaze,
     }
-    figure.easeTip(this.eased)
-    figure.follow(seconds, bearing)
+    animalBody.easeTip(this.eased)
+    animalBody.follow(seconds, bearing)
   }
 
   /**
@@ -743,7 +743,7 @@ export class Flight {
       step.x += dx
       step.y += dy
     }
-    this.figure.shift(dx, dy)
+    this.animalBody.shift(dx, dy)
   }
 
   /**
@@ -761,15 +761,15 @@ export class Flight {
 
   /** Where the jaws are, on the page. */
   get mouth(): { x: number; y: number } {
-    const [x, y] = this.figure.head.frame.at
-    const { ahead, unit } = this.figure.head.frame
+    const [x, y] = this.animalBody.head.frame.at
+    const { ahead, unit } = this.animalBody.head.frame
     return { x: x + ahead[0] * unit * 1.5, y: y + ahead[1] * unit * 1.5 }
   }
 
   /** Between the open jaws, where the teeth meet. */
   get maw(): { x: number; y: number } {
-    const [x, y] = this.figure.head.frame.at
-    const { ahead, up, unit } = this.figure.head.frame
+    const [x, y] = this.animalBody.head.frame.at
+    const { ahead, up, unit } = this.animalBody.head.frame
     return {
       x: x + (ahead[0] * 1.35 - up[0] * 1.32) * unit,
       y: y + (ahead[1] * 1.35 - up[1] * 1.32) * unit,

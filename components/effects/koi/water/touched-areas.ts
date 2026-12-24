@@ -1,4 +1,4 @@
-import type { Figure } from '@/components/effects/koi/body/animal-body'
+import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import { PADDING } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
 import { rise } from '@/components/effects/koi/shared/numbers'
@@ -48,7 +48,7 @@ export function around(
 }
 
 /** Where a long body bends the page: a chain of small boxes, not one large. */
-export function alongBody({ line, unit, head }: Figure): Box[] {
+export function alongBody({ line, unit, head }: AnimalBody): Box[] {
   const step = 10
   const room = unit + LENS_REACH
   const [x, y] = head.frame.at
@@ -69,7 +69,7 @@ export const calmFor = (box: Box): Calm => ({
 })
 
 /** Narrow pushes along a body, stronger and weaker as its skin runs by. */
-export function flanksOf(figure: Figure, clock: number): Push[] {
+export function flanksOf(figure: AnimalBody, clock: number): Push[] {
   const { line } = figure
   const found: Push[] = []
   let far: number = CREST.gap

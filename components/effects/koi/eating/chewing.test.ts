@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { Figure } from '@/components/effects/koi/body/animal-body'
+import { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import { makeBeast, Scene } from '@/components/effects/koi/falling/fall-scene'
 import { TICK } from '@/components/effects/koi/shared/clock'
 
@@ -31,7 +31,7 @@ describe('the bite', () => {
   test('he opens wide, the pearl is between his teeth, he shuts, chews and swallows', () => {
     const world = flying()
     const { flight, view } = world
-    const { figure } = world.leader
+    const { animalBody } = world.leader
     expect(world.beat).toBe('fly')
     world.feed(
       Math.max(120, Math.min(1320, flight.x + Math.cos(flight.heading) * 420)),
@@ -41,7 +41,7 @@ describe('the bite', () => {
     let widest = 0
     for (let i = 0; i < 600 && world.bites === 0; i++) {
       world.tick(TOP)
-      widest = Math.max(widest, figure.head.jaw)
+      widest = Math.max(widest, animalBody.head.jaw)
     }
     expect(world.bites).toBe(1)
     expect(widest).toBeGreaterThan(1.3)
@@ -54,23 +54,23 @@ describe('the bite', () => {
       gap = Math.hypot((last?.x ?? 0) - x, (last?.y ?? 0) - y)
       world.tick(TOP)
     }
-    expect(gap).toBeLessThan(figure.head.frame.unit * 0.4)
-    expect(figure.head.jaw).toBeLessThan(0.1)
+    expect(gap).toBeLessThan(animalBody.head.frame.unit * 0.4)
+    expect(animalBody.head.jaw).toBeLessThan(0.1)
 
     const lumps: number[] = []
     let chews = 0
     let isOpen = false
     for (let time = 0; time < 2.3; time += TICK) {
       world.tick(TOP)
-      if (figure.lump) lumps.push(figure.lump.at)
+      if (animalBody.lump) lumps.push(animalBody.lump.at)
       if (time > 1) continue
-      if (!isOpen && figure.head.jaw > 0.2) chews++
-      isOpen = figure.head.jaw > 0.2
+      if (!isOpen && animalBody.head.jaw > 0.2) chews++
+      isOpen = animalBody.head.jaw > 0.2
     }
     expect(chews).toBeGreaterThanOrEqual(2)
     expect(lumps.length).toBeGreaterThan(40)
     expect(lumps).toEqual(lumps.toSorted((a, b) => a - b))
-    expect(figure.lump).toBeNull()
+    expect(animalBody.lump).toBeNull()
   })
 })
 
@@ -94,32 +94,32 @@ test('nothing pulls the pearl to him: it only sinks until his jaws are there', (
 test('with his catch he leaps, shakes it, and lands on his way again', () => {
   const world = flying()
   const { flight, view } = world
-  const { figure } = world.leader
+  const { animalBody } = world.leader
   world.feed(720, view.top + 400)
   while (world.bites === 0) world.tick(TOP)
-  const calm = figure.head.yaw
+  const calm = animalBody.head.yaw
   let high = 0
   let shaken = 0
   let aside = 0
   for (let time = 0; time < 1.8; time += TICK) {
     world.tick(TOP)
-    const [head] = figure.line
+    const [head] = animalBody.line
     const { x, y, heading } = flight
     const dx = (head?.x ?? 0) - x
     const dy = (head?.y ?? 0) - y
     aside = dy * Math.cos(heading) - dx * Math.sin(heading)
     high = Math.max(high, Math.abs(aside))
-    shaken = Math.max(shaken, Math.abs(figure.head.yaw - calm))
+    shaken = Math.max(shaken, Math.abs(animalBody.head.yaw - calm))
   }
-  expect(high).toBeGreaterThan(figure.unit)
+  expect(high).toBeGreaterThan(animalBody.unit)
   expect(shaken).toBeGreaterThan(0.2)
-  expect(Math.abs(aside)).toBeLessThan(figure.unit)
+  expect(Math.abs(aside)).toBeLessThan(animalBody.unit)
 })
 
 test('the head leaps, and the body behind it does not go through that', () => {
   const world = flying()
   const { flight, leader } = world
-  const { line, unit } = leader.figure
+  const { line, unit } = leader.animalBody
   for (let i = 0; i < 5; i++) world.feed(720, world.view.top + 400)
   let head = 0
   let body = 0
@@ -184,7 +184,7 @@ describe('five pearls', () => {
 
 test('a leg that moves along the body never jumps to a new direction', () => {
   const beast = makeBeast()
-  const figure = new Figure(3.4, 1.12, beast)
+  const figure = new AnimalBody(3.4, 1.12, beast)
   const scene = new Scene(beast.rail, figure)
   scene.lay(1440, 810)
   scene.take(0, 0, true)
@@ -253,7 +253,7 @@ test('what he has eaten never hangs in the air', () => {
   const climb = flying()
   climb.start(1000 + 2000 * 0.2)
   expect(climb.beat).toBe('scene')
-  const [x, y] = climb.leader.figure.head.frame.at
+  const [x, y] = climb.leader.animalBody.head.frame.at
   climb.feed(x, y)
   for (let i = 0; i < 5; i++) climb.tick(1400)
   expect(climb.bites).toBe(1)

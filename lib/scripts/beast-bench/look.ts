@@ -1,4 +1,4 @@
-import { Figure } from '@/components/effects/koi/body/animal-body'
+import { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import { DRAGON } from '@/components/effects/koi/body/growth'
 import { Painter } from '@/components/effects/koi/drawing/animal-painter'
 import { makeBrush, SCREEN } from '@/components/effects/koi/drawing/brush'
@@ -55,7 +55,7 @@ interface Ask {
 let painter: Painter | null = null
 const lay = new Shader(gl, SCREEN, INK)
 const { rail, seats, legs } = makeBeast()
-const figure = new Figure(3.4, 1.12, { legs, seats })
+const figure = new AnimalBody(3.4, 1.12, { legs, seats })
 const scene = new Scene(rail, figure)
 
 /** The finished dragon in flight, its head in the middle of the picture. */
