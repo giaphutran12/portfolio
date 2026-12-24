@@ -227,8 +227,8 @@ const visit = async (size: FieldSize, isSmall: boolean) => {
 
   run(50, QUICK_FRAME_MS, (frame) =>
     field.setSwimmers([
-      { x: width * 0.2 + frame * 3, y: height * 0.5, vx: 7.8, vy: 0.4 },
-      { x: width * 0.5, y: height * 2, vx: 7.8, vy: 0.4 },
+      { x: width * 0.2 + frame * 3, y: height * 0.5, vx: 3, vy: 0.4 / 2.6 },
+      { x: width * 0.5, y: height * 2, vx: 3, vy: 0.4 / 2.6 },
     ])
   )
   close('a koi')

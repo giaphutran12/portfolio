@@ -295,8 +295,8 @@ export class PondLife {
       ({ swimmingBody: { velocity }, nose }): SwimmerSpot => ({
         x: nose.x,
         y: nose.y - this.lastScroll,
-        vx: velocity.x * seconds * 2.6,
-        vy: velocity.y * seconds * 2.6,
+        vx: velocity.x * seconds,
+        vy: velocity.y * seconds,
       })
     )
     window.dispatchEvent(new CustomEvent(SWIMMERS_EVENT, { detail }))

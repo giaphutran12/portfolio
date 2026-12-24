@@ -10,8 +10,6 @@ import {
 } from './stroke'
 import { STEP } from './surface'
 
-/** Koi send where they swam times this. */
-const SWIMMER_STRETCH = 2.6
 const SWIMMER_FRAMES_A_SECOND = 60
 const SWIMMER_MARGIN = 60
 const RING_LIFE_SECONDS = 0.7
@@ -33,7 +31,7 @@ export class Touches {
   swim(swimmers: readonly SwimmerSpot[], height: number) {
     for (const { x, y, vx, vy } of swimmers) {
       if (y < -SWIMMER_MARGIN || y > height + SWIMMER_MARGIN) continue
-      const from = { x: x - vx / SWIMMER_STRETCH, y: y - vy / SWIMMER_STRETCH }
+      const from = { x: x - vx, y: y - vy }
       this.swims.push({ from, to: { x, y } })
     }
   }
