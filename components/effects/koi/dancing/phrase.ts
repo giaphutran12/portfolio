@@ -87,6 +87,7 @@ function leadTo(end: Pose, flight: Flight, { one }: DanceGround): LaidStroke {
     rolls: 0,
     isStraight: false,
     isGentle: false,
+    isShow: false,
   }
 }
 
