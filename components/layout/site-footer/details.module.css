@@ -20,14 +20,14 @@
 .halo,
 .shutter,
 .glint,
-.petals > *,
+.petals > div,
 .motes > * {
   position: absolute;
   animation-play-state: paused;
 }
 
 [data-seen] :is(.halo, .shutter, .glint),
-[data-seen] :is(.petals, .motes) > * {
+[data-seen] :is(.petals, .motes) > div {
   animation-play-state: running;
 }
 
@@ -67,31 +67,47 @@
   animation: spark 7s ease-in-out 2s infinite;
 }
 
-/* Around the cross: petals land among those that lie there */
+/* Around the cross: petals land among those that lie there, and stay. The box
+   is the whole floor, see fallen.ts. */
 
 .petals {
-  top: 80%;
-  left: 12%;
-  width: 78%;
-  height: 14%;
+  top: 76.7%;
+  left: 0;
+  width: 100%;
+  height: 23.3%;
 }
 
-.petals > * {
+.petals > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.petals > div {
   --drop: 62vw;
   --drift: 9vw;
   --line: 1px;
-  width: calc(var(--size) * 9px);
-  aspect-ratio: 1.5;
+  aspect-ratio: 1.7;
   border-radius: 80% 20% 70% 30%;
   /* An ink line around it and a shadow on one end, like the drawn ones */
-  background: linear-gradient(
-    115deg,
-    var(--color-paper) 60%,
-    color-mix(in srgb, var(--color-paper) 78%, var(--color-background))
-  );
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--color-background) var(--dark), transparent) 0 0
+    ),
+    linear-gradient(
+      115deg,
+      var(--color-paper) 60%,
+      color-mix(in srgb, var(--color-paper) 74%, var(--color-background))
+    );
   box-shadow: 0 0 0 var(--line) var(--color-background);
   opacity: 0;
-  animation: fall var(--pace) linear var(--late) infinite;
+  rotate: var(--turn);
+  /* A round of `lie` ends when the petal has landed, and one of `fall` when it
+     is gone from above the same petal on the floor. */
+  animation:
+    fall var(--pace) linear var(--late) infinite,
+    lie var(--pace) linear calc(var(--late) - var(--pace) * 0.2) infinite;
 }
 
 /* The parley: a candle behind the one lit window. The halo lights the drawn
@@ -171,17 +187,14 @@
   }
 
   .petals {
-    top: 74%;
-    left: 8%;
-    width: 38%;
-    height: 17%;
+    top: 64.6%;
+    height: 35.4%;
   }
 
-  .petals > * {
+  .petals > div {
     --drop: 24vw;
     --drift: 4vw;
     --line: max(1px, 0.09vw);
-    width: calc(var(--size) * 0.85vw);
   }
 
   .halo {
@@ -222,44 +235,44 @@
 @keyframes fall {
   0% {
     opacity: 0;
-    transform: translate(
-        calc(var(--drift) * var(--side)),
-        calc(var(--drop) * -1)
-      )
-      rotate3d(1, 0.4, 0.6, 0deg);
+    transform: rotate3d(1, 0.4, 0.6, -415deg);
+    translate: calc(-50% + var(--drift) * var(--side)) calc(-50% - var(--drop));
   }
 
   12% {
-    opacity: 0.9;
+    opacity: 1;
   }
 
   25% {
-    transform: translate(
-        calc(var(--drift) * var(--side) * -0.4),
-        calc(var(--drop) * -0.68)
-      )
-      rotate3d(1, 0.4, 0.6, 170deg);
+    transform: rotate3d(1, 0.4, 0.6, -245deg);
+    translate: calc(-50% - var(--drift) * var(--side) * 0.4)
+      calc(-50% - var(--drop) * 0.68);
   }
 
   50% {
-    transform: translate(
-        calc(var(--drift) * var(--side) * 0.55),
-        calc(var(--drop) * -0.32)
-      )
-      rotate3d(1, 0.4, 0.6, 330deg);
+    transform: rotate3d(1, 0.4, 0.6, -85deg);
+    translate: calc(-50% + var(--drift) * var(--side) * 0.55)
+      calc(-50% - var(--drop) * 0.32);
   }
 
   72%,
   100% {
-    transform: translate(0, 0) rotate3d(1, 0.2, 0.3, 415deg);
+    transform: rotate3d(1, 0.4, 0.6, 0deg);
+    translate: -50% -50%;
   }
 
-  90% {
-    opacity: 0.85;
+  92% {
+    opacity: 1;
   }
 
   100% {
     opacity: 0;
+  }
+}
+
+@keyframes lie {
+  to {
+    visibility: visible;
   }
 }
 

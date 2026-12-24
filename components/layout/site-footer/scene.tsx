@@ -2,8 +2,10 @@
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { crossOver, type Shot } from './crossing'
-import { Dust, Flag, Flecks, Glint, Sky, WIDE, Window } from './details'
+import { Dust, Flag, Glint, Motes, Sky, Window } from './details'
+import { Petals } from './petals'
 import s from './scene.module.css'
+import { WIDE } from './wide'
 
 const SCENES = [
   {
@@ -215,14 +217,14 @@ export function Scene() {
                 <Glint />
               </>
             )}
-            {sceneAt(scene).file === 'around' && <Flecks kind="petals" />}
+            {sceneAt(scene).file === 'around' && <Petals />}
             {sceneAt(scene).file === 'parley' && (
               <>
                 <Window />
                 <Dust />
               </>
             )}
-            {sceneAt(scene).file === 'upright' && <Flecks kind="motes" />}
+            {sceneAt(scene).file === 'upright' && <Motes />}
             {sceneAt(scene).file === 'chess' && (
               <>
                 <div className={s.glow} />
