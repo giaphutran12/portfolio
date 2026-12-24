@@ -256,8 +256,8 @@ export class World {
     this.meal.drift(this.view, this)
     this.shoal.stock(this.wanted(), false)
     this.lead(scroll)
-    if (this.isAir) this.meal.chew(this.flight.held)
-    else this.meal.mouthful = null
+    if (this.isAir) this.meal.chew(this.flight.held, this.flight.bite)
+    else this.meal.mouthfuls = []
     this.shoal.step(this.carried, this.nearness > 0)
     for (const fish of this.others) {
       if (fish.ate) this.meal.taken(fish, fish.ate)

@@ -1,4 +1,4 @@
-import { JAWS_CLOSE } from './bite'
+import type { Bite } from './bite'
 import { clamp, mix, type Point, rise } from './numbers'
 import type { Dice } from './random'
 import type { River } from './river'
@@ -7,13 +7,17 @@ import { type Morsel, type Stage, TICK } from './stage'
 import type { Crumb, Swimmer } from './swimmer'
 
 const MOST_CRUMBS = 9
+/** Pieces that wait in his mouth lie so far from the first one, in pixels. */
+const TUCKED = 7
 
 /** All the food there is: what floats about, and what is between his jaws. */
 export class Meal {
   crumbs: Crumb[] = []
   bites = 0
-  /** What lies between his jaws, until they have closed over it. */
-  mouthful: Crumb | null = null
+  /** What lies between his jaws. Every last slam takes one of them. */
+  mouthfuls: Crumb[] = []
+  private slams = 0
+  private eaten = 0
   private readonly stage: Stage
   private readonly dice: Dice
 
@@ -68,40 +72,56 @@ export class Meal {
     this.stage.ring(x, y, 1.6)
   }
 
-  eatAt({ x, y }: Point, reach: number): boolean {
-    let hasEaten = false
+  /** How many pieces his jaws have caught there. */
+  eatAt({ x, y }: Point, reach: number): number {
+    let caught = 0
     for (const crumb of this.crumbs) {
       if (crumb.isEaten || Math.hypot(crumb.x - x, crumb.y - y) > reach)
         continue
       crumb.isEaten = true
-      hasEaten = true
+      caught += 1
       this.bites += 1
-      this.mouthful = { ...crumb, age: 0 }
+      this.mouthfuls.push({ ...crumb, age: 0 })
     }
-    return hasEaten
+    return caught
   }
 
-  /** The jaws close over it, and it is gone. */
-  chew(maw: Point) {
-    const { mouthful } = this
-    if (!mouthful) return
-    mouthful.age += TICK
-    const share = clamp(mouthful.age / 0.12)
-    mouthful.x = mix(mouthful.x, maw.x, share)
-    mouthful.y = mix(mouthful.y, maw.y, share)
-    if (mouthful.age < JAWS_CLOSE) return
-    this.stage.splash(maw.x, maw.y, { count: 12, force: 260, wide: 6 })
-    this.stage.ring(maw.x, maw.y, 1.6)
-    this.mouthful = null
+  /** Sparks fly with every slam of the jaws, and at the last one it is gone. */
+  chew(maw: Point, bite: Bite) {
+    const { mouthfuls, stage } = this
+    const gone = bite.eaten - this.eaten
+    if (gone > 0) {
+      const force = 1 + bite.great
+      stage.splash(maw.x, maw.y, {
+        count: 12 * force,
+        force: 260 * force,
+        wide: 6,
+      })
+      stage.ring(maw.x, maw.y, 1.6 * force)
+      mouthfuls.splice(0, gone)
+    } else if (bite.slams > this.slams) {
+      stage.splash(maw.x, maw.y, { count: 5, force: 200, wide: 4 })
+      stage.ring(maw.x, maw.y, 0.8)
+    }
+    this.eaten = bite.eaten
+    this.slams = bite.slams
+    if (!bite.isFull) this.mouthfuls = []
+    for (const [i, one] of this.mouthfuls.entries()) {
+      one.age += TICK
+      const share = clamp(one.age / 0.12)
+      const aside = i === 0 ? 0 : TUCKED
+      one.x = mix(one.x, maw.x + Math.cos(i * 2.4) * aside, share)
+      one.y = mix(one.y, maw.y + Math.sin(i * 2.4) * aside, share)
+    }
   }
 
   /** Food as it is drawn. A pearl grows with the head that eats it. */
   served({ unit, fit }: { unit: number; fit: number }): Morsel[] {
     const pearl = Math.max(9, unit * 0.38)
     const grain = 5 * Math.max(0.8, fit)
-    const { mouthful } = this
+    const { mouthfuls } = this
     const seen = this.crumbs.filter(({ isEaten }) => !isEaten)
-    if (mouthful) seen.push(mouthful)
+    seen.push(...mouthfuls)
     return seen.map((crumb) => ({
       x: crumb.x,
       y: crumb.y,
@@ -109,7 +129,7 @@ export class Meal {
       kind: crumb.kind,
       size:
         (crumb.kind === 'pearl' ? pearl : grain) *
-        (crumb === mouthful ? 1 : rise(0, 0.22, crumb.age)),
+        (mouthfuls.includes(crumb) ? 1 : rise(0, 0.22, crumb.age)),
     }))
   }
 }

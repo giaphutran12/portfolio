@@ -458,10 +458,12 @@ export class Pilot {
     const { mouth, maw, heading } = flight
     const { unit, line } = leader.figure
     const reach = unit * 1.3 + 14
-    if (meal.eatAt(flight.maw, unit * BITES + 6)) {
+    const caught = meal.eatAt(flight.maw, unit * BITES + 6)
+    flight.bite.isMore = meal.crumbs.some(({ isEaten }) => !isEaten)
+    if (caught > 0) {
       this.exit = null
       feeding.bit()
-      flight.bite.start(meal.crumbs.some(({ isEaten }) => !isEaten))
+      flight.bite.start(caught)
     }
     flight.bite.strike = this.strikeAt(maw)
     return feeding.course(TICK, {
