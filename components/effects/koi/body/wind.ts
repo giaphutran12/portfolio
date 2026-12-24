@@ -101,7 +101,7 @@ export class WindField {
   }
 
   /** Reads the air at a place on the page. */
-  at(x: number, y: number, out: Point): Point {
+  at(x: number, y: number, out: Point = { x: 0, y: 0 }): Point {
     const { cell, sky } = this
     const gx = x / cell + 0.5
     const gy = (y - sky.top) / cell + 0.5

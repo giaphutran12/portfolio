@@ -3,6 +3,7 @@ import {
   AnimalBody,
   SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
+import { gapToSkin } from '@/components/effects/koi/body/body-legs'
 import { LIMITS, seatOf } from '@/components/effects/koi/body/leg'
 import { LEGS } from '@/components/effects/koi/body/leg-drawings'
 import {
@@ -269,7 +270,7 @@ describe('the legs, at 200 steps', () => {
         if (before) jump = Math.max(jump, angle(before, way))
         last.set(leg, way)
         if (grown < 1) continue
-        deepest = Math.min(deepest, figure.gapAt(shape, share).gap / half)
+        deepest = Math.min(deepest, gapToSkin(figure, shape, share).gap / half)
       }
     }
     expect(deepest).toBeGreaterThan(-0.12)

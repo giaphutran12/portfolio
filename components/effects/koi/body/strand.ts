@@ -5,7 +5,7 @@ import {
   wayIn,
 } from '@/components/effects/koi/shared/frame'
 import type { Point } from '@/components/effects/koi/shared/numbers'
-import type { Vec } from '@/components/effects/koi/shared/vectors'
+import type { Vec, Vec3 } from '@/components/effects/koi/shared/vectors'
 import type { WindField } from './wind'
 
 /**
@@ -14,14 +14,14 @@ import type { WindField } from './wind'
  * arrives late, swings past and settles.
  */
 export interface StrandPlan {
-  root: Vec
+  root: Vec3
   /** Where the root sits before and after its lock has grown. */
-  grows?: readonly [from: Vec, to: Vec]
+  grows?: readonly [from: Vec3, to: Vec3]
   /** Which way it grows at the root and at the tip, in the creature's axes. */
-  way: Vec
-  tip: Vec
+  way: Vec3
+  tip: Vec3
   /** The way at every knot, for something with a shape of its own. */
-  ways?: readonly Vec[]
+  ways?: readonly Vec3[]
   length: number
   knots: number
   /** How strongly it holds its shape, 1 for a fin ray, 0.1 for hair. */
@@ -30,7 +30,7 @@ export interface StrandPlan {
   drag: number
 }
 
-interface Knot {
+export interface Knot {
   x: number
   y: number
   z: number
