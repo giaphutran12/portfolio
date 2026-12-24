@@ -12,12 +12,9 @@ type Gl = WebGL2RenderingContext
 type Values = Record<string, Value>
 
 export type Size = readonly [width: number, height: number]
-/** What is there now, and the picture its next moment is drawn into. */
 export type SurfacePair = [now: Surface, next: Surface]
-/** Eight numbers for one copy of a strip. */
 export type CopyRow = readonly number[]
 
-/** From here on everything lands in `target`, or on the page without one. */
 export function openPicture(gl: Gl, target: Surface | null) {
   const { width, height } = target ?? gl.canvas
   gl.bindFramebuffer(gl.FRAMEBUFFER, target?.frame ?? null)
@@ -63,7 +60,6 @@ export function drawCopies(
   gl.bindVertexArray(null)
 }
 
-/** Fills `target` with nothing but these spots, laid over one another. */
 export function drawSpots(
   gl: Gl,
   target: Surface,
@@ -79,7 +75,6 @@ export function drawSpots(
   stopBlending(gl)
 }
 
-/** One moment of a picture that is worked out from the moment before. */
 export function advance(
   gl: Gl,
   pair: SurfacePair,
@@ -106,7 +101,6 @@ export function dropSurfaces(gl: Gl, surfaces: readonly Surface[]) {
   for (const surface of surfaces) dropSurface(gl, surface)
 }
 
-/** How many cells of so many page pixels cover a page of this size. */
 export const cellsOf = ([width, height]: Size, cellPx: number): Size => [
   Math.ceil(width / cellPx),
   Math.ceil(height / cellPx),

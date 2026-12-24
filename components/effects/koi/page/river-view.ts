@@ -2,7 +2,6 @@ import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import type { FallView } from '@/components/effects/koi/water/water-strokes'
 import type { World } from '@/components/effects/koi/world/world'
 
-/** The page as a river: which way it is read, and how large the window is. */
 export interface RiverPage {
   climbs: boolean
   width: number

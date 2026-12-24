@@ -1,8 +1,6 @@
-/** Something of the page that the pond can draw itself, bent. */
 export interface Drawn {
   element: HTMLElement
   isUnder: boolean
-  /** The attribute that hides the real one. */
   mark: string
 }
 

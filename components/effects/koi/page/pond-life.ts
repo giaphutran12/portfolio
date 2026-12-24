@@ -17,7 +17,6 @@ import { bodiesOf, dripsOf, StirredWater, swimmersOf } from './stirred-water'
 import { readWindow, type WindowNow } from './window-now'
 
 const SMALL_SCREEN = 800
-/** Share of the window that the canvas is taller at either end. */
 const MARGIN = 0.14
 const MOST_TICKS = 4
 /** Share of the loose ink that stays off the words over the page. */
@@ -50,7 +49,6 @@ export class PondLife {
   private readonly isSmall = window.innerWidth < SMALL_SCREEN
   private sharpness = sharpnessOf(window.devicePixelRatio)
   private screen = { width: 1, height: 1 }
-  /** The page as it was laid last, to tell whether it changed. */
   private laidFor = ''
   private pointer: { x: number; y: number; atMs: number } | null = null
   private nextFrame = 0
@@ -151,7 +149,6 @@ export class PondLife {
     this.nextFrame = 0
   }
 
-  /** From a spot in the window to one in the water. */
   private inWater(x: number, y: number) {
     return { x, y: y + this.world.view.top }
   }
@@ -198,7 +195,6 @@ export class PondLife {
     this.judge.note(elapsedMs, performance.now() - beganMs, this.world)
   }
 
-  /** Lives through the ticks since the last frame, spread over the scroll. */
   private catchUp(seconds: number, now: WindowNow) {
     this.owedSeconds = Math.min(this.owedSeconds + seconds, TICK * MOST_TICKS)
     const ticks = Math.floor(this.owedSeconds / TICK + 1e-6)
@@ -232,7 +228,6 @@ export class PondLife {
     return Math.round(clamp(scrollY - this.screen.height * MARGIN, 0, most))
   }
 
-  /** The page runs on while the fall holds still. The water does not. */
   private waterTop(now: WindowNow) {
     return this.canvasTop(now) - now.scrollY + this.world.view.top
   }
@@ -270,7 +265,6 @@ export class PondLife {
     this.canvas.style.transform = `translateY(${canvasTop}px)`
   }
 
-  /** The light sections that are on the canvas, by their heights in the water. */
   private bandsOf(
     sections: readonly { rect: DOMRect; ground: Band['ground'] }[],
     top: number

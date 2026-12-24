@@ -63,7 +63,6 @@ async function loadDrawings(): Promise<Drawings> {
   return { PainterOfAnimals, head, leg }
 }
 
-/** Null where the card cannot draw into pictures of real numbers. */
 function openCard(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
   sizeCanvas(canvas)
   const gl = canvas.getContext('webgl2', {
@@ -80,7 +79,6 @@ function openCard(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
   return canDraw ? gl : null
 }
 
-/** Paints the brush, then has everything ready that draws the animals. */
 async function preparePainter(
   { pond, world }: PondLife,
   { PainterOfAnimals, head, leg }: Drawings
@@ -151,7 +149,6 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
   return close
 }
 
-/** From here on it moves, and hears the reader and the window. */
 function bringToLife(life: PondLife, signal: AbortSignal) {
   const how = { passive: true, signal } as const
   const root = document.documentElement

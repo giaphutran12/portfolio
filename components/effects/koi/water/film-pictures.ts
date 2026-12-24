@@ -7,7 +7,6 @@ import { rise } from '@/components/effects/koi/shared/numbers'
 
 /** Seconds a picture takes to give way, once the card has it. */
 const PICTURE_YIELDS = 0.5
-/** A photo is copied a little larger than it stands on the screen. */
 const PHOTO_ROOM = 1.3
 
 export interface Float extends Box {
@@ -25,7 +24,6 @@ export interface Film extends Float {
 
 interface FilmPicture {
   texture: WebGLTexture
-  /** Second of the film that is on the card, or null while nothing is. */
   copiedSecond: number | null
   /** When it was first there to be bent, on the clock of the pond. */
   since: number | null
@@ -34,7 +32,6 @@ interface FilmPicture {
 const isPhoto = (media: Film['media']): media is HTMLImageElement =>
   media instanceof HTMLImageElement
 
-/** Width of the whole picture for one of its height. */
 export const shapeOf = (media: Film['media']) =>
   isPhoto(media)
     ? media.naturalWidth / media.naturalHeight
@@ -52,7 +49,6 @@ async function unpackPhoto(image: HTMLImageElement, widthPx: number) {
   })
 }
 
-/** The films and photos the card has a copy of, so none is copied twice. */
 export class FilmPictures {
   private readonly gl: WebGL2RenderingContext
   private readonly pictures = new Map<Film['media'], FilmPicture>()
@@ -61,7 +57,6 @@ export class FilmPictures {
     this.gl = gl
   }
 
-  /** The picture as it is now, or null while there is nothing to bend. */
   read(film: Film, { clock, ratio }: { clock: number; ratio: number }) {
     const { media } = film
     const picture = this.pictures.get(media) ?? this.add(film, ratio)

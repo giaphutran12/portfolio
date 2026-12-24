@@ -1,11 +1,9 @@
-/** A spot of the canvas in page pixels, y down, where the card wants it. */
 export const ON_CANVAS = `
 vec4 onCanvas(vec2 spot, vec2 size) {
   vec2 share = spot / size;
   return vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, 0.0, 1.0);
 }`
 
-/** How far a place is outside a box with round corners, below 0 inside it. */
 export const ROUND_BOX = `
 float outsideOf(vec2 place, vec2 middle, vec2 half_, float corner) {
   vec2 q = abs(place - middle) - half_ + corner;

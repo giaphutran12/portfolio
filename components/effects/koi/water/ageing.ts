@@ -1,4 +1,3 @@
-/** Everything that ages: a drop, a streak of wind, a ring, a wet place. */
 export function agedBy<Mortal extends { age: number }>(
   mortals: readonly Mortal[],
   seconds: number,

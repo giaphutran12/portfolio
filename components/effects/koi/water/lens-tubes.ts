@@ -35,7 +35,6 @@ interface Spot {
   half: number
 }
 
-/** The two entries of a list around `place`, and how far it is between them. */
 function neighbours<Entry>(list: readonly Entry[], place: number) {
   const i = Math.min(list.length - 2, Math.floor(place))
   const from = list[i] as Entry
@@ -43,7 +42,6 @@ function neighbours<Entry>(list: readonly Entry[], place: number) {
   return { from, to, share: place - i }
 }
 
-/** So many spots, each made from its share of the way, 0 to 1. */
 const spotsAlong = (count: number, spotAt: (share: number) => Spot) =>
   Array.from({ length: count }, (_, i) => spotAt(i / (count - 1)))
 
@@ -72,7 +70,6 @@ function headSpots({ head, growth }: AnimalBody): Spot[] {
   })
 }
 
-/** It begins where the head ends, which is nearer the front on a long body. */
 function trunkSpots(figure: AnimalBody): Spot[] {
   const { spine, growth } = figure
   const start = Math.min(0.4, 0.45 / growth.length)
@@ -126,7 +123,6 @@ function legSpots(
 /** Speed of the skin along the body, smoothed over about a tenth of a second. */
 const SMOOTH = 0.16
 
-/** How far the skin moved since `before`, toward the head. */
 function slideOf(spots: readonly Spot[], i: number, before: Point): number {
   const { x, y } = spots[i] as Spot
   const near = spots[Math.max(0, i - 1)] as Spot

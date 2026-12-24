@@ -5,7 +5,6 @@ import { copyPicture, makePictureTexture } from './picture-textures'
 import { sharpnessOf, snapTo } from './screen-pixels'
 import { putUnder } from './under-water'
 
-/** Room round a block for its letters to bend in. */
 export const PADDING = 44
 /** Letters are drawn finer than the screen, as the lens makes them larger. */
 const FINER = 2
@@ -20,7 +19,6 @@ function signatureOf(element: HTMLElement): string {
   return `${element.offsetWidth}x${element.offsetHeight}${glyphs}`
 }
 
-/** The size of a block with its room, before any scaling. */
 const roomySize = ({ offsetWidth, offsetHeight }: HTMLElement) => ({
   width: offsetWidth + PADDING * 2,
   height: offsetHeight + PADDING * 2,

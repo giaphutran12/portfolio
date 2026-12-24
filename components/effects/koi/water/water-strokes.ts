@@ -42,7 +42,6 @@ export interface FallView {
   dry: number
 }
 
-/** One kind of stroke: how it is painted, and where each of them stands. */
 class Strokes {
   private readonly gl: WebGL2RenderingContext
   private readonly shader: Shader

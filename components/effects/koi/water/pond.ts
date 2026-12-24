@@ -36,7 +36,6 @@ import { type FallView, Water } from './water-strokes'
 import { type Drip, type Push, WaterSurface } from './water-surface'
 
 const QUIET_CELL = 6
-/** Pixels of the drawn picture for one of the page, at most. */
 const SHARPEST = { animals: 1.5, water: 1.25 } as const
 /** Paint is judged over so many page pixels, wider than one scale. */
 const BROAD = 9
@@ -69,7 +68,6 @@ export interface Line extends Box {
   paint: BorderLine['paint']
 }
 
-/** A block of words, and where it is on the canvas. */
 export interface Print {
   words: Words
   box: Box
@@ -121,7 +119,6 @@ const edgesOf = ({ left, top, width, height }: Box) => [
   height,
 ]
 
-/** A shader's list has a fixed length: what is missing is 0, the rest is cut. */
 const listOf = (length: number, numbers: readonly number[]) =>
   Float32Array.from({ length }, (_, i) => numbers[i] ?? 0)
 
@@ -190,7 +187,6 @@ export class Pond {
     return [this.size.width, this.size.height]
   }
 
-  /** The size of a picture with so many pixels for one of the page, at most. */
   private pixelsAt(sharpest: number): Size {
     const { width, height, ratio } = this.size
     const sharpness = Math.min(sharpest, ratio)
@@ -213,7 +209,6 @@ export class Pond {
     lens.resize(this.area)
   }
 
-  /** A canvas is emptied when its size is set, even to the same one. */
   private resizeCanvas() {
     const { canvas } = this.gl
     const [width, height] = this.pixelsAt(this.size.ratio)
@@ -276,7 +271,6 @@ export class Pond {
     return this.painter?.picture ?? this.nothing
   }
 
-  /** What every shader over the page may ask for. */
   private sceneOf({ top, tidy, bands, floats, isFlying }: Look) {
     const { size, surface } = this
     return {

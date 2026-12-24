@@ -7,7 +7,6 @@ import {
 } from './shared-shaders'
 
 export const MOST_FLOATS = 12
-/** How far around words and films the water still keeps quiet. */
 const CALM_REACH = 54
 
 /** Soft discs, added up: pushes on the water, or drops of ink. */

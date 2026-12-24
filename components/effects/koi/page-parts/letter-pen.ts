@@ -1,4 +1,3 @@
-/** Writes the letters of a block on a canvas, each where the page has it. */
 export interface Pen {
   context: CanvasRenderingContext2D
   left: number
@@ -28,7 +27,6 @@ function measureFont(context: CanvasRenderingContext2D, font: string): Reach {
   return { up, down }
 }
 
-/** The same, rounded as in the page. */
 function reachOf({ context, grid }: Pen, style: CSSStyleDeclaration): Reach {
   const font = fontOf(style, `${Number.parseFloat(style.fontSize) * grid}px`)
   const known = REACHES.get(`${font} ${grid}`)

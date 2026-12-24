@@ -23,16 +23,13 @@ import type { WindowNow } from './window-now'
 interface Moment {
   now: WindowNow
   nowMs: number
-  /** From the top of the canvas to the top of the window. */
   offset: number
   canvasHeight: number
-  /** Where the surface moves, in canvas pixels. */
   wet: readonly Box[]
 }
 
 interface PlacedWords {
   words: Words
-  /** Null for a block that nobody sees. */
   box: Box | null
 }
 
@@ -45,7 +42,6 @@ interface PlacedLine {
 const isTouched = (box: Box, wet: readonly Box[]) =>
   wet.some((spot) => touches(spot, box))
 
-/** Everything on the page that the pond bends or keeps off. */
 export class PagePieces {
   words: Words[] = []
   private readonly pictures: WordPictures
@@ -75,7 +71,6 @@ export class PagePieces {
     if (words) this.pictures.forget(words)
   }
 
-  /** Looks through the whole page again, one part after the other. */
   *find(): Generator<void> {
     this.letGo()
     this.seen.clear()
@@ -105,7 +100,6 @@ export class PagePieces {
     this.rules = []
   }
 
-  /** Only reads. The page may be written to once all of this is known. */
   read(moment: Moment) {
     const { now, nowMs, offset, canvasHeight, wet } = moment
     this.lids.look(now.height)
@@ -140,7 +134,6 @@ export class PagePieces {
     return { rule, line, isHidden }
   }
 
-  /** Hides the words the water moves, and hands them over to be drawn. */
   sinkWords(places: readonly PlacedWords[], { wet, now }: Moment): Print[] {
     const { pictures } = this
     pictures.turn(now.pixelRatio)
@@ -154,7 +147,6 @@ export class PagePieces {
     return prints
   }
 
-  /** The same for thin lines. */
   sinkLines(places: readonly PlacedLine[], { wet }: Moment): Line[] {
     return places.flatMap(({ rule, line, isHidden }) => {
       const isBent = !isHidden && isTouched(line, wet)
@@ -169,6 +161,5 @@ export class PagePieces {
   }
 }
 
-/** Where the water keeps quiet, so that words can be read. */
 export const calmBoxes = (places: readonly PlacedWords[]): Box[] =>
   places.flatMap(({ box }) => (box ? [calmFor(box)] : []))

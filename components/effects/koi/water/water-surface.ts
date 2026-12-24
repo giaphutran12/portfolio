@@ -26,9 +26,7 @@ export type Drip = readonly [x: number, y: number, reach: number, ink: number]
 
 interface Moment {
   top: number
-  /** How far the page moved under the water since the last tick. */
   shift: number
-  /** Pixels a second that loose ink runs down. */
   current: number
   clock: number
 }
@@ -43,7 +41,6 @@ function makeSurfaces(gl: WebGL2RenderingContext, size: Size) {
   }
 }
 
-/** The skin of the water: the travelling wave, and loose ink that drifts on it. */
 export class WaterSurface {
   private readonly gl: WebGL2RenderingContext
   private readonly brush: Surface
@@ -78,7 +75,6 @@ export class WaterSurface {
     this.surfaces = makeSurfaces(this.gl, size)
   }
 
-  /** One tick: bodies and clicks push the water, and ink falls into it. */
   stir(pushes: readonly Push[], drips: readonly Drip[], moment: Moment) {
     const shift = moment.shift / this.size[1]
     this.pushWaves(pushes, moment.top, shift)

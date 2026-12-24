@@ -2,7 +2,6 @@
 
 import { ON_CANVAS } from './shared-shaders'
 
-/** One copy of a strip: where it stands is `who`, what it is like `how`. */
 const COPY = `
 layout(location = 0) in vec2 grid;
 layout(location = 1) in vec4 who;
@@ -13,7 +12,6 @@ out vec2 place;
 ${ON_CANVAS}
 vec4 toCanvas(vec2 spot) { return onCanvas(spot - vec2(0.0, top), size); }`
 
-/** White ink of the brush, or nothing. */
 const PAINT = `
 in vec2 place;
 uniform sampler2D brush;

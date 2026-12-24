@@ -20,7 +20,6 @@ function spread(values: readonly number[]) {
   return `${at(0.5)} median ${at(0.95)} p95`
 }
 
-/** Prints frame times and how the leader moves, to measure a real machine. */
 export class MotionLog {
   private frames: number[] = []
   private scripts: number[] = []

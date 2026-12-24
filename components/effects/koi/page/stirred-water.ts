@@ -22,14 +22,12 @@ interface Ring {
   age: number
 }
 
-/** The koi that are in the water now. In the fall and in the air he is not. */
 export const swimmersOf = ({ mainAnimal, others, activity }: World) =>
   activity === 'swim' ? [mainAnimal, ...others] : others
 
 export const bodiesOf = ({ mainAnimal, others }: World): AnimalBody[] =>
   [mainAnimal, ...others].map(({ animalBody }) => animalBody)
 
-/** Where the surface moves, and for how long after. */
 export class StirredWater {
   private rings: Ring[] = []
   private traces: { box: Box; age: number }[] = []
@@ -57,7 +55,6 @@ export class StirredWater {
     ]
   }
 
-  /** In page pixels. What was wet a moment ago still is. */
   wetBoxes(world: World, nowMs: number): Box[] {
     const boxes = [
       ...swimmersOf(world).map(({ swimmingBody, length }) =>
@@ -79,7 +76,6 @@ function pushOfRing({ x, y, force, age }: Ring): Push[] {
   return near > 0 ? [[x, y, 60 + age * 700, force * 4.4 * near]] : []
 }
 
-/** Ink that food, beating tails and a fast dragon leave in this tick. */
 export const dripsOf = (world: World): Drip[] => [
   ...world.foodPieces
     .filter(({ isEaten }) => !isEaten)

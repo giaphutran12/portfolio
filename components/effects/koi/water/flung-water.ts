@@ -26,7 +26,6 @@ interface Streak {
   age: number
 }
 
-/** Drops in the air and strokes of wind, as plain numbers. */
 export class FlungWater {
   private readonly dice: Dice = makeDice(5)
   private drops: Drop[] = []
@@ -76,7 +75,6 @@ export class FlungWater {
     this.streaks = agedBy(this.streaks, seconds, () => STREAKS.seconds)
   }
 
-  /** What there is to draw, one row for each: first the drops, then the wind. */
   get marks(): readonly (readonly CopyRow[])[] {
     return [this.drops.map(markDrop), this.streaks.map(markStreak)]
   }

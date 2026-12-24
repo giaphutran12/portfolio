@@ -1,4 +1,3 @@
-/** The window as one frame finds it. Read once, before anything is written. */
 export interface WindowNow {
   scrollY: number
   height: number

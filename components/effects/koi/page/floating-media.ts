@@ -8,7 +8,6 @@ const MOST = { films: 2, photos: 8 } as const
 /** Milliseconds between two searches of the page. */
 const SEARCHES = 500
 
-/** Where the canvas lies: this far above the window, and so tall. */
 interface CanvasPlace {
   offset: number
   canvasHeight: number
@@ -68,7 +67,6 @@ function asManyAsTheCardTakes(films: readonly Film[]): Film[] {
   return [...playing, ...photos]
 }
 
-/** Empty for a picture that is not on the canvas itself. */
 function filmOf(
   element: HTMLElement,
   media: Film['media'],

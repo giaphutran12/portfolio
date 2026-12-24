@@ -123,7 +123,6 @@ function watch(screen: Screen, from: number, pxPerTick: number) {
     })
     if (tick % 60 === 0) parts.push(takeNotes())
   }
-  pond.forgetFilms(new Set())
   pond.drop()
   return parts
 }

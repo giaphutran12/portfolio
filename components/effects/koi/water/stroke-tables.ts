@@ -5,7 +5,6 @@ const RIVER_STRANDS = 96
 const SPRAYS = 300
 const FOAMS = 13
 
-/** On the sheet the rail is drawn on: the middle of the fall, and its foot. */
 const MIDDLE = 1390
 const LANDS = 1996
 
@@ -24,7 +23,6 @@ const FALL: readonly (readonly [number, number, number, number, number])[] = [
 const rowsOf = (count: number, rowAt: (i: number) => CopyRow) =>
   Array.from({ length: count }, (_, i) => rowAt(i))
 
-/** Strands stand closer together toward both edges of the page. */
 export const riverStrands = () =>
   rowsOf(RIVER_STRANDS, (i) => {
     const inward = chance(i * 3.9) ** 1.7 * 0.5
@@ -43,7 +41,6 @@ export const fallStrokes = () =>
     ...[chance(i * 3.7 + 1), speed, load, 0],
   ])
 
-/** Every third one is a drop, the others are thin strokes. */
 export const sprayStrokes = () =>
   rowsOf(SPRAYS, (i) => {
     const isDrop = i % 3 === 0

@@ -14,7 +14,6 @@ const LEAST_PICTURE = 90
 const boxOfFirst = (selector: string) =>
   document.querySelector(selector)?.getBoundingClientRect()
 
-/** From a box in the window to one in the water. */
 const inWater = (world: World, { left, top, width, height }: Box): Box => ({
   left,
   top: world.waterHeightOf(top + window.scrollY),
@@ -90,7 +89,6 @@ export function layRiver(
   world.floor = floorOf(world, climbs)
 }
 
-/** The fall is there once its section is longer than two windows. */
 function findFall(windowHeight: number, climbs: boolean) {
   const box = boxOfFirst('[data-falls]')
   const travel = (box?.height ?? 0) - windowHeight
@@ -152,20 +150,18 @@ const PEOPLE = { right: 0.5, top: 0.1, phoneTop: 0.5 } as const
  */
 function peopleIn(picture: DOMRect | undefined): Box | null {
   if (!picture?.height) return null
-  const isTall = picture.height > picture.width
-  const { width, height } = isTall ? peopleOnPhone(picture) : peopleOf(picture)
-  return { left: picture.left, top: picture.bottom - height, width, height }
-}
-
-const peopleOnPhone = ({ width, height }: DOMRect) => ({
-  width,
-  height: height * (1 - PEOPLE.phoneTop),
-})
-
-function peopleOf({ width, height }: DOMRect) {
+  const { left, bottom, width, height } = picture
+  const isPhone = height > width
   const scale = Math.max(width / PICTURE.width, height / PICTURE.height)
+  const right = PICTURE.width * scale * PEOPLE.right
+  const usual = PICTURE.height * scale * (1 - PEOPLE.top)
+  const tall = isPhone
+    ? height * (1 - PEOPLE.phoneTop)
+    : Math.min(height, usual)
   return {
-    width: Math.min(width, PICTURE.width * scale * PEOPLE.right),
-    height: Math.min(height, PICTURE.height * scale * (1 - PEOPLE.top)),
+    left,
+    top: bottom - tall,
+    width: isPhone ? width : Math.min(width, right),
+    height: tall,
   }
 }

@@ -1,6 +1,5 @@
 type Gl = WebGL2RenderingContext
 
-/** A picture of something on the page, for the card to bend. Empty at first. */
 export function makePictureTexture(gl: Gl): WebGLTexture {
   const texture = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, texture)
