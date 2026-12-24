@@ -1,15 +1,15 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { getGraphics, knowsGraphics } from '@/components/effects/field/signal'
 import { onKoiProgress } from '@/components/effects/koi/progress'
 import { aheadOf } from '@/lib/climb'
 import { climb, type Ready, shareOf } from './climb'
+import { OPENS_MS } from './ring'
 
 const FONTS = ['--next-font-display', '--next-font-body'] as const
 /** Pictures that begin within this many screens belong to the opening. */
 const SCREENS_AHEAD = 2.5
-const FADE_MS = 700
 /** A busy moment slows the count down instead of making it jump. */
 const MOST_STEP = 50
 
@@ -47,13 +47,12 @@ function fonts(): Promise<unknown>[] {
   )
 }
 
-export function Count({ className }: { className?: string | undefined }) {
-  const countRef = useRef<HTMLSpanElement>(null)
-
+/** Follows what has arrived, and tells the ring, see ring.ts. */
+export function Count() {
   useEffect(() => {
     const root = document.documentElement
-    const count = countRef.current
-    if (!(count && root.dataset.opening === 'yes')) return
+    const cover = document.querySelector<HTMLElement>('[data-cover]')
+    if (!(cover && root.dataset.opening === 'yes')) return
     const startedAt = performance.getEntriesByName('opening')[0]?.startTime ?? 0
     const ready: Ready = { fonts: 0, pictures: 0, koi: 0 }
     countIn(fonts(), (share) => {
@@ -82,7 +81,7 @@ export function Count({ className }: { className?: string | undefined }) {
       root.dataset.opening = 'done'
       fading = window.setTimeout(() => {
         delete root.dataset.opening
-      }, FADE_MS)
+      }, OPENS_MS)
     }
     const missing = () =>
       Object.entries(ready)
@@ -101,9 +100,7 @@ export function Count({ className }: { className?: string | undefined }) {
         step: Math.min(MOST_STEP, now - last),
       })
       last = now
-      count.textContent = String(Math.max(1, Math.floor(shown * 100 + 0.001)))
-      const cover = count.parentElement
-      cover?.style.setProperty('--share', shown.toFixed(4))
+      cover.style.setProperty('--share', shown.toFixed(4))
       if (shown >= 1) open(age)
       else frame = requestAnimationFrame(step)
     }
@@ -115,9 +112,5 @@ export function Count({ className }: { className?: string | undefined }) {
     }
   }, [])
 
-  return (
-    <span ref={countRef} className={className}>
-      1
-    </span>
-  )
+  return null
 }

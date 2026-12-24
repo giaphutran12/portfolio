@@ -3,11 +3,15 @@
   inset: 0;
   z-index: 9000;
   display: none;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
+  color: var(--color-paper);
+}
+
+.dark {
+  position: absolute;
+  inset: 0;
   background: var(--color-background);
-  color: var(--color-text);
 }
 
 :global([data-opening]) .cover {
@@ -19,48 +23,18 @@
   scrollbar-gutter: stable;
 }
 
+/* The ring opens as a hole in the dark, see ring.ts. What is left fades. */
 :global([data-opening="done"]) .cover {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.7s ease;
+  transition: opacity 0.2s ease 0.9s;
 }
 
-.count {
-  min-width: 3ch;
-  font-family: var(--next-font-display);
-  font-size: clamp(72px, 9vw, 132px);
-  font-weight: 300;
-  font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  text-align: center;
-}
-
-.stroke {
-  width: min(74vw, 460px);
-  margin-top: 14px;
-  overflow: visible;
-}
-
-.stroke path {
-  fill: none;
-  stroke: currentcolor;
-  stroke-linecap: round;
-}
-
-.dry {
-  opacity: 0.1;
-}
-
-/* Every hair of the brush runs a little behind the count, so the front of the
-   ink is torn, and all of them arrive at 100. */
-.wet path {
-  --way: clamp(
-    0,
-    (var(--share, 0) - var(--lag) * (1 - var(--share, 0)) * 3) *
-    1.004,
-    1
-  );
-  stroke-dasharray: 1 2;
-  stroke-dashoffset: calc(1 - var(--way));
+/* Its colour is the red spot on the head of the koi. */
+.ring {
+  position: relative;
+  flex: none;
+  width: min(80vw, 22.5rem);
+  aspect-ratio: 1;
+  color: var(--color-eye);
 }

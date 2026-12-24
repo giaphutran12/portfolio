@@ -24,7 +24,7 @@
 }
 
 .red {
-  fill: #db2114;
+  fill: var(--color-eye);
 }
 
 .slit {
