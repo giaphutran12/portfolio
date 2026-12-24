@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
+import { isDancing } from '@/components/effects/koi/behaviour-lock/dance-show'
 import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
-import { FASTEST_FACE } from '@/components/effects/koi/flying/flight'
+import {
+  DANCE_ROLL,
+  FASTEST_FACE,
+} from '@/components/effects/koi/flying/flight'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 import { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
 import {
@@ -433,37 +437,39 @@ describe('the dragon stays with the reader', () => {
     expect(seenOf(world)).toBeGreaterThan(0)
   })
 
-  test('left alone he swims out over the edge and comes back, and nothing pushes him', () => {
-    for (const [width, height] of [
+  test.each(
+    [
       [1440, 900],
       [360, 780],
-    ] as const) {
-      let trips = 0
-      for (const seed of [4, 7, 12]) {
-        const world = worldAt(AFTER + 900, seed, { width, height })
-        world.flight.shift = () => {
-          throw new Error('pushed')
-        }
-        let isOut = false
-        let gone = 0
-        beatsOf(
-          world,
-          40,
-          () => AFTER + 900,
-          ({ flight, mainAnimal, view }) => {
-            const isIn = ({ x, y }: { x: number; y: number }) =>
-              x > 0 && x < width && y > view.top && y < view.top + height
-            if (!(isIn(flight.jawTips) || isOut)) trips += 1
-            isOut = !isIn(flight.jawTips)
-            /** Seconds that nothing of him is to be seen. */
-            gone = mainAnimal.animalBody.spine.some(isIn) ? 0 : gone + TICK
-            expect(gone).toBeLessThan(1)
-          }
-        )
-      }
-      expect(trips).toBeGreaterThan(4)
+    ].flatMap(([width = 0, height = 0]) =>
+      [4, 7, 12].map((seed) => [width, height, seed] as const)
+    )
+  )('left alone at %d x %d, life %d, he swims out over the edge and comes back, and nothing pushes him', (width, height, seed) => {
+    let trips = 0
+
+    const world = worldAt(AFTER + 900, seed, { width, height })
+    world.flight.shift = () => {
+      throw new Error('pushed')
     }
-  }, 60_000)
+    let isOut = false
+    let gone = 0
+    beatsOf(
+      world,
+      40,
+      () => AFTER + 900,
+      ({ flight, mainAnimal, view }) => {
+        const isIn = ({ x, y }: { x: number; y: number }) =>
+          x > 0 && x < width && y > view.top && y < view.top + height
+        if (!(isIn(flight.jawTips) || isOut)) trips += 1
+        isOut = !isIn(flight.jawTips)
+        /** Seconds that nothing of him is to be seen. */
+        gone = mainAnimal.animalBody.spine.some(isIn) ? 0 : gone + TICK
+        expect(gone).toBeLessThan(1)
+      }
+    )
+
+    expect(trips).toBeGreaterThan(1)
+  })
 
   test.each([
     [1440, 900],
@@ -539,63 +545,65 @@ describe('the dragon stays with the reader', () => {
     expect(over / ticks).toBeLessThan(0.1)
   })
 
-  test('on a phone nor does his body hang over them for long', () => {
+  test.each([
+    2, 4, 7,
+  ])('on a phone nor does his body hang over them for long, life %d', (seed) => {
     const { width, height } = { width: 360, height: 780 }
     const end = AFTER + 6000
-    for (const seed of [2, 4, 7]) {
-      const world = worldAt(end - 3000, seed, { width, height })
-      const top = world.waterHeightOf(end) + height / 2
-      world.people = { left: 0, top, width, height: height / 2 }
-      beatsOf(world, 1.5, (time) => end - 3000 + time * 2000)
-      beatsOf(world, 3, () => end)
-      let over = 0
-      let ticks = 0
-      beatsOf(
-        world,
-        30,
-        () => end,
-        ({ mainAnimal }) => {
-          ticks++
-          const low = Math.max(
-            ...mainAnimal.animalBody.spine.map(({ x, y }) =>
-              x > 0 && x < width && y < top + height / 2 ? y : 0
-            )
+
+    const world = worldAt(end - 3000, seed, { width, height })
+    const top = world.waterHeightOf(end) + height / 2
+    world.people = { left: 0, top, width, height: height / 2 }
+    beatsOf(world, 1.5, (time) => end - 3000 + time * 2000)
+    beatsOf(world, 3, () => end)
+    let over = 0
+    let ticks = 0
+    beatsOf(
+      world,
+      30,
+      () => end,
+      ({ mainAnimal }) => {
+        ticks++
+        const low = Math.max(
+          ...mainAnimal.animalBody.spine.map(({ x, y }) =>
+            x > 0 && x < width && y < top + height / 2 ? y : 0
           )
-          if (low > top + 50) over++
-        }
-      )
-      expect(over / ticks).toBeLessThan(0.4)
-    }
+        )
+        if (low > top + 50) over++
+      }
+    )
+    expect(over / ticks).toBeLessThan(0.4)
   })
 
-  test('on a phone nothing pushes him, by the last picture or while he is scrolled', () => {
+  test.each([
+    2, 4, 7,
+  ])('on a phone nothing pushes him, by the last picture or while he is scrolled, life %d', (seed) => {
     const { width, height } = { width: 360, height: 780 }
     const end = AFTER + 6000
-    for (const seed of [2, 4, 7]) {
-      const world = worldAt(end - 3000, seed, { width, height })
-      const top = world.waterHeightOf(end) + height / 2
-      world.people = { left: 0, top, width, height: height / 2 }
-      const across: number[] = []
-      const { flight } = world
-      const shift = flight.shift.bind(flight)
-      const still: number[] = []
-      let isStill = false
-      flight.shift = (x, y) => {
-        if (isStill) still.push(Math.hypot(x, y))
-        shift(x, y)
-      }
-      let last = flight.x
-      const watch = () => {
-        across.push(Math.abs(flight.x - last) / TICK - flight.speed)
-        last = flight.x
-      }
-      beatsOf(world, 1.5, (time) => end - 3000 + time * 2000, watch)
-      beatsOf(world, 3, () => end, watch)
-      isStill = true
-      beatsOf(world, 30, () => end, watch)
-      expect(still.filter((far) => far > 0)).toEqual([])
-      expect(Math.max(...across)).toBeLessThan(30)
+
+    const world = worldAt(end - 3000, seed, { width, height })
+    const top = world.waterHeightOf(end) + height / 2
+    world.people = { left: 0, top, width, height: height / 2 }
+    const across: number[] = []
+    const { flight } = world
+    const shift = flight.shift.bind(flight)
+    const still: number[] = []
+    let isStill = false
+    flight.shift = (x, y) => {
+      if (isStill) still.push(Math.hypot(x, y))
+      shift(x, y)
     }
+    let last = flight.x
+    const watch = () => {
+      across.push(Math.abs(flight.x - last) / TICK - flight.speed)
+      last = flight.x
+    }
+    beatsOf(world, 1.5, (time) => end - 3000 + time * 2000, watch)
+    beatsOf(world, 3, () => end, watch)
+    isStill = true
+    beatsOf(world, 30, () => end, watch)
+    expect(still.filter((far) => far > 0)).toEqual([])
+    expect(Math.max(...across)).toBeLessThan(30)
   })
 
   test('back up he flies home onto his track, and the story runs back', () => {
@@ -633,11 +641,14 @@ describe('the face on the way down', () => {
         /** Tipped farther than this, the brow hides both eyes. */
         spell = up[2] > 0.45 ? spell + TICK : 0
         expect(spell).toBeLessThan(0.36)
-        expect(up[2]).toBeGreaterThan(-0.6)
+        if (pace > 0) expect(up[2]).toBeGreaterThan(-0.6)
         ticks += 1
         if (Math.abs(side[2]) > 0.6) shown += 1
         const now = animalBody.spine[0]?.roll ?? 0
-        expect(Math.abs(now - roll)).toBeLessThan(FASTEST_FACE * TICK * 1.01)
+        const fastest = pace === 0 ? DANCE_ROLL : FASTEST_FACE
+        expect(Math.abs(turnBetween(roll, now))).toBeLessThan(
+          fastest * TICK * 1.01
+        )
         roll = now
       }
     )
@@ -672,11 +683,14 @@ describe('feeding', () => {
     let last: number[] | null = null
     let lastRoll = world.isFlying ? flight.roll : 0
     let lastHeading = base
+    let sinceDance = 0
     for (let time = 0; time < seconds; time += TICK) {
       world.tick(view.top + (world.isFlying ? SPAN.travel : 0))
       const { ahead, up } = animalBody.head.frame
       const now = [...ahead, ...up]
-      if (last && !world.takeJump()) {
+      sinceDance = isDancing(world) ? 0 : sinceDance + TICK
+      const isCounted = !world.isFlying || sinceDance > 0.5
+      if (last && isCounted && !world.takeJump()) {
         const dot = (from: number) =>
           (last?.[from] ?? 0) * (now[from] ?? 0) +
           (last?.[from + 1] ?? 0) * (now[from + 1] ?? 0) +

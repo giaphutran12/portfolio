@@ -416,6 +416,7 @@ export class FallScene {
       })
     }
     const turn = this.stepJoin()
+    if (this.join) animalBody.easeTip(this.joinLeft)
     /** 1 when the back of the head is up or down on the screen, 0 toward us. */
     const sideways = Math.sin(face) ** 3
     const bearing: Bearing = {

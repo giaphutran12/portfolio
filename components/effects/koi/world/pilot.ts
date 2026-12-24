@@ -1,4 +1,5 @@
 import { Dance } from '@/components/effects/koi/dancing/dance'
+import { GAPE } from '@/components/effects/koi/eating/chewing'
 import { FoodPlanner } from '@/components/effects/koi/eating/food-planner'
 import type { Meal } from '@/components/effects/koi/eating/meal'
 import type { EmptySpace } from '@/components/effects/koi/flying/empty-space'
@@ -36,7 +37,7 @@ export const RESTS = 1.5
 /** And so many until he begins to dance. */
 const DANCES = 1
 /** While the page moves he looks so many seconds ahead, and turns in time. */
-const FORESIGHT = 0.55
+const FORESIGHT = 0.65
 /** Quickest it is pushed back in from there, in pixels a tick. */
 export const PUSH = 60
 /** It dives as fast as the reader goes, but never slower than this. */
@@ -51,6 +52,8 @@ const COMES_AT = { least: 160, most: 900 } as const
 const SETTLED = 1.2
 /** How much faster he flies when all of him is out of the window. */
 const HURRY = 1.5
+/** Out of the dance he comes too fast to bite before his jaws are so far open. */
+const WIDE = 1.3
 /** The jaws close on what is so near to the teeth, in units of the head. */
 const BITES = 0.7
 /** And the neck strikes at it from here, so fast to the side at most. */
@@ -126,6 +129,7 @@ export class Pilot {
 
   /** He is not over the page any more. */
   land() {
+    this.dance.stop()
     this.wasDiving = false
     this.diving = 0
   }
@@ -148,6 +152,7 @@ export class Pilot {
     const x = best?.x ?? view.width / 2
     const lean = x < view.width / 2 ? 0.35 : -0.35
     const heading = isUp ? UP + lean : DOWN - lean
+    this.dance.stop()
     flight.enter(x, y, heading, Math.max(620, CRUISE))
     this.exit = null
     /** It needs a moment to come in from the edge. */
@@ -157,6 +162,7 @@ export class Pilot {
   /** One tick over the page. */
   fly() {
     const { dive } = this.surroundings
+    if (dive.isBusy) this.dance.stop()
     if (dive.isOn) this.diveWithPage()
     else if (dive.braking > 0) this.brake()
     else this.cruise()
@@ -176,13 +182,55 @@ export class Pilot {
       ? scrolledPx
       : air.follow(scrolledPx, view.height * SLACK) * GRIP
     this.follow(along)
-    flight.step(TICK, this.chooseCourse())
+    this.biteWhatIsNear()
+    if (this.isTooFastToLeaveTheDance) {
+      this.danceOn({
+        most: this.cruiseSpeed * SAVOURS,
+        ...(this.seesFood ? { jaw: GAPE } : {}),
+      })
+      return
+    }
+    const course = this.chooseCourse()
+    if (course) flight.step(TICK, course)
+    else this.danceOn()
+  }
+
+  private get cruiseSpeed(): number {
+    return CRUISE * Math.max(0.7, this.surroundings.fit)
+  }
+
+  /** At rest, with an empty mouth. */
+  private get mayDance(): boolean {
+    const { surroundings, flight } = this
+    return surroundings.secondsSinceScroll > DANCES && !flight.chewing.isFull
+  }
+
+  private get seesFood(): boolean {
+    return this.surroundings.meal.foodPieces.some(({ isEaten }) => !isEaten)
+  }
+
+  /** At the pace of the dance his circles in the air are wider than the window. */
+  private get isTooFastToLeaveTheDance(): boolean {
+    const { dance, flight } = this
+    const isCalled = !this.mayDance || this.seesFood
+    const isFast = flight.speed > this.cruiseSpeed * HURRY
+    return dance.isOn && isCalled && (isFast || this.isLeaving)
+  }
+
+  private danceOn(leaving?: { most: number; jaw?: number }) {
+    const { flight, surroundings } = this
+    const { view, emptySpace, lastWords, people, gaze } = surroundings
+    this.exit = null
+    this.roamingPath.rejoin()
+    const floor = { view, emptySpace, lastWords, people, gaze }
+    this.dance.perform(TICK, flight, floor, leaving)
   }
 
   /** It moves with the window, and so does the place it is on its way to. */
   follow(along: number) {
     if (along === 0) return
     this.flight.shift(0, along)
+    this.dance.shift(along)
     if (this.exit) this.exit.y += along
   }
 
@@ -284,7 +332,7 @@ export class Pilot {
       this.roamingPath.rejoin()
     }
     this.follow(scrolledPx)
-    const cruise = CRUISE * Math.max(0.7, surroundings.fit)
+    const cruise = this.cruiseSpeed
     const { x, y } = this.exit
     flight.flyDive(TICK, {
       heading: Math.atan2(y - flight.y, x - flight.x),
@@ -374,30 +422,23 @@ export class Pilot {
   }
 
   /** Over the page: food first, else long curves through the window. */
-  private chooseCourse(): FlightCourse {
+  private chooseCourse(): FlightCourse | null {
     const { flight, surroundings } = this
     const { view, scrollSpeed, gaze } = surroundings
     const food = this.goForFood()
     if (food) {
       this.exit = null
+      this.dance.stop()
       return food
     }
-    const cruise = CRUISE * Math.max(0.7, surroundings.fit)
+    const cruise = this.cruiseSpeed
     const look = gaze ? { look: gaze } : {}
-    const isDancing =
-      surroundings.secondsSinceScroll > DANCES && !flight.chewing.isFull
-    if (this.gone > 0 || (!isDancing && (this.isOut || this.isLeaving))) {
+    if (this.mayDance) return null
+    this.dance.stop()
+    if (this.gone > 0 || this.isOut || this.isLeaving) {
       this.exit = null
       return this.comeBack(this.gone > 0 ? cruise * HURRY : cruise)
     }
-    if (isDancing) {
-      this.exit = null
-      this.roamingPath.rejoin()
-      const { emptySpace, lastWords, people } = surroundings
-      const floor = { view, emptySpace, lastWords, people, cruise }
-      return { ...this.dance.next(TICK, flight, floor), ...look }
-    }
-    this.dance.stop()
     if (this.exit) {
       this.exit.left -= TICK
       /** Leave the stroke before the target falls inside the turning circle. */
@@ -491,21 +532,28 @@ export class Pilot {
     return 0
   }
 
-  /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
-  private goForFood(): FlightCourse | null {
+  private biteWhatIsNear() {
     const { flight, foodPlanner, surroundings } = this
-    const { meal, view, mainAnimal, scrollSpeed } = surroundings
-    const { jawTips, betweenJaws, heading } = flight
-    const { unit, spine } = mainAnimal.animalBody
-    const reach = unit * 1.3 + 14
-    const caught = meal.eatAt(flight.betweenJaws, unit * BITES + 6)
+    const { meal, mainAnimal } = surroundings
+    const { unit } = mainAnimal.animalBody
+    const isOpen = !this.dance.isOn || mainAnimal.animalBody.head.jaw > WIDE
+    const caught = isOpen ? meal.eatAt(flight.betweenJaws, unit * BITES + 6) : 0
     flight.chewing.isMore = meal.foodPieces.some(({ isEaten }) => !isEaten)
     if (caught > 0) {
       this.exit = null
       foodPlanner.bit()
       flight.chewing.start(caught)
     }
-    flight.chewing.strike = this.strikeAt(betweenJaws)
+    flight.chewing.strike = this.strikeAt(flight.betweenJaws)
+  }
+
+  /** Food in the air: one plan, one approach, one bite. See `FoodPlanner`. */
+  private goForFood(): FlightCourse | null {
+    const { flight, foodPlanner, surroundings } = this
+    const { meal, view, mainAnimal, scrollSpeed } = surroundings
+    const { jawTips, betweenJaws, heading } = flight
+    const { unit, spine } = mainAnimal.animalBody
+    const reach = unit * 1.3 + 14
     return foodPlanner.course(TICK, {
       motion: flight,
       foodPieces: meal.foodPieces,

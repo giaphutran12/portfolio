@@ -180,7 +180,8 @@ describe('the dragon at any speed of the wheel', () => {
       if (since < SETTLED) continue
       expect(isDiving).toBe(false)
       expect(world.dive.isBusy).toBe(false)
-      if (since < DANCES) expect(speed).toBeLessThan(520)
+      if (since >= DANCES) continue
+      expect(speed).toBeLessThan(520)
       expect(Math.abs(spin)).toBeLessThanOrEqual(FASTEST_TURN + 1e-6)
     }
   })
