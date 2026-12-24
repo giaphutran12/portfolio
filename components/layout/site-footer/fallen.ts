@@ -105,7 +105,6 @@ export interface Fallen {
   light: number
 }
 
-/** What the dice of a petal decide, by the number that keeps them apart. */
 const DICE = {
   size: 140,
   turn: 141,
@@ -127,11 +126,7 @@ const rollOf = (petal: number, use: number) =>
 export const chance = (petal: number, use: keyof typeof DICE) =>
   rollOf(petal, DICE[use])
 
-interface Spot {
-  x: number
-  y: number
-  size: number
-}
+type Spot = Pick<Fallen, 'x' | 'y' | 'size'>
 
 const canLieAt = (spot: Spot, floor: Floor, thinning: number) =>
   isOnFloor(spot) &&

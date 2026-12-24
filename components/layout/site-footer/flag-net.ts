@@ -23,7 +23,6 @@ const CORD_POINTS = 9
 const CORD_WIDE = 0.008
 const CORDS = TIED.length + 1
 const ALL_POINTS = CLOTH_POINTS + CORDS * CORD_POINTS * 2
-/** A tie passes in front of the pole, so far towards the eye. */
 const IN_FRONT = 0.4
 
 const smooth = smoother(ACROSS, DOWN)
@@ -87,7 +86,6 @@ function slackCordAt(corner: Vector): number[] {
   return cordBetween(corner, RING, Math.max(0, CORD - apart) * 0.55)
 }
 
-/** The net one sees: the cloth rounded off, and after its points the cords. */
 export class FlagNet {
   readonly points = new Float32Array(ALL_POINTS * NUMBERS)
   readonly normals = new Float32Array(ALL_POINTS * NUMBERS)

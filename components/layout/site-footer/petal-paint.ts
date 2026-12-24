@@ -6,7 +6,6 @@ const LINE = 0.24
 const THINNEST_LINE = 1.3
 const CURL = 0.62
 
-/** Draws petals on a canvas that lies over the whole box. */
 export class PetalPainter {
   private readonly looks = SHAPES.map(({ whole, curl }) => ({
     whole: new Path2D(whole),
@@ -54,7 +53,6 @@ export class PetalPainter {
     this.pen.clearRect(0, 0, this.canvas.width, this.canvas.height)
   }
 
-  /** From here on one is half a petal, and 0 0 is its middle. */
   private holdPen({ x, y, size, turn }: Fallen, flight: Flight, floor: Floor) {
     const { pen } = this
     const { width, height } = this.canvas

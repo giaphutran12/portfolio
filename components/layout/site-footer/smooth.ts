@@ -7,7 +7,7 @@ export const finely = (count: number) => (count - 1) * FINER + 1
 
 type Four = [number, number, number, number]
 
-/** A point of the fine line: four neighbours on the net, and how much of each. */
+/** Four neighbours on the line, and how much of each. */
 interface Blend {
   near: Four
   much: Four
@@ -15,23 +15,13 @@ interface Blend {
 
 /** A round curve through every point of a line, also at its two ends. */
 function curveShares(t: number, isFirst: boolean, isLast: boolean): Four {
-  const shares: Four = [
-    ((2 - t) * t - 1) * t * 0.5,
-    ((3 * t - 5) * t * t + 2) * 0.5,
-    ((4 - 3 * t) * t + 1) * t * 0.5,
-    (t - 1) * t * t * 0.5,
-  ]
-  if (isFirst) {
-    shares[1] += shares[0] * 2
-    shares[2] -= shares[0]
-    shares[0] = 0
-  }
-  if (isLast) {
-    shares[2] += shares[3] * 2
-    shares[1] -= shares[3]
-    shares[3] = 0
-  }
-  return shares.map(Math.fround) as Four
+  const a = ((2 - t) * t - 1) * t * 0.5
+  const b = ((3 * t - 5) * t * t + 2) * 0.5
+  const c = ((4 - 3 * t) * t + 1) * t * 0.5
+  const d = (t - 1) * t * t * 0.5
+  if (isFirst) return [0, b + a * 2, c - a, d]
+  if (isLast) return [a, b - d, c + d * 2, 0]
+  return [a, b, c, d]
 }
 
 const blendsOf = (count: number): Blend[] =>
@@ -44,8 +34,7 @@ const blendsOf = (count: number): Blend[] =>
     }
   })
 
-/** How far apart lines are in a net, and the points on a line, in numbers. */
-interface Layout {
+interface Stride {
   line: number
   point: number
 }
@@ -54,9 +43,9 @@ function smoothLines(
   lines: number,
   blends: readonly Blend[],
   source: Float32Array,
-  from: Layout,
+  from: Stride,
   target: Float32Array,
-  to: Layout
+  to: Stride
 ) {
   for (let line = 0; line < lines; line++) {
     const start = line * from.line

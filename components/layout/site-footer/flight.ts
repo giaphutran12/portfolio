@@ -1,5 +1,5 @@
 import { chance } from './fallen'
-import { clamp } from './numbers'
+import { clamp, mix } from './numbers'
 
 /** The way down of one petal, from the first moment to the last. */
 export interface Flight {
@@ -24,7 +24,7 @@ const SWINGS = 1.6
 
 /** So long this petal is on its way. */
 export const lastsFor = (petal: number) =>
-  QUICKEST + chance(petal, 'pace') * (SLOWEST - QUICKEST)
+  mix(QUICKEST, SLOWEST, chance(petal, 'pace'))
 
 /** Even speed at first, then slower and slower, and none at the floor. */
 function fallenBy(share: number): number {
