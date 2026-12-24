@@ -34,6 +34,12 @@ const HEAVY = 3.4
 const LEAPS = 0.24
 /** So long until the body hangs loose, after the coil of the fall. */
 const LOOSENS = 5
+/** From here back the tail swings, widest at its tip, in units of the body. */
+const LASHES = 0.4
+const LASH = 1.5
+/** How long each swing is, and how quickly it runs to the tip. */
+const LASH_LONG = 3.6
+const LASH_PACE = 3.2
 /** The tightest bend of a dive, in half widths of its body. */
 const DIVE_BEND = 5
 /** The tail swings so far in the fastest dive, in units of the body. */
@@ -716,7 +722,13 @@ export class Flight {
         this.whip *
         near *
         share ** 1.5
-      const aside = wave + whip - this.leapt * rise(LEAPS, 0, share)
+      const lash =
+        Math.sin(far / (unit * LASH_LONG) - clock * LASH_PACE) *
+        unit *
+        LASH *
+        loose ** 3 *
+        rise(LASHES, 1, share)
+      const aside = wave + whip + lash - this.leapt * rise(LEAPS, 0, share)
       spot.x = x + Math.sin(spine.way) * aside
       spot.y = y - Math.cos(spine.way) * aside
       spot.z = here.z - share * 60 * airy
