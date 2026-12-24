@@ -67,8 +67,8 @@ function beatsOf(
 }
 
 /** Share of the body that is in the window. */
-function seenOf({ leader, view }: World): number {
-  const { spine } = leader.animalBody
+function seenOf({ mainAnimal, view }: World): number {
+  const { spine } = mainAnimal.animalBody
   const inside = spine.filter(
     ({ x, y }) =>
       x > 0 && x < view.width && y > view.top && y < view.top + view.height
@@ -236,7 +236,7 @@ describe('the empty parts of the page', () => {
 describe('one animal', () => {
   test('koi, climber and dragon are the same figure from top to bottom', () => {
     const world = worldAt(0)
-    const { animalBody } = world.leader
+    const { animalBody } = world.mainAnimal
     const beats = beatsOf(world, 26, (time) => time * 760)
     expect(beats).toEqual(['swim', 'scene', 'fly'])
     expect(world.scene.animalBody).toBe(animalBody)
@@ -266,7 +266,7 @@ describe('one animal', () => {
 
   test('nothing jumps where one way of moving hands over to the next', () => {
     const world = worldAt(7000)
-    const { spine } = world.leader.animalBody
+    const { spine } = world.mainAnimal.animalBody
     let last: { x: number; y: number }[] | null = null
     let top = 0
     let worst = 0
@@ -276,7 +276,7 @@ describe('one animal', () => {
       world,
       27,
       (time) => 7000 + time * 420,
-      ({ view, leader }) => {
+      ({ view, mainAnimal }) => {
         const now = spine.map(({ x, y }) => ({ x, y: y - view.top }))
         if (last && !world.takeJump()) {
           for (const [i, spot] of now.entries()) {
@@ -284,7 +284,7 @@ describe('one animal', () => {
             if (!was) continue
             worst = Math.max(worst, Math.hypot(spot.x - was.x, spot.y - was.y))
           }
-          const unit = leader.animalBody.head.frame.unit
+          const unit = mainAnimal.animalBody.head.frame.unit
           if (size > 0) largest = Math.max(largest, Math.abs(unit / size - 1))
           size = unit
         }
@@ -309,11 +309,11 @@ describe('one animal', () => {
         world,
         (SPAN.start - 2600) / pace,
         (time) => 2600 + time * pace,
-        ({ beat, leader }) => {
+        ({ beat, mainAnimal }) => {
           if (beat !== 'swim') return
           worst = Math.max(
             worst,
-            Math.abs(turnBetween(-Math.PI / 2, leader.heading))
+            Math.abs(turnBetween(-Math.PI / 2, mainAnimal.heading))
           )
         }
       )
@@ -450,13 +450,13 @@ describe('the dragon stays with the reader', () => {
           world,
           40,
           () => AFTER + 900,
-          ({ flight, leader, view }) => {
+          ({ flight, mainAnimal, view }) => {
             const isIn = ({ x, y }: { x: number; y: number }) =>
               x > 0 && x < width && y > view.top && y < view.top + height
             if (!(isIn(flight.mouth) || isOut)) trips += 1
             isOut = !isIn(flight.mouth)
             /** Seconds that nothing of him is to be seen. */
-            gone = leader.animalBody.spine.some(isIn) ? 0 : gone + TICK
+            gone = mainAnimal.animalBody.spine.some(isIn) ? 0 : gone + TICK
             expect(gone).toBeLessThan(1)
           }
         )
@@ -484,7 +484,7 @@ describe('the dragon stays with the reader', () => {
       world,
       24,
       () => end,
-      ({ flight, words, leader }) => {
+      ({ flight, words, mainAnimal }) => {
         const speed = Math.hypot(flight.x - x, flight.y - y) / TICK
         ;({ x, y } = flight)
         still = speed < 120 ? still + TICK : 0
@@ -493,7 +493,7 @@ describe('the dragon stays with the reader', () => {
         if (speed > (width < 800 ? 230 : 400)) fast++
         const high = Math.abs(y - (words?.y ?? 0))
         if (high < height * 0.1) over++
-        const { animalBody } = leader
+        const { animalBody } = mainAnimal
         const now = animalBody.shapes.map(({ palm }, i) => {
           const { at } = animalBody.frameAt(animalBody.seatOf(i))
           return Math.hypot(palm[0] - at[0], palm[1] - at[1], palm[2] - at[2])
@@ -554,10 +554,10 @@ describe('the dragon stays with the reader', () => {
         world,
         30,
         () => end,
-        ({ leader }) => {
+        ({ mainAnimal }) => {
           ticks++
           const low = Math.max(
-            ...leader.animalBody.spine.map(({ x, y }) =>
+            ...mainAnimal.animalBody.spine.map(({ x, y }) =>
               x > 0 && x < width && y < top + height / 2 ? y : 0
             )
           )
@@ -622,7 +622,7 @@ describe('the face on the way down', () => {
     let spell = 0
     let ticks = 0
     let shown = 0
-    const { animalBody } = world.leader
+    const { animalBody } = world.mainAnimal
     let { roll } = animalBody.spine[0] ?? { roll: 0 }
     beatsOf(
       world,
@@ -651,10 +651,10 @@ describe('feeding', () => {
 
   /** Feeds from one direction, and watches the head for some seconds. */
   function feedFrom(world: World, way: number, far: number, seconds: number) {
-    const { leader, flight, view } = world
-    const { animalBody } = leader
-    const base = world.isAir ? flight.heading : leader.heading
-    const { x, y } = world.isAir ? flight : leader.nose
+    const { mainAnimal, flight, view } = world
+    const { animalBody } = mainAnimal
+    const base = world.isAir ? flight.heading : mainAnimal.heading
+    const { x, y } = world.isAir ? flight : mainAnimal.nose
     const angle = base + (way * Math.PI) / 180
     const clampTo = (v: number, low: number, high: number) =>
       Math.max(low, Math.min(high, v))
@@ -686,14 +686,14 @@ describe('feeding', () => {
           Math.acos(Math.min(1, dot(0))),
           Math.acos(Math.min(1, dot(3)))
         )
-        const heading = world.isAir ? flight.heading : leader.heading
+        const heading = world.isAir ? flight.heading : mainAnimal.heading
         turn = Math.max(turn, Math.abs(turnBetween(lastHeading, heading)))
         if (world.isAir) {
           roll = Math.max(roll, Math.abs(flight.roll - lastRoll))
         }
       }
       last = now
-      lastHeading = world.isAir ? flight.heading : leader.heading
+      lastHeading = world.isAir ? flight.heading : mainAnimal.heading
       lastRoll = world.isAir ? flight.roll : 0
     }
     return { turn: degrees(turn), flip: degrees(flip), roll: degrees(roll) }
@@ -725,7 +725,7 @@ describe('feeding', () => {
   test('food in the fall is eaten on the way up', () => {
     const world = worldAt(inScene(0.12))
     beatsOf(world, 2, () => inScene(0.12))
-    const [x, y] = world.leader.animalBody.head.frame.at
+    const [x, y] = world.mainAnimal.animalBody.head.frame.at
     world.feed(x, y - 30)
     beatsOf(world, 1, () => inScene(0.12))
     expect(world.bites).toBe(1)
@@ -737,7 +737,7 @@ describe('life', () => {
     const lives = [1, 2].map(() => {
       const world = worldAt(0, 9)
       beatsOf(world, 6, (time) => time * 150)
-      return world.leader.animalBody.spine.map(({ x, y }) => [x, y])
+      return world.mainAnimal.animalBody.spine.map(({ x, y }) => [x, y])
     })
     expect(lives[0]).toEqual(lives[1] ?? [])
   })

@@ -45,16 +45,16 @@ describe.each(
   const nose = { x: screen.width * 0.65, y: screen.height * 0.35 }
 
   test('is as long as the real one', () => {
-    expect(pondOn(screen).leader.length).toBeCloseTo(long, 1)
+    expect(pondOn(screen).mainAnimal.length).toBeCloseTo(long, 1)
   })
 
   test('has the real one exactly under it', () => {
     const world = pondOn(screen)
     world.arrival.guide = () => koiAt(nose, long, 300)
     world.tick(TOP)
-    expect(world.leader.nose.x).toBeCloseTo(nose.x, 1)
-    expect(world.leader.nose.y).toBeCloseTo(nose.y + TOP, 1)
-    expect(world.leader.bearing).toBeCloseTo(UP, 2)
+    expect(world.mainAnimal.nose.x).toBeCloseTo(nose.x, 1)
+    expect(world.mainAnimal.nose.y).toBeCloseTo(nose.y + TOP, 1)
+    expect(world.mainAnimal.bearing).toBeCloseTo(UP, 2)
   })
 
   test('hands over without a jump or a turn', () => {
@@ -63,14 +63,14 @@ describe.each(
     world.arrival.guide = () => koi
     world.tick(TOP)
     koi = null
-    let before = world.leader.nose
+    let before = world.mainAnimal.nose
     for (let time = 0; time < 1.5; time += TICK) {
       world.tick(TOP)
-      const now = world.leader.nose
+      const now = world.mainAnimal.nose
       expect(Math.hypot(now.x - before.x, now.y - before.y)).toBeLessThan(
         long * 0.03
       )
-      expect(Math.abs(world.leader.heading - UP)).toBeLessThan(0.5)
+      expect(Math.abs(world.mainAnimal.heading - UP)).toBeLessThan(0.5)
       before = now
     }
     expect(before.y).toBeGreaterThan(TOP)
@@ -83,6 +83,6 @@ describe.each(
     world.tick(TOP)
     koi = null
     world.tick(TOP)
-    expect(world.leader.nose.y).toBeGreaterThan(TOP + screen.height * 0.9)
+    expect(world.mainAnimal.nose.y).toBeGreaterThan(TOP + screen.height * 0.9)
   })
 })

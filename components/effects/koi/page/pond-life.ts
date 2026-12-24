@@ -166,8 +166,8 @@ export class PondLife {
   /** Draws one picture that nobody sees, so the card knows all of it. */
   rehearse() {
     const { pond, world } = this
-    const { x, y } = world.leader.nose
-    pond.record([world.leader.animalBody], true, [
+    const { x, y } = world.mainAnimal.nose
+    pond.record([world.mainAnimal.animalBody], true, [
       { x, y, size: 9, seed: 0, kind: 'pearl' },
     ])
     this.draw(this.canvasTop(), 1)
@@ -340,12 +340,12 @@ export class PondLife {
   }
 
   private cast(): { swimmers: readonly Swimmer[]; figures: AnimalBody[] } {
-    const { leader, others, beat } = this.world
-    const swimmers = beat === 'swim' ? [leader, ...others] : others
+    const { mainAnimal, others, beat } = this.world
+    const swimmers = beat === 'swim' ? [mainAnimal, ...others] : others
     return {
       swimmers,
       figures: [
-        leader.animalBody,
+        mainAnimal.animalBody,
         ...others.map(({ animalBody }) => animalBody),
       ],
     }
@@ -357,8 +357,8 @@ export class PondLife {
    */
   private pushes(): Push[] {
     const { world } = this
-    const { leader, others, beat } = world
-    const bodies = beat === 'scene' ? others : [leader, ...others]
+    const { mainAnimal, others, beat } = world
+    const bodies = beat === 'scene' ? others : [mainAnimal, ...others]
     const found = bodies.flatMap(({ animalBody }) =>
       flanksOf(animalBody, world.clock)
     )
@@ -385,7 +385,7 @@ export class PondLife {
       if (ink > 0.004) drips.push([tail.x, tail.y, length * 0.045, ink])
     }
     if (world.isAir) {
-      const tail = world.leader.animalBody.spine.at(-1)
+      const tail = world.mainAnimal.animalBody.spine.at(-1)
       const fast = clamp(world.flight.speed / 1100 - 0.2, 0, 1)
       if (tail && fast > 0) drips.push([tail.x, tail.y, 11, 0.12 * fast])
     }
@@ -406,7 +406,7 @@ export class PondLife {
     const boxes = swimmers.map(({ swimmingBody, length }) =>
       around(swimmingBody.links, length * 0.42)
     )
-    if (world.isAir) boxes.push(...alongBody(world.leader.animalBody))
+    if (world.isAir) boxes.push(...alongBody(world.mainAnimal.animalBody))
     for (const { x, y } of this.rings) {
       boxes.push({ left: x - 260, top: y - 260, width: 520, height: 520 })
     }

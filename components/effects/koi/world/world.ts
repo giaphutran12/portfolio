@@ -82,7 +82,7 @@ export interface Span {
   travel: number
 }
 
-const LEADER: Character = {
+const MAIN_ANIMAL: Character = {
   seed: 3.4,
   size: 1.12,
   bold: 1,
@@ -104,7 +104,7 @@ export class World {
   /** Where the page is empty. */
   readonly room = new Room()
   /** The one animal. It is never exchanged for another. */
-  readonly leader: Swimmer
+  readonly mainAnimal: Swimmer
   readonly scene: Scene
   readonly flight: Flight
   readonly meal: Meal
@@ -168,9 +168,9 @@ export class World {
     this.dice = makeDice(seed)
     const { rail, seats, legs } = beast
     this.fullLength = rail.length
-    this.leader = new Swimmer(LEADER, { ...AT_REST }, { legs, seats })
-    this.scene = new Scene(rail, this.leader.animalBody)
-    this.flight = new Flight(this.leader.animalBody)
+    this.mainAnimal = new Swimmer(MAIN_ANIMAL, { ...AT_REST }, { legs, seats })
+    this.scene = new Scene(rail, this.mainAnimal.animalBody)
+    this.flight = new Flight(this.mainAnimal.animalBody)
     this.meal = new Meal(stage, this.dice)
     this.shoal = new Shoal(this)
     this.pilot = new Pilot(this, this.flight)
@@ -198,7 +198,7 @@ export class World {
 
   /** Called once the river is laid and the screen is known. */
   start(scroll = this.view.top) {
-    const { view, leader, river } = this
+    const { view, mainAnimal, river } = this
     view.top = this.wet(scroll)
     const at = this.sceneAt(scroll)
     if (at >= 1) {
@@ -206,13 +206,13 @@ export class World {
       return
     }
     const flow = { x: 0, y: 0 }
-    leader.animalBody.scale = this.koiScale()
+    mainAnimal.animalBody.scale = this.koiScale()
     const x = view.width * 0.74
     const y = view.top + view.height * 0.78
     river.flowAt(x, y, flow)
-    leader.place(x, y, UP + 0.4, leader.length * 0.6, flow)
-    for (let i = 0; i < 8; i++) leader.step(PART, this.pool())
-    leader.pose(TICK)
+    mainAnimal.place(x, y, UP + 0.4, mainAnimal.length * 0.6, flow)
+    for (let i = 0; i < 8; i++) mainAnimal.step(PART, this.pool())
+    mainAnimal.pose(TICK)
     if (at >= 0) this.enterScene(clamp(at))
     this.shoal.stock(this.wanted(), true)
   }
@@ -274,7 +274,7 @@ export class World {
     this.meal.appetite.digest(TICK, view.width)
     this.scene.size = this.meal.appetite.size
     this.shoal.stock(this.wanted(), false)
-    this.lead(scroll)
+    this.moveMainAnimal(scroll)
     if (this.isAir) this.meal.chew(this.flight.held, this.flight.bite)
     else this.meal.mouthfuls = []
     this.shoal.step(this.carried, this.nearness > 0)
@@ -284,7 +284,7 @@ export class World {
   }
 
   pool(): Pool {
-    const { leader, river, crumbs, rush, view, pace } = this
+    const { mainAnimal, river, crumbs, rush, view, pace } = this
     const isSwimming = this.beat === 'swim'
     return {
       river,
@@ -292,12 +292,12 @@ export class World {
       pace: clamp(pace, -HEEDS, HEEDS),
       crumbs,
       rush,
-      fish: isSwimming ? [leader, ...this.others] : this.others,
+      fish: isSwimming ? [mainAnimal, ...this.others] : this.others,
       shadow: null,
     }
   }
 
-  private lead(scroll: number) {
+  private moveMainAnimal(scroll: number) {
     if (this.beat === 'swim') this.swim(scroll)
     else if (this.beat === 'scene') this.playScene(scroll)
     else this.fly(scroll)
@@ -326,13 +326,13 @@ export class World {
   }
 
   private swim(scroll: number) {
-    const { leader, view } = this
+    const { mainAnimal, view } = this
     const at = this.sceneAt(scroll)
     if (at > 1) {
       this.flyIn()
       return
     }
-    const { animalBody } = leader
+    const { animalBody } = mainAnimal
     animalBody.growth = KOI
     /** After a flick away from the fall it would shrink all at once. */
     animalBody.scale = clamp(
@@ -343,15 +343,15 @@ export class World {
     if (this.arrival.leads(this)) return
     const { nearness } = this
     const { x, y } = this.scene.start
-    leader.station.x = mix(AT_REST.x, x / view.width, nearness)
-    leader.station.y = mix(AT_REST.y, y / view.height, nearness)
-    leader.carry(this.carried + this.takenAlong())
+    mainAnimal.station.x = mix(AT_REST.x, x / view.width, nearness)
+    mainAnimal.station.y = mix(AT_REST.y, y / view.height, nearness)
+    mainAnimal.carry(this.carried + this.takenAlong())
     const pool = this.pool()
-    if (leader.outOfView(TICK, pool) > 0.2) this.catchUp(leader)
-    for (let i = 0; i < 2; i++) leader.step(PART, pool)
+    if (mainAnimal.outOfView(TICK, pool) > 0.2) this.catchUp(mainAnimal)
+    for (let i = 0; i < 2; i++) mainAnimal.step(PART, pool)
     this.keepKoiIn()
-    leader.pose(TICK)
-    if (leader.ate) this.meal.fed(leader, leader.ate)
+    mainAnimal.pose(TICK)
+    if (mainAnimal.ate) this.meal.fed(mainAnimal, mainAnimal.ate)
     if (at >= 0) this.enterScene(this.isOutOfSight() ? clamp(at) : 0)
   }
 
@@ -360,12 +360,12 @@ export class World {
    * lower it has fallen in it, the more the window takes it along.
    */
   private takenAlong(): number {
-    const { leader, view, moved } = this
+    const { mainAnimal, view, moved } = this
     if (moved >= 0 || this.hasLeapt) return 0
     const [from, to] = this.climbs ? CLIMBS_ALONG : TAKEN_ALONG
     const parts = Math.ceil(-moved / 12)
     const part = -moved / parts
-    let y = (leader.nose.y - (view.top - moved)) / view.height
+    let y = (mainAnimal.nose.y - (view.top - moved)) / view.height
     let along = 0
     for (let i = 0; i < parts; i++) {
       const share = rise(from, to, y)
@@ -377,23 +377,23 @@ export class World {
 
   /** It never swims out of the window by itself: near an edge it is held. */
   private keepKoiIn() {
-    const { leader, view } = this
-    const { x, y } = leader.nose
+    const { mainAnimal, view } = this
+    const { x, y } = mainAnimal.nose
     /** To the side it wanders a little farther, and is led back softly. */
     const aside = clamp(x, LED, view.width - LED) - x
     const wide = this.still < RESTS ? clamp(x, MARGIN, view.width - MARGIN) : x
     const across = clamp((aside || wide - x) * 0.25, -LED, LED)
     if (across !== 0) {
-      leader.swimmingBody.shift(across, 0)
-      leader.animalBody.shift(across, 0)
+      mainAnimal.swimmingBody.shift(across, 0)
+      mainAnimal.animalBody.shift(across, 0)
     }
     const high = view.top + HEADER + MARGIN
     /** It swims nose up, so its neck is the lower end of the head. */
-    const skull = this.still < RESTS ? leader.length * leader.skull : 0
+    const skull = this.still < RESTS ? mainAnimal.length * mainAnimal.skull : 0
     const low = view.top + view.height - MARGIN - skull
     const off = clamp(y, high, low) - y
     if (off !== 0 && Math.abs(off) < view.height * 0.5) {
-      leader.carry(clamp(off, -PUSH, PUSH))
+      mainAnimal.carry(clamp(off, -PUSH, PUSH))
     }
   }
 
@@ -401,7 +401,7 @@ export class World {
   catchUp(fish: Swimmer) {
     const { river, dice, view } = this
     const flow = { x: 0, y: 0 }
-    const isLeader = fish === this.leader
+    const isLeader = fish === this.mainAnimal
     const x = isLeader
       ? fish.station.x * view.width
       : view.width * mix(0.12, 0.88, dice())
@@ -425,7 +425,7 @@ export class World {
 
   /** The scroll moves it, and nothing else: on, back, or not at all. */
   private playScene(scroll: number) {
-    const { scene, view, leader, stage, dice, gaze } = this
+    const { scene, view, mainAnimal, stage, dice, gaze } = this
     const at = this.sceneAt(scroll)
     const goal = clamp(at)
     const step = (goal - this.at) * (1 - Math.exp(-TICK * FOLLOWING))
@@ -450,8 +450,8 @@ export class World {
       : { x: 0, y: 0 }
     scene.pose(this.at, TICK, { top: view.top, look })
     if (at < 0 && this.at < 0.004) {
-      leader.takeOver(leader.length * 1.1)
-      leader.animalBody.growth = KOI
+      mainAnimal.takeOver(mainAnimal.length * 1.1)
+      mainAnimal.animalBody.growth = KOI
       this.go('swim')
       return
     }
@@ -460,11 +460,11 @@ export class World {
       return
     }
     if (this.at > 0.42) return
-    const [x, y] = leader.animalBody.head.frame.at
+    const [x, y] = mainAnimal.animalBody.head.frame.at
     const wet = rise(0.42, 0.3, this.at)
     if (dice() < TICK * 26 * wet) {
       const side = dice() < 0.5 ? -1 : 1
-      stage.splash(x + side * leader.animalBody.unit * 0.3, y, {
+      stage.splash(x + side * mainAnimal.animalBody.unit * 0.3, y, {
         count: 1.6,
         force: 210,
         wide: 0.8,
@@ -472,7 +472,7 @@ export class World {
         size: 0.8,
       })
     }
-    if (this.meal.eatAt({ x, y }, leader.animalBody.unit * 1.4)) {
+    if (this.meal.eatAt({ x, y }, mainAnimal.animalBody.unit * 1.4)) {
       stage.splash(x, y, { count: 9, force: 210, wide: 6 })
       stage.ring(x, y, 1.6)
     }
@@ -480,8 +480,8 @@ export class World {
 
   /** Food as it is drawn: what floats about, and what is between its jaws. */
   get food(): Morsel[] {
-    const { meal, leader, fit } = this
-    return meal.served({ unit: leader.animalBody.unit, fit })
+    const { meal, mainAnimal, fit } = this
+    return meal.served({ unit: mainAnimal.animalBody.unit, fit })
   }
 
   get crumbs(): readonly Crumb[] {
@@ -503,7 +503,7 @@ export class World {
   private get airScale() {
     const { width, height } = this.view
     const unit = Math.max(21, 238 * fitOf(width, height) * AFTERWARDS)
-    return unit / (60 * LEADER.size)
+    return unit / (60 * MAIN_ANIMAL.size)
   }
 
   private takeOff() {
@@ -518,8 +518,8 @@ export class World {
 
   /** The reader jumped past the fall, or left it behind. It comes in flying. */
   private flyIn() {
-    const { flight, leader, pace } = this
-    const { animalBody } = leader
+    const { flight, mainAnimal, pace } = this
+    const { animalBody } = mainAnimal
     animalBody.growth = { ...DRAGON, length: this.fullLength }
     animalBody.scale = this.airScale
     const isUp = pace < (this.climbs ? 60 : -60)
@@ -533,8 +533,8 @@ export class World {
   }
 
   private fly(scroll: number) {
-    const { flight, leader, view } = this
-    const { animalBody } = leader
+    const { flight, mainAnimal, view } = this
+    const { animalBody } = mainAnimal
     const at = this.sceneAt(scroll)
     const wasHome = this.beat === 'home'
     if (at < 1 && !wasHome) {
@@ -549,7 +549,7 @@ export class World {
     }
 
     animalBody.thickness = this.meal.appetite.size
-    this.leader.animalBody.air.over(view)
+    this.mainAnimal.animalBody.air.over(view)
     if (this.beat === 'home') {
       if (wasHome && this.moved !== 0) {
         this.wayHome.shift(this.moved)
@@ -580,8 +580,8 @@ export class World {
   }
 
   private isOutOfSight(): boolean {
-    const { view, leader } = this
-    const { spine, unit } = leader.animalBody
+    const { view, mainAnimal } = this
+    const { spine, unit } = mainAnimal.animalBody
     return !spine.some(
       ({ x, y }) =>
         x > -unit &&
@@ -601,12 +601,12 @@ export class World {
 
   /** Far above the fall, with the dragon out of sight: it is a koi there. */
   private backToKoi() {
-    const { leader } = this
-    leader.animalBody.growth = KOI
-    leader.animalBody.thickness = 1
-    leader.animalBody.scale = this.koiScale()
+    const { mainAnimal } = this
+    mainAnimal.animalBody.growth = KOI
+    mainAnimal.animalBody.thickness = 1
+    mainAnimal.animalBody.scale = this.koiScale()
     this.go('swim')
-    this.catchUp(leader)
+    this.catchUp(mainAnimal)
   }
 
   // --------------------------------------------------------------- the others
@@ -624,9 +624,9 @@ export class World {
 
   /** For the bench and the logs. */
   get facts() {
-    const { beat, isAir, flight, leader, bites, at } = this
+    const { beat, isAir, flight, mainAnimal, bites, at } = this
     if (beat === 'scene') {
-      const [x, y] = leader.animalBody.head.frame.at
+      const [x, y] = mainAnimal.animalBody.head.frame.at
       return { beat, bites, at, x, y, heading: 0, vx: 0, vy: 0 }
     }
     if (isAir) {
@@ -641,13 +641,13 @@ export class World {
         vy: Math.sin(flight.heading) * flight.speed,
       }
     }
-    const { through } = leader.swimmingBody
+    const { through } = mainAnimal.swimmingBody
     return {
       beat,
       bites,
       at,
-      ...leader.nose,
-      heading: leader.heading,
+      ...mainAnimal.nose,
+      heading: mainAnimal.heading,
       vx: through.x,
       vy: through.y,
     }

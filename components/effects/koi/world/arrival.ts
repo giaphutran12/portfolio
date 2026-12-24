@@ -10,7 +10,7 @@ const GLIDE = 0.06
 const UP = -Math.PI / 2
 
 interface Waters {
-  readonly leader: Swimmer
+  readonly mainAnimal: Swimmer
   readonly view: { top: number }
   jumped: boolean
   catchUp(fish: Swimmer): void
@@ -43,30 +43,34 @@ export class Arrival {
   }
 
   private letGo(waters: Waters) {
-    const { leader, view } = waters
+    const { mainAnimal, view } = waters
     this.isLed = false
-    if (leader.nose.y < view.top) {
-      waters.catchUp(leader)
+    if (mainAnimal.nose.y < view.top) {
+      waters.catchUp(mainAnimal)
       return
     }
-    leader.takeOver(this.speed)
-    leader.order = { heading: UP, speed: leader.length * GLIDE, power: 0.4 }
+    mainAnimal.takeOver(this.speed)
+    mainAnimal.order = {
+      heading: UP,
+      speed: mainAnimal.length * GLIDE,
+      power: 0.4,
+    }
     this.glideLeft = GLIDES
   }
 
-  private glide({ leader }: Waters) {
+  private glide({ mainAnimal }: Waters) {
     this.glideLeft -= TICK
-    if (this.glideLeft <= 0) leader.order = null
+    if (this.glideLeft <= 0) mainAnimal.order = null
   }
 }
 
-function layUnder({ leader, view }: Waters, { spine, speed }: LoaderKoi) {
-  const { swimmingBody, animalBody, length, skull } = leader
+function layUnder({ mainAnimal, view }: Waters, { spine, speed }: LoaderKoi) {
+  const { swimmingBody, animalBody, length, skull } = mainAnimal
   const way = spine.map(({ x, y }) => ({ x, y: y + view.top }))
   swimmingBody.reshape({ length, skull, dragon: 0 })
   swimmingBody.lay(way, speed)
   swimmingBody.through = swimmingBody.velocity
-  leader.pose(TICK)
+  mainAnimal.pose(TICK)
   /** Its photo has quiet fins. They would fly forward when it slows down. */
   animalBody.settle()
 }

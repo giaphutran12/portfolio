@@ -36,15 +36,15 @@ const written = (...values: number[]) =>
 
 const hundredths = (value: number) => value * 100
 
-function bodySpots({ leader }: World) {
-  const { spine } = leader.animalBody
+function bodySpots({ mainAnimal }: World) {
+  const { spine } = mainAnimal.animalBody
   return BODY_SPOTS.flatMap(
     (share) => spine[Math.round(share * (spine.length - 1))] ?? []
   )
 }
 
-function hairTips({ leader, view }: World): number[] {
-  return leader.animalBody
+function hairTips({ mainAnimal, view }: World): number[] {
+  return mainAnimal.animalBody
     .groups()
     .filter(({ strands }) => strands[0]?.isFresh === false)
     .filter((_, i) => i % 3 === 0)
@@ -55,8 +55,8 @@ function hairTips({ leader, view }: World): number[] {
 }
 
 function fingerprintOf({ world, marks }: Visit, second: number): Fingerprint {
-  const { leader, view, meal, others } = world
-  const { animalBody } = leader
+  const { mainAnimal, view, meal, others } = world
+  const { animalBody } = mainAnimal
   const { frame, jaw } = animalBody.head
   const [headX, headY, headZ] = frame.at
   return {

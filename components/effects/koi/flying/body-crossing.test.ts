@@ -54,7 +54,7 @@ function fliesFor(seconds: number, screen: { width: number; height: number }) {
     for (let time = 0; time < seconds; time += TICK) {
       world.tick(FAR)
       if (time < 3) continue
-      const { animalBody } = world.leader
+      const { animalBody } = world.mainAnimal
       const bite = worstBite(animalBody)
       seen.frames++
       if (bite > 0.15) seen.bites++
@@ -81,7 +81,7 @@ describe('the dragon does not fly through itself', () => {
     for (let step = 0; step <= 60; step++) {
       const scroll = SPAN.start + SPAN.travel * (step / 60) * 0.999
       for (let i = 0; i < 20; i++) world.tick(scroll)
-      expect(worstBite(world.leader.animalBody)).toBeLessThan(0.05)
+      expect(worstBite(world.mainAnimal.animalBody)).toBeLessThan(0.05)
     }
   }, 60_000)
 

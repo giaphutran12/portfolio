@@ -67,8 +67,8 @@ const beside = ({ flight }: World, degrees: number, far: number): Point => {
 /** Feeds for a minute, and writes down how it went about it. */
 function minuteOf(seed: number, drops: Drops) {
   const world = flying(seed)
-  const { flight, leader, view } = world
-  const { animalBody } = leader
+  const { flight, mainAnimal, view } = world
+  const { animalBody } = mainAnimal
   const seen = { turning: 0, ring: Number.POSITIVE_INFINITY, flip: 0, fed: 0 }
   let turned = 0
   let low = 0
@@ -140,9 +140,9 @@ describe('a minute of feeding', () => {
     [
       'clicks on its own body',
       3,
-      ({ leader }, tick) =>
+      ({ mainAnimal }, tick) =>
         tick < 960 && tick % 240 === 0
-          ? { ...(leader.animalBody.spine[60] as Point) }
+          ? { ...(mainAnimal.animalBody.spine[60] as Point) }
           : null,
     ],
     [

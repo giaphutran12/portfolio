@@ -89,8 +89,8 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
       scroll += pixels / frames
       world.tick(scroll)
       time += TICK
-      const { leader, flight, view, beat, at, dive } = world
-      const { animalBody } = leader
+      const { mainAnimal, flight, view, beat, at, dive } = world
+      const { animalBody } = mainAnimal
       const [x, y] = animalBody.head.frame.at
       const head = { x, y: y - view.top }
       seen.push({
@@ -166,7 +166,7 @@ describe('the dragon at any speed of the wheel', () => {
   test.each(flicks)('%s %d px, life %d', (name, _, seed, parts) => {
     const from = startOf(name)
     const world = worldAt(from, { seed })
-    const before = lengthOf(world.leader.animalBody.spine)
+    const before = lengthOf(world.mainAnimal.animalBody.spine)
     const seen = flick(world, from, parts, 1.6)
 
     expect(seen.every(({ beat }) => beat === 'fly')).toBe(true)
@@ -293,7 +293,7 @@ describe('the dragon at any speed of the wheel', () => {
       )
       expect(turned?.time).toBeLessThan(0.3 + 0.32)
       const quickest = DIVE_TURN * TICK + 1e-6
-      const wide = world.leader.animalBody.halfAt(0.1) * 2
+      const wide = world.mainAnimal.animalBody.halfAt(0.1) * 2
       for (const [i, { heading, line }] of seen.entries()) {
         const last = seen[i - 1]
         if (!last) continue
@@ -478,7 +478,7 @@ describe('the koi and the half dragon at a hard flick', () => {
     for (let i = 0; i < 75; i++) {
       if (i < 15) scroll += 2000 / 15
       world.tick(scroll)
-      seen.push(Math.abs(turnBetween(-Math.PI / 2, world.leader.heading)))
+      seen.push(Math.abs(turnBetween(-Math.PI / 2, world.mainAnimal.heading)))
     }
     expect(most(seen)).toBeLessThan(1.3)
   })

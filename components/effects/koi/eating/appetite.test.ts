@@ -32,7 +32,7 @@ function run(world: World, seconds: number, topAt: (time: number) => number) {
   for (let time = 0; time < seconds; time += TICK) world.tick(topAt(time))
 }
 
-const headOf = ({ leader }: World) => leader.animalBody.head.frame.unit
+const headOf = ({ mainAnimal }: World) => mainAnimal.animalBody.head.frame.unit
 
 describe('what he eats makes him bigger', () => {
   test('every bite counts, and he is there in half a second', () => {
@@ -68,7 +68,7 @@ describe('what he eats makes him bigger', () => {
     if (small) world.meal.taken(small, small.nose)
     run(world, 1, () => 0)
     expect(headOf(world)).toBeCloseTo(before, 3)
-    world.meal.fed(world.leader, world.leader.nose)
+    world.meal.fed(world.mainAnimal, world.mainAnimal.nose)
     run(world, 1, () => 0)
     expect(headOf(world) / before).toBeCloseTo(1.05, 2)
   })
@@ -111,9 +111,9 @@ describe('what he eats makes him bigger', () => {
     }
     expect(fed.beat).toBe('fly')
     expect(worst).toBeLessThan(0.05)
-    const { animalBody } = fed.leader
+    const { animalBody } = fed.mainAnimal
     expect(
-      animalBody.halfAt(0.3) / hungry.leader.animalBody.halfAt(0.3)
+      animalBody.halfAt(0.3) / hungry.mainAnimal.animalBody.halfAt(0.3)
     ).toBeCloseTo(most, 1)
   })
 })

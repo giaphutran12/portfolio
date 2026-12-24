@@ -74,7 +74,7 @@ function goesBack(
   world.span = SPAN
   world.start(far)
   for (let time = 0; time < 5; time += TICK) world.tick(far)
-  const { animalBody } = world.leader
+  const { animalBody } = world.mainAnimal
   const beats = new Set<string>()
   let scroll = far
   let most = 0

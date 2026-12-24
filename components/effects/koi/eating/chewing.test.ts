@@ -31,7 +31,7 @@ describe('the bite', () => {
   test('he opens wide, the pearl is between his teeth, he shuts, chews and swallows', () => {
     const world = flying()
     const { flight, view } = world
-    const { animalBody } = world.leader
+    const { animalBody } = world.mainAnimal
     expect(world.beat).toBe('fly')
     world.feed(
       Math.max(120, Math.min(1320, flight.x + Math.cos(flight.heading) * 420)),
@@ -94,7 +94,7 @@ test('nothing pulls the pearl to him: it only sinks until his jaws are there', (
 test('with his catch he leaps, shakes it, and lands on his way again', () => {
   const world = flying()
   const { flight, view } = world
-  const { animalBody } = world.leader
+  const { animalBody } = world.mainAnimal
   world.feed(720, view.top + 400)
   while (world.bites === 0) world.tick(TOP)
   const calm = animalBody.head.yaw
@@ -118,8 +118,8 @@ test('with his catch he leaps, shakes it, and lands on his way again', () => {
 
 test('the head leaps, and the body behind it does not go through that', () => {
   const world = flying()
-  const { flight, leader } = world
-  const { spine, unit } = leader.animalBody
+  const { flight, mainAnimal } = world
+  const { spine, unit } = mainAnimal.animalBody
   for (let i = 0; i < 5; i++) world.feed(720, world.view.top + 400)
   let head = 0
   let body = 0
@@ -253,7 +253,7 @@ test('what he has eaten never hangs in the air', () => {
   const climb = flying()
   climb.start(1000 + 2000 * 0.2)
   expect(climb.beat).toBe('scene')
-  const [x, y] = climb.leader.animalBody.head.frame.at
+  const [x, y] = climb.mainAnimal.animalBody.head.frame.at
   climb.feed(x, y)
   for (let i = 0; i < 5; i++) climb.tick(1400)
   expect(climb.bites).toBe(1)

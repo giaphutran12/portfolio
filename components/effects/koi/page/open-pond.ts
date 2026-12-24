@@ -110,7 +110,7 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
   paintBrush(gl, pond.brush, brush)
   await cardIsIdle(gl)
   const painter = new Painter(gl, pond.brush.texture, { head, leg })
-  painter.add(life.world.leader.animalBody)
+  painter.add(life.world.mainAnimal.animalBody)
   await breathe()
   await painter.ready((share) => noteProgress('shaders', 0.6 + share * 0.4))
   if (!isOpen) return close

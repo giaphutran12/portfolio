@@ -66,7 +66,7 @@ const DOWN = Math.PI / 2
 export interface Sky {
   readonly view: View
   readonly room: Room
-  readonly leader: Swimmer
+  readonly mainAnimal: Swimmer
   readonly dive: Dive
   readonly meal: Meal
   readonly stage: Stage
@@ -208,7 +208,9 @@ export class Pilot {
     /** Let the old bend stream out behind him before he turns back across it.
      * Even a short dive should pull most of a body length through the turn. */
     const stream =
-      sky.leader.animalBody.length * 1.15 * (1 - rise(0.53, 0.8, this.diving))
+      sky.mainAnimal.animalBody.length *
+      1.15 *
+      (1 - rise(0.53, 0.8, this.diving))
     const ahead = clamp(Math.sin(flight.heading) * way)
     const inward = flight.x < view.width / 2 ? 1 : -1
     const wanted = mix(
@@ -309,7 +311,7 @@ export class Pilot {
    */
   private watch() {
     const { flight, sky } = this
-    const { view, leader } = sky
+    const { view, mainAnimal } = sky
     const isIn = ({ x, y }: Point) =>
       x > 0 &&
       x < view.width &&
@@ -317,14 +319,16 @@ export class Pilot {
       y < view.top + view.height
     this.isOut = !isIn(flight.mouth)
     this.gone =
-      this.isOut && !leader.animalBody.spine.some(isIn) ? this.gone + TICK : 0
+      this.isOut && !mainAnimal.animalBody.spine.some(isIn)
+        ? this.gone + TICK
+        : 0
     this.holding = 0
   }
 
   /** In a dive the head keeps its height in the window. Sideways nothing holds it. */
   private keepIn() {
     const { flight, sky } = this
-    const { view, leader, dive } = sky
+    const { view, mainAnimal, dive } = sky
     if (!(dive.isOn || this.isEntering)) {
       this.watch()
       return
@@ -335,7 +339,7 @@ export class Pilot {
     const margin = isResting ? LOOSE : MARGIN
     /** Turning round in a dive, it would slip under the bar of the page. */
     const roof = dive.isBusy ? HEADER + MARGIN / 2 : margin
-    const face = isResting ? 0 : leader.animalBody.unit * 1.5
+    const face = isResting ? 0 : mainAnimal.animalBody.unit * 1.5
     const fy = flight.y + Math.sin(flight.heading) * face
     const back = (a: number, b: number, low: number, high: number) =>
       Math.max(0, low - Math.min(a, b)) - Math.max(0, Math.max(a, b) - high)
@@ -465,7 +469,7 @@ export class Pilot {
   /** How fast the neck reaches aside for food right before the jaws. */
   private strikeAt(maw: Point): number {
     const { flight, sky } = this
-    const { unit } = sky.leader.animalBody
+    const { unit } = sky.mainAnimal.animalBody
     const cos = Math.cos(flight.heading)
     const sin = Math.sin(flight.heading)
     for (const { x, y } of sky.meal.crumbs) {
@@ -487,9 +491,9 @@ export class Pilot {
   /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
   private snap(): Course | null {
     const { flight, feeding, sky } = this
-    const { meal, view, leader, pace } = sky
+    const { meal, view, mainAnimal, pace } = sky
     const { mouth, maw, heading } = flight
-    const { unit, spine } = leader.animalBody
+    const { unit, spine } = mainAnimal.animalBody
     const reach = unit * 1.3 + 14
     const caught = meal.eatAt(flight.maw, unit * BITES + 6)
     flight.bite.isMore = meal.crumbs.some(({ isEaten }) => !isEaten)

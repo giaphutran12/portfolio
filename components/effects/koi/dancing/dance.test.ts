@@ -115,7 +115,7 @@ describe.each([
     (_width, screen) => {
       for (const seed of [2, 5, 11]) {
         const world = dancing(screen, { seed, atWords })
-        const { flight, leader, view } = world
+        const { flight, mainAnimal, view } = world
         flight.shift = () => {
           throw new Error('pushed')
         }
@@ -131,7 +131,7 @@ describe.each([
           last = flight.heading
           turned[turn < 0 ? 'left' : 'right'] += Math.abs(turn)
           expect(Math.abs(turn)).toBeLessThan(FASTEST_TURN * TICK + 1e-6)
-          const isIn = leader.animalBody.spine.some(
+          const isIn = mainAnimal.animalBody.spine.some(
             ({ x, y }) =>
               x > 0 &&
               x < view.width &&
@@ -141,7 +141,7 @@ describe.each([
           gone = isIn ? 0 : gone + TICK
           expect(gone).toBeLessThan(1)
           if (i % 20 === 0)
-            loop = Math.min(loop, smallestLoop(leader.animalBody.spine))
+            loop = Math.min(loop, smallestLoop(mainAnimal.animalBody.spine))
         }
         const fastest = Math.max(...speeds)
         /** He crosses the window in two seconds, and he never stops. */
@@ -149,7 +149,7 @@ describe.each([
         expect(Math.min(...speeds)).toBeGreaterThan(130)
         expect(Math.min(...speeds)).toBeLessThan(fastest * 0.5)
         expect(Math.min(turned.left, turned.right)).toBeGreaterThan(Math.PI)
-        expect(loop).toBeGreaterThan(740 * (leader.animalBody.unit / 38.5))
+        expect(loop).toBeGreaterThan(740 * (mainAnimal.animalBody.unit / 38.5))
       }
     },
     60_000
@@ -162,7 +162,7 @@ test.each(SCREENS.map((screen) => [screen.width, screen] as const))(
     const { wide, high } = screen.words
     for (const seed of [2, 5, 11]) {
       const world = dancing(screen, { seed, atWords: true })
-      const { flight, leader, words } = world
+      const { flight, mainAnimal, words } = world
       const { x, y } = words ?? { x: 0, y: 0 }
       let hidden = 0
       let crossings = 0
@@ -170,7 +170,7 @@ test.each(SCREENS.map((screen) => [screen.width, screen] as const))(
       const ticks = 60 / TICK
       for (let i = 0; i < ticks; i++) {
         world.tick(TOP)
-        const { spine } = leader.animalBody
+        const { spine } = mainAnimal.animalBody
         const half = (k: number) =>
           flight.animalBody.halfAt(k / (SPINE_POINTS - 1))
         /** Shares of the words with some of him over them, left to right. */

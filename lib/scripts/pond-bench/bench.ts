@@ -117,7 +117,7 @@ for (const [name, range] of [
 ] as const) {
   slider(name, range, TUNE[name], (value) => {
     TUNE[name] = value
-    world.leader.swimmingBody.reshape(world.leader.swimmingBody.build)
+    world.mainAnimal.swimmingBody.reshape(world.mainAnimal.swimmingBody.build)
   })
 }
 canvas.addEventListener('pointerup', ({ clientX, clientY }) => {
@@ -131,9 +131,11 @@ function strokeLine(points: readonly (readonly [number, number])[]) {
 }
 
 function drawBody(top: number) {
-  const { leader, isAir, flight } = world
-  const spots = isAir ? flight.animalBody.spine : leader.swimmingBody.links
-  const { girths } = isAir ? { girths: 46 } : { girths: leader.length * 0.115 }
+  const { mainAnimal, isAir, flight } = world
+  const spots = isAir ? flight.animalBody.spine : mainAnimal.swimmingBody.links
+  const { girths } = isAir
+    ? { girths: 46 }
+    : { girths: mainAnimal.length * 0.115 }
   pen.lineCap = 'round'
   pen.strokeStyle = '#f0e8da'
   for (const [i, spot] of spots.entries()) {
@@ -150,7 +152,7 @@ function drawBody(top: number) {
   if (!hasArrows || isAir) return
   pen.strokeStyle = '#d0402a'
   pen.lineWidth = 1.5
-  for (const { x, y, fx, fy } of leader.swimmingBody.pulls) {
+  for (const { x, y, fx, fy } of mainAnimal.swimmingBody.pulls) {
     strokeLine([
       [x, y - top],
       [x + fx * 0.05, y - top + fy * 0.05],
@@ -159,11 +161,11 @@ function drawBody(top: number) {
 }
 
 function measure() {
-  const { leader, facts, isAir } = world
+  const { mainAnimal, facts, isAir } = world
   const speed = Math.hypot(facts.vx, facts.vy)
   if (isAir) return `dragon ${speed.toFixed(0)} px/s`
-  const last = leader.swimmingBody.links.at(-1)
-  const middle = leader.middle
+  const last = mainAnimal.swimmingBody.links.at(-1)
+  const middle = mainAnimal.middle
   if (last && speed > 5) {
     const aside =
       ((last.x - middle.x) * -facts.vy + (last.y - middle.y) * facts.vx) / speed
@@ -172,12 +174,12 @@ function measure() {
   while (tail[0] && tail[0].t < time - 1.5) tail.shift()
   const sides = tail.map(({ aside }) => aside)
   const sweep = Math.max(0, ...sides) - Math.min(0, ...sides)
-  const { rate } = leader.beatNow
+  const { rate } = mainAnimal.beatNow
   return [
     `${speed.toFixed(0)} px/s`,
-    `${(speed / leader.length).toFixed(2)} lengths a second`,
+    `${(speed / mainAnimal.length).toFixed(2)} lengths a second`,
     `beat ${rate.toFixed(2)} Hz`,
-    `tail sweep ${(sweep / leader.length).toFixed(2)} of its length`,
+    `tail sweep ${(sweep / mainAnimal.length).toFixed(2)} of its length`,
     `Strouhal ${((rate * sweep) / Math.max(speed, 1)).toFixed(2)}`,
   ].join('   ')
 }

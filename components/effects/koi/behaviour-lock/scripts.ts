@@ -70,7 +70,7 @@ function dropOneInHisWay(world: World, tick: number) {
 }
 
 function pointerStartlesTheKoi(world: World, tick: number) {
-  const { x, y } = world.leader.nose
+  const { x, y } = world.mainAnimal.nose
   if (tick === 5 * SECOND) world.rush = { x: x + 40, y: y + 20, speed: 3000 }
   if (tick === 7 * SECOND) world.gaze = { x: x + 200, y: y - 200 }
 }
