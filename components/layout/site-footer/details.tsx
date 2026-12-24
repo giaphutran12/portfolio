@@ -5,9 +5,8 @@ import s from './details.module.css'
 import { dustPainter } from './dust-paint'
 import { flagPainter, type Hang } from './flag-paint'
 import type { Color, Painter, Tones } from './gl'
+import { WIDE } from './wide'
 
-/** Below this width the drawings stand tall, as in scene.module.css. */
-export const WIDE = '(width >= 600px)'
 const SHARPEST = 2
 const LONGEST_TICK = 0.05
 
@@ -149,13 +148,13 @@ const percent = (share: number) => `${(share * 100).toFixed(3)}%`
 /** Even, but without a pattern: every number far from the one before it. */
 const spread = (i: number, by: number) => (i * by + 0.37) % 1
 
-const KINDS = { petals: 11, motes: 14 } as const
+const MOTES = 14
 
-/** Petals that fall, or motes in the light. */
-export function Flecks({ kind }: { kind: keyof typeof KINDS }) {
+/** Motes in the light. */
+export function Motes() {
   return (
-    <div className={s[kind]}>
-      {Array.from({ length: KINDS[kind] }, (_, i) => {
+    <div className={s.motes}>
+      {Array.from({ length: MOTES }, (_, i) => {
         const pace = 9 + spread(i, 0.755) * 7
         return (
           <div
