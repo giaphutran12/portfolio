@@ -11,7 +11,7 @@ import {
   type Texture,
 } from '@/components/effects/koi/drawing/graphics'
 import type { BorderLine } from '@/components/effects/koi/page-parts/border-lines'
-import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Words } from '@/components/effects/koi/page-parts/find-words'
 import type { Box } from '@/components/effects/koi/shared/box'
 import type { DrawnFood } from '@/components/effects/koi/shared/food'
 import { mix, rise } from '@/components/effects/koi/shared/numbers'

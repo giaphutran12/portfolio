@@ -1,3 +1,4 @@
+import type { Painter } from '@/components/effects/koi/drawing/animal-painter'
 import { brushShader, paintBrush } from '@/components/effects/koi/drawing/brush'
 import {
   breathe,
@@ -11,13 +12,11 @@ import {
 } from '@/components/effects/koi/drawing/packed-shapes'
 import { openDragonRig } from '@/components/effects/koi/falling/fall-scene'
 import { awaitLoaderKoi } from '@/components/effects/koi/page-parts/loader-koi'
+import { listenForFood } from './feeding-taps'
 import { noteProgress } from './loading-progress'
 import { PondLife, sizeCanvas } from './pond-life'
 
-const SHAPES = ['/pond/dragon-head.bin', '/pond/dragon-leg.bin'] as const
-const NO_FOOD =
-  'a, button, input, textarea, select, summary, video, label, footer, [role="dialog"], [role="button"], [data-no-food]'
-const STILL_TAP = 8
+const RESIZE_SETTLES_MS = 180
 const LATER_ASKED = [
   'KHR_parallel_shader_compile',
   'OES_texture_float_linear',
@@ -30,40 +29,42 @@ const LATER_ASKED = [
   'WEBGL_multi_draw',
   'WEBGL_lose_context',
 ] as const
-const LONG_TAP_MS = 450
 
-async function loadShape(path: string): Promise<Shape> {
+interface Drawings {
+  PainterOfAnimals: typeof Painter
+  head: Shape
+  leg: Shape
+}
+
+const nothingToClose = () => undefined
+
+async function loadShape(path: string, share: number): Promise<Shape> {
   const answer = await fetch(path)
   if (!(answer.ok && answer.body)) {
     throw new Error(`${path} answered ${answer.status}`)
   }
   const open = answer.body.pipeThrough(new DecompressionStream('gzip'))
   const shape = unpackShape(await new Response(open).arrayBuffer())
-  noteProgress('shapes', path === SHAPES[0] ? 0.7 : 0.3)
+  noteProgress('shapes', share)
   return shape
 }
 
-/**
- * Opens the pond on `canvas`, in small steps. Between two of them the page has
- * its time back, and nothing ever waits for the graphics card. Resolves to a
- * function that closes the pond.
- */
-export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
-  noteProgress('code', 0.5)
-  if (typeof DecompressionStream === 'undefined') {
-    console.warn('[koi] this browser cannot open the shapes')
-    return () => undefined
-  }
-  const loading = Promise.all(SHAPES.map(loadShape))
-  const { Painter } = await import(
+async function loadDrawings(): Promise<Drawings> {
+  const shapes = Promise.all([
+    loadShape('/pond/dragon-head.bin', 0.7),
+    loadShape('/pond/dragon-leg.bin', 0.3),
+  ])
+  const { Painter: PainterOfAnimals } = await import(
     '@/components/effects/koi/drawing/animal-painter'
   )
   noteProgress('code')
-  const [head, leg] = await loading
+  const [head, leg] = await shapes
   noteProgress('shapes')
-  await cardAnswers()
-  await breathe()
+  return { PainterOfAnimals, head, leg }
+}
 
+/** Null where the card cannot draw into pictures of real numbers. */
+function openCard(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
   sizeCanvas(canvas)
   const gl = canvas.getContext('webgl2', {
     alpha: true,
@@ -76,118 +77,109 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
   const canDraw = gl?.getExtension('EXT_color_buffer_float')
   /** Asking later would wait for whatever the card is doing then. */
   for (const name of LATER_ASKED) gl?.getExtension(name)
-  if (!(gl && canDraw && head && leg)) {
+  return canDraw ? gl : null
+}
+
+/** Paints the brush, then has everything ready that draws the animals. */
+async function preparePainter(
+  { pond, world }: PondLife,
+  { PainterOfAnimals, head, leg }: Drawings
+): Promise<Painter> {
+  const { gl, brush } = pond
+  const shader = brushShader(gl)
+  await shadersReady(gl, (share) => noteProgress('shaders', share * 0.6))
+  paintBrush(gl, brush, shader)
+  await cardIsIdle(gl)
+  const painter = new PainterOfAnimals(gl, brush.texture, { head, leg })
+  painter.add(world.mainAnimal.animalBody)
+  await breathe()
+  await painter.ready((share) => noteProgress('shaders', 0.6 + share * 0.4))
+  return painter
+}
+
+/**
+ * Opens the pond on `canvas`, in small steps. Between two of them the page has
+ * its time back, and nothing ever waits for the graphics card. Resolves to a
+ * function that closes the pond.
+ */
+export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
+  noteProgress('code', 0.5)
+  if (typeof DecompressionStream === 'undefined') {
+    console.warn('[koi] this browser cannot open the shapes')
+    return nothingToClose
+  }
+  const drawings = await loadDrawings()
+  await cardAnswers()
+  await breathe()
+  const gl = openCard(canvas)
+  if (!gl) {
     console.warn('[koi] this browser cannot draw the water')
-    return () => undefined
+    return nothingToClose
   }
   await breathe()
 
-  let isOpen = true
   const closing = new AbortController()
-  const close = () => {
-    if (!isOpen) return
-    isOpen = false
-    life.drop()
-    observer.disconnect()
-    closing.abort()
-    canvas.hidden = true
-  }
-  canvas.addEventListener('webglcontextlost', close, { signal: closing.signal })
+  const { signal } = closing
+  const close = () => closing.abort()
+  canvas.addEventListener('webglcontextlost', close, { signal })
   canvas.style.visibility = 'hidden'
-  const observer = new ResizeObserver(() => {
-    window.clearTimeout(resizing)
-    resizing = window.setTimeout(() => isOpen && life.refit(), 180)
-  })
-  let resizing = 0
   const beast = await openDragonRig(breathe)
+  if (signal.aborted) return close
   const life = new PondLife(canvas, gl, { beast, onGiveUp: close })
-  const { pond } = life
+  signal.addEventListener('abort', () => {
+    life.drop()
+    canvas.hidden = true
+  })
   life.world.arrival.guide = awaitLoaderKoi
   await breathe()
 
-  const brush = brushShader(gl)
-  await shadersReady(gl, (share) => noteProgress('shaders', share * 0.6))
-  paintBrush(gl, pond.brush, brush)
-  await cardIsIdle(gl)
-  const painter = new Painter(gl, pond.brush.texture, { head, leg })
-  painter.add(life.world.mainAnimal.animalBody)
-  await breathe()
-  await painter.ready((share) => noteProgress('shaders', 0.6 + share * 0.4))
-  if (!isOpen) return close
-  pond.painter = painter
+  const painter = await preparePainter(life, drawings)
+  if (signal.aborted) return close
+  life.pond.painter = painter
   await life.open(breathe)
   await cardIsIdle(gl)
-  if (!isOpen) return close
+  if (signal.aborted) return close
   life.rehearse()
   await cardIsIdle(gl)
   noteProgress('picture')
-  if (!isOpen) return close
+  if (signal.aborted) return close
   canvas.style.visibility = ''
-
   if (process.env.NODE_ENV === 'development')
     Object.assign(window, { __pond: life })
-  const passive = { passive: true, signal: closing.signal } as const
-  const play = () => {
-    if (document.hidden) life.stop()
-    else life.start()
-  }
-  window.addEventListener(
-    'pointermove',
-    ({ clientX, clientY, pointerType }) => {
-      if (pointerType === 'mouse') life.point(clientX, clientY)
-    },
-    passive
-  )
-  listenForFood(life, passive)
-  document.documentElement.addEventListener(
-    'pointerleave',
-    () => life.leave(),
-    passive
-  )
-  document.addEventListener('visibilitychange', play, passive)
-  observer.observe(document.documentElement)
-  play()
+  bringToLife(life, signal)
   console.info('[koi] the pond is open')
   return close
 }
 
-/** A click or tap feeds, unless it was a drag, a long press or on a control. */
-function listenForFood(
-  life: PondLife,
-  options: { passive: true; signal: AbortSignal }
-) {
-  let down: { x: number; y: number; at: number } | null = null
-  window.addEventListener(
-    'pointerdown',
-    ({ clientX, clientY, isPrimary, button, target }) => {
-      const isControl =
-        target instanceof Element && target.closest(NO_FOOD) !== null
-      down =
-        isPrimary && button === 0 && !isControl
-          ? { x: clientX, y: clientY, at: performance.now() }
-          : null
-    },
-    options
-  )
-  window.addEventListener(
-    'pointerup',
-    ({ clientX, clientY }) => {
-      if (!down) return
-      const { x, y, at } = down
-      down = null
-      const moved = Math.hypot(clientX - x, clientY - y)
-      const isSelecting = window.getSelection()?.isCollapsed === false
-      if (moved > STILL_TAP || performance.now() - at > LONG_TAP_MS) return
-      if (isSelecting) return
-      life.feed(clientX, clientY)
-    },
-    options
-  )
-  window.addEventListener(
-    'pointercancel',
-    () => {
-      down = null
-    },
-    options
-  )
+/** From here on it moves, and hears the reader and the window. */
+function bringToLife(life: PondLife, signal: AbortSignal) {
+  const how = { passive: true, signal } as const
+  const root = document.documentElement
+  const play = () => {
+    if (document.hidden) life.stop()
+    else life.start()
+  }
+  const point = ({ clientX, clientY, pointerType }: PointerEvent) => {
+    if (pointerType !== 'mouse') return
+    life.point(clientX, clientY, performance.now())
+  }
+  window.addEventListener('pointermove', point, how)
+  listenForFood((x, y) => life.feed(x, y), how)
+  root.addEventListener('pointerleave', () => life.leave(), how)
+  document.addEventListener('visibilitychange', play, how)
+  refitWithWindow(life, signal)
+  play()
+}
+
+function refitWithWindow(life: PondLife, signal: AbortSignal) {
+  let settling = 0
+  const observer = new ResizeObserver(() => {
+    window.clearTimeout(settling)
+    settling = window.setTimeout(() => life.refit(), RESIZE_SETTLES_MS)
+  })
+  observer.observe(document.documentElement)
+  signal.addEventListener('abort', () => {
+    window.clearTimeout(settling)
+    observer.disconnect()
+  })
 }
