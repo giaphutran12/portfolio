@@ -68,10 +68,4 @@ export class ScrollDive {
       ? place
       : Math.max(place, Math.min(ROOF, height * 0.39))
   }
-
-  /** Nothing of the dive is left, for another way of moving. */
-  end() {
-    this.isOn = false
-    this.braking = 0
-  }
 }
