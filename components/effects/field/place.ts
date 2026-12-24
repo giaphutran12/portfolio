@@ -9,9 +9,6 @@ const FADE_SCREENS = 1.05
 const OVER_AFTER_SCREENS = 0.7
 const MOST_PIXEL_RATIO = 1.5
 
-/** The waterfall is water already, and the footer has a picture of its own. */
-const HAVE_THEIR_OWN = ['footer', '[data-falls]']
-
 /** The page can also be shown with water from the very top: `?back=water`. */
 const isOnlyWater = () =>
   new URLSearchParams(window.location.search).get('back') === 'water'
@@ -36,7 +33,8 @@ function fillsTheMiddle(name: string) {
   return box.top <= innerHeight * 0.4 && box.bottom >= innerHeight * 0.6
 }
 
-export const isElsewhere = () => HAVE_THEIR_OWN.some(fillsTheMiddle)
+/** The waterfall is water already, and the footer has a picture of its own. */
+export const isElsewhere = () => ['footer', '[data-falls]'].some(fillsTheMiddle)
 
 export function sizeOf(layer: HTMLElement): FieldSize {
   const bar = getComputedStyle(layer).getPropertyValue('--bar-height')

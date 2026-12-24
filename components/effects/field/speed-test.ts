@@ -28,9 +28,7 @@ export async function whenReady(programs: readonly Program[]): Promise<void> {
  * Milliseconds for a small fixed drawing job. Graphics card names lie, and a
  * pretend card would freeze the whole page, so the card has to prove itself.
  */
-export async function timeGraphics(
-  gl: WebGL2RenderingContext
-): Promise<number> {
+export async function timeGraphics(gl: WebGL2RenderingContext) {
   const target = new Target(gl, [SIDE, SIDE], 'four')
   const program = fullScreen(gl, HARD_WORK)
   await whenReady([program])

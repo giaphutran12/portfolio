@@ -111,11 +111,7 @@ function inkOf(run: readonly Piece[], { touch, speed }: Motion) {
 }
 
 /** The marks of one step of a touch that went along `run`. */
-export function wakeOf(
-  run: readonly Piece[],
-  { touch = FINGER, ...rest }: Omit<Motion, 'touch'> & { touch?: Touch }
-): Marks {
-  const motion = { touch, ...rest }
+export function wakeOf(run: readonly Piece[], motion: Motion): Marks {
   return {
     press: pressOf(run, motion),
     stir: stirOf(run, motion),

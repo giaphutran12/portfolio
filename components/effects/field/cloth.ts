@@ -1,6 +1,5 @@
 import { Field, type Frame } from './field'
-import type { Pusher } from './wireframe'
-import { CLOTH_LINES, STRIDE, Wireframe } from './wireframe'
+import { CLOTH_LINES, type Pusher, STRIDE, Wireframe } from './wireframe'
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 

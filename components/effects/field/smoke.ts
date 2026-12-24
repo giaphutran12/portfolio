@@ -222,12 +222,20 @@ export class Smoke {
 
   private carryInk(seconds: number, clock: number, leaving: number) {
     const { velocity, ink, scratch } = this.tanks
-    const { size } = this
     const { texel } = scratch
     const trace = TRACE * (1 - leaving)
     const keep = [INK_LIFE, WARMTH_LIFE].map((life) => leftAfter(seconds, life))
     this.shaders.carry.advance(
-      { velocity, ink, texel, size, keep, dt: seconds, clock, trace },
+      {
+        velocity,
+        ink,
+        texel,
+        size: this.size,
+        keep,
+        dt: seconds,
+        clock,
+        trace,
+      },
       ink
     )
   }

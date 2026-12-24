@@ -97,7 +97,7 @@ describe('sharing a path out over steps', () => {
 
 describe('what a touch does', () => {
   const run = [{ from: { x: 0, y: 0 }, to: { x: 6, y: 0 } }]
-  const at = { clock: 0, height: 900 }
+  const at = { clock: 0, height: 900, touch: FINGER }
 
   test('nothing at all while it rests', () => {
     const { press, stir, ink } = wakeOf([], { ...at, speed: 0 })

@@ -1,3 +1,4 @@
+import { clamp } from '@/utils/math'
 import { floatsOf, type Mark, PRESS } from './brush'
 import { DoubleTarget, fullScreen, type Program, type Size, Target } from './gl'
 import { leftAfter } from './numbers'
@@ -88,9 +89,7 @@ void main() {
 
 export function rowsFor(height: number, isSimple = false): number {
   const most = isSimple ? MOST_ROWS / 2 : MOST_ROWS
-  return Math.round(
-    Math.max(FEWEST_ROWS, Math.min(most, height / PIXELS_PER_ROW))
-  )
+  return Math.round(clamp(FEWEST_ROWS, height / PIXELS_PER_ROW, most))
 }
 
 /** Share of the next cell a ripple crosses in one step, squared. Below 0.5. */
