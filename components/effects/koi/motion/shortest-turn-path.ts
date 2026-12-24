@@ -52,7 +52,7 @@ function wayWith(from: Pose, to: Pose, r: number, a: 1 | -1, b: 1 | -1) {
  * The shortest way from one course onto another that never turns tighter than
  * `radius`: a round turn, a straight, a round turn. It leaves out both ends.
  */
-export function roundWay(from: Pose, to: Pose, radius: number): Vec[] {
+export function shortestTurnPath(from: Pose, to: Pose, radius: number): Vec[] {
   const sides = [1, -1] as const
   const [best] = sides
     .flatMap((a) => sides.map((b) => wayWith(from, to, radius, a, b)))

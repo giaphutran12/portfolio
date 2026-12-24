@@ -3,7 +3,7 @@ import {
   type AnimalBody,
   SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
-import { roundWay } from '@/components/effects/koi/motion/shortest-turn-path'
+import { shortestTurnPath } from '@/components/effects/koi/motion/shortest-turn-path'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { turnBetween } from '@/components/effects/koi/shared/numbers'
 import type { Stage } from '@/components/effects/koi/shared/water-effects'
@@ -126,7 +126,10 @@ describe('from dragon back to koi', () => {
       [10, 10, 2],
       [0, 0, Math.PI],
     ] as const) {
-      const way = [[0, 0, 0], ...roundWay(from, { x, y, heading }, 80)] as const
+      const way = [
+        [0, 0, 0],
+        ...shortestTurnPath(from, { x, y, heading }, 80),
+      ] as const
       const courses = way
         .slice(1)
         .map((to, i) =>

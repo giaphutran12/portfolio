@@ -15,7 +15,7 @@ const ROUNDS = 90
  * distance so the speed stays in the hands of the flyer. With `least` no turn is
  * tighter than that many pixels.
  */
-export class Ride {
+export class SmoothPath {
   private spots: Vec[] = []
   private far: number[] = [0]
 

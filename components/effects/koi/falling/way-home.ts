@@ -1,6 +1,6 @@
 import type { Flight } from '@/components/effects/koi/flying/flight'
-import { roundWay } from '@/components/effects/koi/motion/shortest-turn-path'
-import { Ride } from '@/components/effects/koi/motion/smooth-path'
+import { shortestTurnPath } from '@/components/effects/koi/motion/shortest-turn-path'
+import { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import type { Vec } from '@/components/effects/koi/shared/vectors'
@@ -21,7 +21,7 @@ export class WayHome {
   private readonly flight: Flight
   private readonly fallScene: FallScene
   /** The designed way of the flight home. */
-  private ride: Ride | null = null
+  private path: SmoothPath | null = null
   private perspectives: readonly number[] = []
   /** The share of the ride after which he is on the rail. */
   private from = 0
@@ -44,10 +44,10 @@ export class WayHome {
     const [x, y] = first
     const heading = Math.atan2(second[1] - y, second[0] - x)
     const wide = flight.tightest * HOMEWARD
-    const there = roundWay(flight, { x, y, heading }, wide)
-    const flat = new Ride([flight.spot, ...there, ...track.map(level)])
-    this.from = 1 - new Ride(track.map(level)).length / flat.length
-    this.ride = new Ride(this.sinking([flight.spot, ...there, ...track]))
+    const there = shortestTurnPath(flight, { x, y, heading }, wide)
+    const flat = new SmoothPath([flight.spot, ...there, ...track.map(level)])
+    this.from = 1 - new SmoothPath(track.map(level)).length / flat.length
+    this.path = new SmoothPath(this.sinking([flight.spot, ...there, ...track]))
     /** Out of a dive it may come far faster than it can follow its track. */
     flight.speed = Math.min(flight.speed, FASTEST_HOME)
     flight.mount(fallScene.lastScale)
@@ -58,7 +58,7 @@ export class WayHome {
   /** The window moves, and the way with it. */
   shift(along: number) {
     this.flight.shift(0, along)
-    this.ride?.shift(0, along)
+    this.path?.shift(0, along)
   }
 
   /** From the height it flies at into the depth of the rail, little by little. */
@@ -78,11 +78,11 @@ export class WayHome {
 
   /** True once he is on the rail again and the scene goes on, backwards. */
   follow(at: number): boolean {
-    const { flight, ride, perspectives, from } = this
-    if (!ride) return false
+    const { flight, path, perspectives, from } = this
+    if (!path) return false
     /** The farther the reader is ahead, the more it hurries. */
     const hurry = rise(0.95, 0.5, at)
-    const share = flight.follow(TICK, ride, {
+    const share = flight.follow(TICK, path, {
       speed: mix(3400, FASTEST_HOME, hurry),
       eager: mix(3, 16, hurry),
       jaw: 0.3,

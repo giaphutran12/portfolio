@@ -10,7 +10,7 @@ import {
   FASTEST_TURN,
   fly,
 } from '@/components/effects/koi/motion/flight-motion'
-import type { Ride } from '@/components/effects/koi/motion/smooth-path'
+import type { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
 import {
   clamp,
   mix,
@@ -166,7 +166,7 @@ export class Flight {
   /** The end of the way home, along the rail itself. */
   isOnFallPath = false
   perspectiveNow = 1
-  private ridden = 0
+  private riddenPx = 0
   /** How far it is stretched out for a dive, 0 to 1. */
   stretch = 0
   /** How much the tail swings. It waits until the body is straight. */
@@ -466,7 +466,7 @@ export class Flight {
 
   /** Starts along the way home, where `scale` is the size of the animal. */
   mount(scale: number) {
-    this.ridden = 0
+    this.riddenPx = 0
     const { spans, track, animalBody } = this
     let i = 0
     for (const [k, step] of track.entries()) {
@@ -510,7 +510,7 @@ export class Flight {
   /** Follows a designed path at its own speed. Returns the share behind it. */
   follow(
     seconds: number,
-    ride: Ride,
+    ride: SmoothPath,
     {
       speed,
       jaw,
@@ -521,13 +521,13 @@ export class Flight {
     this.clock += seconds
     this.relax(seconds)
     this.speed += (speed - this.speed) * Math.min(1, seconds * eager)
-    const ahead = ride.turnAt(this.ridden, LOOK * 2)
+    const ahead = ride.turnAt(this.riddenPx, LOOK * 2)
     const slowest = (FASTEST_TURN * nimble * LOOK * 2) / Math.max(1e-3, ahead)
     const far = Math.min(this.speed, slowest) * seconds
-    this.ridden += far
-    const at = ride.at(this.ridden)
-    const next = ride.at(this.ridden + LOOK)
-    const before = ride.at(this.ridden - LOOK)
+    this.riddenPx += far
+    const at = ride.at(this.riddenPx)
+    const next = ride.at(this.riddenPx + LOOK)
+    const before = ride.at(this.riddenPx - LOOK)
     this.x = at[0]
     this.y = at[1]
     this.z = at[2]
@@ -537,7 +537,7 @@ export class Flight {
     this.spin += (step / Math.max(seconds, 1e-3) - this.spin) * 0.2
     this.speed = far / Math.max(seconds, 1e-3)
     this.ending(seconds, { jaw })
-    return this.ridden / ride.length
+    return this.riddenPx / ride.length
   }
 
   /** Back up: it rolls over slowly when it has flown the other way a while. */

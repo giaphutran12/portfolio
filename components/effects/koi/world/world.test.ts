@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Room } from '@/components/effects/koi/flying/empty-space'
 import { FASTEST_FACE } from '@/components/effects/koi/flying/flight'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
-import { Ride } from '@/components/effects/koi/motion/smooth-path'
+import { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
 import {
   noteProgress,
   onKoiProgress,
@@ -164,7 +164,7 @@ describe('trail and ride', () => {
   })
 
   test('a ride starts and ends where it should, without jumps', () => {
-    const ride = new Ride([
+    const ride = new SmoothPath([
       [0, 0, 0],
       [100, 0, 10],
       [150, 80, 40],

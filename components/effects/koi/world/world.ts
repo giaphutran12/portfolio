@@ -11,7 +11,10 @@ import { WayHome } from '@/components/effects/koi/falling/way-home'
 import { Room } from '@/components/effects/koi/flying/empty-space'
 import { Flight } from '@/components/effects/koi/flying/flight'
 import { Dive } from '@/components/effects/koi/flying/scroll-dive'
-import { Lag, SLIP } from '@/components/effects/koi/motion/window-lag'
+import {
+  MOST_SLIP_PX,
+  WindowLag,
+} from '@/components/effects/koi/motion/window-lag'
 import type { Box } from '@/components/effects/koi/shared/box'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import type { Crumb, Morsel } from '@/components/effects/koi/shared/food'
@@ -138,7 +141,7 @@ export class World {
   readonly dive = new Dive()
   /** How far the window moved in this tick, in the water. */
   moved = 0
-  private readonly water = new Lag()
+  private readonly water = new WindowLag()
   /** The reader jumped instead of scrolling, so the story has to leap. */
   private isLeaping = false
   /** It jumped in this very tick. */
@@ -373,7 +376,7 @@ export class World {
       along -= part * share
       y += (part * (1 - share)) / view.height
     }
-    return Math.min(along, moved + SLIP)
+    return Math.min(along, moved + MOST_SLIP_PX)
   }
 
   /** It never swims out of the window by itself: near an edge it is held. */

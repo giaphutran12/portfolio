@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { makeDragonRig } from '@/components/effects/koi/falling/fall-scene'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
-import { Lag } from '@/components/effects/koi/motion/window-lag'
+import { WindowLag } from '@/components/effects/koi/motion/window-lag'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,
@@ -486,7 +486,7 @@ describe('the koi and the half dragon at a hard flick', () => {
 
 describe('the lag behind the window', () => {
   test('nothing is lost, and it is never more than allowed', () => {
-    const lag = new Lag()
+    const lag = new WindowLag()
     let window = 0
     let gone = 0
     for (let i = 0; i < 200; i++) {

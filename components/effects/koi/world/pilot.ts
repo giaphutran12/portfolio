@@ -6,7 +6,7 @@ import { DIVE_TURN, type Flight } from '@/components/effects/koi/flying/flight'
 import { Brushwork } from '@/components/effects/koi/flying/roaming-path'
 import type { Dive } from '@/components/effects/koi/flying/scroll-dive'
 import type { Course } from '@/components/effects/koi/motion/flight-motion'
-import { Lag } from '@/components/effects/koi/motion/window-lag'
+import { WindowLag } from '@/components/effects/koi/motion/window-lag'
 import type { Box } from '@/components/effects/koi/shared/box'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import {
@@ -93,7 +93,7 @@ export class Pilot {
   private readonly feeding = new Feeding()
   private readonly brushwork = new Brushwork()
   private readonly dance: Dance
-  private readonly air = new Lag()
+  private readonly air = new WindowLag()
   /** One inward stroke after the dive, before joining the eight again. */
   private exit: (Point & { left: number }) | null = null
   /** How fast the head moves through the window in a dive, pixels a second. */
