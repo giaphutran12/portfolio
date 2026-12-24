@@ -1,6 +1,5 @@
-import type { Mark } from './brush'
 import { fullScreen, type Program, type Size } from './gl'
-import { dropMark, KOI, type Marks, wakeOf } from './hand'
+import type { Marks } from './hand'
 import { LIGHT } from './light'
 import type { FieldSize, SwimmerSpot } from './messages'
 import { rise } from './numbers'
@@ -9,8 +8,9 @@ import { RIBBONS } from './ribbons'
 import { Smoke } from './smoke'
 import { bestOf, isFastEnough, timeGraphics, whenReady } from './speed-test'
 import { Strips } from './strips'
-import { Finger, type Piece, type Point, shareOut } from './stroke'
+import { Finger } from './stroke'
 import { STEP, Surface } from './surface'
+import { Touches } from './touches'
 import { CLOTH_LINES, POND_LINES, Wireframe } from './wireframe'
 
 const PLAIN_FRAME_GAP = 28
@@ -27,17 +27,12 @@ const STEPS_PER_CURRENT = 2
 const REST_MS = 1500
 const REST_GAP_MS = 3400
 const OPENING_MS = 350
-/** A jump this far without a report between is a new touch, not a stroke. */
-const JUMP_PIXELS = 420
-const JUMP_MS = 140
 /** Share of the way down at which the last gold line has faded. */
 const LINES_GONE = 0.42
 /** The water alone is soft, so it needs few pixels. */
 const BODY_RATIO = 0.75
 /** How strong the water is behind the rest of the page. */
 const BODY_WATER = 0.6
-/** Koi send where they swam times this. */
-const SWIMMER_STRETCH = 2.6
 
 /** What a slow device gives up, one row after the other. */
 const LEVELS = [
@@ -46,19 +41,6 @@ const LEVELS = [
   { ratio: 1, ink: 192, isSimple: true },
   { ratio: 0.7, ink: 128, isSimple: true },
 ] as const
-
-/** A bit of the way a koi swam, and how fast it went. */
-interface Swum {
-  piece: Piece
-  speed: number
-}
-
-interface Ring {
-  x: number
-  y: number
-  age: number
-  strength: number
-}
 
 interface Pond {
   name: 'webgl'
@@ -131,9 +113,8 @@ export class Field {
   private renderer: Renderer
   private size: FieldSize = { width: 1, height: 1, ratio: 1, bar: 0 }
   private finger = new Finger()
-  private rings: Ring[] = []
+  private touches = new Touches()
   judged: { frames: number; ms: number } | null = null
-  private swum: Swum[] = []
   private scrolled = 0
   /** 0 at the top of the page, 1 where only the koi's water is left. */
   private leaving = 0
@@ -146,7 +127,6 @@ export class Field {
   private stirs: Marks['stir'] = []
   private inks: Marks['ink'] = []
   private touchedAt = Number.NEGATIVE_INFINITY
-  private movedAt = Number.NEGATIVE_INFINITY
   private rungAt = Number.NEGATIVE_INFINITY
   private hasOpened = false
   private level = 0
@@ -203,25 +183,14 @@ export class Field {
   /** The pointer moved: x, y, x, y, oldest first. */
   trace(places: readonly number[]) {
     const now = performance.now()
-    const { finger } = this
-    for (let i = 0; i + 1 < places.length; i += 2) {
-      const to = { x: places[i] ?? 0, y: places[i + 1] ?? 0 }
-      const { at } = finger
-      const isJump =
-        at &&
-        now - this.movedAt > JUMP_MS &&
-        Math.hypot(to.x - at.x, to.y - at.y) > JUMP_PIXELS
-      if (isJump) finger.lift()
-      finger.moveTo(to)
-    }
-    this.movedAt = now
+    this.finger.trace(places, now)
     this.rungAt = now
     this.wake()
   }
 
   /** A tap: one drop. */
   drop(x: number, y: number) {
-    this.rings.push({ x, y, age: 0, strength: 1 })
+    this.touches.ring({ x, y }, 1)
     this.rungAt = performance.now()
     this.wake()
   }
@@ -237,15 +206,7 @@ export class Field {
 
   /** Koi make the same wakes as a finger, only smaller. */
   setSwimmers(swimmers: readonly SwimmerSpot[]) {
-    for (const { x, y, vx, vy } of swimmers) {
-      if (y < -60 || y > this.size.height + 60) continue
-      const from: Point = {
-        x: x - vx / SWIMMER_STRETCH,
-        y: y - vy / SWIMMER_STRETCH,
-      }
-      const speed = Math.hypot(x - from.x, y - from.y) * 60
-      this.swum.push({ piece: { from, to: { x, y } }, speed })
-    }
+    this.touches.swim(swimmers, this.size.height)
     if (swimmers.length > 0) this.wake()
   }
 
@@ -272,7 +233,7 @@ export class Field {
   private stop() {
     cancelAnimationFrame(this.frame)
     this.frame = 0
-    this.swum = []
+    this.touches.forgetSwims()
   }
 
   private setSharpness(isForced = true) {
@@ -342,19 +303,14 @@ export class Field {
     const { width, height } = this.size
     if (!this.hasOpened && this.clock * 1000 > OPENING_MS) {
       this.hasOpened = true
-      this.rings.push({
-        x: width * 0.3,
-        y: height * 0.76,
-        age: 0,
-        strength: 0.8,
-      })
+      this.touches.ring({ x: width * 0.3, y: height * 0.76 }, 0.8)
       this.wake()
     }
-    const { at } = this.finger
-    if (!at || now - this.movedAt < REST_MS) return
-    if (now - this.rungAt < REST_GAP_MS && this.rungAt > this.movedAt) return
+    const { at, movedAt } = this.finger
+    if (!at || now - movedAt < REST_MS) return
+    if (now - this.rungAt < REST_GAP_MS && this.rungAt > movedAt) return
     this.rungAt = now
-    this.rings.push({ ...at, age: 0, strength: 0.34 })
+    this.touches.ring(at, 0.34)
     this.wake()
   }
 
@@ -369,35 +325,20 @@ export class Field {
     this.owed = Math.min(this.owed + elapsed / 1000, MOST_STEPS * STEP)
     const count = Math.floor(this.owed / STEP + 1e-3)
     this.owed = Math.max(0, this.owed - count * STEP)
-    if (count > 0) {
-      const { finger } = this
-      const { height } = this.size
-      const path = shareOut(finger.take(count * STEP), count)
-      const swum = this.swum.map(({ piece, speed }) => ({
-        speed,
-        runs: shareOut([piece], count),
-      }))
-      this.swum = []
-      for (let i = 0; i < count; i++) {
-        const clock = this.steps * STEP
-        const wakes = [
-          wakeOf(path[i] ?? [], { speed: finger.speed, clock, height }),
-          ...swum.map(({ runs, speed }) =>
-            wakeOf(runs[i] ?? [], { speed, clock, height, touch: KOI })
-          ),
-        ]
-        this.stirs.push(...wakes.flatMap(({ stir }) => stir))
-        this.inks.push(...wakes.flatMap(({ ink }) => ink))
-        const press = wakes.flatMap(({ press }) => press)
-        this.step(surface, smoke, [...press, ...this.takeRings()])
-      }
-    }
+    const taken = this.touches.take(count, {
+      finger: this.finger,
+      firstStep: this.steps,
+      height: this.size.height,
+    })
+    for (const marks of taken) this.step(surface, smoke, marks)
     surface.measure(this.clock, this.owed / STEP)
   }
 
   /** The ink feels the slope of the last frame, so it is measured once. */
-  private step(surface: Surface, smoke: Smoke, press: readonly Mark[]) {
+  private step(surface: Surface, smoke: Smoke, { press, stir, ink }: Marks) {
     surface.step(press, smoke.current)
+    this.stirs.push(...stir)
+    this.inks.push(...ink)
     this.steps += 1
     if (this.steps % STEPS_PER_CURRENT !== 0) return
     smoke.stir(this.stirs, this.inks)
@@ -405,15 +346,6 @@ export class Field {
     this.inks = []
     const seconds = STEP * STEPS_PER_CURRENT
     smoke.step(seconds, this.clock, surface.look, this.leaving)
-  }
-
-  private takeRings(): Mark[] {
-    const marks = this.rings.map(({ x, y, age, strength }) =>
-      dropMark({ x, y }, age, strength)
-    )
-    for (const ring of this.rings) ring.age += STEP
-    this.rings = this.rings.filter(({ age }) => age < 0.7)
-    return marks
   }
 
   private paint() {

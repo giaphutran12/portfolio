@@ -70,6 +70,10 @@ function curve(from: Point, middle: Point, to: Point): Piece[] {
   }))
 }
 
+/** A jump this far without a report between is a new touch, not a stroke. */
+const JUMP_PIXELS = 420
+const JUMP_MS = 140
+
 /**
  * One fingertip. It collects where the finger went since the last frame and
  * always ends exactly at the finger, so nothing trails behind it.
@@ -78,8 +82,19 @@ export class Finger {
   at: Point | null = null
   /** Pixels a second, evened out over a few frames. */
   speed = 0
+  movedAt = Number.NEGATIVE_INFINITY
   private path: Piece[] = []
   private way: Point | null = null
+
+  /** Every place it was since the last report: x, y, x, y, oldest first. */
+  trace(places: readonly number[], now: number) {
+    for (let i = 0; i + 1 < places.length; i += 2) {
+      const to = { x: places[i] ?? 0, y: places[i + 1] ?? 0 }
+      if (this.isJump(to, now)) this.lift()
+      this.moveTo(to)
+    }
+    this.movedAt = now
+  }
 
   moveTo(to: Point) {
     const from = this.at
@@ -105,6 +120,11 @@ export class Finger {
       (now - this.speed) * (1 - leftAfter(seconds, SPEED_MEMORY_SECONDS))
     if (this.speed < 1) this.speed = 0
     return path
+  }
+
+  private isJump(to: Point, now: number) {
+    if (!this.at || now - this.movedAt <= JUMP_MS) return false
+    return lengthOf({ from: this.at, to }) > JUMP_PIXELS
   }
 
   /** Mice report too rarely for a fast circle, so it is bent back to round. */
