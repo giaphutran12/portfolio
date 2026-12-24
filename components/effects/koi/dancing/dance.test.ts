@@ -4,12 +4,13 @@ import { crosses } from '@/components/effects/koi/eating/food-planner'
 import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
 import { Room } from '@/components/effects/koi/flying/empty-space'
 import { FASTEST_TURN } from '@/components/effects/koi/flying/flight'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import { makeDice } from '@/components/effects/koi/shared/random'
-import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 import { Dance } from './dance'
 import { FINALE, SHOW } from './dance-moves'

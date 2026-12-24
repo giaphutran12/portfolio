@@ -2,8 +2,9 @@ import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
 import type { Flight } from '@/components/effects/koi/flying/flight'
 import { roundWay } from '@/components/effects/koi/motion/shortest-turn-path'
 import { Ride } from '@/components/effects/koi/motion/smooth-path'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
-import { TICK } from '@/components/effects/koi/shared/water-effects'
+
 import type { Scene } from './fall-scene'
 
 /** Quickest way home, in pixels a second. */

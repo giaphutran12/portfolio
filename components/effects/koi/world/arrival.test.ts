@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import type { LoaderKoi } from '@/components/effects/koi/page-parts/loader-koi'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, type Point } from '@/components/effects/koi/shared/numbers'
-import { TICK } from '@/components/effects/koi/shared/water-effects'
+
 import { FITS, LONG } from '@/components/layout/opening/ring'
 import { World } from './world'
 

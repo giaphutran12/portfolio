@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { type Figure, SAMPLES } from '@/components/effects/koi/body/animal-body'
 import { roundWay } from '@/components/effects/koi/motion/shortest-turn-path'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import { turnBetween } from '@/components/effects/koi/shared/numbers'
-import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 import { makeBeast } from './fall-scene'
 

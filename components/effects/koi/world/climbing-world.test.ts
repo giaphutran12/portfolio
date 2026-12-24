@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { TICK } from '@/components/effects/koi/shared/water-effects'
+import { TICK } from '@/components/effects/koi/shared/clock'
+
 import { River } from '@/components/effects/koi/water/river'
 import { ClimbingWorld, spanOf } from './climbing-world'
 import type { Beat } from './world'

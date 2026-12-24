@@ -16,8 +16,9 @@ import {
   type Words,
 } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
-import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import {
   type Band,

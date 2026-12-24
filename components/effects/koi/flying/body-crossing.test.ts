@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { type Figure, SAMPLES } from '@/components/effects/koi/body/animal-body'
 import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
-import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { TICK } from '@/components/effects/koi/shared/clock'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 
 const SPAN = { start: 9940, travel: 7200 }

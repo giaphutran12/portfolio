@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { TICK } from '@/components/effects/koi/shared/clock'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 import { Appetite, mostOn } from './appetite'
 

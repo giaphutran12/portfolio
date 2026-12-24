@@ -1,8 +1,6 @@
 import type { Crumb } from '@/components/effects/koi/swimming/swimmer'
 import type { Point } from './numbers'
 
-export const TICK = 1 / 60
-
 /** A piece of food for the painter. */
 export interface Morsel extends Point {
   size: number

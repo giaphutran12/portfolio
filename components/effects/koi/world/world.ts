@@ -12,6 +12,7 @@ import { Room } from '@/components/effects/koi/flying/empty-space'
 import { Flight } from '@/components/effects/koi/flying/flight'
 import { Dive, Lag, SLIP } from '@/components/effects/koi/flying/scroll-dive'
 import type { Box } from '@/components/effects/koi/shared/box'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   clamp,
   mix,
@@ -19,10 +20,9 @@ import {
   rise,
 } from '@/components/effects/koi/shared/numbers'
 import { type Dice, makeDice } from '@/components/effects/koi/shared/random'
-import {
-  type Morsel,
-  type Stage,
-  TICK,
+import type {
+  Morsel,
+  Stage,
 } from '@/components/effects/koi/shared/water-effects'
 import type { View } from '@/components/effects/koi/shared/window-view'
 import { Shoal } from '@/components/effects/koi/swimming/shoal'

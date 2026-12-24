@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Figure } from '@/components/effects/koi/body/animal-body'
-import { TICK } from '@/components/effects/koi/shared/water-effects'
+import { TICK } from '@/components/effects/koi/shared/clock'
+
 import { bodySpots, ROWS, SPOTS, writeTubes } from './lens-tubes'
 
 /** A figure laid out straight, its head to the right, moved on by `by`. */

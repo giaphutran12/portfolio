@@ -10,13 +10,14 @@ import {
   onKoiProgress,
   skipProgress,
 } from '@/components/effects/koi/page/loading-progress'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   rise,
   sample,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import { bell, makeDice, Wander } from '@/components/effects/koi/shared/random'
-import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { Body } from '@/components/effects/koi/swimming/swimming-body'
 import { Trail } from '@/components/effects/koi/swimming/trail'
 import { River } from '@/components/effects/koi/water/river'

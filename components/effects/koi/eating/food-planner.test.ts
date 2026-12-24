@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 import { crosses } from './food-planner'
 

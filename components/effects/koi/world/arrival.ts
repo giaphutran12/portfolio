@@ -1,5 +1,6 @@
 import type { LoaderKoi } from '@/components/effects/koi/page-parts/loader-koi'
-import { TICK } from '@/components/effects/koi/shared/water-effects'
+import { TICK } from '@/components/effects/koi/shared/clock'
+
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 
 /** So long it glides on straight before it goes its own way. */

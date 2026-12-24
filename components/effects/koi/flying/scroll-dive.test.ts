@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
+import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { type Beat, World } from '@/components/effects/koi/world/world'
 import { DIVE_TURN, FASTEST_TURN } from './flight'
 import { Lag } from './scroll-dive'
