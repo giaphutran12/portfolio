@@ -1,13 +1,7 @@
+import { Layer } from './layer'
 import type { FieldMessage, FieldReport, SwimmerSpot } from './messages'
-import {
-  isElsewhere,
-  isOverThePage,
-  leavingShare,
-  plainOpacity,
-  sizeOf,
-} from './place'
+import { isElsewhere, isOverThePage, leavingShare, plainOpacity } from './place'
 import { announce, SWIMMERS_EVENT } from './signal'
-import { addCanvas } from './still-layer'
 
 const SMALL_SCREEN = 800
 const FORCE_KEY = 'field-force'
@@ -21,37 +15,26 @@ function isForced() {
   }
 }
 
-export class LiveLayer {
-  private layer: HTMLElement
-  private canvas: HTMLCanvasElement
-  private worker: Worker
-  private observer: ResizeObserver
-  private gone = new AbortController()
+export class LiveLayer extends Layer {
+  private worker = new Worker(new URL('./worker.ts', import.meta.url), {
+    type: 'module',
+  })
   private scrollY = window.scrollY
   private isAway = false
 
-  constructor(layer: HTMLElement) {
-    this.layer = layer
-    this.canvas = addCanvas(layer)
-    this.worker = new Worker(new URL('./worker.ts', import.meta.url), {
-      type: 'module',
-    })
+  constructor(element: HTMLElement) {
+    super(element)
     this.listenToWorker()
     this.start()
-    this.observer = new ResizeObserver(() =>
-      this.send({ type: 'resize', size: sizeOf(layer) })
-    )
-    this.observer.observe(layer)
+    this.watchSize((size) => this.send({ type: 'resize', size }))
     this.settle()
     this.listenToPage()
   }
 
-  end() {
-    this.observer.disconnect()
-    this.gone.abort()
+  override end() {
+    super.end()
     announce(false)
     this.worker.terminate()
-    this.canvas.remove()
   }
 
   private send(message: FieldMessage, transfer: Transferable[] = []) {
@@ -68,7 +51,7 @@ export class LiveLayer {
     this.worker.addEventListener('message', this.onReport)
     this.worker.addEventListener('error', () => {
       console.warn('[field] the drawing worker stopped')
-      this.layer.dataset.renderer = 'stopped'
+      this.element.dataset.renderer = 'stopped'
       announce(false)
     })
   }
@@ -89,17 +72,17 @@ export class LiveLayer {
 
   private settle = () => {
     const leaving = leavingShare()
-    const isPlain = this.layer.dataset.renderer === 'plain'
+    const isPlain = this.element.dataset.renderer === 'plain'
     const opacity = isPlain ? plainOpacity() : 1
     this.isAway = isElsewhere() || (isPlain && leaving >= 1)
-    this.layer.style.opacity = String(this.isAway ? 0 : opacity)
-    this.layer.dataset.over = isOverThePage() && !isPlain ? 'yes' : 'no'
+    this.element.style.opacity = String(this.isAway ? 0 : opacity)
+    this.element.dataset.over = isOverThePage() && !isPlain ? 'yes' : 'no'
     const isVisible = !(document.hidden || this.isAway)
     this.send({ type: 'mood', leaving, isVisible })
   }
 
   private onReport = ({ data }: MessageEvent<FieldReport>) => {
-    this.layer.dataset.renderer = data.name
+    this.element.dataset.renderer = data.name
     announce(data.name === 'webgl')
     console.info(`[field] drawing with ${data.name}`)
     this.settle()

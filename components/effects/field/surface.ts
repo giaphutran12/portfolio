@@ -147,7 +147,7 @@ export class Surface {
     const [x, y] = current.texel
     this.stepping.advance(
       {
-        water: water.read,
+        water,
         current,
         texel: water.read.texel,
         drift: [x * STEP * CARRIED, y * STEP * CARRIED],
@@ -163,18 +163,8 @@ export class Surface {
   /** `share` is how far the frame lies between the last two steps. */
   measure(clock: number, share: number) {
     const { water, look, size, cell } = this.basin
-    this.looking.fill(
-      {
-        water: water.read,
-        before: water.write,
-        texel: look.texel,
-        size,
-        share,
-        clock,
-        cell,
-        depth: GROOVE_DEPTH,
-      },
-      look
-    )
+    const frames = { water, before: water.write, share, clock }
+    const grid = { size, cell, texel: look.texel, depth: GROOVE_DEPTH }
+    this.looking.fill({ ...frames, ...grid }, look)
   }
 }

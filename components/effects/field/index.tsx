@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from 'react'
 import s from './field.module.css'
+import { type Layer, StillLayer } from './layer'
 import { LiveLayer } from './live-layer'
 import { announce } from './signal'
-import { drawStill } from './still-layer'
 
 /** Waits for the first paint and a quiet moment before drawing anything. */
 function whenQuiet(run: () => void) {
@@ -30,28 +30,21 @@ const canUseWorker = () =>
   typeof Worker !== 'undefined' &&
   'transferControlToOffscreen' in HTMLCanvasElement.prototype
 
-function drawOn(layer: HTMLElement) {
-  if (isStill() || !canUseWorker()) {
-    announce(false)
-    return drawStill(layer)
-  }
-  const live = new LiveLayer(layer)
-  return () => live.end()
-}
-
 export function Field() {
   const layerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const layer = layerRef.current
     if (!layer) return
-    let end: (() => void) | undefined
+    let drawing: Layer | undefined
     const cancel = whenQuiet(() => {
-      end = drawOn(layer)
+      const isLive = !isStill() && canUseWorker()
+      if (!isLive) announce(false)
+      drawing = isLive ? new LiveLayer(layer) : new StillLayer(layer)
     })
     return () => {
       cancel()
-      end?.()
+      drawing?.end()
     }
   }, [])
 

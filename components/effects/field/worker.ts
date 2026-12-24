@@ -1,8 +1,6 @@
 import type { Field } from './field'
-import type { FieldMessage, FieldReport } from './messages'
+import type { FieldMessage, FieldReport, StartMessage } from './messages'
 import { openField } from './open-field'
-
-type Start = Extract<FieldMessage, { type: 'start' }>
 
 let field: Field | null = null
 /** What the page said while the graphics card was still getting ready. */
@@ -19,9 +17,8 @@ function tell(data: FieldMessage) {
   else if (data.type === 'mood') field.setMood(data.leaving, data.isVisible)
 }
 
-async function start(message: Start) {
+async function start({ canvas, canForce, small }: StartMessage) {
   try {
-    const { canvas, canForce, small } = message
     field = await openField(canvas, { canForce, small, seed: Math.random() })
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : 'unknown'
@@ -29,11 +26,8 @@ async function start(message: Start) {
   }
   for (const data of early ?? []) tell(data)
   early = null
-  const report: FieldReport = {
-    type: 'renderer',
-    name: field?.name ?? 'nothing',
-  }
-  self.postMessage(report)
+  const name = field?.name ?? 'nothing'
+  self.postMessage({ type: 'renderer', name } satisfies FieldReport)
 }
 
 self.addEventListener('message', ({ data }: MessageEvent<FieldMessage>) => {

@@ -62,7 +62,7 @@ export class Pond extends Field {
   private smoke: Smoke
   private light: Program
   private ribbons: Strips
-  private touches = new Touches()
+  private touches = new Touches(this.finger)
   /** Marks waiting for the next step of the current. */
   private stirs: Mark[] = []
   private inks: Mark[] = []
@@ -181,21 +181,15 @@ export class Pond extends Field {
   }
 
   private flow(elapsedMs: number) {
-    const { finger, steps, size } = this
-    const taken = this.touches.take(this.takeSteps(elapsedMs), {
-      finger,
-      firstStep: steps,
-      height: size.height,
-    })
-    for (const marks of taken) this.step(marks)
+    const count = this.takeSteps(elapsedMs)
+    const marks = this.touches.take(count, this.steps, this.size.height)
+    for (const each of marks) this.step(each)
     this.surface.measure(this.clock, this.owedSeconds / STEP)
   }
 
   private takeSteps(elapsedMs: number) {
-    const owed = Math.min(
-      this.owedSeconds + elapsedMs / 1000,
-      MOST_STEPS * STEP
-    )
+    const all = this.owedSeconds + elapsedMs / 1000
+    const owed = Math.min(all, MOST_STEPS * STEP)
     const count = Math.floor(owed / STEP + 1e-3)
     this.owedSeconds = Math.max(0, owed - count * STEP)
     return count
@@ -219,24 +213,20 @@ export class Pond extends Field {
   }
 
   protected override paint() {
-    const { leaving, light, ribbons, surface, wireframe } = this
+    const { leaving, size, wireframe } = this
     const { width, height } = this.gl.canvas
     const canvas: Area = { frame: null, width, height }
-    const { look } = surface
-    const scene = {
-      surface: look,
-      ink: this.smoke.ink,
-      size: this.area,
-      bar: this.size.bar,
-    }
+    const { look: surface } = this.surface
+    const { ink } = this.smoke
+    const scene = { surface, ink, size: this.area, bar: size.bar }
     const water = 1 - (1 - BODY_WATER) * rise(...WATER_CALMS, leaving)
     const smoke = 1 - rise(...SMOKE_FADES, leaving)
     const strength = 1 - rise(...LINES_FADE, leaving)
-    const cells = [look.width, look.height]
-    light.fill({ ...scene, cells, water, smoke }, canvas)
+    const cells = [surface.width, surface.height]
+    this.light.fill({ ...scene, cells, water, smoke }, canvas)
     if (strength <= 0) return
-    const ratio = width / this.size.width
-    ribbons.draw({ ...scene, ratio, strength }, wireframe.vertices, canvas)
+    const lines = { ...scene, ratio: width / size.width, strength }
+    this.ribbons.draw(lines, wireframe.vertices, canvas)
   }
 
   private sharpen() {
@@ -268,10 +258,8 @@ export class Pond extends Field {
     const isSlow = mean > SLOW_FRAME_MS && this.level < LEVELS.length - 1
     if (isSlow) this.loseDetail()
     this.trial = isSlow ? { frames: 0, ms: 0 } : null
-    const change = isSlow ? 'now' : 'stays at'
-    console.info(
-      `[field] ${mean.toFixed(1)} ms a frame, detail ${change} level ${this.level}`
-    )
+    const detail = `detail ${isSlow ? 'now' : 'stays at'} level ${this.level}`
+    console.info(`[field] ${mean.toFixed(1)} ms a frame, ${detail}`)
   }
 
   private loseDetail() {

@@ -128,13 +128,6 @@ export class Program {
 export const fullScreen = (gl: WebGL2RenderingContext, fragment: string) =>
   new Program(gl, FULL_SCREEN, FULL_SCREEN_HEAD + fragment)
 
-const EDGES = [
-  ['TEXTURE_MIN_FILTER', 'LINEAR'],
-  ['TEXTURE_MAG_FILTER', 'LINEAR'],
-  ['TEXTURE_WRAP_S', 'CLAMP_TO_EDGE'],
-  ['TEXTURE_WRAP_T', 'CLAMP_TO_EDGE'],
-] as const
-
 /** Half floats. EXT_color_buffer_float promises that these can be drawn on. */
 export class Target implements Area {
   readonly gl: WebGL2RenderingContext
@@ -156,8 +149,9 @@ export class Target implements Area {
     const kind = cells === 'pair' ? gl.RG16F : gl.RGBA16F
     const flat = gl.TEXTURE_2D
     gl.bindTexture(flat, this.texture)
-    for (const [name, value] of EDGES)
-      gl.texParameteri(flat, gl[name], gl[value])
+    gl.texParameteri(flat, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(flat, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(flat, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.texStorage2D(flat, 1, kind, width, height)
     this.clear()
   }

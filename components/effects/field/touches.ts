@@ -22,16 +22,15 @@ interface Ring {
   age: number
 }
 
-interface Reader {
-  finger: Finger
-  firstStep: number
-  height: number
-}
-
 /** Everything that touches the water, shared out over the steps of a frame. */
 export class Touches {
   private rings: Ring[] = []
   private swims: Piece[] = []
+  private finger: Finger
+
+  constructor(finger: Finger) {
+    this.finger = finger
+  }
 
   ring(at: Point, strength: number) {
     this.rings.push({ at, strength, age: 0 })
@@ -51,8 +50,9 @@ export class Touches {
   }
 
   /** The marks of the next `count` steps, one entry for each. */
-  take(count: number, { finger, firstStep, height }: Reader): Marks[] {
+  take(count: number, firstStep: number, height: number): Marks[] {
     if (count <= 0) return []
+    const { finger } = this
     const path = finger.take(count * STEP)
     const strokes = [
       { touch: FINGER, speed: finger.speed, runs: shareOut(path, count) },

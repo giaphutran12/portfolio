@@ -50,7 +50,7 @@ void main() {
 }`
 
 /** Keeps curls turning, and lets the slope of the surface slide the ink. */
-const SWIRL = `
+const SWIRL_SHADER = `
 uniform sampler2D velocity;
 uniform sampler2D curl;
 uniform sampler2D surface;
@@ -96,7 +96,7 @@ void main() {
 /** Rows of the current. Its speeds are in cells a second. */
 export const CURRENT_ROWS = 144
 const PRESSURE_STEPS = 14
-const SWIRL_STRENGTH = 15
+const SWIRL = 15
 const SLIDE = 70
 const SINK = 26
 /** Seconds until most of it is gone. */
@@ -124,7 +124,7 @@ const makeShaders = (gl: WebGL2RenderingContext) => ({
   advect: fullScreen(gl, ADVECT),
   carry: fullScreen(gl, CARRY),
   curl: fullScreen(gl, CURL),
-  swirl: fullScreen(gl, SWIRL),
+  swirl: fullScreen(gl, SWIRL_SHADER),
   divergence: fullScreen(gl, DIVERGENCE),
   pressure: fullScreen(gl, PRESSURE),
   project: fullScreen(gl, PROJECT),
@@ -189,65 +189,45 @@ export class Smoke {
   }
 
   private swirl(seconds: number, surface: Target, leaving: number) {
-    const { shaders, tanks } = this
-    const { velocity, scratch } = tanks
+    const { velocity, scratch } = this.tanks
     const { texel } = scratch
-    shaders.curl.fill({ velocity, texel }, scratch)
-    shaders.swirl.advance(
-      {
-        velocity,
-        curl: scratch,
-        surface,
-        texel,
-        strength: SWIRL_STRENGTH,
-        slide: SLIDE,
-        sink: SINK * leaving,
-        dt: seconds,
-      },
+    const forces = { strength: SWIRL, slide: SLIDE, sink: SINK * leaving }
+    this.shaders.curl.fill({ velocity, texel }, scratch)
+    this.shaders.swirl.advance(
+      { ...forces, velocity, curl: scratch, surface, texel, dt: seconds },
       velocity
     )
   }
 
   private pressOutGaps() {
-    const { shaders, tanks } = this
-    const { velocity, pressure, scratch } = tanks
+    const { velocity, pressure, scratch } = this.tanks
     const { texel } = scratch
-    shaders.divergence.fill({ velocity, texel }, scratch)
+    const pass = { pressure, divergence: scratch, texel }
+    this.shaders.divergence.fill({ velocity, texel }, scratch)
     for (let step = 0; step < PRESSURE_STEPS; step++) {
-      shaders.pressure.advance(
-        { pressure, divergence: scratch, texel },
-        pressure
-      )
+      this.shaders.pressure.advance(pass, pressure)
     }
-    shaders.project.advance({ pressure, velocity, texel }, velocity)
+    this.shaders.project.advance({ pressure, velocity, texel }, velocity)
   }
 
   private carryCurrent(seconds: number) {
-    const { velocity } = this.tanks
+    const { velocity, scratch } = this.tanks
+    const { texel } = scratch
+    const keep = leftAfter(seconds, CURRENT_LIFE)
     this.shaders.advect.advance(
-      {
-        velocity,
-        texel: velocity.read.texel,
-        dt: seconds,
-        keep: leftAfter(seconds, CURRENT_LIFE),
-      },
+      { velocity, texel, dt: seconds, keep },
       velocity
     )
   }
 
   private carryInk(seconds: number, clock: number, leaving: number) {
-    const { velocity, ink } = this.tanks
+    const { velocity, ink, scratch } = this.tanks
+    const { size } = this
+    const { texel } = scratch
+    const trace = TRACE * (1 - leaving)
+    const keep = [INK_LIFE, WARMTH_LIFE].map((life) => leftAfter(seconds, life))
     this.shaders.carry.advance(
-      {
-        velocity,
-        ink,
-        texel: velocity.read.texel,
-        size: this.size,
-        keep: [leftAfter(seconds, INK_LIFE), leftAfter(seconds, WARMTH_LIFE)],
-        dt: seconds,
-        clock,
-        trace: TRACE * (1 - leaving),
-      },
+      { velocity, ink, texel, size, keep, dt: seconds, clock, trace },
       ink
     )
   }

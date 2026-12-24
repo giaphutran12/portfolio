@@ -4,11 +4,8 @@ import { Pond } from './pond'
 import { bestOf, isFastEnough, timeGraphics, whenReady } from './speed-test'
 
 const GRAPHICS: WebGLContextAttributes = {
-  alpha: true,
-  premultipliedAlpha: true,
   antialias: false,
   depth: false,
-  stencil: false,
   powerPreference: 'high-performance',
 }
 
