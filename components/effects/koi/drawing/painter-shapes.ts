@@ -165,30 +165,30 @@ function softLock(i: number): Tuft {
 const copyColumn = (rows: number[][]) =>
   new InstancedBufferAttribute(new Float32Array(rows.flat()), 4)
 
+const tuftsOf = (count: number, tuftAt: (i: number) => Tuft) =>
+  Array.from({ length: count }, (_, i) => tuftAt(i))
+
 export function furShape(): InstancedBufferGeometry {
   const tufts = [
-    ...Array.from({ length: TUFTS.ridge }, (_, i) => ridgeTuft(i)),
-    ...Array.from({ length: TUFTS.edges }, (_, i) => edgeTuft(i)),
-    ...Array.from({ length: TUFTS.locks }, (_, i) => softLock(i)),
+    ...tuftsOf(TUFTS.ridge, ridgeTuft),
+    ...tuftsOf(TUFTS.edges, edgeTuft),
+    ...tuftsOf(TUFTS.locks, softLock),
   ]
+  const roots = tufts.map(({ share, turn, long, wide }) => [
+    share,
+    turn,
+    long,
+    wide,
+  ])
+  const looks = tufts.map(({ sweep, seed, isEdge, isSoft }) => [
+    sweep,
+    seed,
+    isEdge ? 1 : 0,
+    isSoft ? 1 : 0,
+  ])
   const shape = stripShape(9)
-  shape.setAttribute(
-    'root',
-    copyColumn(
-      tufts.map(({ share, turn, long, wide }) => [share, turn, long, wide])
-    )
-  )
-  shape.setAttribute(
-    'more',
-    copyColumn(
-      tufts.map(({ sweep, seed, isEdge, isSoft }) => [
-        sweep,
-        seed,
-        isEdge ? 1 : 0,
-        isSoft ? 1 : 0,
-      ])
-    )
-  )
+  shape.setAttribute('root', copyColumn(roots))
+  shape.setAttribute('more', copyColumn(looks))
   shape.instanceCount = tufts.length
   return shape
 }

@@ -1,8 +1,8 @@
-import type {
-  FlightCourse,
-  Motion,
+import {
+  FASTEST_TURN,
+  type FlightCourse,
+  type Motion,
 } from '@/components/effects/koi/motion/flight-motion'
-import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 import type { FoodPiece } from '@/components/effects/koi/shared/food'
 import {
   type Point,
@@ -27,6 +27,7 @@ export interface FoodSituation {
 
 const RUSH = 1150
 export const WHIPS = 2
+const QUICKEST = FASTEST_TURN * WHIPS
 const TURNS_IN = 3
 const MOST_TURNING = (225 / 180) * Math.PI
 const HANDFUL = 34
@@ -44,26 +45,37 @@ export function courseToFood(situation: FoodSituation): FlightCourse | null {
     .map((piece) => approachTo(piece, situation))
     .toSorted((a, b) => a.seconds - b.seconds)[0]
   if (!nearest) return null
-  const { piece, turn, seconds, distancePx } = nearest
-  const { motion, size, view, radiusPx } = situation
-  const isPassing = Math.abs(turn) > MOST_TURNING
-  const turnToMake = isPassing
-    ? turnBetween(motion.heading, wayPast(motion, view, radiusPx))
-    : turn
+  const { motion } = situation
+  const turnToMake = turnTo(nearest, situation)
+  const closing = rise(OPENS.from, OPENS.wide, nearest.seconds)
   return {
     heading: motion.heading + turnToMake,
     turnToMake,
     nimble: WHIPS,
-    speed: Math.max(
-      radiusPx * 0.85 * FASTEST_TURN * WHIPS,
-      Math.min(RUSH * size, (distancePx * TURNS_IN) / Math.abs(turn))
-    ),
+    speed: speedTo(nearest, situation),
     steady: 1,
-    jaw: rise(OPENS.from, OPENS.wide, seconds) * GAPE,
-    look: piece,
-    hungry: rise(OPENS.from, OPENS.wide, seconds),
+    jaw: closing * GAPE,
+    look: nearest.piece,
+    hungry: closing,
   }
 }
+
+function turnTo(
+  { turn }: Approach,
+  { motion, view, radiusPx }: FoodSituation
+): number {
+  if (Math.abs(turn) <= MOST_TURNING) return turn
+  return turnBetween(motion.heading, wayPast(motion, view, radiusPx))
+}
+
+const speedTo = (
+  { turn, distancePx }: Approach,
+  { size, radiusPx }: FoodSituation
+) =>
+  Math.max(
+    radiusPx * 0.85 * FASTEST_TURN * WHIPS,
+    Math.min(RUSH * size, (distancePx * TURNS_IN) / Math.abs(turn))
+  )
 
 function floating({ foodPieces, view }: FoodSituation): FoodPiece[] {
   return foodPieces.filter(
@@ -78,19 +90,12 @@ function approachTo(piece: FoodPiece, situation: FoodSituation): Approach {
   const turn = shorterTurnOnto(goal, {
     ...motion,
     radiusPx,
-    lean: motion.turnSpeed / (FASTEST_TURN * WHIPS),
+    lean: motion.turnSpeed / QUICKEST,
   })
-  const distancePx = Math.max(
-    0,
-    Math.hypot(goal.x - motion.x, goal.y - motion.y) - neck
-  )
-  return {
-    piece,
-    turn,
-    distancePx,
-    seconds:
-      Math.abs(turn) / (FASTEST_TURN * WHIPS) + distancePx / (RUSH * size),
-  }
+  const toGoal = Math.hypot(goal.x - motion.x, goal.y - motion.y)
+  const distancePx = Math.max(0, toGoal - neck)
+  const seconds = Math.abs(turn) / QUICKEST + distancePx / (RUSH * size)
+  return { piece, turn, distancePx, seconds }
 }
 
 const beside = (

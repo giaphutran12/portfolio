@@ -6,6 +6,7 @@ import {
   makeSurface,
   Shader,
   Sheet,
+  type Surface,
 } from '@/components/effects/koi/drawing/graphics'
 import * as shaders from './lens-shaders'
 import { ROWS, SPOTS, type Tubes, writeTubes } from './lens-tubes'
@@ -24,22 +25,22 @@ const MOST_TUBES = 8
 const PULL_CELL = 4
 const PACE = [0.075, 0.34] as const
 
-function makeLensSurfaces(gl: WebGL2RenderingContext, size: Size) {
-  const skin = makeSurface(gl, ...cellsOf(size, 1), 'halves')
+function addDepth(gl: WebGL2RenderingContext, { width, height }: Surface) {
   const depth = gl.createRenderbuffer()
   gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
-  gl.renderbufferStorage(
-    gl.RENDERBUFFER,
-    gl.DEPTH_COMPONENT16,
-    skin.width,
-    skin.height
-  )
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height)
   gl.framebufferRenderbuffer(
     gl.FRAMEBUFFER,
     gl.DEPTH_ATTACHMENT,
     gl.RENDERBUFFER,
     depth
   )
+  return depth
+}
+
+function makeLensSurfaces(gl: WebGL2RenderingContext, size: Size) {
+  const skin = makeSurface(gl, ...cellsOf(size, 1), 'halves')
+  const depth = addDepth(gl, skin)
   const cells = cellsOf(size, PULL_CELL)
   const aim = makeSurface(gl, ...cells, 'halves')
   return { skin, depth, aim, pull: makePair(gl, cells, 'pair') }

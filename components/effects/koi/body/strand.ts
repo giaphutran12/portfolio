@@ -101,19 +101,27 @@ export class Strand {
       return
     }
     const reach = this.reachOf(frame, weather.growth)
-    let before: Knot | null = null
-    for (const [i, knot] of this.knots.entries()) {
-      if (before) {
-        const rest = add(spotOf(before), this.restWay(frame, i), reach)
-        const pushed = this.pushed(i, rest, frame.unit, seconds, weather)
-        const kept = atReach(spotOf(before), pushed, reach)
-        moveTo(knot, kept)
-        if (i > 1) {
-          before.last = add(before.last, take(kept, pushed), HAND_BACK)
-        }
-      } else moveTo(knot, spotIn(frame, this.plan.root))
-      before = knot
+    moveTo(this.knots[0] as Knot, spotIn(frame, this.plan.root))
+    for (let i = 1; i < this.knots.length; i++) {
+      this.stepKnot(i, reach, frame, seconds, weather)
     }
+  }
+
+  private stepKnot(
+    i: number,
+    reach: number,
+    frame: Frame,
+    seconds: number,
+    weather: StrandWeather
+  ) {
+    const before = this.knots[i - 1] as Knot
+    const from = spotOf(before)
+    const rest = add(from, this.restWay(frame, i), reach)
+    const pushed = this.pushed(i, rest, frame.unit, seconds, weather)
+    const kept = atReach(from, pushed, reach)
+    moveTo(this.knots[i] as Knot, kept)
+    if (i === 1) return
+    before.last = add(before.last, take(kept, pushed), HAND_BACK)
   }
 
   private pushed(

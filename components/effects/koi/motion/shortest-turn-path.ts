@@ -11,69 +11,76 @@ export interface Pose extends Point {
   heading: number
 }
 
+type Side = 1 | -1
+
+const SIDES = [1, -1] as const
+
 interface Way {
   first: number
   straight: number
   heading: number
   second: number
-  length: number
 }
 
-function wayWith(from: Pose, to: Pose, r: number, a: 1 | -1, b: 1 | -1) {
-  const centre = (at: Pose, side: number) => ({
-    x: at.x - Math.sin(at.heading) * r * side,
-    y: at.y + Math.cos(at.heading) * r * side,
-  })
-  const start = centre(from, a)
-  const end = centre(to, b)
+const centreOf = ({ x, y, heading }: Pose, radius: number, side: number) => ({
+  x: x - Math.sin(heading) * radius * side,
+  y: y + Math.cos(heading) * radius * side,
+})
+
+function wayWith(from: Pose, to: Pose, radius: number, a: Side, b: Side) {
+  const start = centreOf(from, radius, a)
+  const end = centreOf(to, radius, b)
   const dx = end.x - start.x
   const dy = end.y - start.y
   const apart = Math.hypot(dx, dy)
-  const cross = a === b ? 0 : 2 * r
+  const cross = a === b ? 0 : 2 * radius
   if (apart < cross) return null
-  const straight = Math.sqrt(apart ** 2 - cross ** 2)
-  const heading =
-    Math.atan2(dy, dx) + (a === b ? 0 : a * Math.asin(cross / (apart || 1)))
-  const first = round((heading - from.heading) * a)
-  const second = round((to.heading - heading) * b)
+  const lean = a === b ? 0 : a * Math.asin(cross / (apart || 1))
+  const heading = Math.atan2(dy, dx) + lean
   return {
-    first: first * a,
-    straight,
+    first: round((heading - from.heading) * a) * a,
+    straight: Math.sqrt(apart ** 2 - cross ** 2),
     heading,
-    second: second * b,
-    length: (first + second) * r + straight,
+    second: round((to.heading - heading) * b) * b,
   } satisfies Way
 }
 
+const lengthOf = ({ first, straight, second }: Way, radius: number) =>
+  (Math.abs(first) + Math.abs(second)) * radius + straight
+
+function addTurn(spots: Vec[], at: Pose, angle: number, radius: number) {
+  const side = Math.sign(angle)
+  const steps = Math.ceil(Math.abs(angle) / FINE)
+  const centre = centreOf(at, radius, side)
+  for (let i = 0; i < steps; i++) {
+    at.heading += angle / steps
+    at.x = centre.x + Math.sin(at.heading) * radius * side
+    at.y = centre.y - Math.cos(at.heading) * radius * side
+    spots.push([at.x, at.y, 0])
+  }
+}
+
+function addStraight(spots: Vec[], at: Pose, { heading, straight }: Way) {
+  const steps = Math.ceil(straight / GAP)
+  for (let i = 0; i < steps; i++) {
+    at.x += (Math.cos(heading) * straight) / steps
+    at.y += (Math.sin(heading) * straight) / steps
+    spots.push([at.x, at.y, 0])
+  }
+}
+
 export function shortestTurnPath(from: Pose, to: Pose, radius: number): Vec[] {
-  const sides = [1, -1] as const
-  const [best] = sides
-    .flatMap((a) => sides.map((b) => wayWith(from, to, radius, a, b)))
+  const [best] = SIDES.flatMap((a) =>
+    SIDES.map((b) => wayWith(from, to, radius, a, b))
+  )
     .filter((way) => way !== null)
-    .toSorted((a, b) => a.length - b.length)
+    .toSorted((a, b) => lengthOf(a, radius) - lengthOf(b, radius))
   if (!best) return []
   const spots: Vec[] = []
-  let { x, y, heading } = from
-  const turn = (angle: number) => {
-    const side = Math.sign(angle)
-    const steps = Math.ceil(Math.abs(angle) / FINE)
-    const cx = x - Math.sin(heading) * radius * side
-    const cy = y + Math.cos(heading) * radius * side
-    for (let i = 0; i < steps; i++) {
-      heading += angle / steps
-      x = cx + Math.sin(heading) * radius * side
-      y = cy - Math.cos(heading) * radius * side
-      spots.push([x, y, 0])
-    }
-  }
-  turn(best.first)
-  const steps = Math.ceil(best.straight / GAP)
-  for (let i = 0; i < steps; i++) {
-    x += (Math.cos(best.heading) * best.straight) / steps
-    y += (Math.sin(best.heading) * best.straight) / steps
-    spots.push([x, y, 0])
-  }
-  turn(best.second)
+  const at = { x: from.x, y: from.y, heading: from.heading }
+  addTurn(spots, at, best.first, radius)
+  addStraight(spots, at, best)
+  addTurn(spots, at, best.second, radius)
   spots.pop()
   return spots
 }

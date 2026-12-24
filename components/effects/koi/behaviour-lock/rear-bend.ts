@@ -13,23 +13,25 @@ export interface RearBend {
   isNearlyStraight: boolean
 }
 
+const stretchesOf = (line: readonly Point[]) =>
+  line
+    .slice(1)
+    .map((to, i) => {
+      const from = line[i] ?? to
+      return { x: to.x - from.x, y: to.y - from.y }
+    })
+    .filter(({ x, y }) => Math.hypot(x, y) > 0)
+
 export function rearBendOf(spine: readonly Point[]): RearBend {
   const rear = spine.slice(Math.floor(spine.length * (1 - REAR_SHARE)))
-  let arcPx = 0
-  let totalTurn = 0
-  let lastHeading: number | null = null
-  for (const [i, to] of rear.entries()) {
-    const from = rear[i - 1]
-    if (!from) continue
-    const lengthPx = Math.hypot(to.x - from.x, to.y - from.y)
-    if (lengthPx === 0) continue
-    arcPx += lengthPx
-    const heading = Math.atan2(to.y - from.y, to.x - from.x)
-    if (lastHeading !== null) {
-      totalTurn += Math.abs(turnBetween(lastHeading, heading))
-    }
-    lastHeading = heading
-  }
+  const stretches = stretchesOf(rear)
+  const arcPx = stretches.reduce((sum, { x, y }) => sum + Math.hypot(x, y), 0)
+  const headings = stretches.map(({ x, y }) => Math.atan2(y, x))
+  const totalTurn = headings.reduce(
+    (sum, heading, i) =>
+      sum + Math.abs(turnBetween(headings[i - 1] ?? heading, heading)),
+    0
+  )
   const chordOverArc = arcPx > 0 ? chordOf(rear) / arcPx : 1
   return {
     totalTurnDegrees: totalTurn * DEGREES_PER_RADIAN,

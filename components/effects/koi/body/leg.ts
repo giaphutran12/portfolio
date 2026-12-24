@@ -121,8 +121,14 @@ export function flattened(stance: Stance, seat: Axes, by: number): Stance {
   return { ...stance, thigh: from(seat, flat), hinge: from(seat, turned) }
 }
 
-const AIR_SEAT: Vec3 = [0, -0.3, 0.42]
+function drawnStance({ drawn, foot }: LegPlan, seat: Axes): Stance {
+  const thigh = unit(from(seat, take(drawn.knee, drawn.hip)))
+  const shin = unit(from(seat, take(drawn.ankle, drawn.knee)))
+  const hinge = unit(cross(thigh, shin))
+  return limited({ thigh, hinge, knee: angleAround(thigh, shin, hinge), foot })
+}
 
+const AIR_SEAT: Vec3 = [0, -0.3, 0.42]
 const AIR_THICK = 1.75
 const AIR_LONG = 3.2
 
@@ -141,23 +147,18 @@ export class Leg {
     this.plan = plan
     this.home = hold.half
     this.rest = restLeg(-plan.flank)
-    const { hip, knee, ankle } = plan.drawn
-    const [upper, lower] = [take(knee, hip), take(ankle, knee)]
-    this.long = [size(upper), size(lower)]
+    const { hip, knee, ankle, palm } = plan.drawn
     const seat = seatOf(hold, plan.flank)
+    this.long = [size(take(knee, hip)), size(take(ankle, knee))]
     this.seat = scaled(from(seat, take(hip, hold.at)), 1 / hold.half)
-    const thigh = unit(from(seat, upper))
-    const shin = unit(from(seat, lower))
-    const hinge = unit(cross(thigh, shin))
-    const bend = angleAround(thigh, shin, hinge)
-    this.drawn = limited({ thigh, hinge, knee: bend, foot: plan.foot })
+    this.drawn = drawnStance(plan, seat)
     this.shape = {
       leg: index,
       hip,
       knee,
       ankle,
-      palm: plan.drawn.palm,
-      hinge,
+      palm,
+      hinge: this.drawn.hinge,
       toes: [],
       grown: 1,
       bones: new Float32Array(16 * BONES),
@@ -165,26 +166,35 @@ export class Leg {
   }
 
   place(hold: Hold, asked: Stance, held: Held): LegShape {
-    const { rest, shape } = this
+    const { shape } = this
     const { upper, lower, fat } = this.sizesOf(held)
-    const { grown, loose } = held
     const { thigh, hinge, knee, foot } = limited(asked)
     const seat = seatOf(hold, this.plan.flank)
-    const bend = mix(LIMITS.knee[0], knee, rise(0.18, 0.9, grown))
+    const bend = mix(LIMITS.knee[0], knee, rise(0.18, 0.9, held.grown))
     const thighWay = into(seat, thigh)
     const shinWay = into(seat, spin(thigh, hinge, bend * DEGREE))
+    const hipInSeat = blend(this.seat, AIR_SEAT, held.loose)
+    shape.grown = held.grown
     shape.hinge = unit(cross(thighWay, shinWay))
-    const thighAxes = boneAxes(thighWay, shape.hinge)
-    const shinAxes = boneAxes(shinWay, shape.hinge)
-    const hipInSeat = blend(this.seat, AIR_SEAT, loose)
-    shape.grown = grown
     shape.hip = add(hold.at, into(seat, hipInSeat), hold.half)
+    const thighAxes = this.placeLongBone(0, shape.hip, thighWay, upper, fat)
     shape.knee = add(shape.hip, thighAxes[0], upper)
+    const shinAxes = this.placeLongBone(1, shape.knee, shinWay, lower, fat)
     shape.ankle = add(shape.knee, shinAxes[0], lower)
-    this.writeBone(0, shape.hip, thighAxes, upper / rest.long[0], fat)
-    this.writeBone(1, shape.knee, shinAxes, lower / rest.long[1], fat)
     this.placeFoot(turnedBy(shinAxes, foot), fat * FOOT, held)
     return shape
+  }
+
+  private placeLongBone(
+    i: 0 | 1,
+    at: Vec3,
+    way: Vec3,
+    long: number,
+    fat: number
+  ): Axes {
+    const axes = boneAxes(way, this.shape.hinge)
+    this.writeBone(i, at, axes, long / this.rest.long[i], fat)
+    return axes
   }
 
   private sizesOf({ scale, grown, loose }: Held) {

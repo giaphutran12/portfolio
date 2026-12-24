@@ -1,12 +1,10 @@
 import { TICK } from '@/components/effects/koi/shared/clock'
-import { mix } from '@/components/effects/koi/shared/numbers'
+import { mix, UP } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
 
 import type { WindowView } from '@/components/effects/koi/shared/window-view'
 import type { River } from '@/components/effects/koi/water/river'
 import { characterOf, currentAt, type Pool, Swimmer } from './swimmer'
-
-const UP = -Math.PI / 2
 
 export interface Waters {
   readonly view: WindowView

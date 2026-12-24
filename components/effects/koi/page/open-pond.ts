@@ -36,7 +36,10 @@ interface Drawings {
   leg: Shape
 }
 
-const nothingToClose = () => undefined
+function stayClosed(reason: string): () => void {
+  console.warn(`[koi] this browser cannot ${reason}`)
+  return () => undefined
+}
 
 async function loadShape(path: string, share: number): Promise<Shape> {
   const answer = await fetch(path)
@@ -97,17 +100,13 @@ async function preparePainter(
 export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
   noteProgress('code', 0.5)
   if (typeof DecompressionStream === 'undefined') {
-    console.warn('[koi] this browser cannot open the shapes')
-    return nothingToClose
+    return stayClosed('open the shapes')
   }
   const drawings = await loadDrawings()
   await cardAnswers()
   await breathe()
   const gl = openCard(canvas)
-  if (!gl) {
-    console.warn('[koi] this browser cannot draw the water')
-    return nothingToClose
-  }
+  if (!gl) return stayClosed('draw the water')
   await breathe()
   const closing = new AbortController()
   const close = () => closing.abort()
@@ -126,31 +125,38 @@ async function fillPond(
   canvas.style.visibility = 'hidden'
   const beast = await openDragonRig(breathe)
   if (signal.aborted) return
-  const life = new PondLife(canvas, gl, {
-    beast,
-    onGiveUp: () => closing.abort(),
-  })
+  const onGiveUp = () => closing.abort()
+  const life = new PondLife(canvas, gl, { beast, onGiveUp })
   signal.addEventListener('abort', () => {
     life.drop()
     canvas.hidden = true
   })
   life.world.arrival.guide = awaitLoaderKoi
   await breathe()
-  const painter = await preparePainter(life, drawings)
-  if (signal.aborted) return
-  life.pond.painter = painter
-  await life.open(breathe)
-  await cardIsIdle(gl)
-  if (signal.aborted) return
-  life.rehearse()
-  await cardIsIdle(gl)
-  noteProgress('picture')
+  await rehearse(life, drawings, signal)
   if (signal.aborted) return
   canvas.style.visibility = ''
   if (process.env.NODE_ENV === 'development')
     Object.assign(window, { __pond: life })
   bringToLife(life, signal)
   console.info('[koi] the pond is open')
+}
+
+async function rehearse(
+  life: PondLife,
+  drawings: Drawings,
+  signal: AbortSignal
+) {
+  const { pond } = life
+  const painter = await preparePainter(life, drawings)
+  if (signal.aborted) return
+  pond.painter = painter
+  await life.open(breathe)
+  await cardIsIdle(pond.gl)
+  if (signal.aborted) return
+  life.rehearse()
+  await cardIsIdle(pond.gl)
+  noteProgress('picture')
 }
 
 function bringToLife(life: PondLife, signal: AbortSignal) {

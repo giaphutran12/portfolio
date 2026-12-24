@@ -106,26 +106,29 @@ function rowBetween(rows: readonly Draft[], i: number, share: number): Draft {
   }
 }
 
+function* smallSteps(rows: readonly Draft[]) {
+  for (const [i, row] of rows.slice(0, -1).entries()) {
+    const steps = stepsAlong(row, rows[i + 1] as Draft)
+    for (let step = 1; step <= steps; step++) {
+      yield { i, step, steps, next: rowBetween(rows, i, step / steps) }
+    }
+  }
+}
+
 function evenlySpaced(rows: readonly Draft[]): Draft[] {
   const spaced: Draft[] = []
   let ridden = 0
   let last = rows[0] as Draft
-  for (const [i, row] of rows.slice(0, -1).entries()) {
-    const steps = stepsAlong(row, rows[i + 1] as Draft)
-    for (let step = 1; step <= steps; step++) {
-      const next = rowBetween(rows, i, step / steps)
-      const gap = Math.hypot(next.x - last.x, next.y - last.y)
-      while (spaced.length * STEP <= ridden + gap) {
-        const part = (spaced.length * STEP - ridden) / gap
-        spaced.push({
-          ...rowBetween(rows, i, (step - 1 + part) / steps),
-          x: mix(last.x, next.x, part),
-          y: mix(last.y, next.y, part),
-        })
-      }
-      ridden += gap
-      last = next
+  for (const { i, step, steps, next } of smallSteps(rows)) {
+    const gap = Math.hypot(next.x - last.x, next.y - last.y)
+    while (spaced.length * STEP <= ridden + gap) {
+      const part = (spaced.length * STEP - ridden) / gap
+      const row = rowBetween(rows, i, (step - 1 + part) / steps)
+      const x = mix(last.x, next.x, part)
+      spaced.push({ ...row, x, y: mix(last.y, next.y, part) })
     }
+    ridden += gap
+    last = next
   }
   return spaced
 }

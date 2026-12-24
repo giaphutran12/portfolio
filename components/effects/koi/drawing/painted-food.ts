@@ -44,22 +44,27 @@ export class PaintedFood {
     this.mesh.visible = this.now.length > 0
     if (!this.mesh.visible) return
     setValues(this.uniforms, { size, top, clock })
-    const spots = this.shape.getAttribute('morsel') as InstancedBufferAttribute
-    const kinds = this.shape.getAttribute('kind') as InstancedBufferAttribute
-    const drawn = this.now.slice(0, MOST_FOOD)
-    for (const [i, now] of drawn.entries()) {
-      const was = this.before.find(({ seed }) => seed === now.seed) ?? now
-      spots.setXYZ(
-        i,
-        mix(was.x, now.x, share),
-        mix(was.y, now.y, share),
-        mix(was.size, now.size, share)
-      )
-      kinds.setXY(i, now.kind === 'pearl' ? 1 : 0, now.seed)
-    }
-    spots.needsUpdate = true
-    kinds.needsUpdate = true
-    this.shape.instanceCount = drawn.length
+    const count = Math.min(this.now.length, MOST_FOOD)
+    for (let i = 0; i < count; i++) this.placePiece(i, share)
+    this.column('morsel').needsUpdate = true
+    this.column('kind').needsUpdate = true
+    this.shape.instanceCount = count
+  }
+
+  private placePiece(i: number, share: number) {
+    const now = this.now[i] as DrawnFood
+    const was = this.before.find(({ seed }) => seed === now.seed) ?? now
+    this.column('morsel').setXYZ(
+      i,
+      mix(was.x, now.x, share),
+      mix(was.y, now.y, share),
+      mix(was.size, now.size, share)
+    )
+    this.column('kind').setXY(i, now.kind === 'pearl' ? 1 : 0, now.seed)
+  }
+
+  private column(name: 'morsel' | 'kind') {
+    return this.shape.getAttribute(name) as InstancedBufferAttribute
   }
 
   drop() {

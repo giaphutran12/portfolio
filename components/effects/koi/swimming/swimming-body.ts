@@ -1,4 +1,9 @@
-import { clamp, rise } from '@/components/effects/koi/shared/numbers'
+import { spline } from '@/components/effects/koi/body/along-line'
+import {
+  clamp,
+  type Point,
+  rise,
+} from '@/components/effects/koi/shared/numbers'
 import type { Flow } from '@/components/effects/koi/water/river'
 import { type TailBeat, TailRhythm } from './tail-rhythm'
 import { type Mark, Trail } from './trail'
@@ -34,29 +39,31 @@ export interface Drive {
   flowAt?: (x: number, y: number, flow: Flow) => void
 }
 
-export interface Link {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  ox: number
-  oy: number
-  light: number
-  across: number
-  alongside: number
-  goal: number
-  firm: number
-  tx: number
-  ty: number
-  flow: Flow
-}
-
 export interface Pull {
   x: number
   y: number
   fx: number
   fy: number
 }
+
+const newLink = () => ({
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  ox: 0,
+  oy: 0,
+  light: 1,
+  across: 0,
+  alongside: 0,
+  goal: 0,
+  firm: 1,
+  tx: 1,
+  ty: 0,
+  flow: { x: 0, y: 0 },
+})
+
+export type Link = ReturnType<typeof newLink>
 
 export class SwimmingBody {
   readonly links: Link[]
@@ -66,27 +73,11 @@ export class SwimmingBody {
   velocity = { x: 0, y: 0 }
   through = { x: 0, y: 0 }
   pulls: Pull[]
-  bend = 0
 
   constructor(count: number, build: Build, phase: number) {
     this.build = build
     this.rhythm = new TailRhythm(count, phase)
-    this.links = Array.from({ length: count }, () => ({
-      x: 0,
-      y: 0,
-      vx: 0,
-      vy: 0,
-      ox: 0,
-      oy: 0,
-      light: 1,
-      across: 0,
-      alongside: 0,
-      goal: 0,
-      firm: 1,
-      tx: 1,
-      ty: 0,
-      flow: { x: 0, y: 0 },
-    }))
+    this.links = Array.from({ length: count }, newLink)
     this.pulls = this.links.map(() => ({ x: 0, y: 0, fx: 0, fy: 0 }))
     this.reshape(build)
   }
@@ -97,20 +88,10 @@ export class SwimmingBody {
 
   reshape(build: Build) {
     this.build = build
-    const { links } = this
-    const last = links.length - 1
-    for (const [i, link] of links.entries()) {
-      const share = i / last
-      const slim = 1 - rise(0.45, 1, share)
-      const heavy = 0.16 + 0.84 * slim
-      link.light = 1 / heavy
-      const fin = rise(0.86, 0.98, share)
-      const chest = 1 - rise(0.15, 0.5, share)
-      const small = TUNE.length / build.length
-      link.across =
-        ((TUNE.flank + TUNE.chest * chest) / heavy + fin * TUNE.fin) * small
-      link.alongside = TUNE.along * small
-      link.firm = 0.25 + 0.75 * slim
+    const small = TUNE.length / build.length
+    const last = this.links.length - 1
+    for (const [i, link] of this.links.entries()) {
+      shapeLink(link, i / last, small)
     }
   }
 
@@ -126,40 +107,36 @@ export class SwimmingBody {
       link.tx = cos
       link.ty = sin
     }
-    this.velocity = { x: cos * speed, y: sin * speed }
-    this.trail.fill({ ...mark, bend: 0 })
-    this.bend = 0
+    this.startStraight(mark.roll, mark.depth)
   }
 
-  lay(way: readonly { x: number; y: number }[], speed: number) {
+  lay(way: readonly Point[], speed: number) {
     const { gap, links } = this
-    let k = 0
-    let far = 0
+    let from = 0
+    let passed = 0
     for (const [i, link] of links.entries()) {
-      const want = i * gap
-      for (;;) {
-        const a = way[k]
-        const b = way[k + 1]
-        if (!(a && b)) break
-        const long = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6
-        const t = (want - far) / long
-        if (t <= 1 || k >= way.length - 2) {
-          link.x = a.x + (b.x - a.x) * t
-          link.y = a.y + (b.y - a.y) * t
-          link.tx = (a.x - b.x) / long
-          link.ty = (a.y - b.y) / long
-          break
-        }
-        far += long
-        k += 1
+      while (from < way.length - 2 && i * gap - passed > stretchAt(way, from)) {
+        passed += stretchAt(way, from)
+        from += 1
       }
+      putBetween(link, way[from], way[from + 1], i * gap - passed)
       link.vx = link.tx * speed
       link.vy = link.ty * speed
     }
-    const [nose] = links
+    this.startStraight(0, 0)
+  }
+
+  private startStraight(roll: number, depth: number) {
+    const nose = this.links[0]
     this.velocity = { x: nose?.vx ?? 0, y: nose?.vy ?? 0 }
-    this.trail.fill({ bend: 0, roll: 0, depth: 0 })
-    this.bend = 0
+    this.trail.fill({ bend: 0, roll, depth })
+  }
+
+  driftWith(flow: Flow) {
+    for (const link of this.links) {
+      link.vx += flow.x
+      link.vy += flow.y
+    }
   }
 
   shift(dx: number, dy: number) {
@@ -170,15 +147,10 @@ export class SwimmingBody {
   }
 
   step(seconds: number, drive: Drive) {
-    if (drive.flowAt) {
-      for (const link of this.links) drive.flowAt(link.x, link.y, link.flow)
-    }
+    this.feelFlow(drive.flowAt)
     this.steer(seconds, drive)
+    this.forgetPulls()
     const part = seconds / PARTS
-    for (const pull of this.pulls) {
-      pull.fx = 0
-      pull.fy = 0
-    }
     for (let i = 0; i < PARTS; i++) {
       this.feelWater(part, drive)
       this.move(part)
@@ -186,6 +158,18 @@ export class SwimmingBody {
       this.settle(part)
     }
     this.measureSpeed()
+  }
+
+  private feelFlow(flowAt: Drive['flowAt']) {
+    if (!flowAt) return
+    for (const link of this.links) flowAt(link.x, link.y, link.flow)
+  }
+
+  private forgetPulls() {
+    for (const pull of this.pulls) {
+      pull.fx = 0
+      pull.fy = 0
+    }
   }
 
   private measureSpeed() {
@@ -206,62 +190,66 @@ export class SwimmingBody {
   }
 
   private steer(seconds: number, { beat, bend, roll, depth }: Drive) {
-    const { links, rhythm, trail, build, gap } = this
+    const { rhythm, trail, build } = this
     rhythm.step(seconds, beat)
-    const nose = links[0]
-    if (!nose) return
-    const forward =
-      (nose.vx - nose.flow.x) * nose.tx + (nose.vy - nose.flow.y) * nose.ty
-    const { length, skull } = build
-    trail.add(Math.max(forward, length * 1.15) * seconds, { bend, roll, depth })
-
-    const wave = (2 * Math.PI * beat.waves) / length
-    const swing = length * TUNE.swing
-    const strongest = wave * wave * swing
-    const last = links.length - 1
-    for (const [i, link] of links.entries()) {
-      const share = i / last
-      const cell = rhythm.cells[i]
-      if (!cell) continue
-      const muscle = rise(skull * 0.8, skull + 0.06, share)
-      const grows = TUNE.front + (1 - TUNE.front) * share ** TUNE.curve
-      const { bend: turn } = trail.read(Math.max(0, share - skull) * length)
-      link.goal =
-        muscle *
-        gap *
-        (Math.sin(cell.phase) * cell.power * strongest * grows + turn)
-    }
-    this.bend = bend
+    const speed = Math.max(this.noseSpeed, build.length * 1.15)
+    trail.add(speed * seconds, { bend, roll, depth })
+    this.tense(beat.waves)
   }
 
-  private feelWater(part: number, { brake, fins }: Drive) {
+  private get noseSpeed(): number {
+    const nose = this.links[0]
+    if (!nose) return 0
+    const { vx, vy, tx, ty, flow } = nose
+    return (vx - flow.x) * tx + (vy - flow.y) * ty
+  }
+
+  private tense(waves: number) {
+    const { links, rhythm, trail, gap } = this
+    const { length, skull } = this.build
+    const wave = (2 * Math.PI * waves) / length
+    const strongest = wave * wave * (length * TUNE.swing)
+    const last = links.length - 1
+    for (const [i, link] of links.entries()) {
+      const cell = rhythm.cells[i]
+      if (!cell) continue
+      const share = i / last
+      const muscle = rise(skull * 0.8, skull + 0.06, share)
+      const { bend } = trail.read(Math.max(0, share - skull) * length)
+      const swing = Math.sin(cell.phase) * cell.power * strongest
+      link.goal = muscle * gap * (swing * swingAt(share) + bend)
+    }
+  }
+
+  private feelWater(part: number, drive: Drive) {
     const { links } = this
     const last = links.length - 1
     for (const [i, link] of links.entries()) {
       const near = links[Math.max(0, i - 1)] ?? link
       const far = links[Math.min(last, i + 1)] ?? link
-      const dx = near.x - far.x
-      const dy = near.y - far.y
-      const size = Math.hypot(dx, dy) || 1
-      link.tx = dx / size
-      link.ty = dy / size
-      const { flow, tx, ty } = link
-      const wx = link.vx - flow.x
-      const wy = link.vy - flow.y
-      const forward = wx * tx + wy * ty
-      const aside = wx * -ty + wy * tx
-      const slowAside =
-        1 / (1 + part * (TUNE.calm + link.across * Math.abs(aside)))
-      const slowForward =
-        1 /
-        (1 +
-          part * (TUNE.slow + brake * 2.4 + link.alongside * Math.abs(forward)))
-      const f = forward * slowForward
-      const a = aside * slowAside + fins * leverAt(i / last) * part
-      const nx = f * tx - a * ty + flow.x
-      const ny = f * ty + a * tx + flow.y
-      this.speedUp(i, nx, ny, part * PARTS)
+      pointAlong(link, near, far)
+      this.slowLink(i, link, part, drive)
     }
+  }
+
+  private slowLink(
+    i: number,
+    { vx, vy, tx, ty, flow, across, alongside }: Link,
+    part: number,
+    { brake, fins }: Drive
+  ) {
+    const wx = vx - flow.x
+    const wy = vy - flow.y
+    const forward = wx * tx + wy * ty
+    const aside = wx * -ty + wy * tx
+    const dragAside = TUNE.calm + across * Math.abs(aside)
+    const dragForward = TUNE.slow + brake * 2.4 + alongside * Math.abs(forward)
+    const push = fins * leverAt(i / (this.links.length - 1)) * part
+    const f = forward * (1 / (1 + part * dragForward))
+    const a = aside * (1 / (1 + part * dragAside)) + push
+    const nextX = f * tx - a * ty + flow.x
+    const nextY = f * ty + a * tx + flow.y
+    this.speedUp(i, nextX, nextY, part * PARTS)
   }
 
   private speedUp(i: number, vx: number, vy: number, seconds: number) {
@@ -286,6 +274,13 @@ export class SwimmingBody {
   }
 
   private hold(part: number, fromHead: boolean) {
+    this.flexLinks(part, fromHead)
+    for (let round = 0; round < 3; round++) {
+      this.joinLinks(fromHead === (round % 2 === 0))
+    }
+  }
+
+  private flexLinks(part: number, fromHead: boolean) {
     const { links, gap } = this
     const strength = TUNE.strength * (gap * gap)
     const last = links.length - 1
@@ -296,13 +291,16 @@ export class SwimmingBody {
       const c = links[i + 1]
       if (a && b && c) flex(a, b, c, 1 / (strength * b.firm * part * part))
     }
-    for (let round = 0; round < 3; round++) {
-      for (let step = 0; step < last; step++) {
-        const i = fromHead === (round % 2 === 0) ? step : last - 1 - step
-        const a = links[i]
-        const b = links[i + 1]
-        if (a && b) join(a, b, gap)
-      }
+  }
+
+  private joinLinks(fromHead: boolean) {
+    const { links, gap } = this
+    const last = links.length - 1
+    for (let step = 0; step < last; step++) {
+      const i = fromHead ? step : last - 1 - step
+      const a = links[i]
+      const b = links[i + 1]
+      if (a && b) join(a, b, gap)
     }
   }
 
@@ -313,7 +311,7 @@ export class SwimmingBody {
     }
   }
 
-  at(far: number): { x: number; y: number } {
+  at(far: number): Point {
     const { links, gap } = this
     const place = clamp(far / gap, 0, links.length - 1.0001)
     const i = Math.floor(place)
@@ -324,32 +322,67 @@ export class SwimmingBody {
     const a = links[i - 1] ?? { x: 2 * b.x - c.x, y: 2 * b.y - c.y }
     const d = links[i + 2] ?? { x: 2 * c.x - b.x, y: 2 * c.y - b.y }
     return {
-      x: through(a.x, b.x, c.x, d.x, t),
-      y: through(a.y, b.y, c.y, d.y, t),
+      x: spline(a.x, b.x, c.x, d.x, t),
+      y: spline(a.y, b.y, c.y, d.y, t),
     }
   }
 }
 
-export function through(
-  a: number,
-  b: number,
-  c: number,
-  d: number,
-  t: number
-): number {
-  return (
-    0.5 *
-    (2 * b +
-      (c - a) * t +
-      (2 * a - 5 * b + 4 * c - d) * t * t +
-      (3 * b - a - 3 * c + d) * t * t * t)
-  )
+function shapeLink(link: Link, share: number, small: number) {
+  const slim = 1 - rise(0.45, 1, share)
+  const heavy = 0.16 + 0.84 * slim
+  const fin = rise(0.86, 0.98, share)
+  const chest = 1 - rise(0.15, 0.5, share)
+  const flank = (TUNE.flank + TUNE.chest * chest) / heavy
+  link.light = 1 / heavy
+  link.across = (flank + fin * TUNE.fin) * small
+  link.alongside = TUNE.along * small
+  link.firm = 0.25 + 0.75 * slim
 }
+
+function stretchAt(way: readonly Point[], i: number): number {
+  const a = way[i]
+  const b = way[i + 1]
+  return a && b ? Math.hypot(b.x - a.x, b.y - a.y) || 1e-6 : 0
+}
+
+function putBetween(
+  link: Link,
+  a: Point | undefined,
+  b: Point | undefined,
+  along: number
+) {
+  if (!(a && b)) return
+  const long = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6
+  const share = along / long
+  link.x = a.x + (b.x - a.x) * share
+  link.y = a.y + (b.y - a.y) * share
+  link.tx = (a.x - b.x) / long
+  link.ty = (a.y - b.y) / long
+}
+
+function pointAlong(link: Link, near: Link, far: Link) {
+  const dx = near.x - far.x
+  const dy = near.y - far.y
+  const size = Math.hypot(dx, dy) || 1
+  link.tx = dx / size
+  link.ty = dy / size
+}
+
+const swingAt = (share: number) =>
+  TUNE.front + (1 - TUNE.front) * share ** TUNE.curve
 
 function leverAt(share: number): number {
   if (share < 0.3) return 1
   return share > 0.45 && share < 0.85 ? -0.75 : 0
 }
+
+function nudge(link: Link, x: number, y: number, by: number) {
+  link.x += x * by * link.light
+  link.y += y * by * link.light
+}
+
+const heft = (link: Link, x: number, y: number) => link.light * (x * x + y * y)
 
 function flex(a: Link, b: Link, c: Link, give: number) {
   const ux = b.x - a.x
@@ -365,17 +398,11 @@ function flex(a: Link, b: Link, c: Link, give: number) {
   const cy = vx / vv
   const bx = -ax - cx
   const by = -ay - cy
-  const weight =
-    a.light * (ax * ax + ay * ay) +
-    b.light * (bx * bx + by * by) +
-    c.light * (cx * cx + cy * cy)
-  const by_ = -(angle - b.goal) / (weight + give)
-  a.x += ax * by_ * a.light
-  a.y += ay * by_ * a.light
-  b.x += bx * by_ * b.light
-  b.y += by * by_ * b.light
-  c.x += cx * by_ * c.light
-  c.y += cy * by_ * c.light
+  const weight = heft(a, ax, ay) + heft(b, bx, by) + heft(c, cx, cy)
+  const fix = -(angle - b.goal) / (weight + give)
+  nudge(a, ax, ay, fix)
+  nudge(b, bx, by, fix)
+  nudge(c, cx, cy, fix)
 }
 
 function join(a: Link, b: Link, gap: number) {
@@ -383,8 +410,6 @@ function join(a: Link, b: Link, gap: number) {
   const dy = b.y - a.y
   const far = Math.hypot(dx, dy) || 1e-6
   const fix = (far - gap) / far / (a.light + b.light)
-  a.x += dx * fix * a.light
-  a.y += dy * fix * a.light
-  b.x -= dx * fix * b.light
-  b.y -= dy * fix * b.light
+  nudge(a, dx, dy, fix)
+  nudge(b, dx, dy, -fix)
 }

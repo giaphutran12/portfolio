@@ -102,6 +102,8 @@ const NOD = [
   [1, 0.3],
 ] as const
 
+type HeadTurn = NonNullable<Bearing['look']>
+
 export class FallScene {
   readonly fallPath: FallPath
   readonly animalBody: AnimalBody
@@ -114,7 +116,7 @@ export class FallScene {
   size = 1
   private rest = 0
   private now = 0
-  held: { yaw: number; nod: number; size?: number } | null = null
+  held: HeadTurn | null = null
 
   constructor(rail: FallPath, figure: AnimalBody) {
     this.fallPath = rail
@@ -263,44 +265,48 @@ export class FallScene {
   }
 
   private bearing(turn: number, look: Point): Bearing {
-    const { now: at, fallPath, animalBody } = this
-    const { side, skull } = animalBody.growth
+    const { now: at, animalBody } = this
     const effort = effortAt(at)
-    const sideways = Math.sin(fallPath.faceAt(this.headDistance)) ** 3
+    const opens = rise(0.1, 0.4, animalBody.growth.skull)
     return {
       heading: this.heading + turn,
       lift: 0,
-      jaw: mix(0.1, 1, partOf(at, 'jaw')) * rise(0.1, 0.4, skull),
+      jaw: mix(0.1, 1, partOf(at, 'jaw')) * opens,
       spread: mix(1, 0.7, effort),
       steer: 0,
       flow: FALLING * rise(0.47, 0.34, at),
       wind: rise(0.38, 0.52, at),
       pace: clamp(effort),
       rush: mix(0.25, 0.7, effort) * rise(0.93, 0.86, at),
-      look: this.held ?? {
-        yaw: (through(YAW, at) + look.x * 0.12) * side * sideways,
-        nod: (through(NOD, at) + look.y * 0.08) * Math.abs(sideways),
-      },
+      look: this.held ?? this.headTurn(look),
     }
   }
 
+  private headTurn(look: Point): HeadTurn {
+    const { now, animalBody } = this
+    const sideways = Math.sin(this.fallPath.faceAt(this.headDistance)) ** 3
+    const { side } = animalBody.growth
+    return {
+      yaw: (through(YAW, now) + look.x * 0.12) * side * sideways,
+      nod: (through(NOD, now) + look.y * 0.08) * Math.abs(sideways),
+    }
+  }
+
+  private get breathPx(): number {
+    const { animalBody, rest, now } = this
+    const isCoiled = rise(0.72, 0.88, now) * rise(0.995, 0.95, now)
+    return BREATH.high * animalBody.unit * ease(rest) * isCoiled
+  }
+
   private breathe() {
-    const { animalBody, now } = this
-    const { spine, clock, unit } = animalBody
-    const high =
-      BREATH.high *
-      unit *
-      ease(this.rest) *
-      rise(0.72, 0.88, now) *
-      rise(0.995, 0.95, now)
+    const { spine, clock } = this.animalBody
+    const high = this.breathPx
     if (high <= 0) return
     const ways = spine.map((_, i) => directionAlong(spine, i))
     for (const [i, spot] of spine.entries()) {
       const share = i / (SPINE_POINTS - 1)
-      const by =
-        high *
-        rise(0.02, 0.2, share) *
-        Math.sin(clock * BREATH.pace - share * BREATH.waves)
+      const wave = Math.sin(clock * BREATH.pace - share * BREATH.waves)
+      const by = high * rise(0.02, 0.2, share) * wave
       spot.x -= (ways[i]?.y ?? 0) * by
       spot.y += (ways[i]?.x ?? 0) * by
     }

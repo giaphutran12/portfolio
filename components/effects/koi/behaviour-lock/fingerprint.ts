@@ -54,55 +54,48 @@ function hairTips({ mainAnimal, view }: World): number[] {
     })
 }
 
+function headNumbers({ mainAnimal, view }: World): number[] {
+  const { at, ahead, up } = mainAnimal.animalBody.head.frame
+  const [x, y, z] = at
+  return [x, y - view.top, z, ...ahead.map(hundredths), ...up.map(hundredths)]
+}
+
+function legNumbers({ mainAnimal, view: { top } }: World): number[] {
+  return mainAnimal.animalBody.shapes.flatMap(({ knee, ankle, toes }) => {
+    const [tipX, tipY] = toes[0]?.tip ?? [0, 0]
+    const joints = [knee[0], knee[1] - top, ankle[0], ankle[1] - top]
+    return [...joints, tipX, tipY - top]
+  })
+}
+
+function sizeNumbers({ mainAnimal: { animalBody } }: World): number[] {
+  const halves = BODY_SPOTS.map((share) => animalBody.halfAt(share))
+  return [animalBody.unit, animalBody.head.frame.unit, ...halves]
+}
+
+function foodNumbers({ bites, meal, food, view }: World): number[] {
+  const drawn = food.flatMap(({ x, y, size }) => [x, y - view.top, size])
+  return [bites, meal.foodPieces.length, meal.mouthfuls.length, ...drawn]
+}
+
 function fingerprintOf({ world, marks }: Visit, second: number): Fingerprint {
-  const { mainAnimal, view, meal, others } = world
-  const { animalBody } = mainAnimal
-  const { frame, jaw } = animalBody.head
-  const [headX, headY, headZ] = frame.at
+  const { mainAnimal, view, others } = world
+  const line = bodySpots(world).flatMap(({ x, y, z }) => [x, y - view.top, z])
+  const rolls = bodySpots(world).map(({ roll }) => hundredths(roll))
+  const noses = others.flatMap(({ nose }) => [nose.x, nose.y - view.top])
+  const hasHair = second <= HAIR_IS_REPEATABLE_SECONDS
   return {
     beat: world.activity,
     'place in the story': written(hundredths(world.storyProgress)),
-    head: written(
-      headX,
-      headY - view.top,
-      headZ,
-      ...frame.ahead.map(hundredths),
-      ...frame.up.map(hundredths)
-    ),
-    'body line': written(
-      ...bodySpots(world).flatMap(({ x, y, z }) => [x, y - view.top, z])
-    ),
-    'body roll': written(
-      ...bodySpots(world).map(({ roll }) => hundredths(roll))
-    ),
-    legs: written(
-      ...animalBody.shapes.flatMap(({ knee, ankle, toes }) => [
-        knee[0],
-        knee[1] - view.top,
-        ankle[0],
-        ankle[1] - view.top,
-        toes[0]?.tip[0] ?? 0,
-        (toes[0]?.tip[1] ?? 0) - view.top,
-      ])
-    ),
-    jaw: written(hundredths(jaw)),
-    size: written(
-      animalBody.unit,
-      frame.unit,
-      ...BODY_SPOTS.map((share) => animalBody.halfAt(share))
-    ),
-    hair:
-      second <= HAIR_IS_REPEATABLE_SECONDS ? written(...hairTips(world)) : '',
-    food: written(
-      world.bites,
-      meal.foodPieces.length,
-      meal.mouthfuls.length,
-      ...world.food.flatMap(({ x, y, size }) => [x, y - view.top, size])
-    ),
-    'other koi': written(
-      others.length,
-      ...others.flatMap(({ nose }) => [nose.x, nose.y - view.top])
-    ),
+    head: written(...headNumbers(world)),
+    'body line': written(...line),
+    'body roll': written(...rolls),
+    legs: written(...legNumbers(world)),
+    jaw: written(hundredths(mainAnimal.animalBody.head.jaw)),
+    size: written(...sizeNumbers(world)),
+    hair: hasHair ? written(...hairTips(world)) : '',
+    food: written(...foodNumbers(world)),
+    'other koi': written(others.length, ...noses),
     'marks on the water': written(marks.splashes, marks.rings, marks.streaks),
   }
 }
@@ -137,27 +130,26 @@ export function writeRecording(
   return [`# ${title}`, ...lines].join('\n')
 }
 
-export function readRecordings(file: string): Map<string, Checkpoint[]> {
-  const recordings = new Map<string, Checkpoint[]>()
-  for (const block of file.split(/^# /m).slice(1)) {
-    const [title = '', ...rest] = block.split(`\n${LINE_START}`)
-    recordings.set(
-      title.trim(),
-      rest.map((checkpoint) => {
-        const [second, ...parts] = checkpoint.trimEnd().split('\n')
-        return {
-          second: Number(second),
-          parts: Object.fromEntries(
-            parts.map((line) => {
-              const end = line.indexOf(':')
-              return [line.slice(0, end), line.slice(end + 1).trim()]
-            })
-          ) as Fingerprint,
-        }
-      })
-    )
+function readCheckpoint(checkpoint: string): Checkpoint {
+  const [second, ...parts] = checkpoint.trimEnd().split('\n')
+  const read = parts.map((line) => {
+    const end = line.indexOf(':')
+    return [line.slice(0, end), line.slice(end + 1).trim()]
+  })
+  return {
+    second: Number(second),
+    parts: Object.fromEntries(read) as Fingerprint,
   }
-  return recordings
+}
+
+export function readRecordings(file: string): Map<string, Checkpoint[]> {
+  const blocks = file.split(/^# /m).slice(1)
+  return new Map(
+    blocks.map((block) => {
+      const [title = '', ...rest] = block.split(`\n${LINE_START}`)
+      return [title.trim(), rest.map(readCheckpoint)]
+    })
+  )
 }
 
 function isSame(part: BodyPart, recorded: string, played: string): boolean {
@@ -173,24 +165,27 @@ function isSame(part: BodyPart, recorded: string, played: string): boolean {
   )
 }
 
+function changeBetween(before: Checkpoint, { second, parts }: Checkpoint) {
+  const moved = (Object.keys(parts) as BodyPart[]).filter(
+    (part) => !isSame(part, before.parts[part] ?? '', parts[part])
+  )
+  if (moved.length === 0) return null
+  const details = moved.map(
+    (part) =>
+      `  ${part}\n    recorded ${before.parts[part]}\n    played   ${parts[part]}`
+  )
+  return [`second ${second}: ${moved.join(', ')} moved`, ...details].join('\n')
+}
+
 export function firstChange(
   recorded: readonly Checkpoint[],
   played: readonly Checkpoint[]
 ): string | null {
-  for (const [i, { second, parts }] of played.entries()) {
+  for (const [i, checkpoint] of played.entries()) {
     const before = recorded[i]
-    if (!before) return `second ${second} was never recorded`
-    const moved = (Object.keys(parts) as BodyPart[]).filter(
-      (part) => !isSame(part, before.parts[part] ?? '', parts[part])
-    )
-    if (moved.length === 0) continue
-    const details = moved.map(
-      (part) =>
-        `  ${part}\n    recorded ${before.parts[part]}\n    played   ${parts[part]}`
-    )
-    return [`second ${second}: ${moved.join(', ')} moved`, ...details].join(
-      '\n'
-    )
+    if (!before) return `second ${checkpoint.second} was never recorded`
+    const change = changeBetween(before, checkpoint)
+    if (change) return change
   }
   return recorded.length === played.length
     ? null

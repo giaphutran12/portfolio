@@ -85,19 +85,26 @@ export const bodySpots = (figure: AnimalBody): Spot[] => [
   ...trunkSpots(figure),
 ]
 
+const jointsOf = ({
+  hip,
+  knee,
+  ankle,
+  palm,
+  toes,
+}: AnimalBody['shapes'][number]) => [
+  { at: hip, thick: 0.42 },
+  { at: knee, thick: 0.32 },
+  { at: ankle, thick: 0.22 },
+  { at: palm, thick: 0.4 },
+  { at: toes[1]?.tip ?? palm, thick: 0 },
+]
+
 function legSpots(
   figure: AnimalBody,
   shape: AnimalBody['shapes'][number]
 ): Spot[] {
   const half = figure.halfAt(figure.seatOf(shape.leg)) * shape.grown
-  const { hip, knee, ankle, palm } = shape
-  const joints = [
-    { at: hip, thick: 0.42 },
-    { at: knee, thick: 0.32 },
-    { at: ankle, thick: 0.22 },
-    { at: palm, thick: 0.4 },
-    { at: shape.toes[1]?.tip ?? palm, thick: 0 },
-  ]
+  const joints = jointsOf(shape)
   return spotsAlong(SPOTS, (way) => {
     const { from, to, share } = neighbours(joints, way * (joints.length - 1))
     return {

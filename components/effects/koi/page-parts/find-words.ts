@@ -47,6 +47,19 @@ const wordsOf = (element: HTMLElement): Words => ({
   lines: linesOf(element),
 })
 
+function addToLine(lines: Box[], piece: Box) {
+  const line = lines.find(
+    ({ top }) => Math.abs(top - piece.top) < piece.height * 0.5
+  )
+  if (!line) {
+    lines.push(piece)
+    return
+  }
+  const right = Math.max(line.left + line.width, piece.left + piece.width)
+  line.left = Math.min(line.left, piece.left)
+  line.width = right - line.left
+}
+
 function linesOf(element: HTMLElement): Box[] {
   const home = element.getBoundingClientRect()
   const range = document.createRange()
@@ -54,17 +67,8 @@ function linesOf(element: HTMLElement): Box[] {
   const lines: Box[] = []
   for (const { left, top, width, height } of range.getClientRects()) {
     if (width < 2) continue
-    const line = lines.find(
-      (other) => Math.abs(other.top - (top - home.top)) < height * 0.5
-    )
     const x = left - home.left
-    if (!line) {
-      lines.push({ left: x, top: top - home.top, width, height })
-      continue
-    }
-    const right = Math.max(line.left + line.width, x + width)
-    line.left = Math.min(line.left, x)
-    line.width = right - line.left
+    addToLine(lines, { left: x, top: top - home.top, width, height })
   }
   return lines
 }

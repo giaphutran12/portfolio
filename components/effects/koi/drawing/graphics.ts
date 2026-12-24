@@ -193,23 +193,8 @@ function setSampling(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, enlarged)
 }
 
-export function makeSurface(
-  gl: WebGL2RenderingContext,
-  width: number,
-  height: number,
-  kind: Kind,
-  { levels = 1, repeat = false } = {}
-): Surface {
-  const inside = { bytes: gl.RGBA8, halves: gl.RGBA16F, pair: gl.RG16F }[kind]
-  const texture = gl.createTexture()
+function openFrame(gl: WebGL2RenderingContext, texture: WebGLTexture) {
   const frame = gl.createFramebuffer()
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texStorage2D(gl.TEXTURE_2D, levels, inside, width, height)
-  setSampling(gl, {
-    edge: repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
-    shrunk: levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
-    enlarged: gl.LINEAR,
-  })
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
   gl.framebufferTexture2D(
     gl.FRAMEBUFFER,
@@ -220,7 +205,26 @@ export function makeSurface(
   )
   gl.clearColor(0, 0, 0, 0)
   gl.clear(gl.COLOR_BUFFER_BIT)
-  return { texture, frame, width, height }
+  return frame
+}
+
+export function makeSurface(
+  gl: WebGL2RenderingContext,
+  width: number,
+  height: number,
+  kind: Kind,
+  { levels = 1, repeat = false } = {}
+): Surface {
+  const inside = { bytes: gl.RGBA8, halves: gl.RGBA16F, pair: gl.RG16F }[kind]
+  const texture = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texStorage2D(gl.TEXTURE_2D, levels, inside, width, height)
+  setSampling(gl, {
+    edge: repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
+    shrunk: levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
+    enlarged: gl.LINEAR,
+  })
+  return { texture, frame: openFrame(gl, texture), width, height }
 }
 
 export function dropSurface(gl: WebGL2RenderingContext, surface: Surface) {
@@ -277,6 +281,17 @@ export interface Mesh {
   corners: number
 }
 
+function openCopies(gl: WebGL2RenderingContext): WebGLBuffer {
+  const copies = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, copies)
+  for (const place of [1, 2]) {
+    gl.enableVertexAttribArray(place)
+    gl.vertexAttribPointer(place, 4, gl.FLOAT, false, 32, (place - 1) * 16)
+    gl.vertexAttribDivisor(place, 1)
+  }
+  return copies
+}
+
 export function makeStrip(gl: WebGL2RenderingContext, steps: number): Mesh {
   const spots: number[] = []
   for (let i = 0; i <= steps; i++) spots.push(i / steps, -1, i / steps, 1)
@@ -286,13 +301,7 @@ export function makeStrip(gl: WebGL2RenderingContext, steps: number): Mesh {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(spots), gl.STATIC_DRAW)
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-  const copies = gl.createBuffer()
-  gl.bindBuffer(gl.ARRAY_BUFFER, copies)
-  for (const place of [1, 2]) {
-    gl.enableVertexAttribArray(place)
-    gl.vertexAttribPointer(place, 4, gl.FLOAT, false, 32, (place - 1) * 16)
-    gl.vertexAttribDivisor(place, 1)
-  }
+  const copies = openCopies(gl)
   gl.bindVertexArray(null)
   return { array, copies, corners: spots.length / 2 }
 }

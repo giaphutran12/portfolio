@@ -3,7 +3,7 @@ import {
   mix,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import type { Vec } from '@/components/effects/koi/shared/vectors'
+import { blend, type Vec } from '@/components/effects/koi/shared/vectors'
 
 const STEPS = 26
 
@@ -61,23 +61,23 @@ export class SmoothPath {
   at(distance: number): Vec {
     const { far, spots } = this
     const want = clamp(distance, 0, this.length)
+    const i = this.lastBefore(want)
+    const from = spots[i]
+    if (!from) return [0, 0, 0]
+    const start = far[i] ?? 0
+    const gap = (far[i + 1] ?? start) - start || 1
+    return blend(from, spots[i + 1] ?? from, clamp((want - start) / gap))
+  }
+
+  private lastBefore(want: number): number {
     let low = 0
-    let high = far.length - 1
+    let high = this.far.length - 1
     while (high - low > 1) {
       const half = (low + high) >> 1
-      if ((far[half] ?? 0) <= want) low = half
+      if ((this.far[half] ?? 0) <= want) low = half
       else high = half
     }
-    const from = spots[low]
-    const to = spots[high]
-    if (!(from && to)) return [0, 0, 0]
-    const start = far[low] ?? 0
-    const share = clamp((want - start) / ((far[high] ?? 0) - start || 1))
-    return [
-      mix(from[0], to[0], share),
-      mix(from[1], to[1], share),
-      mix(from[2], to[2], share),
-    ]
+    return low
   }
 }
 
@@ -87,24 +87,21 @@ const mirror = (at: Vec, other: Vec): Vec => [
   2 * at[2] - other[2],
 ]
 
+const centripetalGap = (p: Vec, q: Vec) =>
+  Math.max(1e-3, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])) ** 0.5
+
 function centripetal(a: Vec, b: Vec, c: Vec, d: Vec, t: number): Vec {
-  const gap = (p: Vec, q: Vec) =>
-    Math.max(1e-3, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])) ** 0.5
   const ta = 0
-  const tb = ta + gap(a, b)
-  const tc = tb + gap(b, c)
-  const td = tc + gap(c, d)
+  const tb = ta + centripetalGap(a, b)
+  const tc = tb + centripetalGap(b, c)
+  const td = tc + centripetalGap(c, d)
   const now = mix(tb, tc, t)
-  const lerp = (p: Vec, q: Vec, from: number, to: number): Vec => {
-    const share = (now - from) / (to - from)
-    return [
-      mix(p[0], q[0], share),
-      mix(p[1], q[1], share),
-      mix(p[2], q[2], share),
-    ]
-  }
-  const ab = lerp(a, b, ta, tb)
-  const bc = lerp(b, c, tb, tc)
-  const cd = lerp(c, d, tc, td)
-  return lerp(lerp(ab, bc, ta, tc), lerp(bc, cd, tb, td), tb, tc)
+  const between = (p: Vec, q: Vec, from: number, to: number) =>
+    blend(p, q, (now - from) / (to - from))
+  const ab = between(a, b, ta, tb)
+  const bc = between(b, c, tb, tc)
+  const cd = between(c, d, tc, td)
+  const abc = between(ab, bc, ta, tc)
+  const bcd = between(bc, cd, tb, td)
+  return between(abc, bcd, tb, tc)
 }

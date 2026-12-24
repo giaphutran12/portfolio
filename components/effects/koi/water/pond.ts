@@ -118,6 +118,12 @@ const paperOf = (bands: readonly Band[]) => ({
   ),
 })
 
+function cropOf({ media, width, height }: Film): [number, number] {
+  const shape = shapeOf(media)
+  const frame = width / height
+  return shape > frame ? [frame / shape, 1] : [1, shape / frame]
+}
+
 type SharedValues = ReturnType<Pond['sceneOf']>
 
 export class Pond {
@@ -218,7 +224,11 @@ export class Pond {
     this.water.draw({ size: this.area, top: look.top }, look.river, look.fall)
     this.markQuiet(look.quiet)
     this.lens.draw(top, look.share)
+    this.drawPage(look)
+  }
 
+  private drawPage(look: Look) {
+    const { gl } = this
     const scene = this.sceneOf(look)
     openPicture(gl, null)
     startBlending(gl, 'over')
@@ -262,15 +272,13 @@ export class Pond {
     const picture = this.pictures.read(film, scene)
     if (!picture) return
     const { texture, yields } = picture
-    const shape = shapeOf(film.media)
-    const frame = film.width / film.height
     drawBox(this.gl, this.shader.film, {
       ...scene,
       ...holesOf(film.buttons),
       film: { texture, width: 1, height: 1 },
       box: edgesOf(film),
       room: prints.ROOM,
-      crop: shape > frame ? [frame / shape, 1] : [1, shape / frame],
+      crop: cropOf(film),
       lean: film.lean,
       corner: film.corner,
       bend: BEND.picture * yields,

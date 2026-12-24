@@ -14,7 +14,7 @@ import {
   WordPictures,
 } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
-import type { Band, Line, Print } from '@/components/effects/koi/water/pond'
+import type { Line, Print } from '@/components/effects/koi/water/pond'
 import { calmFor, touches } from '@/components/effects/koi/water/touched-areas'
 import { Floats } from './floating-media'
 import { groundOf } from './page-layout'
@@ -33,13 +33,19 @@ type Placed = ReturnType<PagePieces['read']>
 const isTouched = (box: Box, wet: readonly Box[]) =>
   wet.some((spot) => touches(spot, box))
 
+const findSections = () =>
+  Array.from(document.querySelectorAll('[data-tone="light"]'), (element) => ({
+    element,
+    ground: groundOf(element),
+  }))
+
 export class PagePieces {
   words: Words[] = []
   private readonly pictures: WordPictures
   private readonly lids = new Covers()
   private readonly floats = new Floats(this.lids)
   private rules: BorderLine[] = []
-  private sections: { element: Element; ground: Band['ground'] }[] = []
+  private sections: ReturnType<typeof findSections> = []
   private readonly seen = new Set<Element>()
   private readonly seer = new IntersectionObserver(
     (entries) => {
@@ -75,10 +81,7 @@ export class PagePieces {
       this.rules.push(...findBorderLines(part))
       yield
     }
-    this.sections = Array.from(
-      document.querySelectorAll('[data-tone="light"]'),
-      (element) => ({ element, ground: groundOf(element) })
-    )
+    this.sections = findSections()
     for (const { element } of this.words) this.seer.observe(element)
     if (main) this.lids.find(main)
   }

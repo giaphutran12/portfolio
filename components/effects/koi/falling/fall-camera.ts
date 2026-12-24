@@ -94,25 +94,26 @@ function withHead(
   }
 }
 
-function steadied(shots: readonly Shot[], reach: number): Shot[] {
-  return shots.map((_, i) => {
-    const sum = { x: 0, y: 0, zoom: 0, weight: 0 }
-    for (let k = -reach; k <= reach; k++) {
-      const near = shots[clamp(i + k, 0, shots.length - 1)]
-      if (!near) continue
-      const weight = Math.cos((k / (reach + 1)) * (Math.PI / 2)) ** 2
-      sum.x += near.x * weight
-      sum.y += near.y * weight
-      sum.zoom += Math.log(near.zoom) * weight
-      sum.weight += weight
-    }
-    return {
-      x: sum.x / sum.weight,
-      y: sum.y / sum.weight,
-      zoom: Math.exp(sum.zoom / sum.weight),
-    }
-  })
+function averageAround(shots: readonly Shot[], i: number, reach: number): Shot {
+  const sum = { x: 0, y: 0, zoom: 0, weight: 0 }
+  for (let k = -reach; k <= reach; k++) {
+    const near = shots[clamp(i + k, 0, shots.length - 1)]
+    if (!near) continue
+    const weight = Math.cos((k / (reach + 1)) * (Math.PI / 2)) ** 2
+    sum.x += near.x * weight
+    sum.y += near.y * weight
+    sum.zoom += Math.log(near.zoom) * weight
+    sum.weight += weight
+  }
+  return {
+    x: sum.x / sum.weight,
+    y: sum.y / sum.weight,
+    zoom: Math.exp(sum.zoom / sum.weight),
+  }
 }
+
+const steadied = (shots: readonly Shot[], reach: number) =>
+  shots.map((_, i) => averageAround(shots, i, reach))
 
 export function planShots(fallPath: FallPath, view: WindowSize): Shot[] {
   const planned = Array.from({ length: SHOTS + 1 }, (_, i) =>
