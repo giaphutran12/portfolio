@@ -1,4 +1,4 @@
-import { Dance } from './dance'
+import { Dance } from './dancing/dance'
 import { Feeding } from './eating/food-planner'
 import type { Meal } from './eating/meal'
 import type { Room, View } from './flying/empty-space'

@@ -1,16 +1,20 @@
-import { Chase, steering } from './chase'
-import type { Room, View } from './flying/empty-space'
-import type { Course, Motion } from './flying/flight'
+import type { Room, View } from '@/components/effects/koi/flying/empty-space'
+import type { Course, Motion } from '@/components/effects/koi/flying/flight'
 import {
   type Calls,
   type Ground,
   groundFor,
   wordsIn,
-} from './flying/flying-area'
-import { FINALE, type Move, SHOW, type Spot } from './moves'
-import { PearlLine } from './pearl'
-import { clamp, type Point, turnBetween } from './shared/numbers'
-import type { Dice } from './shared/random'
+} from '@/components/effects/koi/flying/flying-area'
+import {
+  clamp,
+  type Point,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import type { Dice } from '@/components/effects/koi/shared/random'
+import { FINALE, type Move, SHOW, type Spot } from './dance-moves'
+import { Chase, steering } from './pearl-chase'
+import { PearlLine } from './pearl-path'
 
 /** After so many moves he holds a pose. */
 const MOVES_IN_A_ROW = 2

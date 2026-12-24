@@ -1,15 +1,18 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBeast } from './beast/scene'
-import { SAMPLES } from './body/animal-body'
+import { makeBeast } from '@/components/effects/koi/beast/scene'
+import { SAMPLES } from '@/components/effects/koi/body/animal-body'
+import { crosses } from '@/components/effects/koi/eating/food-planner'
+import { Room } from '@/components/effects/koi/flying/empty-space'
+import { FASTEST_TURN } from '@/components/effects/koi/flying/flight'
+import {
+  type Point,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import { makeDice } from '@/components/effects/koi/shared/random'
+import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { World } from '@/components/effects/koi/world'
 import { Dance } from './dance'
-import { crosses } from './eating/food-planner'
-import { Room } from './flying/empty-space'
-import { FASTEST_TURN } from './flying/flight'
-import { FINALE, SHOW } from './moves'
-import { type Point, turnBetween } from './shared/numbers'
-import { makeDice } from './shared/random'
-import { type Stage, TICK } from './shared/water-effects'
-import { World } from './world'
+import { FINALE, SHOW } from './dance-moves'
 
 const TOP = 40_000
 const beast = makeBeast()

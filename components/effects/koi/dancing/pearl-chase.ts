@@ -1,6 +1,12 @@
-import { fly, type Motion } from './flying/flight'
-import type { PearlLine } from './pearl'
-import { clamp, mix, type Point, rise, turnBetween } from './shared/numbers'
+import { fly, type Motion } from '@/components/effects/koi/flying/flight'
+import {
+  clamp,
+  mix,
+  type Point,
+  rise,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import type { PearlLine } from './pearl-path'
 
 /** The pearl flies so many seconds ahead of him, and at least so many pixels. */
 const LEAD = { seconds: 0.43, least: 90 } as const
