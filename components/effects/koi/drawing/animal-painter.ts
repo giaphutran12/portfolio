@@ -34,9 +34,10 @@ import { BONES } from '@/components/effects/koi/body/leg-skeleton'
 import type { DrawnFood } from '@/components/effects/koi/shared/food'
 import { chance, mix } from '@/components/effects/koi/shared/numbers'
 
-import * as ink from './animal-shaders'
 import { breathe, type Texture } from './graphics'
+import * as hair from './hair-shaders'
 import type { Shape } from './packed-shapes'
+import * as skin from './skin-shaders'
 
 const MOST_FIGURES = 5
 const ROPE_ROWS = 208
@@ -205,8 +206,8 @@ export class Painter {
     const mesh = new Mesh(
       shape,
       this.material(
-        ink.FOOD_VERTEX,
-        ink.FOOD_FRAGMENT,
+        hair.FOOD_VERTEX,
+        hair.FOOD_FRAGMENT,
         { ...look, swell: { value: 0 } },
         { isSoft: true }
       )
@@ -310,8 +311,8 @@ export class Painter {
       lost: { value: 0 },
     }
     const meshes = [
-      ...put(this.tube, ink.BODY_VERTEX, ink.BODY_FRAGMENT, body),
-      ...put(this.headShape, ink.HEAD_VERTEX, ink.HEAD_FRAGMENT, head),
+      ...put(this.tube, skin.BODY_VERTEX, skin.BODY_FRAGMENT, body),
+      ...put(this.headShape, skin.HEAD_VERTEX, skin.HEAD_FRAGMENT, head),
     ]
     const legs = figure.legs.map(
       (_, i): Uniforms => ({
@@ -322,15 +323,15 @@ export class Painter {
       })
     )
     const legMeshes = legs.flatMap((own) =>
-      put(this.legShape, ink.LEG_VERTEX, ink.LEG_FRAGMENT, own)
+      put(this.legShape, skin.LEG_VERTEX, skin.LEG_FRAGMENT, own)
     )
     const furAmount = { value: 0 }
     const furClock = { value: 0 }
     const furBreeze: IUniform<[number, number]> = { value: [0, 0] }
     const [fur] = put(
       this.furShape,
-      ink.FUR_VERTEX,
-      ink.FUR_FRAGMENT,
+      hair.FUR_VERTEX,
+      hair.FUR_FRAGMENT,
       { amount: furAmount, clock: furClock, breeze: furBreeze },
       true
     )
@@ -338,8 +339,8 @@ export class Painter {
     const grown = { value: 0 }
     const [ribbons] = put(
       strokes,
-      ink.RIBBON_VERTEX,
-      ink.RIBBON_FRAGMENT,
+      hair.RIBBON_VERTEX,
+      hair.RIBBON_FRAGMENT,
       { ropes: { value: ropes.texture }, grown },
       true
     )
