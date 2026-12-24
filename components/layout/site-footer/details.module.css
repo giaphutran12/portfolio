@@ -79,10 +79,17 @@
 .petals > * {
   --drop: 62vw;
   --drift: 9vw;
+  --line: 1px;
   width: calc(var(--size) * 9px);
   aspect-ratio: 1.5;
   border-radius: 80% 20% 70% 30%;
-  background: var(--color-paper);
+  /* An ink line around it and a shadow on one end, like the drawn ones */
+  background: linear-gradient(
+    115deg,
+    var(--color-paper) 60%,
+    color-mix(in srgb, var(--color-paper) 78%, var(--color-background))
+  );
+  box-shadow: 0 0 0 var(--line) var(--color-background);
   opacity: 0;
   animation: fall var(--pace) linear var(--late) infinite;
 }
@@ -173,6 +180,7 @@
   .petals > * {
     --drop: 24vw;
     --drift: 4vw;
+    --line: max(1px, 0.09vw);
     width: calc(var(--size) * 0.85vw);
   }
 
