@@ -394,7 +394,7 @@ export class Pilot {
       this.exit = null
       this.roamingPath.rejoin()
       const { emptySpace, lastWords, people } = surroundings
-      const floor = { view, room: emptySpace, words: lastWords, people, cruise }
+      const floor = { view, emptySpace, lastWords, people, cruise }
       return { ...this.dance.next(TICK, flight, floor), ...look }
     }
     this.dance.stop()

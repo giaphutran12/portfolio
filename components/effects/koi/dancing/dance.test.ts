@@ -83,13 +83,13 @@ describe('the moves', () => {
       const view = { width: 1440, height: 810, top: 0 }
       const floor = {
         view,
-        room: new EmptySpace(),
-        words: null,
+        emptySpace: new EmptySpace(),
+        lastWords: null,
         people: null,
         cruise: 330,
       }
       const names: string[] = []
-      const dancer = { x: 700, y: 400, heading: 0, spin: 0, speed: 330 }
+      const dancer = { x: 700, y: 400, heading: 0, turnSpeed: 0, speed: 330 }
       for (let i = 0; i < SHOW.length * 4; i++) {
         dance.stop()
         dance.next(TICK, { ...dancer, radius: 130 }, floor)
