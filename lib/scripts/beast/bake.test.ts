@@ -37,18 +37,16 @@ function expectSameSurface(baked: Shape, stored: Shape) {
 }
 
 describe('baking the Blender meshes', () => {
-  test('gives the head the page loads, but for a few shades of an older bake', async () => {
+  test('gives the head the page loads', async () => {
     const stored = await loadBaked('dragon-head')
-    const { shape } = bakeHead(await loadMesh('head.glb'))
+    const shape = bakeHead(await loadMesh('head.glb'))
     expectSameSurface(shape, stored)
-    const [shades, ...places] = shareOfOtherNumbers(shape, stored).toReversed()
-    expect(places).toEqual([0, 0, 0, 0, 0])
-    expect(shades).toBeLessThan(0.01)
+    expect(shareOfOtherNumbers(shape, stored)).toEqual([0, 0, 0, 0, 0, 0])
   }, 60_000)
 
   test('gives the leg the page loads', async () => {
     const stored = await loadBaked('dragon-leg')
-    const { shape } = bakeLeg(await loadMesh('leg4.glb'))
+    const shape = bakeLeg(await loadMesh('leg4.glb'))
     expectSameSurface(shape, stored)
     expect(shareOfOtherNumbers(shape, stored)).toEqual([0, 0, 0, 0])
   }, 60_000)
