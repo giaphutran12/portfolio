@@ -3,11 +3,11 @@ import {
   type DoubleTarget,
   dropDouble,
   dropTarget,
-  FULL_SCREEN,
   fill,
+  fullScreen,
   makeDouble,
   makeTarget,
-  Program,
+  type Program,
   type Target,
   texelOf,
 } from './gl'
@@ -18,15 +18,7 @@ import { Strips } from './strips'
  * WebGL-Fluid-Simulation, MIT). One texture carries ink and warmth.
  */
 
-const HEAD = `
-precision highp float;
-precision highp sampler2D;
-in vec2 uv;
-out vec4 color;
-uniform vec2 texel;
-`
-
-const ADVECT = `${HEAD}
+const ADVECT = `
 uniform sampler2D velocity;
 uniform float dt;
 uniform float keep;
@@ -39,7 +31,7 @@ void main() {
  * Carries the ink. It never quite clears: a trace of it hangs in the water, and
  * whatever was stirred settles back to that.
  */
-const CARRY = `${HEAD}
+const CARRY = `
 uniform sampler2D velocity;
 uniform sampler2D ink;
 uniform vec2 size;
@@ -60,18 +52,15 @@ void main() {
   color = vec4(mix(rest, texture(ink, back).xy, keep), 0.0, 1.0);
 }`
 
-const CURL = `${HEAD}
+const CURL = `
 uniform sampler2D velocity;
 void main() {
-  float l = texture(velocity, uv - vec2(texel.x, 0.0)).y;
-  float r = texture(velocity, uv + vec2(texel.x, 0.0)).y;
-  float t = texture(velocity, uv + vec2(0.0, texel.y)).x;
-  float b = texture(velocity, uv - vec2(0.0, texel.y)).x;
-  color = vec4(0.5 * (r - l - t + b), 0.0, 0.0, 1.0);
+  Near n = near(velocity);
+  color = vec4(0.5 * (n.right.y - n.left.y - n.above.x + n.below.x), 0.0, 0.0, 1.0);
 }`
 
 /** Keeps curls turning, and lets the slope of the surface slide the ink. */
-const SWIRL = `${HEAD}
+const SWIRL = `
 uniform sampler2D velocity;
 uniform sampler2D curl;
 uniform sampler2D surface;
@@ -80,48 +69,38 @@ uniform float slide;
 uniform float sink;
 uniform float dt;
 void main() {
-  float l = texture(curl, uv - vec2(texel.x, 0.0)).x;
-  float r = texture(curl, uv + vec2(texel.x, 0.0)).x;
-  float t = texture(curl, uv + vec2(0.0, texel.y)).x;
-  float b = texture(curl, uv - vec2(0.0, texel.y)).x;
+  Near n = near(curl);
   float c = texture(curl, uv).x;
-  vec2 force = 0.5 * vec2(abs(t) - abs(b), abs(r) - abs(l));
+  vec2 force = 0.5 * vec2(abs(n.above.x) - abs(n.below.x), abs(n.right.x) - abs(n.left.x));
   force = force / (length(force) + 1e-4) * strength * c * vec2(1.0, -1.0);
   force -= slide * texture(surface, uv).xy;
   force.y -= sink;
   color = vec4(clamp(texture(velocity, uv).xy + force * dt, -320.0, 320.0), 0.0, 1.0);
 }`
 
-const DIVERGENCE = `${HEAD}
+const DIVERGENCE = `
 uniform sampler2D velocity;
 void main() {
-  float l = texture(velocity, uv - vec2(texel.x, 0.0)).x;
-  float r = texture(velocity, uv + vec2(texel.x, 0.0)).x;
-  float t = texture(velocity, uv + vec2(0.0, texel.y)).y;
-  float b = texture(velocity, uv - vec2(0.0, texel.y)).y;
-  color = vec4(0.5 * (r - l + t - b), 0.0, 0.0, 1.0);
+  Near n = near(velocity);
+  color = vec4(0.5 * (n.right.x - n.left.x + n.above.y - n.below.y), 0.0, 0.0, 1.0);
 }`
 
-const PRESSURE = `${HEAD}
+const PRESSURE = `
 uniform sampler2D pressure;
 uniform sampler2D divergence;
 void main() {
-  float l = texture(pressure, uv - vec2(texel.x, 0.0)).x;
-  float r = texture(pressure, uv + vec2(texel.x, 0.0)).x;
-  float t = texture(pressure, uv + vec2(0.0, texel.y)).x;
-  float b = texture(pressure, uv - vec2(0.0, texel.y)).x;
-  color = vec4((l + r + t + b - texture(divergence, uv).x) * 0.25, 0.0, 0.0, 1.0);
+  Near n = near(pressure);
+  float around = n.left.x + n.right.x + n.above.x + n.below.x;
+  color = vec4((around - texture(divergence, uv).x) * 0.25, 0.0, 0.0, 1.0);
 }`
 
-const PROJECT = `${HEAD}
+const PROJECT = `
 uniform sampler2D pressure;
 uniform sampler2D velocity;
 void main() {
-  float l = texture(pressure, uv - vec2(texel.x, 0.0)).x;
-  float r = texture(pressure, uv + vec2(texel.x, 0.0)).x;
-  float t = texture(pressure, uv + vec2(0.0, texel.y)).x;
-  float b = texture(pressure, uv - vec2(0.0, texel.y)).x;
-  color = vec4(texture(velocity, uv).xy - vec2(r - l, t - b), 0.0, 1.0);
+  Near n = near(pressure);
+  vec2 slope = vec2(n.right.x - n.left.x, n.above.x - n.below.x);
+  color = vec4(texture(velocity, uv).xy - slope, 0.0, 1.0);
 }`
 
 /** Rows of the current. Its speeds are in cells a second. */
@@ -156,15 +135,14 @@ export class Smoke {
     this.gl = gl
     this.stirring = new Strips(gl, STIR)
     this.inking = new Strips(gl, INK)
-    const full = (fragment: string) => new Program(gl, FULL_SCREEN, fragment)
     this.shader = {
-      advect: full(ADVECT),
-      carry: full(CARRY),
-      curl: full(CURL),
-      swirl: full(SWIRL),
-      divergence: full(DIVERGENCE),
-      pressure: full(PRESSURE),
-      project: full(PROJECT),
+      advect: fullScreen(gl, ADVECT),
+      carry: fullScreen(gl, CARRY),
+      curl: fullScreen(gl, CURL),
+      swirl: fullScreen(gl, SWIRL),
+      divergence: fullScreen(gl, DIVERGENCE),
+      pressure: fullScreen(gl, PRESSURE),
+      project: fullScreen(gl, PROJECT),
     }
     this.programs = [
       ...Object.values(this.shader),

@@ -3,11 +3,11 @@ import {
   type DoubleTarget,
   dropDouble,
   dropTarget,
-  FULL_SCREEN,
   fill,
+  fullScreen,
   makeDouble,
   makeTarget,
-  Program,
+  type Program,
   type Target,
   texelOf,
 } from './gl'
@@ -35,13 +35,8 @@ const CARRIED = 0.12
  * so none come back.
  */
 const STEP_WATER = `
-precision highp float;
-precision highp sampler2D;
-in vec2 uv;
-out vec4 color;
 uniform sampler2D water;
 uniform sampler2D current;
-uniform vec2 texel;
 uniform vec2 drift;
 uniform float pull;
 uniform float keep;
@@ -49,8 +44,8 @@ uniform float hold;
 uniform float close;
 void main() {
   vec4 here = texture(water, uv);
-  vec4 sides = texture(water, uv + vec2(texel.x, 0.0)) + texture(water, uv - vec2(texel.x, 0.0))
-    + texture(water, uv + vec2(0.0, texel.y)) + texture(water, uv - vec2(0.0, texel.y));
+  Near n = near(water);
+  vec4 sides = n.right + n.left + n.above + n.below;
   vec4 corners = texture(water, uv + texel) + texture(water, uv - texel)
     + texture(water, uv + vec2(texel.x, -texel.y)) + texture(water, uv + vec2(-texel.x, texel.y));
   vec4 around = (4.0 * sides + corners - 20.0 * here) / 6.0;
@@ -68,13 +63,8 @@ void main() {
  * surface gathers light, w the groove. A slow swell keeps still water alive.
  */
 const LOOK = `
-precision highp float;
-precision highp sampler2D;
-in vec2 uv;
-out vec4 color;
 uniform sampler2D water;
 uniform sampler2D before;
-uniform vec2 texel;
 uniform vec2 size;
 uniform float share;
 uniform float clock;
@@ -134,8 +124,8 @@ export class Surface {
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
     this.pressing = new Strips(gl, PRESS)
-    this.step_ = new Program(gl, FULL_SCREEN, STEP_WATER)
-    this.look_ = new Program(gl, FULL_SCREEN, LOOK)
+    this.step_ = fullScreen(gl, STEP_WATER)
+    this.look_ = fullScreen(gl, LOOK)
     this.programs = [this.step_, this.look_, this.pressing.program]
   }
 

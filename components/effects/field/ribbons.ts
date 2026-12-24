@@ -70,6 +70,7 @@ void main() {
   color = vec4(mix(vec3(0.784, 0.663, 0.494), vec3(0.92, 0.77, 0.55), glow) * bright, bright);
 }`
 
+/** Lines never add to the water's light: the brighter of the two shows. */
 export const RIBBONS: Shape = {
   vertex: VERTEX,
   fragment: FRAGMENT,

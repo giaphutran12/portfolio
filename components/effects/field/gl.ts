@@ -21,13 +21,28 @@ const COMPLETION_STATUS = 0x91b1
 /** How often to look away first, where a browser cannot say it is done. */
 const BLIND_LOOKS = 8
 
-export const FULL_SCREEN = `
+const FULL_SCREEN = `
 out vec2 uv;
 void main() {
   vec2 corner = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
   uv = corner * 0.5 + 0.5;
   gl_Position = vec4(corner, 0.0, 1.0);
 }`
+
+const FULL_SCREEN_HEAD = `
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;
+out vec4 color;
+uniform vec2 texel;
+struct Near { vec4 left; vec4 right; vec4 above; vec4 below; };
+Near near(sampler2D from) {
+  return Near(
+    texture(from, uv - vec2(texel.x, 0.0)), texture(from, uv + vec2(texel.x, 0.0)),
+    texture(from, uv + vec2(0.0, texel.y)), texture(from, uv - vec2(0.0, texel.y))
+  );
+}
+`
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   const shader = gl.createShader(type)
@@ -99,6 +114,9 @@ export class Program {
     }
   }
 }
+
+export const fullScreen = (gl: WebGL2RenderingContext, fragment: string) =>
+  new Program(gl, FULL_SCREEN, FULL_SCREEN_HEAD + fragment)
 
 /** Half floats. EXT_color_buffer_float promises that these can be drawn on. */
 export function makeTarget(

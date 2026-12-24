@@ -23,9 +23,10 @@ export type Area = Pick<Target, 'width' | 'height'> & {
   frame: WebGLFramebuffer | null
 }
 
+/** Draws strips straight into the simulation, only where they are. */
 export class Strips {
   readonly program: Program
-  private gl: WebGL2RenderingContext
+  readonly gl: WebGL2RenderingContext
   private shape: Shape
   private buffer: WebGLBuffer
   private inputs: WebGLVertexArrayObject

@@ -1,4 +1,4 @@
-import { FULL_SCREEN, fill, Program, type Target } from './gl'
+import { fill, fullScreen, type Program, type Target } from './gl'
 
 /**
  * The brightest any channel of the background may get, 0 to 1. Cream words keep
@@ -34,10 +34,6 @@ vec4 smoothly(sampler2D from, vec2 uv, vec2 cells) {
 
 /** Water and the ink in it, as one thing: the same slope bends and lights both. */
 const SHOW = `
-precision highp float;
-precision highp sampler2D;
-in vec2 uv;
-out vec4 color;
 uniform sampler2D surface;
 uniform sampler2D ink;
 uniform vec2 size;
@@ -98,7 +94,7 @@ export class Light {
   readonly program: Program
 
   constructor(gl: WebGL2RenderingContext) {
-    this.program = new Program(gl, FULL_SCREEN, SHOW)
+    this.program = fullScreen(gl, SHOW)
   }
 
   paint({ surface, ...scene }: Scene) {
