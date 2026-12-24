@@ -47,7 +47,7 @@ describe('the bite', () => {
 
     let last = world.food[0]
     let gap = 0
-    while (world.meal.mouthful) {
+    while (world.meal.mouthfuls.length > 0) {
       const { x, y } = flight.held
       last = world.food[0] ?? last
       gap = Math.hypot((last?.x ?? 0) - x, (last?.y ?? 0) - y)
@@ -59,7 +59,7 @@ describe('the bite', () => {
     const lumps: number[] = []
     let chews = 0
     let isOpen = false
-    for (let time = 0; time < 2; time += TICK) {
+    for (let time = 0; time < 2.3; time += TICK) {
       world.tick(TOP)
       if (figure.lump) lumps.push(figure.lump.at)
       if (time > 1) continue
@@ -100,7 +100,7 @@ test('with his catch he leaps, shakes it, and lands on his way again', () => {
   let high = 0
   let shaken = 0
   let aside = 0
-  for (let time = 0; time < 1; time += TICK) {
+  for (let time = 0; time < 1.8; time += TICK) {
     const { x, y, heading, speed } = flight
     world.tick(TOP)
     const dx = flight.x - x - Math.cos(heading) * speed * TICK
@@ -112,6 +112,38 @@ test('with his catch he leaps, shakes it, and lands on his way again', () => {
   expect(high).toBeGreaterThan(figure.unit)
   expect(shaken).toBeGreaterThan(0.2)
   expect(Math.abs(aside)).toBeLessThan(figure.unit)
+})
+
+describe('five pearls', () => {
+  for (const [name, far] of [
+    ['at one spot', 0],
+    ['side by side', 130],
+  ] as const) {
+    test(`${name}: every one gets its own chomps, and the last the greatest feast`, () => {
+      const world = flying()
+      const { bite } = world.flight
+      for (let i = 0; i < 5; i++) {
+        world.feed(460 + i * far, world.view.top + 400)
+      }
+      const slams: number[] = []
+      const greats: number[] = []
+      for (let time = 0; time < 40 && bite.eaten < 5; time += TICK) {
+        const { eaten } = bite
+        world.tick(TOP)
+        if (bite.eaten > eaten) {
+          slams.push(bite.slams)
+          greats.push(bite.great)
+        }
+      }
+      expect(greats).toHaveLength(5)
+      const each = slams.map((all, i) => all - (slams[i - 1] ?? 0))
+      expect(Math.min(...each)).toBeGreaterThanOrEqual(2)
+      expect(each[4]).toBeGreaterThanOrEqual(6)
+      expect(greats[4]).toBe(1)
+      for (let time = 0; time < 0.1; time += TICK) world.tick(TOP)
+      expect(world.food).toHaveLength(0)
+    }, 60_000)
+  }
 })
 
 test('a leg that moves along the body never jumps to a new direction', () => {
@@ -172,15 +204,15 @@ test('on a phone he still eats when the last picture looks in from above', () =>
 test('what he has eaten never hangs in the air', () => {
   const flick = flying()
   flick.feed(flick.flight.maw.x, flick.flight.maw.y)
-  while (!flick.meal.mouthful) flick.tick(TOP)
+  while (flick.meal.mouthfuls.length === 0) flick.tick(TOP)
   for (let i = 1; i <= 30; i++) flick.tick(TOP - i * 120)
-  const { mouthful } = flick.meal
+  const [mouthful] = flick.meal.mouthfuls
   const { held } = flick.flight
   if (mouthful) {
     expect(Math.hypot(mouthful.x - held.x, mouthful.y - held.y)).toBeLessThan(1)
   }
   for (let i = 0; i < 60; i++) flick.tick(TOP - 3600)
-  expect(flick.meal.mouthful).toBeNull()
+  expect(flick.meal.mouthfuls).toHaveLength(0)
 
   const climb = flying()
   climb.start(1000 + 2000 * 0.2)

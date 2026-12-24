@@ -35,6 +35,8 @@ const HURRY = 1.5
 const BITES = 0.7
 /** And the neck strikes at it from here, so fast to the side at most. */
 const STRIKES = { from: 5, each: 7, most: 6.5 } as const
+/** He flies slower while he eats, so that he is seen eating. */
+const SAVOURS = 0.62
 /** Fastest he is lifted off the people of a picture, pixels a second. */
 const LIFTS = 260
 /** The bar of the page lies over the top of the window. */
@@ -412,6 +414,9 @@ export class Pilot {
       }
       this.exit = null
     }
+    if (flight.bite.isFull) {
+      return { heading: this.stay(), speed: cruise * SAVOURS, steady: 1 }
+    }
     const look = gaze ? { look: gaze } : {}
     const goal = this.brushwork.ahead(flight, view, TICK, sky)
     const wish = Math.atan2(goal.y - flight.y, goal.x - flight.x)
@@ -427,6 +432,17 @@ export class Pilot {
       speed: cruise * this.brushwork.tempo + Math.min(90, Math.abs(pace) * 0.1),
       ...look,
     }
+  }
+
+  /** With his mouth full he keeps to the window, along it and to its middle. */
+  private stay(): number {
+    const { flight, sky } = this
+    const { view } = sky
+    const across = flight.x / view.width - 0.5
+    const down = (flight.y - view.top) / view.height - 0.5
+    const isEdge = Math.abs(across) > 0.25
+    const way = Math.sign(isEdge ? -across : Math.cos(flight.heading)) || 1
+    return Math.atan2(-down * 2.4, way)
   }
 
   /** How fast the neck reaches aside for food right before the jaws. */
@@ -458,10 +474,12 @@ export class Pilot {
     const { mouth, maw, heading } = flight
     const { unit, line } = leader.figure
     const reach = unit * 1.3 + 14
-    if (meal.eatAt(flight.maw, unit * BITES + 6)) {
+    const caught = meal.eatAt(flight.maw, unit * BITES + 6)
+    flight.bite.isMore = meal.crumbs.some(({ isEaten }) => !isEaten)
+    if (caught > 0) {
       this.exit = null
       feeding.bit()
-      flight.bite.start(meal.crumbs.some(({ isEaten }) => !isEaten))
+      flight.bite.start(caught)
     }
     flight.bite.strike = this.strikeAt(maw)
     return feeding.course(TICK, {

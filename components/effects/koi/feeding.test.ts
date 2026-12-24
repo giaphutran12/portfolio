@@ -99,7 +99,7 @@ function minuteOf(seed: number, drops: Drops) {
     const now = [...figure.head.frame.ahead]
     const same = now.reduce((sum, v, i) => sum + v * (ahead[i] ?? 0), 0)
     /** What he holds in his teeth he shakes, faster than he ever turns. */
-    const calm = world.meal.mouthful ? 0.6 : 1
+    const calm = world.meal.mouthfuls.length > 0 ? 0.6 : 1
     if (!world.takeJump()) {
       seen.flip = Math.max(
         seen.flip,
