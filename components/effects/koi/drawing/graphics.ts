@@ -106,10 +106,8 @@ export class Shader {
       const slot = slots.get(name)
       if (!slot) continue
       const { place, type } = slot
-      if (typeof value === 'number') {
-        if (type === gl.INT) gl.uniform1i(place, value)
-        else gl.uniform1f(place, value)
-      } else if ('texture' in value) {
+      if (typeof value === 'number') gl.uniform1f(place, value)
+      else if ('texture' in value) {
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, value.texture)
         gl.uniform1i(place, unit)
@@ -118,8 +116,6 @@ export class Shader {
       else if (type === gl.FLOAT_VEC2) gl.uniform2fv(place, value as number[])
       else if (type === gl.FLOAT_VEC3) gl.uniform3fv(place, value as number[])
       else if (type === gl.FLOAT_VEC4) gl.uniform4fv(place, value as number[])
-      else if (type === gl.FLOAT_MAT3)
-        gl.uniformMatrix3fv(place, false, value as number[])
     }
   }
 }
@@ -141,7 +137,7 @@ export const breathe = () =>
  */
 export async function shadersReady(
   gl: WebGL2RenderingContext,
-  tell: (share: number) => void = () => undefined
+  tell: (share: number) => void
 ) {
   const parallel = parallelOf(gl)
   const waiting = started.get(gl) ?? new Set<Shader>()
@@ -340,97 +336,4 @@ export function sendCopies(
 ) {
   gl.bindBuffer(gl.ARRAY_BUFFER, copies)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW)
-}
-
-/** A smooth-edged picture with depth, copied into a plain one when done. */
-export class Studio {
-  readonly picture: Surface
-  gl: WebGL2RenderingContext
-  private frame: WebGLFramebuffer
-  private color: WebGLRenderbuffer
-  private depth: WebGLRenderbuffer
-
-  constructor(
-    gl: WebGL2RenderingContext,
-    width: number,
-    height: number,
-    samples: number
-  ) {
-    this.gl = gl
-    const levels = Math.min(
-      6,
-      Math.floor(Math.log2(Math.max(width, height))) + 1
-    )
-    this.picture = makeSurface(gl, width, height, 'bytes', { levels })
-    this.frame = gl.createFramebuffer()
-    this.color = gl.createRenderbuffer()
-    this.depth = gl.createRenderbuffer()
-    const most = Math.min(samples, gl.getParameter(gl.MAX_SAMPLES) as number)
-    for (const [buffer, format] of [
-      [this.color, gl.RGBA8],
-      [this.depth, gl.DEPTH_COMPONENT24],
-    ] as const) {
-      gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
-      gl.renderbufferStorageMultisample(
-        gl.RENDERBUFFER,
-        most,
-        format,
-        width,
-        height
-      )
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
-    gl.framebufferRenderbuffer(
-      gl.FRAMEBUFFER,
-      gl.COLOR_ATTACHMENT0,
-      gl.RENDERBUFFER,
-      this.color
-    )
-    gl.framebufferRenderbuffer(
-      gl.FRAMEBUFFER,
-      gl.DEPTH_ATTACHMENT,
-      gl.RENDERBUFFER,
-      this.depth
-    )
-  }
-
-  open() {
-    const { gl, picture } = this
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
-    gl.viewport(0, 0, picture.width, picture.height)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clearDepth(1)
-    gl.depthMask(true)
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-  }
-
-  close() {
-    const { gl, picture } = this
-    const { width, height } = picture
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.frame)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, picture.frame)
-    gl.blitFramebuffer(
-      0,
-      0,
-      width,
-      height,
-      0,
-      0,
-      width,
-      height,
-      gl.COLOR_BUFFER_BIT,
-      gl.NEAREST
-    )
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.bindTexture(gl.TEXTURE_2D, picture.texture)
-    gl.generateMipmap(gl.TEXTURE_2D)
-  }
-
-  drop() {
-    const { gl } = this
-    dropSurface(gl, this.picture)
-    gl.deleteFramebuffer(this.frame)
-    gl.deleteRenderbuffer(this.color)
-    gl.deleteRenderbuffer(this.depth)
-  }
 }

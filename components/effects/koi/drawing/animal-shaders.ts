@@ -69,7 +69,6 @@ uniform float long_;
 uniform float swell;
 out vec3 normal_;
 out vec2 coat;
-out float back;
 out float lost;
 ${CANVAS}
 ${ALONG}
@@ -91,7 +90,6 @@ void main() {
   float taper = clamp((before.x - after.x) / max(0.5, distance(near.xyz, far.xyz)), -1.0, 1.0);
   normal_ = normalize(side * c * half_.y + up * s * half_.x - ahead * taper * half_.x);
   coat = vec2(share * long_, grid.y);
-  back = s;
   lost = girth.w;
   gl_Position = onCanvas(spot, swell * 4.0);
 }`
@@ -99,7 +97,6 @@ void main() {
 export const BODY_FRAGMENT = `
 in vec3 normal_;
 in vec2 coat;
-in float back;
 in float lost;
 uniform float seed;
 uniform float patches;

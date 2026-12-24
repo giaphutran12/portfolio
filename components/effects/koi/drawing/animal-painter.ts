@@ -396,7 +396,7 @@ export class Painter {
   record(
     figures: readonly AnimalBody[],
     hasJumped: boolean,
-    food: readonly DrawnFood[] = []
+    food: readonly DrawnFood[]
   ) {
     const { bones, ropes } = this
     this.mealBefore = this.meal
@@ -436,7 +436,11 @@ export class Painter {
    * Paints between the last two ticks: at `share` 0 the one before, at 1 the
    * last one. Leaves the graphics card as if nothing had been set.
    */
-  draw(figures: readonly AnimalBody[], { size, top }: PictureArea, share = 1) {
+  draw(
+    figures: readonly AnimalBody[],
+    { size, top }: PictureArea,
+    share: number
+  ) {
     const { renderer, target, bones, ropes, puppets } = this
     if (!target) return
     for (const [figure, { meshes }] of puppets) {
@@ -456,13 +460,6 @@ export class Painter {
       rope += figure.strandCount
     }
     this.serve(size, top, share, figures[0]?.clock ?? 0)
-    if (this.only) {
-      for (const { meshes } of puppets.values()) {
-        for (const [i, mesh] of meshes.entries()) {
-          mesh.visible &&= this.only.includes(i)
-        }
-      }
-    }
     bones.send(figures.length * 2, share)
     ropes.send(rope, share)
     renderer.resetState()
@@ -625,15 +622,6 @@ export class Painter {
     ) as { __webglTexture?: WebGLTexture }
     if (!texture) return null
     return { texture, width: target.width, height: target.height }
-  }
-
-  /** For the bench: shows only some parts, by their place in the list. */
-  only: readonly number[] | null = null
-
-  /** What Three.js drew in the last frame, for measuring. */
-  get cost() {
-    const { calls, triangles } = this.renderer.info.render
-    return { calls, triangles }
   }
 
   drop() {

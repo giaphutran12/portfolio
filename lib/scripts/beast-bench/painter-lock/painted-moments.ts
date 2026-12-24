@@ -75,8 +75,8 @@ export async function paintMoments(): Promise<Record<string, CardCall[]>> {
       for (let tick = 0; tick < 20; tick++) {
         scene.pose(story, TICK_SECONDS, { top: 0 })
       }
-      painter.record([dragon], true)
-      painter.draw([dragon], { size, top: 0 })
+      painter.record([dragon], true, [])
+      painter.draw([dragon], { size, top: 0 }, 1)
       painted[`${name}, story ${story}`] = takeCalls()
     }
 

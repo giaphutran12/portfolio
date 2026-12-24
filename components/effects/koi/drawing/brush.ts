@@ -61,12 +61,10 @@ void main() {
   for (int row = 0; row < 2; row++) {
     for (int step = -1; step <= 1; step++) {
       float column = floor(place.x) + float(step);
-      vec2 middle = vec2(column + 0.5 * float(row), 0.0);
-      float shift = mod(column + float(row) * 0.5, 1.0);
       vec2 near = vec2(place.x - column - 0.5 * float(row), fract(place.y + 0.5 * float(row)) - 0.5);
       float ring = length(near * vec2(0.92, 1.0) - vec2(0.1, 0.0));
       float arc = smoothstep(0.13, 0.0, abs(ring - 0.5)) * smoothstep(0.02, 0.2, near.x);
-      scale = max(scale, arc + shift * 0.0);
+      scale = max(scale, arc);
     }
   }
   color = vec4(bristle, wash, paper, scale);

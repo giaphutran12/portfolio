@@ -44,7 +44,6 @@ interface Ask {
   yaw?: number
   nod?: number
   size?: number
-  only?: number[]
   /** Flying over the page instead: how its head is turned, in radians. */
   air?: {
     roll: number
@@ -127,7 +126,6 @@ Object.assign(window, {
     yaw,
     nod,
     size,
-    only,
     air,
   }: Ask) => {
     if (!painter) return 'not loaded'
@@ -145,10 +143,9 @@ Object.assign(window, {
     }
     scene.pose(at, 0, { top: 0 })
     if (air) fly(air, width, height)
-    painter.only = only ?? null
     painter.resize(width, height, 4)
-    painter.record([figure], true)
-    painter.draw([figure], { size: [width, height], top: 0 })
+    painter.record([figure], true, [])
+    painter.draw([figure], { size: [width, height], top: 0 }, 1)
     const { picture } = painter
     if (!picture) return 'no picture'
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
