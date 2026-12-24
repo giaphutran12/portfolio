@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - Everything left of the starter template that the site never used: its page wrapper, WebGL canvas, UI kit, Sanity, Shopify, HubSpot and Mailchimp code, command line tools, 24 packages, and old pictures and films. The broken `/studio` page and the draft and revalidate routes of Sanity went with it.
 
 ### Changed
+- Footer: petals fall, land softly and stay as they landed, and a new one comes from above for each. The floor starts empty and fills with what really fell; the painted petals are gone from the drawing. The scene stays 60 seconds.
 - Footer: the flag is real cloth now, drawn where the cloth is instead of a still picture that bends. It is tied to the pole by its upper half, so its lower corner there swings free on a cord. It folds over, shows its back, and sinks when the wind drops. The painted one is gone from the drawings.
 - When a fast scroll stops, the dragon leaves his dive in one wide bend instead of tight rings over his own body.
 - Footer: each scene gives way to the next in its own manner. One goes into the flame and comes out of the dust at the parley; then window light and petals, a cloak, the light of the cross, and a glint that becomes the lamp.
