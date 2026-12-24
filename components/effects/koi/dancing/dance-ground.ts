@@ -17,6 +17,8 @@ import {
 
 const HEAD_UNITS = 2.1
 export const LAP = 0.9
+export const LOBE = 0.55
+const LONG_LAP = LOBE * (1 + Math.SQRT2)
 
 export interface Floor extends AreaClaims {
   view: WindowView
@@ -49,7 +51,8 @@ export class DanceGround {
     const wide = view.width * area.wide
     const high = view.height * area.high
     const middle = this.words || area.high < 1 ? area.y : 0.5
-    this.one = Math.min(wide, high) / 2
+    const longLap = this.words ? LONG_LAP : 1
+    this.one = Math.min(wide, high, Math.max(wide, high) / longLap) / 2
     this.isTall = high > wide
     this.centre = { x: view.width * area.x, y: view.top + view.height * middle }
     this.inSight = edgesInSight(view, flight.animalBody.unit * HEAD_UNITS)
@@ -145,11 +148,11 @@ function pxOutside({ x, y }: Point, { left, right, top, low }: Edges): number {
 function lapBelowTheHeader(
   one: number,
   middle: number,
-  { height }: WindowView,
+  { width, height }: WindowView,
   { animalBody, tightest }: Flight
 ): { flat: number; lower: number } {
   const words = height * middle
-  const lapPx = LAP * one
+  const lapPx = (height > width ? LONG_LAP : LAP) * one
   const headPx = animalBody.unit * HEAD_UNITS
   const roomAt = (centre: number) =>
     Math.min(centre - HEADER_PX, height - centre) - headPx

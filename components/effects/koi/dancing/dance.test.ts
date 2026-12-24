@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  openDance,
+  tickAtRest,
   watchRest,
   watchWords,
 } from '@/components/effects/koi/behaviour-lock/dance-show'
@@ -84,6 +86,24 @@ test.each(
     world.tick(TOP)
     expect(flight.y - view.top).toBeGreaterThan(HEADER_PX + unit * 1.9)
   }
+})
+
+test.each([
+  [540, 675],
+  [820, 700],
+  [780, 360],
+])('%d by %d: at the last words he stays in a window that is short or square', (width, height) => {
+  const world = openDance({ width, height }, 4, 'at the last words')
+  const { flight, view } = world
+  const ticks = 60 / TICK
+  let outside = 0
+  for (let i = 0; i < ticks; i++) {
+    tickAtRest(world)
+    const down = flight.y - view.top
+    const isAcross = flight.x > 0 && flight.x < width
+    if (!(isAcross && down > 0 && down < height)) outside++
+  }
+  expect(outside / ticks).toBeLessThan(0.15)
 })
 
 const SEEDS = [4, 9, 13]
