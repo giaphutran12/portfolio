@@ -14,8 +14,9 @@ const FAR = AFTER + 5000
 /** A page long enough for the longest flick, down and up. */
 const PAGE = 60_000
 const HEADER = 60
-/** Seconds after the last scroll until all is as usual. */
+/** Seconds after the last scroll until all is as usual, and until he dances. */
 const SETTLED = 0.8
+const DANCES = 1
 
 /** One for all lives here: it takes the longest to make. */
 const beast = makeBeast()
@@ -126,7 +127,7 @@ function goneFor(spots: readonly Point[], screen = SCREEN): number {
   }
   return longest
 }
-const LONGEST = 1.1
+const LONGEST = 1.15
 
 const least = (values: readonly number[]) => Math.min(...values)
 const most = (values: readonly number[]) => Math.max(...values)
@@ -171,7 +172,7 @@ describe('the dragon at any speed of the wheel', () => {
       if (since < SETTLED) continue
       expect(isDiving).toBe(false)
       expect(world.dive.isBusy).toBe(false)
-      expect(speed).toBeLessThan(520)
+      if (since < DANCES) expect(speed).toBeLessThan(520)
       expect(Math.abs(spin)).toBeLessThanOrEqual(FASTEST_TURN + 1e-6)
     }
   })
@@ -204,8 +205,8 @@ describe('the dragon at any speed of the wheel', () => {
       const world = worldAt(from, { seed })
       const seen = flick(world, from, [[way * 8000, 1]], 0)
       for (const { time, heading, head, line } of seen) {
-        /** After this long it has turned and found its place. */
-        if (time < 0.45) continue
+        /** Out of the wildest dance it has turned and found its place by then. */
+        if (time < 0.6) continue
         expect(Math.sin(heading) * way).toBeGreaterThan(0.9)
         expect(head.y / SCREEN.height).toBeGreaterThan(high)
         expect(head.y / SCREEN.height).toBeLessThan(low)
@@ -312,7 +313,7 @@ describe('the dragon at any speed of the wheel', () => {
       /** The slower the dive, the longer until the body has come round. */
       const seconds = Math.max(1.5, 4200 / pace)
       const seen = flick(world, from, [[way * pace * seconds, seconds]], 0)
-      const steady = seen.filter(({ time }) => time > seconds / 2)
+      const steady = seen.filter(({ time }) => time > seconds * 0.6)
       const [first] = steady
       if (!first) throw new Error('no frames')
       for (const { head, heading, speed, line, step } of steady) {

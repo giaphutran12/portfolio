@@ -53,6 +53,8 @@ const LEAST_JUMP = 2800
 const GROWS = 0.04
 /** Seconds out of the window, after which it comes in from the edge again. */
 const MOST_UNSEEN = 0.1
+/** At rest it dances out over the edge, and comes back by itself. */
+const DANCES_OUT = 0.9
 /** So far into the story he is a dragon, and wants what dragons eat. */
 const GROWN = 0.5
 const UP = -Math.PI / 2
@@ -558,7 +560,8 @@ export class World {
   /** Only when the window itself changed can it be out of it for long. */
   private findAgain() {
     this.unseen = this.isOutOfSight() ? this.unseen + TICK : 0
-    if (this.unseen <= MOST_UNSEEN) return
+    const most = this.still > RESTS ? DANCES_OUT : MOST_UNSEEN
+    if (this.unseen <= most) return
     this.flyIn()
     this.flight.pose(TICK)
   }

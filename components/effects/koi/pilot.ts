@@ -1,4 +1,5 @@
 import { Brushwork } from './brushwork'
+import { Dance } from './dance'
 import { type Dive, Lag } from './dive'
 import { Feeding } from './feeding'
 import { type Course, DIVE_TURN, type Flight } from './flight'
@@ -23,6 +24,10 @@ export const MARGIN = 44
 const LOOSE = 6
 /** Seconds without scrolling, after which it is at rest. */
 export const RESTS = 1.5
+/** And so many until he begins to dance. */
+const DANCES = 1
+/** While the page moves he looks so many seconds ahead, and turns in time. */
+const FORESIGHT = 0.55
 /** Quickest it is pushed back in from there, in pixels a tick. */
 export const PUSH = 60
 /** It dives as fast as the reader goes, but never slower than this. */
@@ -78,6 +83,7 @@ export class Pilot {
   private readonly flight: Flight
   private readonly feeding = new Feeding()
   private readonly brushwork = new Brushwork()
+  private readonly dance: Dance
   private readonly air = new Lag()
   /** One inward stroke after the dive, before joining the eight again. */
   private exit: (Point & { left: number }) | null = null
@@ -101,6 +107,7 @@ export class Pilot {
   constructor(sky: Sky, flight: Flight) {
     this.sky = sky
     this.flight = flight
+    this.dance = new Dance(sky.dice)
   }
 
   /** A new flight begins right where he is. */
@@ -363,12 +370,20 @@ export class Pilot {
       return food
     }
     const cruise = CRUISE * Math.max(0.7, sky.fit)
-    if (this.gone > 0) {
+    const look = gaze ? { look: gaze } : {}
+    const isDancing = sky.still > DANCES && !flight.bite.isFull
+    if (this.gone > 0 || (!isDancing && (this.isOut || this.isLeaving))) {
       this.exit = null
-      const x = view.width / 2 - flight.x
-      const y = view.top + view.height / 2 - flight.y
-      return { heading: Math.atan2(y, x), steady: 0.6, speed: cruise * HURRY }
+      return this.comeBack(this.gone > 0 ? cruise * HURRY : cruise)
     }
+    if (isDancing) {
+      this.exit = null
+      this.brushwork.rejoin()
+      const { room, words, people } = sky
+      const floor = { view, room, words, people, cruise }
+      return { ...this.dance.next(TICK, flight, floor), ...look }
+    }
+    this.dance.stop()
     if (this.exit) {
       this.exit.left -= TICK
       /** Leave the stroke before the target falls inside the turning circle. */
@@ -392,7 +407,6 @@ export class Pilot {
     if (flight.bite.isFull) {
       return { heading: this.stay(), speed: cruise * SAVOURS, steady: 1 }
     }
-    const look = gaze ? { look: gaze } : {}
     const goal = this.brushwork.ahead(flight, view, TICK, sky)
     const wish = Math.atan2(goal.y - flight.y, goal.x - flight.x)
     const vx = Math.cos(wish)
@@ -407,6 +421,25 @@ export class Pilot {
       speed: cruise * this.brushwork.tempo + Math.min(90, Math.abs(pace) * 0.1),
       ...look,
     }
+  }
+
+  /** On this course he will soon be out of the window. */
+  private get isLeaving(): boolean {
+    const { flight, sky } = this
+    const { view } = sky
+    const far = flight.speed * FORESIGHT
+    const x = flight.x + Math.cos(flight.heading) * far
+    const y = flight.y + Math.sin(flight.heading) * far - view.top
+    return x < 0 || x > view.width || y < 0 || y > view.height
+  }
+
+  /** From outside he turns to the middle of the window. */
+  private comeBack(speed: number): Course {
+    const { flight, sky } = this
+    const { view } = sky
+    const x = view.width / 2 - flight.x
+    const y = view.top + view.height / 2 - flight.y
+    return { heading: Math.atan2(y, x), steady: 1, speed }
   }
 
   /** With his mouth full he keeps to the window, along it and to its middle. */

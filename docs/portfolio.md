@@ -146,7 +146,9 @@ of it has grown.
 | `floats.ts` | The films, photos and buttons that lie on the water. |
 | `boxes.ts` | Boxes round a body, and where its skin stirs the water. |
 | `dive.ts` | When the page runs so fast that the dragon dives along, which way, and how far anything may lag behind the window. |
-| `brushwork.ts`, `over.ts` | The line the dragon draws when nothing calls it, and how it rolls over its own body. |
+| `brushwork.ts`, `over.ts` | The line the dragon draws while the page moves slowly, and how it rolls over its own body. |
+| `dance.ts`, `moves.ts`, `chase.ts`, `pearl.ts` | His dragon dance (múa rồng) while nobody scrolls. `moves.ts` draws the figures, `dance.ts` deals them and holds the poses, `pearl.ts` is the line of one figure and how fast it can be flown, `chase.ts` runs after the pearl on it. |
+| `ground.ts` | Which part of the window he may fly in: round the last words, off the people, or all of it. |
 | `feeding.ts` | How the dragon reaches food: it plans one approach, leaps at the end and never circles. All its distances are for a desktop and follow the size of the animal (`size`). The bite itself is `bite.ts`. |
 | `room.ts` | Where the page is empty, and how to stay there. |
 | `river.ts`, `water.ts`, `water-shaders.ts` | How fast the water runs, and its strokes, foam and spray. |
@@ -220,8 +222,8 @@ All sizes are in pixels of a sheet 2688 by 1520.
 - The flight does not care which way the page is read. The story does: the koi lives
   above the fall and the dragon below it (`sceneAt`, `wet` in `world.ts`). A page that is
   read from the bottom up has to turn that round.
-- Outside a dive his curves are wider than the window (`FILLS` in `brushwork.ts`), so
-  his head swims out over the edge and comes round, about half a second each time.
+- While the page moves slowly he looks half a second ahead (`FORESIGHT` in `pilot.ts`)
+  and turns before he is far out. In his dance his head may be out for a second.
   Nothing pushes him back. If all of him is gone he turns for the middle and hurries
   (`watch` and `roam` in `pilot.ts`). In a dive, and over the footer on a phone, he is held inside (`keepIn`).
 - When the page stops after a dive he swims one wide stroke to the far side of the window (`exit` in `pilot.ts`), and only then joins his line again. Straight back to the line made him cross his own body half of the time.
@@ -284,10 +286,15 @@ that plays the photo itself.
 
 ### The end
 
-Left alone the dragon draws an uneven eight (`brushwork.ts`): it hangs in the loops,
-sweeps through the middle, and the line drifts, so it never flies a ring. At
-"Let's connect" the eight moves onto the words, and it flies faster and right across
-them. Those words are a button: the contact links open under them, and the footer
+A second after the last scroll the dragon dances (`dance.ts`), as in a múa rồng: the
+eight, through the ring, the corkscrew, the hills, the coil and the bow. Two moves at
+full speed, then a pose of 1.3 seconds with his jaws open, slow but never still. The
+moves are dealt like cards, and he thinks each one through from every side before he
+falls into it. Figures are measured in halves of the window's shorter side, so they fit
+any screen, and the bends set the speed: he plans for 2.25 radians a second. A scroll,
+food or a dive ends it at once. At "Let's connect" he plays with other cards
+(`FINALE` in `moves.ts`): round the words, through them, and straight across at top
+speed. He never poses on them. Those words are a button: the contact links open under them, and the footer
 has the same list (`contactLinks`). Where its way crosses its own body the head
 rises over it (`over.ts`). The two legs of a pair sit at one place and row together. Beyond
 the words it stays with the reader over the footer: `life.ts` measures `floor`, where
