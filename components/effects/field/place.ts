@@ -10,7 +10,7 @@ const OVER_AFTER_SCREENS = 0.7
 const MOST_PIXEL_RATIO = 1.5
 
 /** The page can also be shown with water from the very top: `?back=water`. */
-const isOnlyWater = () =>
+export const isOnlyWater = () =>
   new URLSearchParams(window.location.search).get('back') === 'water'
 
 const screensFromHero = () => journey() / window.innerHeight
