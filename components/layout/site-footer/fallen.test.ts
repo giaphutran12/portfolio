@@ -10,8 +10,9 @@ describe.each(['wide', 'tall'] as const)('the %s floor', (shape) => {
   })
 
   test('all of them lie on the stones, and none on Saladin', () => {
-    const { man } = floor
+    const { man, wall } = floor
     for (const { x, y } of petals) {
+      expect(y).toBeGreaterThan(wall.deep - wall.steep * x)
       expect(y).toBeGreaterThanOrEqual(floor.begins)
       expect(y).toBeLessThanOrEqual(1)
       expect(x > man.left && x < man.right && y < man.feet).toBe(false)
@@ -29,8 +30,8 @@ describe.each(['wide', 'tall'] as const)('the %s floor', (shape) => {
 })
 
 test('an hour fills the floor, and what fell stays counted', () => {
-  expect(countFallen(60, FLOORS.wide)).toBe(43)
-  expect(nextPetal()).toBe(43)
-  expect(countFallen(60, FLOORS.wide)).toBe(44)
+  expect(countFallen(60, FLOORS.wide)).toBe(56)
+  expect(nextPetal()).toBe(56)
+  expect(countFallen(60, FLOORS.wide)).toBe(57)
   expect(countFallen(3600, FLOORS.wide)).toBe(FLOORS.wide.most)
 })

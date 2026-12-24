@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import s from './details.module.css'
-import { countFallen, FLOORS, nextPetal, placeOf } from './fallen'
+import { countFallen, FLOORS, nextPetal, placeOf, SHAPES } from './fallen'
 import { WIDE } from './wide'
 
 const FALLING = 11
@@ -11,9 +11,9 @@ const SHARPEST = 2
 const WIDEST = 2048
 /** How often it looks whether petals fell that nobody saw. */
 const LOOKS_EVERY = 4000
-/** As in details.module.css */
-const SHAPE = 1.7
-const ROUND = [0.8, 0.2, 0.7, 0.3] as const
+/** The ink line, in half petals, and how dark the curled edge is. */
+const LINE = 0.24
+const CURL = 0.62
 
 const floorNow = () => FLOORS[window.matchMedia(WIDE).matches ? 'wide' : 'tall']
 const now = () => performance.now() / 1000
@@ -23,7 +23,11 @@ const spread = (i: number, by: number) => (i * by + 0.37) % 1
 /** Draws petals on the floor, like the ones that fall, and forgets them. */
 function floorPainter(canvas: HTMLCanvasElement) {
   const pen = canvas.getContext('2d')
-  if (!pen?.roundRect) return null
+  if (!pen) return null
+  const looks = SHAPES.map(({ whole, curl }) => ({
+    whole: new Path2D(whole),
+    curl: new Path2D(curl),
+  }))
   const style = getComputedStyle(canvas)
   const paper = style.getPropertyValue('--color-paper')
   const ink = style.getPropertyValue('--color-background')
@@ -31,34 +35,24 @@ function floorPainter(canvas: HTMLCanvasElement) {
   return (petal: number) => {
     const floor = floorNow()
     if (petal >= floor.most) return
-    const { x, y, size, turn, light } = placeOf(petal, floor)
-    const wide = size * canvas.width
-    const high = wide / SHAPE
+    const { x, y, size, turn, shape, light } = placeOf(petal, floor)
+    const look = looks[shape] ?? looks[0]
+    if (!look) return
+    const half = (size * canvas.width) / 2
     pen.save()
     pen.translate(x * canvas.width, y * canvas.height)
     pen.rotate(turn)
-    pen.beginPath()
-    pen.roundRect(
-      -wide / 2,
-      -high / 2,
-      wide,
-      high,
-      ROUND.map((share) => ({ x: share * wide, y: share * high }))
-    )
-    pen.lineWidth = Math.max(1.2, wide * 0.13)
+    pen.scale(half, half)
+    pen.lineWidth = Math.max(LINE, 1.3 / half)
     pen.strokeStyle = ink
-    pen.stroke()
+    pen.stroke(look.whole)
     pen.fillStyle = paper
-    pen.fill()
-    const shadow = pen.createLinearGradient(-wide / 2, 0, wide / 2, high / 2)
-    shadow.addColorStop(0.55, 'transparent')
-    shadow.addColorStop(1, ink)
-    pen.fillStyle = shadow
-    pen.globalAlpha = 0.3
-    pen.fill()
+    pen.fill(look.whole)
     pen.fillStyle = ink
+    pen.globalAlpha = CURL
+    pen.fill(look.curl)
     pen.globalAlpha = 1 - light
-    pen.fill()
+    pen.fill(look.whole)
     pen.restore()
   }
 }
@@ -115,7 +109,8 @@ export function Petals() {
     <div className={s.petals}>
       <canvas ref={floorRef} />
       {falling.map((petal, i) => {
-        const { x, y, size, turn, light } = placeOf(petal, floorNow())
+        const { x, y, size, turn, shape, light } = placeOf(petal, floorNow())
+        const { whole, curl } = SHAPES[shape] ?? SHAPES[0]
         const pace = 9 + spread(i, 0.755) * 7
         return (
           <div
@@ -131,13 +126,18 @@ export function Petals() {
                 top: percent(y),
                 width: percent(size),
                 '--turn': `${turn.toFixed(2)}rad`,
-                '--dark': percent(1 - light),
                 '--pace': `${pace.toFixed(2)}s`,
                 '--late': `${(-pace * spread(i, 0.271)).toFixed(2)}s`,
                 '--side': spread(i, 0.89) > 0.5 ? 1 : -1,
               } as CSSProperties
             }
-          />
+          >
+            <svg viewBox="-1 -0.6 2 1.2" aria-hidden="true">
+              <path d={whole} strokeWidth={LINE} />
+              <path d={curl} opacity={CURL} />
+              <path d={whole} opacity={1 - light} />
+            </svg>
+          </div>
         )
       })}
     </div>

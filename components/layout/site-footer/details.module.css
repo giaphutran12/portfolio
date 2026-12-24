@@ -87,20 +87,7 @@
 .petals > div {
   --drop: 62vw;
   --drift: 9vw;
-  --line: 1px;
-  aspect-ratio: 1.7;
-  border-radius: 80% 20% 70% 30%;
-  /* An ink line around it and a shadow on one end, like the drawn ones */
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--color-background) var(--dark), transparent) 0 0
-    ),
-    linear-gradient(
-      115deg,
-      var(--color-paper) 60%,
-      color-mix(in srgb, var(--color-paper) 74%, var(--color-background))
-    );
-  box-shadow: 0 0 0 var(--line) var(--color-background);
+  aspect-ratio: 1.667;
   opacity: 0;
   rotate: var(--turn);
   /* A round of `lie` ends when the petal has landed, and one of `fall` when it
@@ -108,6 +95,20 @@
   animation:
     fall var(--pace) linear var(--late) infinite,
     lie var(--pace) linear calc(var(--late) - var(--pace) * 0.2) infinite;
+}
+
+/* Paper with an ink line, a dark curled edge, and the dark of the room on it */
+.petals svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: var(--color-background);
+}
+
+.petals path:first-child {
+  fill: var(--color-paper);
+  stroke: var(--color-background);
+  paint-order: stroke;
 }
 
 /* The parley: a candle behind the one lit window. The halo lights the drawn
@@ -194,7 +195,6 @@
   .petals > div {
     --drop: 24vw;
     --drift: 4vw;
-    --line: max(1px, 0.09vw);
   }
 
   .halo {
