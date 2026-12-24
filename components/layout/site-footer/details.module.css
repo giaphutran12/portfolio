@@ -3,7 +3,6 @@
    looks (data-seen), and none of it is there with reduced motion. */
 
 .flag,
-.sky,
 .dust,
 .petals,
 .motes {
@@ -31,25 +30,19 @@
   animation-play-state: running;
 }
 
-/* Baldwin: the flag of Jerusalem. Once it is painted, plain sky covers the one
-   in the drawing. */
+/* Baldwin: the flag of Jerusalem. There is none in the drawing, only its pole.
+   Without WebGL a still one hangs there. */
 
-.flag,
-.sky {
-  top: 48.147%;
+.flag {
+  top: 49.851%;
   left: 9.848%;
-  width: 16.667%;
-  height: 13.634%;
+  width: 18.561%;
+  height: 11.504%;
 }
 
-.sky {
-  background-image: var(--tall);
-  background-size: 100% 100%;
-  visibility: hidden;
-}
-
-[data-painted] .sky {
-  visibility: visible;
+.flag[data-still] {
+  background:
+    url("/footer/flag-black.webp") 72.4% 55.5% / 63.6% 89.6% no-repeat;
 }
 
 /* A spark on the silver, no bigger than a star */
@@ -169,16 +162,16 @@
 }
 
 @media (width >= 600px) {
-  .flag,
-  .sky {
-    top: 6.25%;
+  .flag {
+    top: 9.028%;
     left: 0;
-    width: 9.766%;
-    height: 29.861%;
+    width: 10.156%;
+    height: 27.778%;
   }
 
-  .sky {
-    background-image: var(--wide);
+  .flag[data-still] {
+    background-position: 28.6% 50%;
+    background-size: 89.23% 90%;
   }
 
   .glint {

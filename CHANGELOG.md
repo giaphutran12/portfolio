@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- Footer: the flag is real cloth now, drawn where the cloth is instead of a still picture that bends. It is tied to the pole by its upper half, so its lower corner there swings free on a cord. It folds over, shows its back, and sinks when the wind drops. The painted one is gone from the drawings.
 - When a fast scroll stops, the dragon leaves his dive in one wide bend instead of tight rings over his own body.
 - Footer: each scene gives way to the next in its own manner. One goes into the flame and comes out of the dust at the parley; then window light and petals, a cloak, the light of the cross, and a glint that becomes the lamp.
 - The dragon only leaves a slow device after seven slow spells in a row, not seven in a whole visit.

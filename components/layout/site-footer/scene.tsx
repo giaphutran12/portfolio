@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { crossOver, type Shot } from './crossing'
-import { Dust, Flag, Glint, Motes, Sky, Window } from './details'
+import { Dust, Flag, Glint, Motes, Window } from './details'
 import { Petals } from './petals'
 import s from './scene.module.css'
 import { WIDE } from './wide'
@@ -207,9 +207,7 @@ export function Scene() {
                     '--tall': `url("${urlOf(scene, shade, '-tall')}")`,
                   } as CSSProperties
                 }
-              >
-                {sceneAt(scene).file === 'baldwin' && <Sky shade={shade} />}
-              </div>
+              />
             ))}
             {sceneAt(scene).file === 'baldwin' && (
               <>
