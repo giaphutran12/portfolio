@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { everyFrame, keepFitted } from './canvas'
 import s from './details.module.css'
 import { FLOORS, type Floor } from './fallen'
-import { petalFall } from './falling'
+import { PetalFall } from './falling'
 import { PetalPainter } from './petal-paint'
 import { prefersStillness, shapeNow } from './screen'
 
@@ -14,7 +14,7 @@ const SIZE = { sharpest: 2, widest: 2048 } as const
 const CALM_PETALS = Array.from({ length: 90 }, (_, petal) => petal)
 
 /** One for the whole visit: what fell still lies there when the scene is back. */
-const fall = petalFall()
+const fall = new PetalFall()
 
 const floorNow = () => FLOORS[shapeNow()]
 

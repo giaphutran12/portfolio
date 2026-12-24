@@ -1,14 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { FLOORS, PETALS, placeOf } from './fallen'
-import { petalFall } from './falling'
+import { PetalFall } from './falling'
 
 const TICK = 0.05
 
-function run(
-  fall: ReturnType<typeof petalFall>,
-  seconds: number,
-  inAir: number
-) {
+function run(fall: PetalFall, seconds: number, inAir: number) {
   const landed: number[] = []
   for (let i = 0; i < Math.round(seconds / TICK); i++) {
     landed.push(...fall.pass(TICK, inAir))
@@ -23,7 +19,7 @@ describe.each([
   const { inAir } = FLOORS[shape]
 
   test('the floor is empty at first, and only what landed lies on it', () => {
-    const fall = petalFall()
+    const fall = new PetalFall()
     expect(fall.lying.size).toBe(0)
     const landed = run(fall, 60, inAir)
     expect([...fall.lying]).toEqual(landed)
@@ -31,7 +27,7 @@ describe.each([
   })
 
   test('a landed petal never moves and never disappears', () => {
-    const fall = petalFall()
+    const fall = new PetalFall()
     const first = run(fall, 20, inAir)
     const places = first.map((petal) => placeOf(petal, FLOORS[shape]))
     run(fall, 3600, inAir)
@@ -40,7 +36,7 @@ describe.each([
   })
 
   test('another takes its place, so as many are always in the air', () => {
-    const fall = petalFall()
+    const fall = new PetalFall()
     for (let i = 0; i < 2000; i++) {
       const before = new Set(fall.air.map(({ petal }) => petal))
       const landed = fall.pass(TICK, inAir)
@@ -51,7 +47,7 @@ describe.each([
   })
 
   test('ten hours need no more memory than a full floor', () => {
-    const fall = petalFall()
+    const fall = new PetalFall()
     const landed = run(fall, 36_000, inAir)
     expect(landed.length).toBeGreaterThan(PETALS * 5)
     expect(fall.lying.size).toBe(PETALS)
@@ -60,14 +56,14 @@ describe.each([
 })
 
 test('the next to land is drawn first, as it will lie under the others', () => {
-  const fall = petalFall()
+  const fall = new PetalFall()
   run(fall, 30, 40)
   const left = fall.air.map(({ since, lasts }) => lasts - since)
   expect(left).toEqual(left.toSorted((a, b) => a - b))
 })
 
 test('a narrower window lets the surplus land, and lets none vanish', () => {
-  const fall = petalFall()
+  const fall = new PetalFall()
   const wide = run(fall, 5, 90)
   const air = fall.air.map(({ petal }) => petal)
   run(fall, 9, 45)

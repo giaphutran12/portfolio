@@ -3,7 +3,7 @@ import { ACROSS, at, Cloth, DOWN } from './cloth'
 import { Dust, NUMBERS } from './dust'
 import { dustPainter } from './dust-paint'
 import { FLOORS, placeOf } from './fallen'
-import { petalFall } from './falling'
+import { PetalFall } from './falling'
 import { flagPainter } from './flag-paint'
 import { flightOf } from './flight'
 import { PetalPainter } from './petal-paint'
@@ -230,7 +230,7 @@ describe.each([DESKTOP, PHONE])('on a $screen', (screen) => {
 
   test('the petals fall and land as they always did', () => {
     const floor = FLOORS[screen.shape]
-    const fall = petalFall()
+    const fall = new PetalFall()
     const seen = lookAfter(
       [0.1, 1, 5, 20],
       () => fall.pass(FRAME, floor.inAir),
