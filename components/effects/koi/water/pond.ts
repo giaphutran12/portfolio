@@ -141,7 +141,7 @@ const paperOf = (bands: readonly Band[]) => ({
   ),
 })
 
-type Scene = ReturnType<Pond['sceneOf']>
+type SharedValues = ReturnType<Pond['sceneOf']>
 
 /** Draws the whole pond on one canvas over the page. */
 export class Pond {
@@ -293,7 +293,7 @@ export class Pond {
     }
   }
 
-  private drawFilm(film: Film, scene: Scene) {
+  private drawFilm(film: Film, scene: SharedValues) {
     const picture = this.pictures.read(film, scene)
     if (!picture) return
     const { texture, yields } = picture
@@ -313,7 +313,7 @@ export class Pond {
     })
   }
 
-  private drawLine(line: Line, scene: Scene) {
+  private drawLine(line: Line, scene: SharedValues) {
     drawBox(this.gl, this.shader.rule, {
       ...scene,
       box: edgesOf(line),
@@ -324,7 +324,7 @@ export class Pond {
   }
 
   /** Words lie over everything, in whichever ink can be read. */
-  private drawWords({ words, box }: Print, scene: Scene) {
+  private drawWords({ words, box }: Print, scene: SharedValues) {
     const { texture, fontSize, density } = words
     if (!texture) return
     const large = rise(20, 60, fontSize)
