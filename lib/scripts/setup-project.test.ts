@@ -162,7 +162,7 @@ describe('WebGL Code Transforms', () => {
 
       const pattern = webglBundle.codeTransforms
         .find((t) => t.file === file)
-        ?.patterns.find((p) => p.regex.includes('WebGL/WebGPU Canvas'))
+        ?.patterns.find((p) => p.regex.includes('<LazyGlobalCanvas'))
 
       expect(pattern).toBeTruthy()
       const regex = new RegExp(pattern!.regex, pattern!.flags)
@@ -209,7 +209,7 @@ describe('WebGL Code Transforms', () => {
 
       const pattern = webglBundle.codeTransforms
         .find((t) => t.file === file)
-        ?.patterns.find((p) => p.regex.includes('Enable WebGL for this page'))
+        ?.patterns.find((p) => p.regex.includes('webgl\\?: boolean'))
 
       expect(pattern).toBeTruthy()
       const regex = new RegExp(pattern!.regex, pattern!.flags)

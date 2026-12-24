@@ -136,8 +136,7 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
             flags: 'gm',
           },
           {
-            regex:
-              '\\s*\\{/\\* WebGL/WebGPU Canvas - lazy loaded, only mounts when <Wrapper webgl> is used \\*/\\}\\n\\s*<LazyGlobalCanvas(?:\\s+[^>]*)?\\s*/>',
+            regex: '\\s*<LazyGlobalCanvas(?:\\s+[^>]*)?\\s*/>',
             flags: 'gm',
           },
         ],
@@ -160,8 +159,7 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
             flags: 'gm',
           },
           {
-            regex:
-              '\\n  /\\*\\*\\n   \\* Enable WebGL for this page\\.[\\s\\S]*?\\*/\\n  webgl\\?: boolean',
+            regex: '\\n  webgl\\?: boolean',
             flags: 'gm',
           },
           {
@@ -174,25 +172,6 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
           },
           {
             regex: '</Canvas>',
-            flags: 'gm',
-          },
-          {
-            regex:
-              '\\n \\* @example\\n \\* ```tsx\\n \\* // With WebGL content[\\s\\S]*?\\* ```',
-            flags: 'gm',
-          },
-          {
-            regex:
-              '\\n \\* @param props\\.webgl - Whether to activate WebGL for this page',
-            flags: 'gm',
-          },
-          {
-            regex:
-              "\\n \\* When `webgl` is true[\\s\\S]*?\\* - \\*\\*Zero overhead\\*\\*: Non-WebGL pages don't trigger any WebGL code",
-            flags: 'gm',
-          },
-          {
-            regex: ', and WebGL',
             flags: 'gm',
           },
         ],
@@ -216,7 +195,7 @@ export const INTEGRATION_BUNDLES: Record<string, IntegrationBundle> = {
         patterns: [
           {
             regex:
-              '// Dynamically load debug tools\\s*const Studio = dynamic\\([\\s\\S]*?\\{ ssr: false \\}\\s*\\)\\s*',
+              'const Studio = dynamic\\([\\s\\S]*?\\{ ssr: false \\}\\s*\\)\\s*',
             flags: 'gm',
           },
           {
