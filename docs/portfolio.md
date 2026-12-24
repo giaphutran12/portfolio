@@ -160,7 +160,7 @@ The words: [dragon-glossary.md](dragon-glossary.md).
 | `water/touched-areas.ts` | Boxes round a body, and where its skin stirs the water. |
 | `flying/scroll-dive.ts` | When the page runs so fast that the dragon dives along, and which way. `motion/window-lag.ts` says how far anything may lag behind the window. |
 | `flying/roaming-path.ts`, `flying/body-crossing.ts` | The line the dragon draws while the page moves slowly, and how it rolls over its own body. |
-| `dancing/dance.ts`, `dancing/dance-moves.ts`, `dancing/pearl-chase.ts`, `dancing/pearl-path.ts` | His dragon dance (múa rồng) while nobody scrolls. `dancing/dance-moves.ts` draws the figures, `dancing/dance.ts` deals them and holds the poses, `dancing/pearl-path.ts` is the line of one figure and how fast it can be flown, `dancing/pearl-chase.ts` runs after the pearl on it. |
+| `dancing/dance.ts`, `dancing/dance-moves.ts` | His dragon dance (múa rồng) while nobody scrolls. `dancing/dance-moves.ts` draws every move with strokes (ahead, right, left), `dancing/dance.ts` deals them, lays one line from where he is through the move, and `Flight.follow` flies it. |
 | `flying/flying-area.ts` | Which part of the window he may fly in: round the last words, off the people, or all of it. |
 | `eating/food-planner.ts` | How the dragon reaches food: it plans one approach, leaps at the end and never circles. All its distances are for a desktop and follow the size of the animal (`size`). The bite itself is `eating/chewing.ts`. |
 | `flying/empty-space.ts` | Where the page is empty, and how to stay there. |
@@ -243,7 +243,7 @@ All sizes are in pixels of a sheet 2688 by 1520.
 - The flight does not care which way the page is read. The story does: the koi lives
   above the fall and the dragon below it (`storyProgressAt`, `waterHeightOf` in `world/world.ts`). A page that is
   read from the bottom up has to turn that round.
-- While the page moves slowly he looks half a second ahead (`FORESIGHT` in `world/pilot.ts`)
+- While the page moves slowly he looks two thirds of a second ahead (`FORESIGHT` in `world/pilot.ts`)
   and turns before he is far out. In his dance his head may be out for a second.
   Nothing pushes him back. If all of him is gone he turns for the middle and hurries
   (`noteWhetherOutside` and `chooseCourse` in `world/pilot.ts`). In a dive, and over the footer on a phone, he is held inside (`keepIn`).
@@ -314,15 +314,16 @@ that plays the photo itself.
 
 ### The end
 
-A second after the last scroll the dragon dances (`dancing/dance.ts`), as in a múa rồng: the
-eight, through the ring, the corkscrew, the hills, the coil and the bow. Two moves at
-full speed, then a pose of 1.3 seconds with his jaws open, slow but never still. The
-moves are dealt like cards, and he thinks each one through from every side before he
-falls into it. Figures are measured in halves of the window's shorter side, so they fit
-any screen, and the bends set the speed: he plans for 2.25 radians a second. A scroll,
-food or a dive ends it at once. At "Let's connect" he plays with other cards
-(`FINALE` in `dancing/dance-moves.ts`): round the words, through them, and straight across at top
-speed. He never poses on them. Those words are a button: the contact links open under them, and the footer
+A second after the last scroll the dragon dances (`dancing/dance.ts`), as in a múa rồng.
+The moves are dealt like cards, a flip and a figure by turns: flip, double flip and barrel
+roll; eight, coil, climb and drop, and through the ring. He looks at sixteen ways into a move
+and takes the shortest that stays on his ground and leaves the words free. His back keeps to
+the inside of the bend, as a plane in a loop, so every loop is a flip. Moves are measured in
+halves of the window's shorter side, so they fit any screen, and the bend ahead sets the
+speed (`DANCE_TURN`). A scroll ends it. For food he slows down on his own line, jaws open,
+and then leaves it. At "Let's connect" he flies one closed line again and again
+(`ROUND_AND_ACROSS` in `dancing/dance-moves.ts`): round the words in about two seconds, then
+twice right across them. Those words are a button: the contact links open under them, and the footer
 has the same list (`contactLinks`). Where its way crosses its own body the head
 rises over it (`flying/body-crossing.ts`). The two legs of a pair sit at one place and row together. Beyond
 the words it stays with the reader over the footer: `page/page-layout.ts` measures `floor`, where

@@ -1,7 +1,6 @@
 import {
   mix,
   type Point,
-  rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import type { WindowView } from '@/components/effects/koi/shared/window-view'
@@ -13,13 +12,8 @@ import {
   WHOLE_WINDOW,
 } from './flying-area'
 
-/**
- * How the flight fills the window: shares of its width and height. The loops
- * reach over the edge, so his head swims out for a moment and comes round.
- */
-const FILLS = { width: 0.525, height: 0.465 } as const
-/** Beside people, or in any smaller part, it stays well inside. */
-const CLOSE = { width: 0.38, height: 0.31 } as const
+/** How the flight fills the window: shares of its width and height. */
+const FILLS = { width: 0.4, height: 0.34 } as const
 /** Above people on a tall window: a flat line, high up, so his body clears them. */
 const ABOVE = 0.2
 /** The line changes its shape slowly and never comes round to the same. */
@@ -55,9 +49,8 @@ export class RoamingPath {
     const short = Math.sin(angle * 2 + 0.55 * Math.sin(clock * DRIFT * 2.7))
     const loop = 0.8 + 0.2 * Math.sin(angle + clock * BREATH)
     const lean = 0.3 * Math.sin(clock * DRIFT)
-    const free = rise(0.92, 1, field.wide * field.high)
-    const wide = mix(CLOSE.width, FILLS.width, free)
-    const high = mix(mix(CLOSE.height, ABOVE, field.flat), FILLS.height, free)
+    const wide = FILLS.width
+    const high = mix(FILLS.height, ABOVE, field.flat)
     const isTall = view.height * field.high > view.width * field.wide
     const across = isTall ? short : long * loop
     const down = isTall ? long * loop : short

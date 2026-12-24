@@ -1,154 +1,136 @@
-/**
- * The moves of a dragon dance (múa rồng). The pearl draws a figure in the air
- * and the head runs after it. A figure is a row of spots, by how far they are
- * from the middle of the ground: first along its longer side, then across it.
- * One is half of its shorter side, so a circle is a circle on every screen.
- */
-export type Spot = readonly [along: number, across: number]
+import type { Point } from '@/components/effects/koi/shared/numbers'
 
-/** Half the length of the ground, where half its width is 1. */
-type Length = number
+/** One is half of the shorter side of his ground, so a move fits any screen. */
+type Ones = number
+
+/** Straight on, or round a bend: to the right when `turn` is above 0. */
+type Stroke = { ahead: Ones } | { turn: number; radius: Ones }
 
 export interface Move {
   name: string
-  /** His top speed: so many ones a second. Bends slow him by themselves. */
-  speed: number
-  spots: (long: Length) => Spot[]
+  /** Whole turns around his own length on the way. */
+  rolls?: number
+  strokes: readonly Stroke[]
 }
 
-const FULL = Math.PI * 2
+const HALF = Math.PI
+const QUARTER = Math.PI / 2
+const EIGHTH = Math.PI / 4
+const SPOT_EVERY: Ones = 0.12
 
-/** So many spots along a figure, from its start at 0 to its end at 1. */
-const drawn = (count: number, at: (share: number) => Spot): Spot[] =>
-  Array.from({ length: count + 1 }, (_, i) => at(i / count))
+const ahead = (ones: Ones): Stroke => ({ ahead: ones })
+const right = (turn: number, radius: Ones): Stroke => ({ turn, radius })
+const left = (turn: number, radius: Ones): Stroke => ({ turn: -turn, radius })
 
-/** Loop after loop in one direction, each about `wide` across. */
-const circles = (turns: number, wide: number, at: Spot = [0, 0]): Spot[] =>
-  drawn(Math.ceil(turns * 12), (share) => [
-    at[0] + wide * Math.sin(share * turns * FULL),
-    at[1] - wide * Math.cos(share * turns * FULL),
-  ])
-
-const eight: Move = {
-  name: 'eight',
-  speed: 2.4,
-  spots: (long) =>
-    drawn(30, (share) => {
-      const angle = share * FULL * 1.25
-      return [long * 0.86 * Math.sin(angle), 0.8 * Math.sin(angle * 2)]
-    }),
+const flip: Move = {
+  name: 'flip',
+  strokes: [ahead(0.9), left(2 * HALF, 0.52), ahead(0.3)],
 }
 
-/** A great ring, and then right through the middle of it and out. */
-const throughTheRing: Move = {
-  name: 'through the ring',
-  speed: 2.5,
-  spots: (long) => [
-    ...circles(1.5, 0.8),
-    [-0.32, 0.72],
-    [-0.5, 0.4],
-    [-0.36, 0.08],
-    [0, -0.05],
-    [long * 0.55, 0.1],
-    [long * 0.9, 0.2],
+const doubleFlip: Move = {
+  name: 'double flip',
+  strokes: [
+    ahead(0.5),
+    left(2 * HALF, 0.5),
+    ahead(0.55),
+    left(2 * HALF, 0.5),
+    ahead(0.2),
   ],
 }
 
-/** Loops that wander from one end to the other, like a spring. */
-const corkscrew: Move = {
-  name: 'corkscrew',
-  speed: 2.4,
-  spots: (long) =>
-    drawn(40, (share) => {
-      const angle = share * FULL * 3
-      return [
-        long * 0.95 * (share * 2 - 1) - 0.62 * Math.sin(angle),
-        -0.68 * Math.cos(angle),
-      ]
-    }),
+const barrelRoll: Move = {
+  name: 'barrel roll',
+  rolls: 2,
+  strokes: [right(EIGHTH, 1.3), left(QUARTER, 1.3), right(EIGHTH, 1.3)],
 }
 
-/** Up and down over the hills, in at one end and out at the other. */
-const hills: Move = {
-  name: 'hills',
-  speed: 2.5,
-  spots: (long) =>
-    drawn(24, (share) => [
-      long * 0.98 * (share * 2 - 1),
-      0.72 * Math.sin(share * FULL * 1.75),
-    ]),
+const eight: Move = {
+  name: 'eight',
+  strokes: [
+    ahead(0.5),
+    right(HALF + QUARTER, 0.5),
+    ahead(1),
+    left(HALF + QUARTER, 0.5),
+    ahead(0.4),
+  ],
 }
 
-/** Round and round, closer and closer, until he stands in his own coil. */
 const coil: Move = {
   name: 'coil',
-  speed: 2.0,
-  spots: () =>
-    drawn(30, (share) => {
-      const angle = share * FULL * 2.1
-      const wide = 0.85 - 0.45 * share
-      return [wide * Math.sin(angle), -wide * Math.cos(angle)]
-    }),
+  strokes: [
+    right(HALF, 0.8),
+    right(HALF, 0.64),
+    right(HALF, 0.48),
+    left(QUARTER, 0.5),
+  ],
 }
 
-/** One long bow over the whole ground, from corner to corner. */
-const bow: Move = {
-  name: 'bow',
-  speed: 2.9,
-  spots: (long) =>
-    drawn(14, (share) => {
-      const along = share * 2 - 1
-      return [long * 0.98 * along, 1.5 * along ** 2 - 0.8]
-    }),
+const climbAndDrop: Move = {
+  name: 'climb and drop',
+  strokes: [
+    ahead(0.4),
+    left(QUARTER, 0.5),
+    ahead(0.5),
+    right(HALF, 0.45),
+    ahead(0.6),
+    left(QUARTER, 0.45),
+    ahead(0.3),
+  ],
 }
 
-/** Straight across, round outside of the window, and across again. */
-const crossings: Move = {
-  name: 'crossings',
-  speed: 3.2,
-  spots: (long) =>
-    drawn(40, (share) => {
-      const angle = share * FULL * 1.5
-      return [long * 1.03 * Math.sin(angle), 0.62 * Math.sin(angle * 2)]
-    }),
+const throughTheRing: Move = {
+  name: 'through the ring',
+  strokes: [
+    right(2 * HALF + QUARTER, 0.75),
+    right(HALF - EIGHTH, 0.42),
+    ahead(1),
+  ],
 }
 
-/** Tight and fast round the words, which stay free in the middle. */
-const roundTheWords: Move = {
-  name: 'round the words',
-  speed: 2.9,
-  spots: (long) => {
-    const isUpright = long > 2
-    const far = isUpright ? 0 : long - 0.95
-    return drawn(40, (share) => {
-      const angle = share * FULL * 1.6
-      const side = Math.sin(angle)
-      const lean = Math.cos(angle)
-      return [
-        far * Math.sign(side) * Math.abs(side) ** 0.6 + 0.85 * side,
-        -0.85 * lean,
-      ]
-    })
-  },
+/** Laps so wide pass outside of the words, and the loops of the eight end there too. */
+const LAP: Ones = 0.9
+const LOBE: Ones = 0.55
+const LAP_STRAIGHT: Ones = 2 * (LOBE * (1 + Math.SQRT2) - LAP)
+
+/** One lap round the words, then twice right across them. It ends where it began. */
+export const ROUND_AND_ACROSS: Move = {
+  name: 'round and across the words',
+  strokes: [
+    ahead(LAP_STRAIGHT / 2),
+    right(HALF, LAP),
+    ahead(LAP_STRAIGHT),
+    right(QUARTER, LAP),
+    right(QUARTER + EIGHTH, LOBE),
+    ahead(2 * LOBE),
+    left(HALF + QUARTER, LOBE),
+    ahead(2 * LOBE),
+    right(QUARTER + EIGHTH, LOBE),
+    right(QUARTER, LAP),
+    ahead(LAP_STRAIGHT / 2),
+  ],
 }
 
-/** Over any part of the page. */
-export const SHOW: readonly Move[] = [
-  eight,
-  throughTheRing,
-  corkscrew,
-  hills,
-  coil,
-  bow,
-]
+export const FLIPS = [flip, doubleFlip, barrelRoll] as const
+export const FIGURES = [eight, coil, climbAndDrop, throughTheRing] as const
 
-/** Round the last words, which he wants the reader to click. */
-export const FINALE: readonly Move[] = [
-  roundTheWords,
-  crossings,
-  eight,
-  roundTheWords,
-  crossings,
-  coil,
-  throughTheRing,
-]
+/** The spots of a move, from 0, 0 and on to the right. */
+export function spotsOf({ strokes }: Move): Point[] {
+  const spots: Point[] = [{ x: 0, y: 0 }]
+  let [x, y, heading] = [0, 0, 0]
+  for (const stroke of strokes) {
+    const turn = 'turn' in stroke ? stroke.turn : 0
+    const long =
+      'turn' in stroke ? Math.abs(turn) * stroke.radius : stroke.ahead
+    const parts = Math.ceil(long / SPOT_EVERY)
+    const half = turn / parts / 2
+    const step = (long / parts) * (half === 0 ? 1 : Math.sin(half) / half)
+    for (let part = 0; part < parts; part++) {
+      heading += half
+      x += Math.cos(heading) * step
+      y += Math.sin(heading) * step
+      heading += half
+      spots.push({ x, y })
+    }
+  }
+  return spots
+}
