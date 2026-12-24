@@ -1,20 +1,21 @@
+import { directionAlong } from '@/components/effects/koi/body/along-line'
 import type {
   AnimalBody,
   Bearing,
   SpinePoint,
 } from '@/components/effects/koi/body/animal-body'
 import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
-import { ropeAt } from '@/components/effects/koi/body/growth'
+import { KOI, ropeAt } from '@/components/effects/koi/body/growth'
 import { type Hold, LEGS, Leg } from '@/components/effects/koi/body/leg'
 import type { Shot } from '@/components/effects/koi/shared/camera-shot'
 import {
   clamp,
   mix,
+  type Point,
   rise,
-  turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import { inWindow, planShots, shotBetween } from './fall-camera'
-import { DEPTH, FULL_UNIT } from './fall-drawing'
+import { DEPTH, FULL_UNIT, type Place } from './fall-drawing'
 import { FallPath, newPlace } from './fall-path'
 import {
   ease,
@@ -29,6 +30,12 @@ import {
   through,
   unitAt,
 } from './fall-story'
+import {
+  type BodyBefore,
+  comesAlongRail,
+  landingsAlongRail,
+  RailJoin,
+} from './rail-join'
 
 /** The water of the fall, in half widths of the body a second. */
 const FALLING = 0.45
@@ -37,52 +44,6 @@ const NECK = 0.05
 
 /** A slow wave through the body that holds its pose, in half widths. */
 const BREATH = { high: 0.13, pace: 1.15, waves: 11 }
-
-/** Seconds until it lies on the rail, after it came from somewhere else. */
-const JOIN_SECONDS = 1.1
-
-/** How far everything still is from its place on the rail. */
-interface Join {
-  spots: {
-    x: number
-    y: number
-    z: number
-    roll: number
-    perspective: number
-    /** How far behind the head it landed on the rail, if it came along it. */
-    behind: number | null
-  }[]
-  /** How far ahead of its place on the rail the head landed. */
-  ahead: number
-  /** It came along the rail, and slides on it. */
-  isAlong: boolean
-  turn: number
-  age: number
-}
-
-/** A spot on the rail, and how far along it. */
-interface Landing {
-  x: number
-  y: number
-  z: number
-  far: number
-}
-
-/** How the body lies on the rail, and how the rail lies in the window. */
-interface Laid {
-  head: number
-  long: number
-  zoom: number
-  toX: (x: number) => number
-  toY: (y: number) => number
-}
-
-/** From here on it comes flying, along the rail. */
-const ON_RAIL = 0.9
-/** And here it lies on the rail as the story wants it, whatever happened. */
-const RAIL_SOON = 0.6
-/** Looks between two samples of the body for the nearest place. */
-const FINER = 6
 
 /** The body of the finished pose where a leg grows. */
 function holdOn(rail: FallPath, share: number): Hold {
@@ -167,16 +128,15 @@ export class FallScene {
   private shots: Shot[] = []
   window = { width: 1, height: 1 }
   readonly place = newPlace()
-  join: Join | null = null
-  private lastTop = 0
+  private join: RailJoin | null = null
+  private top = 0
   private isNew = false
-  /** How hard it swims, 0 to 1. */
-  effort = 1
   /** How big he has eaten himself, 1 for a hungry one. */
   size = 1
   /** 1 once the reader has let him rest for a moment, 0 while he moves on. */
   private rest = 0
-  private lastAt = 0
+  /** Where the story is. */
+  private now = 0
   /** For the bench: holds the head at these angles instead. */
   held: { yaw: number; nod: number; size?: number } | null = null
 
@@ -199,42 +159,47 @@ export class FallScene {
       this.animalBody.settle()
     }
     this.shot = this.shotAt(at)
-    this.lastTop = top
+    this.top = top
+  }
+
+  /** A place of the rail as it lies on the page. */
+  private placeOnPage(
+    distance: number,
+    shot = this.shot,
+    top = this.top
+  ): Place {
+    const place = this.fallPath.read(distance)
+    const { x, y } = inWindow(place, shot, this.window)
+    return { ...place, x, y: y + top, z: place.z * shot.zoom }
+  }
+
+  /** `AnimalBody.scale` for a unit of the body that is so many pixels big. */
+  private scaleFor(unitPx: number): number {
+    return unitPx / (KOI.unit * this.animalBody.size)
   }
 
   /** Where the koi waits for the scene to begin, in pixels of the window. */
   get start(): { x: number; y: number; scale: number } {
     const shot = this.shotAt(0)
     const unit = unitAt(0)
-    const spot = this.fallPath.read(
-      headDistanceAt(this.fallPath, 0) - unit * 1.2
-    )
-    return {
-      ...inWindow(spot, shot, this.window),
-      scale:
-        (unit * spot.perspective * shot.zoom) / (60 * this.animalBody.size),
-    }
+    const neck = headDistanceAt(this.fallPath, 0) - unit * 1.2
+    const { x, y, perspective } = this.placeOnPage(neck, shot, 0)
+    return { x, y, scale: this.scaleFor(unit * perspective * shot.zoom) }
   }
 
   /** The way along the rail to where it lies at the end, for flying home. */
-  pointsHome(
-    top: number
-  ): { x: number; y: number; z: number; perspective: number }[] {
-    const { fallPath, window } = this
+  pointsHome(top: number): Place[] {
     const shot = this.shotAt(1)
-    const head = headDistanceAt(fallPath, 1)
-    const long = lengthAt(fallPath, 1) * unitAt(1)
-    return Array.from({ length: 131 }, (_, i) => {
-      const spot = fallPath.read(head - long + (i / 130) * long)
-      const { x, y } = inWindow(spot, shot, window)
-      const { perspective, z } = spot
-      return { x, y: y + top, z: z * shot.zoom, perspective }
-    })
+    const head = headDistanceAt(this.fallPath, 1)
+    const long = lengthAt(this.fallPath, 1) * unitAt(1)
+    return Array.from({ length: 131 }, (_, i) =>
+      this.placeOnPage(head - long + (i / 130) * long, shot, top)
+    )
   }
 
   /** Its size at the end of the scene, as `AnimalBody.scale`. */
   get lastScale() {
-    return (unitAt(1) * this.shotAt(1).zoom) / (60 * this.animalBody.size)
+    return this.scaleFor(unitAt(1) * this.shotAt(1).zoom)
   }
 
   shotAt(at: number): Shot {
@@ -248,258 +213,167 @@ export class FallScene {
   pose(
     at: number,
     seconds: number,
-    {
-      top,
-      look = { x: 0, y: 0 },
-    }: { top: number; look?: { x: number; y: number } }
+    { top, look = { x: 0, y: 0 } }: { top: number; look?: Point }
   ) {
-    const { fallPath, animalBody, place, window: view } = this
-    this.effort = effortAt(at)
-    const shot = this.shotAt(at)
-    const last = this.shot
+    this.goTo(at, seconds)
+    this.moveCamera(seconds, top)
+    const before = this.isNew ? this.bodyBefore() : null
+    this.grow()
+    this.layOnRail()
+    this.breathe()
+    if (before) this.beginJoin(before)
+    const turn = this.stepJoin()
+    this.animalBody.follow(seconds, this.bearing(turn, look))
+  }
+
+  private goTo(at: number, seconds: number) {
+    const isMoving = Math.abs(at - this.now) > 1e-5
+    this.now = at
+    this.rest = clamp(this.rest + seconds * (isMoving ? -4 : 0.7))
+    this.join?.grow(seconds)
+  }
+
+  /** Everything soft moves along with the picture, without a shake. */
+  private moveCamera(seconds: number, top: number) {
+    const { animalBody, shot: last, window: view } = this
+    const shot = this.shotAt(this.now)
     const by = shot.zoom / last.zoom
-    const { width, height } = view
+    const { x, y } = inWindow(last, shot, view)
     if (seconds > 0) {
       animalBody.carry(
         by,
-        width / 2 + (last.x - shot.x) * shot.zoom - (width / 2) * by,
-        top +
-          height / 2 +
-          (last.y - shot.y) * shot.zoom -
-          (this.lastTop + height / 2) * by
+        x - (view.width / 2) * by,
+        top + y - (this.top + view.height / 2) * by
       )
     }
-    this.lastTop = top
+    this.top = top
     this.shot = shot
-    const toX = (x: number) => (x - shot.x) * shot.zoom + width / 2
-    const toY = (y: number) => (y - shot.y) * shot.zoom + height / 2 + top
+    animalBody.windField.over({ ...view, top })
+  }
 
-    animalBody.windField.over({ width, height, top })
-    this.now = at
-    if (this.join) this.join.age += seconds
-    const growth = growthAt(fallPath, at)
-    const was = this.isNew
-      ? animalBody.spine.map((spot) => ({ ...spot }))
-      : null
-    const wasScale = animalBody.scale
-    animalBody.growth = growth
-    const unit = unitAt(at) * koiSizeAt(this.size, at)
-    animalBody.thickness = thicknessAt(this.size, at)
-    animalBody.scale = (unit * shot.zoom) / (growth.unit * animalBody.size)
-    const head = headDistanceAt(fallPath, at)
-    const long = growth.length * unit
-    const side = growth.side
-    const face = fallPath.faceAt(head)
+  private bodyBefore(): BodyBefore {
+    const { spine, scale, head } = this.animalBody
+    return {
+      spine: spine.map((spot) => ({ ...spot })),
+      scale,
+      ahead: head.frame.ahead,
+    }
+  }
+
+  private get headDistance() {
+    return headDistanceAt(this.fallPath, this.now)
+  }
+
+  /** One unit of the body, in pixels of the sheet near the eye. */
+  private get unit() {
+    return unitAt(this.now) * koiSizeAt(this.size, this.now)
+  }
+
+  private get heading() {
+    const neck = this.fallPath.read(this.headDistance)
+    const nose = this.fallPath.read(this.headDistance + this.unit * 0.9)
+    return Math.atan2(nose.y - neck.y, nose.x - neck.x)
+  }
+
+  private grow() {
+    const { animalBody, now } = this
+    animalBody.growth = growthAt(this.fallPath, now)
+    animalBody.thickness = thicknessAt(this.size, now)
+    animalBody.scale = this.scaleFor(this.unit * this.shot.zoom)
+  }
+
+  private layOnRail() {
+    const { fallPath, headDistance, join, now } = this
+    const { growth, spine } = this.animalBody
+    const long = growth.length * this.unit
+    const face = fallPath.faceAt(headDistance)
     /** The far loop dries out only once the near coil has closed over it. */
-    const drying = mix(0.35, 1.3, rise(0.82, 0.9, at))
-    for (const [i, spot] of animalBody.spine.entries()) {
-      const behind = this.behindOf(i, (i / (SPINE_POINTS - 1)) * long)
-      fallPath.read(head - behind, place)
-      spot.x = toX(place.x)
-      spot.y = toY(place.y)
-      spot.z = place.z * shot.zoom
-      const twist = rise(NECK, 0.004, i / (SPINE_POINTS - 1))
-      spot.roll = mix(place.roll, face, twist) * side
-      spot.perspective = place.perspective
-      spot.faded = place.faded * drying
+    const drying = mix(0.35, 1.3, rise(0.82, 0.9, now))
+    for (const [i, spot] of spine.entries()) {
+      const share = i / (SPINE_POINTS - 1)
+      const behind = join?.behindAt(i, share * long, now) ?? share * long
+      const { roll, faded, ...place } = this.placeOnPage(headDistance - behind)
+      Object.assign(spot, place)
+      spot.roll = mix(roll, face, rise(NECK, 0.004, share)) * growth.side
+      spot.faded = faded * drying
     }
-    fillOut(animalBody.spine, evenAt(at))
-    const isMoving = Math.abs(at - this.lastAt) > 1e-5
-    this.lastAt = at
-    this.rest = clamp(this.rest + seconds * (isMoving ? -4 : 0.7))
-    this.breathe(at, unit * shot.zoom)
-    const neck = fallPath.read(head)
-    const nose = fallPath.read(head + unit * 0.9)
-    const heading = Math.atan2(nose.y - neck.y, nose.x - neck.x)
-    if (was) {
-      const slides =
-        at > ON_RAIL
-          ? this.slidesOf(was, { head, long, toX, toY, zoom: shot.zoom })
-          : null
-      this.beginJoin(was, {
-        size: wasScale / animalBody.scale,
-        heading,
-        from: head,
-        slides,
-      })
-    }
-    const turn = this.stepJoin()
-    if (this.join) animalBody.easeTip(this.joinLeft)
+    fillOut(spine, evenAt(now))
+  }
+
+  private bearing(turn: number, look: Point): Bearing {
+    const { now: at, fallPath, animalBody } = this
+    const { side, skull } = animalBody.growth
+    const effort = effortAt(at)
     /** 1 when the back of the head is up or down on the screen, 0 toward us. */
-    const sideways = Math.sin(face) ** 3
-    const bearing: Bearing = {
-      heading: heading + turn,
+    const sideways = Math.sin(fallPath.faceAt(this.headDistance)) ** 3
+    return {
+      heading: this.heading + turn,
       lift: 0,
-      jaw: mix(0.1, 1, partOf(at, 'jaw')) * rise(0.1, 0.4, growth.skull),
-      spread: mix(1, 0.7, this.effort),
+      jaw: mix(0.1, 1, partOf(at, 'jaw')) * rise(0.1, 0.4, skull),
+      spread: mix(1, 0.7, effort),
       steer: 0,
       flow: FALLING * rise(0.47, 0.34, at),
       wind: rise(0.38, 0.52, at),
-      pace: clamp(this.effort),
-      rush: mix(0.25, 0.7, this.effort) * rise(0.93, 0.86, at),
+      pace: clamp(effort),
+      rush: mix(0.25, 0.7, effort) * rise(0.93, 0.86, at),
       look: this.held ?? {
         yaw: (through(YAW, at) + look.x * 0.12) * side * sideways,
         nod: (through(NOD, at) + look.y * 0.08) * Math.abs(sideways),
       },
     }
-    animalBody.follow(seconds, bearing)
   }
 
   /** The finished dragon is never quite still. The head keeps its place. */
-  private breathe(at: number, unit: number) {
-    const { spine, clock } = this.animalBody
+  private breathe() {
+    const { animalBody, now } = this
+    const { spine, clock, unit } = animalBody
     const high =
       BREATH.high *
       unit *
       ease(this.rest) *
-      rise(0.72, 0.88, at) *
-      rise(0.995, 0.95, at)
+      rise(0.72, 0.88, now) *
+      rise(0.995, 0.95, now)
     if (high <= 0) return
-    const ways = spine.map((_, i) => {
-      const a = spine[Math.max(0, i - 1)]
-      const b = spine[Math.min(spine.length - 1, i + 1)]
-      return a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0
-    })
+    const ways = spine.map((_, i) => directionAlong(spine, i))
     for (const [i, spot] of spine.entries()) {
       const share = i / (SPINE_POINTS - 1)
       const by =
         high *
         rise(0.02, 0.2, share) *
         Math.sin(clock * BREATH.pace - share * BREATH.waves)
-      const way = ways[i] ?? 0
-      spot.x -= Math.sin(way) * by
-      spot.y += Math.cos(way) * by
+      spot.x -= (ways[i]?.y ?? 0) * by
+      spot.y += (ways[i]?.x ?? 0) * by
     }
   }
 
-  private beginJoin(
-    was: readonly {
-      x: number
-      y: number
-      z: number
-      roll: number
-      perspective: number
-    }[],
-    {
-      size,
-      heading,
-      from,
-      slides,
-    }: {
-      size: number
-      heading: number
-      from: number
-      slides: readonly Landing[] | null
-    }
-  ) {
-    const { spine, head } = this.animalBody
-    const [ax, ay] = head.frame.ahead
+  private beginJoin(before: BodyBefore) {
+    const { animalBody, headDistance: head, heading, now, fallPath } = this
+    const end = headDistanceAt(fallPath, 1)
+    const gap = (animalBody.growth.length * this.unit) / (SPINE_POINTS - 1)
+    const landings = comesAlongRail(now)
+      ? landingsAlongRail(before.spine, { head, end, gap }, (distance) =>
+          this.placeOnPage(distance)
+        )
+      : null
     this.isNew = false
-    const landed = slides?.[0]?.far ?? 0
-    this.join = {
-      age: 0,
-      ahead: slides ? landed - from : 0,
-      isAlong: slides !== null,
-      turn: turnBetween(heading, Math.atan2(ay, ax)),
-      spots: spine.map((to, i) => {
-        const from = was[i] ?? to
-        const on = slides?.[i] ?? { ...to, far: 0 }
-        return {
-          behind: slides ? landed - on.far : null,
-          x: from.x - on.x,
-          y: from.y - on.y,
-          z: from.z - on.z,
-          roll: turnBetween(to.roll, from.roll),
-          perspective: from.perspective * size - to.perspective,
-        }
-      }),
-    }
-  }
-
-  /**
-   * Flown home it lies along the rail already, only not quite as far as it
-   * should. So it slides along the loops, and is never pulled across them.
-   */
-  private slidesOf(
-    was: readonly { x: number; y: number; z: number }[],
-    { head, long, toX, toY, zoom }: Laid
-  ): Landing[] {
-    const { fallPath, place } = this
-    const step = long / (SPINE_POINTS - 1) / FINER
-    /** It landed at the very end, and the story may have gone on since. */
-    let last = Math.max(head, headDistanceAt(fallPath, 1)) + step * FINER * 2
-    const first = Math.ceil((last - head) / step) + FINER * 4
-    return was.map(({ x, y, z }, i) => {
-      const reach = i === 0 ? first : FINER * 3
-      const best = { x, y, z, far: 0 }
-      let least = Number.POSITIVE_INFINITY
-      let found = last
-      for (let k = 0; k <= reach; k++) {
-        const there = last - k * step
-        fallPath.read(there, place)
-        const spot = { x: toX(place.x), y: toY(place.y), z: place.z * zoom }
-        const off = Math.hypot(spot.x - x, spot.y - y, spot.z - z)
-        if (off >= least) continue
-        least = off
-        found = there
-        Object.assign(best, spot)
-      }
-      last = found
-      best.far = found
-      return best
-    })
-  }
-
-  /** Where the story is. */
-  private now = 0
-
-  /** Every piece stays behind the one before it, however fast the story runs. */
-  private behindOf(i: number, usual: number): number {
-    const { join, joinLeft } = this
-    const landed = join?.spots[i]?.behind ?? null
-    if (!join || landed === null) return usual
-    return mix(usual, landed, joinLeft) - join.ahead * joinLeft
-  }
-
-  /** How far the head still had to go when it came onto the rail, in pixels. */
-  get headOff(): number {
-    const { join, shot, place, fallPath } = this
-    const off = join?.spots[0]
-    if (!(join && off)) return 0
-    const { perspective } = fallPath.read(
-      headDistanceAt(fallPath, this.now),
-      place
-    )
-    return (
-      Math.hypot(off.x, off.y) +
-      Math.abs(join.ahead) * 2.4 * perspective * shot.zoom
-    )
-  }
-
-  private get joinLeft() {
-    const { join } = this
-    if (!join) return 0
-    const left = 1 - ease(join.age / JOIN_SECONDS)
-    /** A reader who races on leaves it less time: before the climb it is there. */
-    return join.isAlong ? left * rise(RAIL_SOON, ON_RAIL, this.now) : left
+    this.join = new RailJoin(before, animalBody, { head, heading, landings })
   }
 
   /** Brings it onto the rail. Returns how far the head is still turned. */
   private stepJoin(): number {
     const { join, animalBody } = this
     if (!join) return 0
-    const left = this.joinLeft
-    for (const [i, spot] of animalBody.spine.entries()) {
-      const off = join.spots[i]
-      if (!off) continue
-      spot.x += off.x * left
-      spot.y += off.y * left
-      spot.z += off.z * left
-      spot.roll += off.roll * left
-      spot.perspective += off.perspective * left
-    }
-    if (left <= 0) this.join = null
+    const left = join.leftAt(this.now)
+    join.pull(animalBody.spine, left)
+    if (left > 0) animalBody.easeTip(left)
+    else this.join = null
     return join.turn * left
+  }
+
+  /** How far the head still had to go when it came onto the rail, in pixels. */
+  get headOff(): number {
+    const { perspective } = this.fallPath.read(this.headDistance)
+    return this.join?.headOffPx(2.4 * perspective * this.shot.zoom) ?? 0
   }
 }
 

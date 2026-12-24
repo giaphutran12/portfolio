@@ -1,4 +1,4 @@
-import { splineAlong } from '@/components/effects/koi/body/spline'
+import { splineAlong } from '@/components/effects/koi/body/along-line'
 import { mix, rise } from '@/components/effects/koi/shared/numbers'
 
 /** The finished pose was drawn on a sheet of this size. All of it is in its pixels. */
