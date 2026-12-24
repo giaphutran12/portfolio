@@ -15,11 +15,7 @@ export function flagPainter(
   canvas: HTMLCanvasElement,
   hang: () => Hang
 ): Painter | null {
-  const brush = Brush.on(canvas, {
-    name: 'flag',
-    vertex: VERTEX,
-    fragment: FRAGMENT,
-  })
+  const brush = Brush.on(canvas, 'flag', VERTEX, FRAGMENT)
   if (!brush) return null
   const { gl } = brush
   const cloth = new Cloth()

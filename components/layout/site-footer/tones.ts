@@ -1,5 +1,5 @@
-import type { Color, Tones } from './gl'
-import { mix } from './numbers'
+import type { Tones } from './gl'
+import { along, between, type Vector } from './vector'
 
 /** Dark and light of the drawings in the dark, the blue hour and the gold. */
 const TONES: Record<'black' | 'night' | 'gold', Tones> = {
@@ -8,11 +8,8 @@ const TONES: Record<'black' | 'night' | 'gold', Tones> = {
   gold: { ink: [0.12, 0.07, 0.01], paper: [0.92, 0.87, 0.78] },
 }
 
-const blend = (a: Color, b: Color, share: number): Color => [
-  mix(a[0], b[0], share),
-  mix(a[1], b[1], share),
-  mix(a[2], b[2], share),
-]
+const blend = (from: Vector, to: Vector, share: number) =>
+  along(from, between(from, to), share)
 
 /** The colours of the picture right now, while one shade fades into the next. */
 export function tonesOf(picture: Element): Tones {

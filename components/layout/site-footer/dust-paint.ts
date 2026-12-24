@@ -1,5 +1,5 @@
 import { BOX, Dust, NUMBERS } from './dust'
-import { Brush, NOISE, type Painter } from './gl'
+import { Brush, GLSL_NOISE, type Painter, SQUARE } from './gl'
 import type { Dice } from './wind'
 
 /** One piece: a hopping grain is a short stroke, dust is a torn soft cloud. */
@@ -32,7 +32,7 @@ in vec2 kind;
 uniform vec3 paper;
 uniform float time;
 out vec4 color;
-${NOISE}
+${GLSL_NOISE}
 
 void main() {
   float round_ = max(0.0, 1.0 - dot(spot, spot));
@@ -52,14 +52,10 @@ export function dustPainter(
   canvas: HTMLCanvasElement,
   dice: Dice
 ): Painter | null {
-  const brush = Brush.on(canvas, {
-    name: 'dust',
-    vertex: VERTEX,
-    fragment: FRAGMENT,
-  })
+  const brush = Brush.on(canvas, 'dust', VERTEX, FRAGMENT)
   if (!brush) return null
   const { gl } = brush
-  brush.feedSquare()
+  brush.feed({ corner: 2 })(SQUARE)
   const feedPieces = brush.feed({ where: 4, what: 4 }, true)
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)

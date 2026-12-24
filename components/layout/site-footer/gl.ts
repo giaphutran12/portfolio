@@ -1,5 +1,6 @@
-/** GLSL: scattered numbers, and smooth noise between them. */
-export const NOISE = `
+import type { Vector } from './vector'
+
+export const GLSL_NOISE = `
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -14,12 +15,10 @@ float noise(vec2 p) {
              mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }`
 
-export type Color = readonly [number, number, number]
-
 /** The darkest and the lightest tone of a drawing, as its light is now. */
 export interface Tones {
-  ink: Color
-  paper: Color
+  ink: Vector
+  paper: Vector
 }
 
 /** Something drawn in code on top of a still drawing. */
@@ -29,15 +28,8 @@ export interface Painter {
   end: () => void
 }
 
-interface Shader {
-  name: string
-  vertex: string
-  fragment: string
-  antialias?: boolean
-}
-
 const BYTES = Float32Array.BYTES_PER_ELEMENT
-const SQUARE = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])
+export const SQUARE = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])
 
 function compile(gl: WebGL2RenderingContext, kind: number, source: string) {
   const shader = gl.createShader(kind)
@@ -49,7 +41,9 @@ function compile(gl: WebGL2RenderingContext, kind: number, source: string) {
 
 function programOf(
   gl: WebGL2RenderingContext,
-  { name, vertex, fragment }: Shader
+  name: string,
+  vertex: string,
+  fragment: string
 ): WebGLProgram | null {
   const program = gl.createProgram()
   const parts = [
@@ -64,10 +58,7 @@ function programOf(
   return null
 }
 
-/** One WebGL program on a canvas of its own. */
 export class Brush {
-  private readonly places = new Map<string, WebGLUniformLocation | null>()
-
   private constructor(
     readonly gl: WebGL2RenderingContext,
     private readonly program: WebGLProgram
@@ -77,18 +68,18 @@ export class Brush {
   }
 
   /** Returns null where the browser cannot draw it. The still drawing stays. */
-  static on(canvas: HTMLCanvasElement, shader: Shader): Brush | null {
-    const { antialias = true } = shader
+  static on(
+    canvas: HTMLCanvasElement,
+    name: string,
+    vertex: string,
+    fragment: string,
+    antialias = true
+  ): Brush | null {
     const gl = canvas.getContext('webgl2', { antialias })
-    if (!gl) return null
-    const program = programOf(gl, shader)
-    return program && new Brush(gl, program)
+    const program = gl && programOf(gl, name, vertex, fragment)
+    return gl && program && new Brush(gl, program)
   }
 
-  /**
-   * Opens a buffer that holds these attributes side by side, each with so many
-   * numbers, for every corner or for every copy. Returns what fills it.
-   */
   feed(sizes: Readonly<Record<string, number>>, isPerCopy = false) {
     const { gl, program } = this
     const buffer = gl.createBuffer()
@@ -109,28 +100,14 @@ export class Brush {
     }
   }
 
-  /** The four corners of a square from -1 to 1, as a strip. */
-  feedSquare() {
-    this.feed({ corner: 2 })(SQUARE)
-  }
-
   set(uniforms: Readonly<Record<string, readonly number[]>>) {
     for (const [name, values] of Object.entries(uniforms)) {
+      const place = this.gl.getUniformLocation(this.program, name)
       const kind = `uniform${values.length as 1 | 2 | 3}fv` as const
-      this.gl[kind](this.placeOf(name), [...values])
+      this.gl[kind](place, [...values])
     }
   }
 
-  private placeOf(name: string) {
-    let place = this.places.get(name)
-    if (place === undefined) {
-      place = this.gl.getUniformLocation(this.program, name)
-      this.places.set(name, place)
-    }
-    return place
-  }
-
-  /** Empties the canvas, whatever its size is now. */
   clear() {
     const { gl } = this
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height)

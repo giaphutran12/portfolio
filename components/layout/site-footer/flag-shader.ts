@@ -1,5 +1,5 @@
 import { LEAN, LENGTH } from './cloth'
-import { NOISE } from './gl'
+import { GLSL_NOISE } from './gl'
 
 /** The eye looks up at the flag a little, so what is further back sinks. */
 export const LOOKS_UP = 0.24
@@ -31,14 +31,13 @@ precision highp float;
 in vec3 facing;
 in vec3 cloth;
 in vec3 there;
-uniform vec3 ink;
-uniform vec3 paper;
+uniform vec3 ink, paper;
 out vec4 color;
 
 const vec3 SUN = vec3(0.285, -0.427, 0.858);
 const vec3 EYE = vec3(0.0, ${LOOKS_UP}, 0.97);
 const float LONG = ${LENGTH.toFixed(3)};
-${NOISE}
+${GLSL_NOISE}
 
 float box(vec2 p, vec2 half_) {
   vec2 q = abs(p) - half_;

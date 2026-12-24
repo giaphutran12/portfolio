@@ -2,7 +2,6 @@
 export const CLOSES = 2.2
 export const OPENS = 3
 
-/** A gust comes out of the spot, and then blows across. Dust and petals fly in it. */
 const GUST = `
 float burst;
 float much;

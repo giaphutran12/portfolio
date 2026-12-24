@@ -1,4 +1,4 @@
-import { Brush, NOISE } from './gl'
+import { Brush, GLSL_NOISE, SQUARE } from './gl'
 import { clamp } from './numbers'
 import { CLOSES, OPENS, WAYS, type Way } from './veil-ways'
 
@@ -8,15 +8,10 @@ void main() {
   gl_Position = vec4(corner, 0.0, 1.0);
 }`
 
-/** What every way knows: the spots a and b, where p is, and how far it all is. */
 const fragmentOf = (way: Way) => `#version 300 es
 precision highp float;
-uniform vec2 size;
-uniform vec2 from;
-uniform vec2 to;
-uniform float now;
-uniform float closed;
-uniform float opened;
+uniform vec2 size, from, to;
+uniform float now, closed, opened;
 out vec4 color;
 
 const vec3 GOLD = vec3(0.79, 0.62, 0.4);
@@ -27,7 +22,7 @@ float reach, r, grain, turn;
 float cover = 0.0;
 vec3 paint = vec3(0.0);
 vec3 shine = vec3(0.0);
-${NOISE}
+${GLSL_NOISE}
 
 float cloud(vec2 p) {
   return noise(p) * 0.5 + noise(p * 2.1 + 7.3) * 0.27
@@ -103,15 +98,10 @@ export function veilOn(
   from: Spot,
   to: Spot
 ): Veil | null {
-  const brush = Brush.on(canvas, {
-    name: 'veil',
-    vertex: VERTEX,
-    fragment: fragmentOf(way),
-    antialias: false,
-  })
+  const brush = Brush.on(canvas, 'veil', VERTEX, fragmentOf(way), false)
   if (!brush) return null
   const { gl } = brush
-  brush.feedSquare()
+  brush.feed({ corner: 2 })(SQUARE)
   brush.set({
     size: [canvas.width, canvas.height],
     from: [from.x, from.y],
