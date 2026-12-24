@@ -1,4 +1,4 @@
-import type { World } from './world/world'
+import type { World } from '@/components/effects/koi/world/world'
 
 const FRAMES = 80
 const SLOW_FRAME = 21

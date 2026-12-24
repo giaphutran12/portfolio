@@ -1,28 +1,24 @@
 import type { SwimmerSpot } from '@/components/effects/field/messages'
 import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
-import { isClimbing, journey } from '@/lib/climb'
-import type { Figure } from './body/animal-body'
-import type { Beast } from './falling/fall-scene'
-import { Floats } from './floats'
-import { Judge } from './judge'
-import { groundOf, layRiver, layRoom, openFalls } from './layout'
+import type { Figure } from '@/components/effects/koi/body/animal-body'
+import type { Beast } from '@/components/effects/koi/falling/fall-scene'
 import {
   findRules,
   putUnder,
   type Rule,
   ruleBox,
-} from './page-parts/border-lines'
-import { Lids } from './page-parts/covers'
+} from '@/components/effects/koi/page-parts/border-lines'
+import { Lids } from '@/components/effects/koi/page-parts/covers'
 import {
   type Box,
   boxOf,
   findWords,
   WordPictures,
   type Words,
-} from './page-parts/word-pictures'
-import { clamp, mix, rise } from './shared/numbers'
-import { type Stage, TICK } from './shared/water-effects'
-import type { Swimmer } from './swimming/swimmer'
+} from '@/components/effects/koi/page-parts/word-pictures'
+import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import {
   type Band,
   type Calm,
@@ -30,17 +26,21 @@ import {
   type Line,
   Pond,
   type Push,
-} from './water/pond'
+} from '@/components/effects/koi/water/pond'
 import {
   alongBody,
   around,
   calmFor,
   flanksOf,
   touches,
-} from './water/touched-areas'
-import type { FallView } from './water/water-strokes'
-import { ClimbingWorld } from './world/climbing-world'
-import { World } from './world/world'
+} from '@/components/effects/koi/water/touched-areas'
+import type { FallView } from '@/components/effects/koi/water/water-strokes'
+import { ClimbingWorld } from '@/components/effects/koi/world/climbing-world'
+import { World } from '@/components/effects/koi/world/world'
+import { isClimbing, journey } from '@/lib/climb'
+import { Floats } from './floating-media'
+import { Judge } from './frame-rate-judge'
+import { groundOf, layRiver, layRoom, openFalls } from './page-layout'
 
 const SMALL_SCREEN = 800
 /** Pixels of the canvas for one of the page, at most. */

@@ -1,15 +1,18 @@
-import { brushShader, paintBrush } from './drawing/brush'
+import { brushShader, paintBrush } from '@/components/effects/koi/drawing/brush'
 import {
   breathe,
   cardAnswers,
   cardIsIdle,
   shadersReady,
-} from './drawing/graphics'
-import { type Shape, unpackShape } from './drawing/packed-shapes'
-import { openBeast } from './falling/fall-scene'
-import { PondLife, sizeCanvas } from './life'
-import { awaitLoaderKoi } from './page-parts/loader-koi'
-import { noteProgress } from './progress'
+} from '@/components/effects/koi/drawing/graphics'
+import {
+  type Shape,
+  unpackShape,
+} from '@/components/effects/koi/drawing/packed-shapes'
+import { openBeast } from '@/components/effects/koi/falling/fall-scene'
+import { awaitLoaderKoi } from '@/components/effects/koi/page-parts/loader-koi'
+import { noteProgress } from './loading-progress'
+import { PondLife, sizeCanvas } from './pond-life'
 
 const SHAPES = ['/pond/dragon-head.bin', '/pond/dragon-leg.bin'] as const
 const NO_FOOD =
@@ -52,7 +55,9 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
     return () => undefined
   }
   const loading = Promise.all(SHAPES.map(loadShape))
-  const { Painter } = await import('./drawing/animal-painter')
+  const { Painter } = await import(
+    '@/components/effects/koi/drawing/animal-painter'
+  )
   noteProgress('code')
   const [head, leg] = await loading
   noteProgress('shapes')

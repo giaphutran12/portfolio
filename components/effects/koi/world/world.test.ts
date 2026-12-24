@@ -9,7 +9,7 @@ import {
   noteProgress,
   onKoiProgress,
   skipProgress,
-} from '@/components/effects/koi/progress'
+} from '@/components/effects/koi/page/loading-progress'
 import {
   rise,
   sample,

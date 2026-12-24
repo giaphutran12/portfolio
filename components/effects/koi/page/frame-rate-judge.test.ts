@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { Judge } from './judge'
-import type { World } from './world/world'
+import type { World } from '@/components/effects/koi/world/world'
+import { Judge } from './frame-rate-judge'
 
 const world = {} as World
 

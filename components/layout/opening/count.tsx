@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { getGraphics, knowsGraphics } from '@/components/effects/field/signal'
-import { onKoiProgress } from '@/components/effects/koi/progress'
+import { onKoiProgress } from '@/components/effects/koi/page/loading-progress'
 import { aheadOf } from '@/lib/climb'
 import { climb, OPENS_MS, type Ready, shareOf } from './climb'
 

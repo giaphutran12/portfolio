@@ -1,7 +1,7 @@
-import type { Lids } from './page-parts/covers'
-import type { Box } from './page-parts/word-pictures'
-import type { Film, Float } from './water/pond'
-import { touches } from './water/touched-areas'
+import type { Lids } from '@/components/effects/koi/page-parts/covers'
+import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Film, Float } from '@/components/effects/koi/water/pond'
+import { touches } from '@/components/effects/koi/water/touched-areas'
 
 const MOST_FILMS = 2
 const MOST_PHOTOS = 8

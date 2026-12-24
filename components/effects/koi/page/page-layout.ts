@@ -1,8 +1,11 @@
+import type {
+  Box,
+  Words,
+} from '@/components/effects/koi/page-parts/word-pictures'
+import type { Band } from '@/components/effects/koi/water/pond'
+import { spanOf } from '@/components/effects/koi/world/climbing-world'
+import type { World } from '@/components/effects/koi/world/world'
 import { holdPlace, isClimbing } from '@/lib/climb'
-import type { Box, Words } from './page-parts/word-pictures'
-import type { Band } from './water/pond'
-import { spanOf } from './world/climbing-world'
-import type { World } from './world/world'
 
 /** The dragon circles these, and flies across them. */
 const LAST_WORDS = '#contact h2'
