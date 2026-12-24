@@ -19,7 +19,7 @@ const FEAST = { chomps: 2, more: 3, each: 0.2, high: 1.9, higher: 2.1 } as const
 const SHAKE = { from: 0.1, to: 0.52, each: 0.3, far: 0.36 } as const
 const TOSS = { lasts: 0.36, up: 0.5, far: 0.8 } as const
 /** With every chomp the head jerks up. */
-const JERK = 0.2
+const JERK = 0.17
 /** So many pieces in a row make the greatest feast. */
 const GREAT = 5
 /** Seconds without a catch, and the next one is the first again. */
