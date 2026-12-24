@@ -12,6 +12,8 @@
  * anywhere, and closes behind the body like water.
  */
 
+import { ON_CANVAS } from './shared-shaders'
+
 const TUBE = `
 uniform sampler2D tubes;
 uniform vec2 size;
@@ -31,9 +33,10 @@ Spot spotAt(int row, float share) {
   spot.slide = texelFetch(tubes, ivec2(i, row * 2 + 1), 0).x;
   return spot;
 }
+${ON_CANVAS}
 vec4 onMap(vec2 spot, float z) {
-  vec2 share = vec2(spot.x, spot.y - top) / size;
-  return vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, -z / 8192.0, 1.0);
+  vec4 place = onCanvas(spot - vec2(0.0, top), size);
+  return vec4(place.xy, -z / 8192.0, 1.0);
 }`
 
 export const WRAP_VERTEX = `

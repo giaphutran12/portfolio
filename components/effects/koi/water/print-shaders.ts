@@ -4,7 +4,7 @@
  */
 import { LENS } from './lens-shaders'
 import { FLOATS, INKS, SHADE, WISPS } from './pond-shaders'
-import { PAPER } from './water-shaders'
+import { ON_CANVAS, PAPER } from './shared-shaders'
 
 /** Page pixels round a film or a line in which it may still be bent. */
 export const ROOM = 56
@@ -15,11 +15,12 @@ uniform vec4 box;
 uniform float room;
 out vec2 place;
 out vec2 local;
+${ON_CANVAS}
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   place = box.xy - room + corner * (box.zw + room * 2.0);
   local = (place - box.xy) / box.zw;
-  gl_Position = vec4(place / size * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+  gl_Position = onCanvas(place, size);
 }`
 
 /**
@@ -151,8 +152,7 @@ ${INKS}
 ${LENS}
 ${FLOATS}
 float insideAt(vec2 spot) {
-  vec2 q = abs(spot - box.xy - box.zw * 0.5) - box.zw * 0.5 + corner;
-  float far = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
+  float far = outsideOf(spot, box.xy + box.zw * 0.5, box.zw * 0.5, corner);
   return clamp(0.5 - far * ratio, 0.0, 1.0);
 }
 void main() {

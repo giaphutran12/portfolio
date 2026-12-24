@@ -1,7 +1,5 @@
-import { SCREEN } from '@/components/effects/koi/drawing/brush'
-import { PAPER } from './water-shaders'
+import { ON_CANVAS, PAPER, ROUND_BOX } from './shared-shaders'
 
-export { SCREEN }
 export const MOST_FLOATS = 12
 /** How far around words and films the water still keeps quiet. */
 const CALM_REACH = 54
@@ -14,11 +12,11 @@ layout(location = 2) in vec4 push;
 uniform vec2 size;
 out vec2 place;
 flat out vec4 force;
+${ON_CANVAS}
 void main() {
   place = vec2(grid.x * 2.0 - 1.0, grid.y);
   force = push;
-  vec2 share = (spot.xy + place * spot.z) / size;
-  gl_Position = vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, 0.0, 1.0);
+  gl_Position = onCanvas(spot.xy + place * spot.z, size);
 }`
 
 export const SPLAT_FRAGMENT = `
@@ -97,11 +95,11 @@ layout(location = 1) in vec4 box;
 uniform vec2 size;
 out vec2 place;
 flat out vec2 half_;
+${ON_CANVAS}
 void main() {
   half_ = box.zw;
   place = vec2(grid.x * 2.0 - 1.0, grid.y) * (box.zw + ${CALM_REACH}.0);
-  vec2 share = (box.xy + place) / size;
-  gl_Position = vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, 0.0, 1.0);
+  gl_Position = onCanvas(box.xy + place, size);
 }`
 
 export const QUIET_FRAGMENT = `
@@ -114,6 +112,7 @@ void main() {
 }`
 
 export const FLOATS = `
+${ROUND_BOX}
 uniform vec4 floats[${MOST_FLOATS}];
 uniform float corners[${MOST_FLOATS}];
 float open(vec2 place) {
@@ -121,9 +120,7 @@ float open(vec2 place) {
   for (int i = 0; i < ${MOST_FLOATS}; i++) {
     vec4 box = floats[i];
     if (box.z <= 0.0) continue;
-    vec2 q = abs(place - box.xy) - box.zw + corners[i];
-    float far = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corners[i];
-    free *= smoothstep(-0.5, 0.5, far);
+    free *= smoothstep(-0.5, 0.5, outsideOf(place, box.xy, box.zw, corners[i]));
   }
   return free;
 }`
