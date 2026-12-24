@@ -50,6 +50,18 @@ const urlOf = (
   shape: '' | '-tall' = ''
 ) => `/footer/${sceneAt(scene).file}-${shade}${shape}.avif`
 
+/** Waits until every shade of a scene can be painted, also from the cache. */
+const decodeDrawings = (scene: number) => {
+  const shape = window.matchMedia(WIDE).matches ? '' : '-tall'
+  return Promise.all(
+    SHADES.map((shade) => {
+      const picture = new Image()
+      picture.src = urlOf(scene, shade, shape)
+      return picture.decode()
+    })
+  )
+}
+
 /** A first visit opens on the chess game, a later one on the scene after the last. */
 function firstScene(): number {
   try {
@@ -75,6 +87,8 @@ function rememberNext(scene: number) {
 export function Scene() {
   const stageRef = useRef<HTMLDivElement>(null)
   const [isNear, setIsNear] = useState(false)
+  /** The first drawing is there. Every later one is decoded before it comes. */
+  const [isDrawn, setIsDrawn] = useState(false)
   const [isSeen, setIsSeen] = useState(false)
   const [current, setCurrent] = useState(0)
   /** The scene that is on its way in. */
@@ -92,6 +106,10 @@ export function Scene() {
         setLoaded([first])
         setIsNear(true)
         loader.disconnect()
+        decodeDrawings(first).then(
+          () => setIsDrawn(true),
+          () => console.warn(`footer: ${sceneAt(first).file} did not load`)
+        )
       },
       { rootMargin: LOAD_AHEAD }
     )
@@ -117,21 +135,15 @@ export function Scene() {
   /** The slow move over a picture has ended: the next one may come. */
   const turn = async () => {
     const next = after(current)
-    const isWide = window.matchMedia(WIDE).matches
     try {
-      await Promise.all(
-        SHADES.map((shade) => {
-          const picture = new Image()
-          picture.src = urlOf(next, shade, isWide ? '' : '-tall')
-          return picture.decode()
-        })
-      )
+      await decodeDrawings(next)
     } catch {
       console.warn(
         `footer: ${sceneAt(next).file} did not load, the scene stays`
       )
       return
     }
+    setIsDrawn(true)
     setLoaded([current, next])
     setComing(next)
   }
@@ -215,7 +227,7 @@ export function Scene() {
                 <Glint />
               </>
             )}
-            {sceneAt(scene).file === 'around' && (
+            {isDrawn && sceneAt(scene).file === 'around' && (
               <Petals isFalling={isSeen && scene === current} />
             )}
             {sceneAt(scene).file === 'parley' && (
