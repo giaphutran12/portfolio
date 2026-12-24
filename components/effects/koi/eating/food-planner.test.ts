@@ -93,7 +93,7 @@ function minuteOf(seed: number, drops: Drops) {
     const isHungry = world.foodPieces.some(
       ({ isEaten, y }) => !isEaten && y < bottom
     )
-    if (world.bites !== bites || !isHungry) {
+    if (world.bites !== bites || !isHungry || isDancing(world)) {
       bites = world.bites
       low = turned
       high = turned

@@ -1,4 +1,5 @@
 import { Dance } from '@/components/effects/koi/dancing/dance'
+import { GAPE } from '@/components/effects/koi/eating/chewing'
 import { FoodPlanner } from '@/components/effects/koi/eating/food-planner'
 import type { Meal } from '@/components/effects/koi/eating/meal'
 import type { EmptySpace } from '@/components/effects/koi/flying/empty-space'
@@ -51,6 +52,8 @@ const COMES_AT = { least: 160, most: 900 } as const
 const SETTLED = 1.2
 /** How much faster he flies when all of him is out of the window. */
 const HURRY = 1.5
+/** Out of the dance he comes too fast to bite before his jaws are so far open. */
+const WIDE = 1.3
 /** The jaws close on what is so near to the teeth, in units of the head. */
 const BITES = 0.7
 /** And the neck strikes at it from here, so fast to the side at most. */
@@ -181,7 +184,10 @@ export class Pilot {
     this.follow(along)
     this.biteWhatIsNear()
     if (this.isTooFastToLeaveTheDance) {
-      this.danceOn(this.cruiseSpeed * SAVOURS)
+      this.danceOn({
+        most: this.cruiseSpeed * SAVOURS,
+        ...(this.seesFood ? { jaw: GAPE } : {}),
+      })
       return
     }
     const course = this.chooseCourse()
@@ -199,23 +205,25 @@ export class Pilot {
     return surroundings.secondsSinceScroll > DANCES && !flight.chewing.isFull
   }
 
+  private get seesFood(): boolean {
+    return this.surroundings.meal.foodPieces.some(({ isEaten }) => !isEaten)
+  }
+
   /** At the pace of the dance his circles in the air are wider than the window. */
   private get isTooFastToLeaveTheDance(): boolean {
-    const { dance, flight, surroundings } = this
-    const isCalled =
-      !this.mayDance ||
-      surroundings.meal.foodPieces.some(({ isEaten }) => !isEaten)
+    const { dance, flight } = this
+    const isCalled = !this.mayDance || this.seesFood
     const isFast = flight.speed > this.cruiseSpeed * HURRY
     return dance.isOn && isCalled && (isFast || this.isLeaving)
   }
 
-  private danceOn(most?: number) {
+  private danceOn(leaving?: { most: number; jaw?: number }) {
     const { flight, surroundings } = this
     const { view, emptySpace, lastWords, people, gaze } = surroundings
     this.exit = null
     this.roamingPath.rejoin()
     const floor = { view, emptySpace, lastWords, people, gaze }
-    this.dance.perform(TICK, flight, floor, most)
+    this.dance.perform(TICK, flight, floor, leaving)
   }
 
   /** It moves with the window, and so does the place it is on its way to. */
@@ -528,7 +536,8 @@ export class Pilot {
     const { flight, foodPlanner, surroundings } = this
     const { meal, mainAnimal } = surroundings
     const { unit } = mainAnimal.animalBody
-    const caught = meal.eatAt(flight.betweenJaws, unit * BITES + 6)
+    const isOpen = !this.dance.isOn || mainAnimal.animalBody.head.jaw > WIDE
+    const caught = isOpen ? meal.eatAt(flight.betweenJaws, unit * BITES + 6) : 0
     flight.chewing.isMore = meal.foodPieces.some(({ isEaten }) => !isEaten)
     if (caught > 0) {
       this.exit = null

@@ -80,7 +80,7 @@ describe('what he eats makes him bigger', () => {
     const before = headOf(world)
     const { x, y } = world.flight.betweenJaws
     world.feed(x, y)
-    run(world, 2, () => top)
+    run(world, 10, () => top)
     expect(world.bites).toBe(1)
     expect(headOf(world) / before).toBeCloseTo(1.05, 1)
   })

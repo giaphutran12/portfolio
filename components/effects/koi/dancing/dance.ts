@@ -69,8 +69,8 @@ interface Line {
  */
 export class Dance {
   private readonly dice: Dice
-  private readonly flips: readonly Move[]
-  private readonly figures: readonly Move[]
+  private flips: readonly Move[] = []
+  private figures: readonly Move[] = []
   private dealt = 0
   private line: Line | null = null
   private share = 0
@@ -80,8 +80,6 @@ export class Dance {
 
   constructor(dice: Dice) {
     this.dice = dice
-    this.flips = shuffled(FLIPS, dice)
-    this.figures = shuffled(FIGURES, dice)
   }
 
   get name(): string {
@@ -101,12 +99,12 @@ export class Dance {
     this.line?.path.shift(0, along)
   }
 
-  /** One tick of the dance, no faster than `most` pixels a second. */
+  /** One tick of the dance, no faster than `most` pixels a second, jaws open for food. */
   perform(
     seconds: number,
     flight: Flight,
     floor: Floor,
-    most = Number.POSITIVE_INFINITY
+    { most = Number.POSITIVE_INFINITY, jaw = JAW } = {}
   ) {
     this.noticeTheWords(floor)
     if (!this.line || this.isOver(this.line, flight.speed * seconds)) {
@@ -124,7 +122,7 @@ export class Dance {
           this.bendAhead(this.line, flight.speed)
         ),
       eager: 3,
-      jaw: JAW,
+      jaw,
       nimble: (DANCE_TURN * 1.3) / FASTEST_TURN,
       roll: this.rollOn(this.line, flight.turnSpeed),
       ...(floor.gaze ? { look: floor.gaze } : {}),
@@ -234,6 +232,10 @@ export class Dance {
 
   /** A flip follows a figure, and a figure a flip. */
   private deal(): Move {
+    if (this.dealt === 0) {
+      this.flips = shuffled(FLIPS, this.dice)
+      this.figures = shuffled(FIGURES, this.dice)
+    }
     const cards = this.dealt % 2 === 0 ? this.flips : this.figures
     const card = Math.floor(this.dealt / 2) % cards.length
     this.dealt += 1

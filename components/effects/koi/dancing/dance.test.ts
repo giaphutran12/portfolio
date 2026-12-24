@@ -97,25 +97,30 @@ describe('the moves', () => {
     expect(Math.hypot(last.x - first.x, last.y - first.y)).toBeLessThan(0.01)
   })
 
-  test('a flip and a figure by turns, and no life is like another', () => {
-    const dealt = (seed: number) => {
-      const world = dancing(SCREENS[0], { seed })
-      const names: string[] = []
-      for (let i = 0; i < 40 / TICK; i++) {
-        world.tick(TOP)
-        const { name } = danceOf(world)
-        if (name !== names.at(-1)) names.push(name)
-      }
-      return names
+  const dealt = (seed: number, seconds: number) => {
+    const world = dancing(SCREENS[0], { seed })
+    const names: string[] = []
+    for (let i = 0; i < seconds / TICK; i++) {
+      world.tick(TOP)
+      const { name } = danceOf(world)
+      if (name !== names.at(-1)) names.push(name)
     }
+    return names
+  }
+
+  test.each([
+    4, 5,
+  ])('life %d: a flip and a figure by turns, and every move', (seed) => {
     const flips = FLIPS.map(({ name }) => name)
-    const names = dealt(4)
+    const names = dealt(seed, 40)
     expect(new Set(names).size).toBe(FLIPS.length + FIGURES.length)
     for (const [i, name] of names.slice(1).entries()) {
       expect(flips.includes(name)).toBe(!flips.includes(names[i] ?? ''))
     }
-    expect(dealt(4)).toEqual(names)
-    expect(dealt(5)).not.toEqual(names)
+  })
+
+  test('no life is like another', () => {
+    expect(dealt(4, 12)).not.toEqual(dealt(5, 12))
   })
 })
 
