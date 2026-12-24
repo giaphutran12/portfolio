@@ -1,11 +1,12 @@
 import {
   type Frame,
-  plus,
   spotIn,
   wayIn,
 } from '@/components/effects/koi/shared/frame'
 import {
+  add,
   blend,
+  take,
   type Vec,
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
@@ -69,8 +70,8 @@ function moveTo(knot: Knot, [x, y, z]: Vec) {
 }
 
 function atReach(from: Vec, to: Vec, reach: number): Vec {
-  const away = plus(to, from, -1)
-  return plus(from, away, reach / (Math.hypot(...away) || 1))
+  const away = take(to, from)
+  return add(from, away, reach / (Math.hypot(...away) || 1))
 }
 
 /** The knot before gives way by a part of what the length took from this one. */
@@ -109,7 +110,7 @@ export class Strand {
     const reach = this.reachOf(frame, growth)
     let spot = spotIn(frame, this.plan.root)
     for (const [i, knot] of this.knots.entries()) {
-      if (i > 0) spot = plus(spot, this.restWay(frame, i), reach)
+      if (i > 0) spot = add(spot, this.restWay(frame, i), reach)
       const [x, y, z] = spot
       Object.assign(knot, { x, y, z, px: x, py: y, pz: z })
     }
@@ -131,7 +132,7 @@ export class Strand {
     let before: Knot | null = null
     for (const [i, knot] of this.knots.entries()) {
       if (before) {
-        const rest = plus(spotOf(before), this.restWay(frame, i), reach)
+        const rest = add(spotOf(before), this.restWay(frame, i), reach)
         const pushed = this.pushed(i, rest, frame.unit, seconds, weather)
         const kept = atReach(spotOf(before), pushed, reach)
         moveTo(knot, kept)

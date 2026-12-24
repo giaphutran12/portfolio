@@ -1,7 +1,6 @@
 import {
   type Frame,
   frameOf,
-  plus,
   spotIn,
   turned,
   wayIn,
@@ -12,7 +11,7 @@ import {
   mix,
   type Point,
 } from '@/components/effects/koi/shared/numbers'
-import type { Vec } from '@/components/effects/koi/shared/vectors'
+import { add, type Vec } from '@/components/effects/koi/shared/vectors'
 import { carryPoint, splineAlong, straightenFold } from './along-line'
 import { BodyLegs } from './body-legs'
 import { FREE_SEATS, type Growth, girthAt, KOI, seatAt } from './growth'
@@ -132,7 +131,7 @@ function turnedAbout(
 ): Frame {
   const back = turned(frame, 'side', by)
   const pivot = spotIn(frame, [x, y, 0])
-  return { ...back, at: plus(pivot, wayIn(back, [x, y, 0]), -frame.unit) }
+  return { ...back, at: add(pivot, wayIn(back, [x, y, 0]), -frame.unit) }
 }
 
 /** Everything on a creature that is not its swimming line. */
@@ -441,7 +440,7 @@ export class AnimalBody {
   writeBones({ data, width }: Rows, row: number) {
     const { spine, growth, head, shortHair } = this
     const { frame } = head
-    const inside = plus(frame.at, frame.ahead, NOSE_IN * frame.unit)
+    const inside = add(frame.at, frame.ahead, NOSE_IN * frame.unit)
     for (const [i, spot] of spine.entries()) {
       const share = i / (SPINE_POINTS - 1)
       const [wide, deep] = girthAt(growth.girth, share)

@@ -190,7 +190,7 @@ export class Leg {
     const [upper, lower] = [take(knee, hip), take(ankle, knee)]
     this.long = [size(upper), size(lower)]
     const seat = seatOf(hold, plan.flank)
-    this.seat = scaled(from(seat, take(hip, [...hold.at])), 1 / hold.half)
+    this.seat = scaled(from(seat, take(hip, hold.at)), 1 / hold.half)
     const thigh = unit(from(seat, upper))
     const shin = unit(from(seat, lower))
     const hinge = unit(cross(thigh, shin))
@@ -228,7 +228,7 @@ export class Leg {
     const shinAxes = boneAxes(shinWay, shape.hinge)
     const hipInSeat = blend(this.seat, AIR_SEAT, loose)
     shape.grown = grown
-    shape.hip = add([...hold.at], into(seat, hipInSeat), hold.half)
+    shape.hip = add(hold.at, into(seat, hipInSeat), hold.half)
     shape.knee = add(shape.hip, thighAxes[0], upper)
     shape.ankle = add(shape.knee, shinAxes[0], lower)
     this.writeBone(

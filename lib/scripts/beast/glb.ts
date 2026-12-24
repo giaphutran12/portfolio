@@ -1,5 +1,9 @@
-import { cross, plus, unit } from '@/components/effects/koi/shared/frame'
-import type { Vec } from '@/components/effects/koi/shared/vectors'
+import {
+  add,
+  cross,
+  unit,
+  type Vec,
+} from '@/components/effects/koi/shared/vectors'
 import { minus, ORIGIN } from './geometry'
 
 export type Triangle = [number, number, number]
@@ -111,7 +115,7 @@ export function normalsOf({ points, triangles }: RawMesh): Vec[] {
     const [a = ORIGIN, b = ORIGIN, c = ORIGIN] = triangle.map((i) => points[i])
     const way = cross(minus(b, a), minus(c, a))
     for (const corner of triangle) {
-      sums[corner] = plus(sums[corner] ?? ORIGIN, way)
+      sums[corner] = add(sums[corner] ?? ORIGIN, way)
     }
   }
   return sums.map(unit)

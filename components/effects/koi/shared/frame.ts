@@ -1,4 +1,4 @@
-import type { Vec } from './vectors'
+import { add, cross, unit, type Vec } from './vectors'
 
 /** A place on a creature: where it is and which way its axes point. */
 export interface Frame {
@@ -13,25 +13,6 @@ export interface Frame {
   unit: number
 }
 
-export const plus = (a: Vec, b: Vec, by = 1): Vec => [
-  a[0] + b[0] * by,
-  a[1] + b[1] * by,
-  a[2] + b[2] * by,
-]
-
-export const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-export const cross = (a: Vec, b: Vec): Vec => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-
-export const unit = (a: Vec): Vec => {
-  const size = Math.hypot(a[0], a[1], a[2]) || 1
-  return [a[0] / size, a[1] / size, a[2] / size]
-}
-
 /** Turns a direction given in the creature's own axes into the page's. */
 export const wayIn = ({ ahead, up, side }: Frame, [x, y, z]: Vec): Vec => [
   ahead[0] * x + up[0] * y + side[0] * z,
@@ -40,7 +21,7 @@ export const wayIn = ({ ahead, up, side }: Frame, [x, y, z]: Vec): Vec => [
 ]
 
 export const spotIn = (frame: Frame, spot: Vec): Vec =>
-  plus(frame.at, wayIn(frame, spot), frame.unit)
+  add(frame.at, wayIn(frame, spot), frame.unit)
 
 /**
  * The axes of a body that points along `ahead`. At roll 0 we look at its back.
@@ -67,21 +48,13 @@ export function frameOf(
 }
 
 /** Turns a frame around one of its own axes. */
-export function turned(
-  frame: Frame,
-  axis: 'ahead' | 'up' | 'side',
-  by: number
-): Frame {
+export function turned(frame: Frame, axis: 'up' | 'side', by: number): Frame {
   const cos = Math.cos(by)
   const sin = Math.sin(by)
   const spin = (a: Vec, b: Vec): [Vec, Vec] => [
     [a[0] * cos + b[0] * sin, a[1] * cos + b[1] * sin, a[2] * cos + b[2] * sin],
     [b[0] * cos - a[0] * sin, b[1] * cos - a[1] * sin, b[2] * cos - a[2] * sin],
   ]
-  if (axis === 'ahead') {
-    const [up, side] = spin(frame.up, frame.side)
-    return { ...frame, up, side }
-  }
   if (axis === 'up') {
     const [ahead, side] = spin(frame.ahead, frame.side)
     return { ...frame, ahead, side }
