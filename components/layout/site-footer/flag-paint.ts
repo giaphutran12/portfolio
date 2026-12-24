@@ -9,7 +9,7 @@ import {
   LENGTH,
   TIED,
 } from './cloth'
-import { type Color, type Painter, programOf } from './gl'
+import { Brush, NOISE, type Painter } from './gl'
 import { finely, smoother } from './smooth'
 
 /** Where the cloth hangs on its canvas, in shares of the height of that. */
@@ -56,20 +56,7 @@ out vec4 color;
 const vec3 SUN = vec3(0.285, -0.427, 0.858);
 const vec3 EYE = vec3(0.0, ${LOOKS_UP}, 0.97);
 const float LONG = ${LENGTH.toFixed(3)};
-
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
+${NOISE}
 
 float box(vec2 p, vec2 half_) {
   vec2 q = abs(p) - half_;
@@ -260,72 +247,46 @@ export function flagPainter(
   canvas: HTMLCanvasElement,
   hang: () => Hang
 ): Painter | null {
-  const gl = canvas.getContext('webgl2', { antialias: true })
-  if (!gl) return null
-  const program = programOf(gl, {
+  const brush = Brush.on(canvas, {
     name: 'flag',
     vertex: VERTEX,
     fragment: FRAGMENT,
   })
-  if (!program) return null
-
+  if (!brush) return null
+  const { gl } = brush
   const cloth = new Cloth()
   const smooth = smoother(ACROSS, DOWN)
-  const feed = (name: string, data: Float32Array) => {
-    const buffer = gl.createBuffer()
-    const where = gl.getAttribLocation(program, name)
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW)
-    gl.enableVertexAttribArray(where)
-    gl.vertexAttribPointer(where, 3, gl.FLOAT, false, 0, 0)
-    return () => {
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data)
-    }
-  }
   const points = new Float32Array(ALL_POINTS * 3)
   const normals = new Float32Array(ALL_POINTS * 3)
-  const renewPoints = feed('point', points)
-  const renewNormals = feed('normal', normals)
-  feed('place', places())
+  const feedPoints = brush.feed({ point: 3 })
+  const feedNormals = brush.feed({ normal: 3 })
+  brush.feed({ place: 3 })(places())
   const order = new Uint16Array([...clothCorners(), ...cordCorners()])
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW)
   gl.enable(gl.DEPTH_TEST)
-  // biome-ignore lint/correctness/useHookAtTopLevel: this is WebGL, not a hook
-  gl.useProgram(program)
-  const uniform = (name: string) => gl.getUniformLocation(program, name)
-  const [hangAt, sizeAt, inkAt, paperAt] = [
-    uniform('hang'),
-    uniform('size'),
-    uniform('ink'),
-    uniform('paper'),
-  ]
-
-  const paint = (ink: Color, paper: Color) => {
-    const { x, y, height } = hang()
-    const tall = canvas.height
-    smooth(cloth.points, points)
-    smooth(cloth.normals, normals)
-    layCords(cloth.points, points)
-    renewPoints()
-    renewNormals()
-    gl.viewport(0, 0, canvas.width, canvas.height)
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    gl.uniform3f(hangAt, x * tall, y * tall, height * tall)
-    gl.uniform2f(sizeAt, canvas.width, canvas.height)
-    gl.uniform3f(inkAt, ...ink)
-    gl.uniform3f(paperAt, ...paper)
-    gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_SHORT, 0)
-  }
 
   return {
     draw: (seconds, { ink, paper }) => {
       if (!cloth.isSettled()) return false
       cloth.move(seconds)
-      paint(ink, paper)
+      smooth(cloth.points, points)
+      smooth(cloth.normals, normals)
+      layCords(cloth.points, points)
+      feedPoints(points)
+      feedNormals(normals)
+      const { x, y, height } = hang()
+      const tall = canvas.height
+      brush.clear()
+      brush.set({
+        hang: [x * tall, y * tall, height * tall],
+        size: [canvas.width, tall],
+        ink,
+        paper,
+      })
+      gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_SHORT, 0)
       return true
     },
-    end: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
+    end: () => brush.end(),
   }
 }

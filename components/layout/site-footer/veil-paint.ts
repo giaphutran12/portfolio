@@ -1,4 +1,4 @@
-import { programOf } from './gl'
+import { Brush, NOISE } from './gl'
 import { clamp } from './numbers'
 
 /** How one scene gives way to the next, by the scene it starts from. */
@@ -35,25 +35,12 @@ uniform vec2 to;
 uniform float now;
 uniform float closed;
 uniform float opened;
-uniform int way;
+uniform float way;
 out vec4 color;
 
 const vec3 GOLD = vec3(0.79, 0.62, 0.4);
 const vec3 EMBER = vec3(0.9, 0.52, 0.2);
-
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
+${NOISE}
 
 float cloud(vec2 p) {
   return noise(p) * 0.5 + noise(p * 2.1 + 7.3) * 0.27
@@ -128,19 +115,19 @@ void main() {
   vec3 paint = vec3(0.0);
   vec3 shine = vec3(0.0);
 
-  if (way == 0 || way == 1) {
-    float burst = rush(p - a, now * (way == 0 ? 0.62 : 0.4));
+  if (way < 2.0) {
+    float burst = rush(p - a, now * (way == 0.0 ? 0.62 : 0.4));
     vec2 wind = vec2(p.x * 1.25 - now * 1.35, p.y * 2.1 + now * 0.22);
     float across = cloud(wind + vec2(cloud(wind * 0.8 + 4.0), cloud(wind * 0.9)) * 1.1);
     float much = mix(burst, across, turn);
     float closing = smoothstep(0.0, 0.34, closed * reach - r + (burst - 0.5) * 0.7 - 0.02);
-    float rest = way == 0
+    float rest = way == 0.0
       ? much * 0.45 + share.y * 0.55
       : 1.0 - clamp(length(p - b) / 1.6, 0.0, 1.0) * 0.55 - much * 0.45;
     float opening = smoothstep(0.0, 0.3, rest - mix(-0.3, 1.0, opened));
     cover = opened > 0.0 ? opening : closing * smoothstep(0.0, 0.06, closed);
     float glow = exp(-r * mix(4.5, 1.5, closed)) * (1.0 - turn * 0.85);
-    if (way == 0) {
+    if (way == 0.0) {
       paint = mix(vec3(0.035, 0.028, 0.02), vec3(0.52, 0.44, 0.33), smoothstep(0.18, 0.85, much));
       paint += EMBER * glow * (0.35 + much) * 0.85;
       vec2 flight = vec2(p.x * 9.0 - now * 17.0, p.y * 60.0 + sin(p.x * 3.0 + now * 2.0) * 1.6);
@@ -156,7 +143,7 @@ void main() {
       paint += GOLD * glow * 0.75;
     }
     paint *= grain;
-    if (way == 1) {
+    if (way == 1.0) {
       float thick = smoothstep(0.25, 0.8, closed) * (1.0 - smoothstep(0.45, 1.0, opened));
       vec2 fly = mix(p - a, p, turn);
       for (int i = 0; i < 4; i++) {
@@ -169,7 +156,7 @@ void main() {
         cover = max(cover, seen);
       }
     }
-  } else if (way == 2) {
+  } else if (way == 2.0) {
     float sway = sin(p.y * 2.6 + now * 2.1) * 0.1 + sin(p.y * 6.1 - now * 3.0) * 0.03;
     float slant = (share.y - 0.5) * -0.5;
     float lead = mix(whole.x + 0.7, -0.9, smoothstep(0.0, 1.0, closed)) + sway + slant;
@@ -187,7 +174,7 @@ void main() {
     paint += GOLD * 0.3 * exp(-abs(edge) * 60.0);
     paint *= grain * (0.75 + 0.25 * (1.0 - share.y));
     if (closed + opened < 0.02) cover = 0.0;
-  } else if (way == 3) {
+  } else if (way == 3.0) {
     vec2 toward = (p - a) / max(r, 0.001);
     float rays = cloud(toward * 2.6 + vec2(now * 0.12, now * 0.2)) * 0.75
                + noise(toward * 8.0 - now * 0.15) * 0.25;
@@ -250,40 +237,33 @@ export function veilOn(
   from: Spot,
   to: Spot
 ): Veil | null {
-  const gl = canvas.getContext('webgl2', { antialias: false })
-  if (!gl) return null
-  const program = programOf(gl, {
+  const brush = Brush.on(canvas, {
     name: 'veil',
     vertex: VERTEX,
     fragment: FRAGMENT,
+    antialias: false,
   })
-  if (!program) return null
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-    gl.STATIC_DRAW
-  )
-  const corner = gl.getAttribLocation(program, 'corner')
-  gl.enableVertexAttribArray(corner)
-  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
-  const at = (name: string) => gl.getUniformLocation(program, name)
-  const [nowAt, closedAt, openedAt] = [at('now'), at('closed'), at('opened')]
+  if (!brush) return null
+  const { gl } = brush
+  brush.feedSquare()
+  brush.set({
+    size: [canvas.width, canvas.height],
+    from: [from.x, from.y],
+    to: [to.x, to.y],
+    way: [WAYS[way]],
+  })
   /** The way into the flame, or the window, is seen before it is covered. */
   const late = way === 'chess' || way === 'parley' ? 0.46 : 0.25
-  gl.viewport(0, 0, canvas.width, canvas.height)
   return {
     draw: (now) => {
-      gl.useProgram(program)
-      gl.uniform2f(at('size'), canvas.width, canvas.height)
-      gl.uniform2f(at('from'), from.x, from.y)
-      gl.uniform2f(at('to'), to.x, to.y)
-      gl.uniform1i(at('way'), WAYS[way])
-      gl.uniform1f(nowAt, now)
-      gl.uniform1f(closedAt, clamp((now / CLOSES - late) / (0.97 - late)))
-      gl.uniform1f(openedAt, clamp((now - CLOSES) / OPENS))
+      brush.clear()
+      brush.set({
+        now: [now],
+        closed: [clamp((now / CLOSES - late) / (0.97 - late))],
+        opened: [clamp((now - CLOSES) / OPENS)],
+      })
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     },
-    end: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
+    end: () => brush.end(),
   }
 }

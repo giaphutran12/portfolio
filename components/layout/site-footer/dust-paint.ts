@@ -1,5 +1,5 @@
 import { BOX, Dust, NUMBERS } from './dust'
-import { type Painter, programOf } from './gl'
+import { Brush, NOISE, type Painter } from './gl'
 
 /** One piece: a hopping grain is a short stroke, dust is a torn soft cloud. */
 const VERTEX = `#version 300 es
@@ -31,20 +31,7 @@ in vec2 kind;
 uniform vec3 paper;
 uniform float time;
 out vec4 color;
-
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
+${NOISE}
 
 void main() {
   float round_ = max(0.0, 1.0 - dot(spot, spot));
@@ -61,49 +48,20 @@ void main() {
 
 /** Dust between the two armies, as the wind lifts it. */
 export function dustPainter(canvas: HTMLCanvasElement): Painter | null {
-  const gl = canvas.getContext('webgl2')
-  if (!gl) return null
-  const program = programOf(gl, {
+  const brush = Brush.on(canvas, {
     name: 'dust',
     vertex: VERTEX,
     fragment: FRAGMENT,
   })
-  if (!program) return null
-  const uniform = (name: string) => gl.getUniformLocation(program, name)
-  const [wideAt, boxAt, paperAt, timeAt] = [
-    uniform('wide'),
-    uniform('box'),
-    uniform('paper'),
-    uniform('time'),
-  ]
-  const attribute = (name: string, stride: number, offset: number) => {
-    const where = gl.getAttribLocation(program, name)
-    gl.enableVertexAttribArray(where)
-    gl.vertexAttribPointer(
-      where,
-      stride ? 4 : 2,
-      gl.FLOAT,
-      false,
-      stride,
-      offset
-    )
-    gl.vertexAttribDivisor(where, stride ? 1 : 0)
-  }
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-    gl.STATIC_DRAW
-  )
-  attribute('corner', 0, 0)
-  let dust: Dust | null = null
-  let shape = 0
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-  attribute('where', NUMBERS * 4, 0)
-  attribute('what', NUMBERS * 4, 16)
+  if (!brush) return null
+  const { gl } = brush
+  brush.feedSquare()
+  const feedPieces = brush.feed({ where: 4, what: 4 }, true)
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
+  let dust: Dust | null = null
+  let shape = 0
   let time = 0
   return {
     draw: (seconds, { paper }) => {
@@ -114,24 +72,17 @@ export function dustPainter(canvas: HTMLCanvasElement): Painter | null {
         shape = wide
       }
       dust.move(seconds)
-      const { pieces, count } = dust
-      gl.bufferData(
-        gl.ARRAY_BUFFER,
-        pieces,
-        gl.DYNAMIC_DRAW,
-        0,
-        count * NUMBERS
-      )
-      gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.useProgram(program)
-      gl.uniform1f(wideAt, shape)
-      gl.uniform1f(timeAt, time)
-      gl.uniform2f(boxAt, BOX.top, BOX.height)
-      gl.uniform3f(paperAt, ...paper)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
+      feedPieces(dust.pieces, dust.count * NUMBERS)
+      brush.clear()
+      brush.set({
+        wide: [shape],
+        time: [time],
+        box: [BOX.top, BOX.height],
+        paper,
+      })
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dust.count)
       return true
     },
-    end: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
+    end: () => brush.end(),
   }
 }
