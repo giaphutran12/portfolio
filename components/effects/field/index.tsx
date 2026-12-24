@@ -150,14 +150,6 @@ function runInWorker(layer: HTMLElement) {
     const isOver = journey() > window.innerHeight * OVER_AFTER
     layer.dataset.over = isOver && !isPlain ? 'yes' : 'no'
     send({ type: 'mood', leaving, isVisible: !(document.hidden || isAway) })
-    if (isAway || leaving >= 1) return
-    const bodies = Array.from(
-      document.querySelectorAll('[data-pushes-field]'),
-      (element) => element.getBoundingClientRect()
-    )
-      .filter(({ top, bottom }) => bottom > 0 && top < window.innerHeight)
-      .map(({ left, top, right, bottom }) => ({ left, top, right, bottom }))
-    send({ type: 'bodies', bodies })
   }
   const onScroll = () => {
     const by = window.scrollY - scrollY

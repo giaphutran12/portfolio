@@ -16,18 +16,10 @@ const PUSH_RADIUS = 230
 const STANDING_PUSH = 1.25
 const MOVING_PUSH = 0.12
 const SWEEP_ALONG = 0.035
-const BODY_REACH = 150
 const FRAME = 1000 / 60
 
 /** Floats per point in `vertices`: x, y, heat, line number. */
 export const STRIDE = 4
-
-export interface Body {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
 
 export interface Pusher {
   x: number
@@ -59,15 +51,10 @@ export class Wireframe {
     this.shift = new Float32Array(points * 2)
     this.speed = new Float32Array(points * 2)
     this.vertices = new Float32Array(points * STRIDE)
-    this.step(0, [], [], 0)
+    this.step(0, [], 0)
   }
 
-  step(
-    elapsed: number,
-    pushers: readonly Pusher[],
-    bodies: readonly Body[],
-    scrolled: number
-  ) {
+  step(elapsed: number, pushers: readonly Pusher[], scrolled: number) {
     this.time += elapsed
     const { shift, speed, vertices, noise, time } = this
     const { sway, turns } = this.look
@@ -106,15 +93,6 @@ export class Wireframe {
               near * (STANDING_PUSH + Math.min(pace2, 60) * MOVING_PUSH)
             pushX += (dx / distance) * force + pusher.vx * near * SWEEP_ALONG
             pushY += (dy / distance) * force + pusher.vy * near * SWEEP_ALONG
-          }
-
-          for (const body of bodies) {
-            if (baseY < body.top - 40 || baseY > body.bottom + 40) continue
-            const middle = (body.left + body.right) / 2
-            const side = baseX < middle ? -1 : 1
-            const outside = side < 0 ? body.left - baseX : baseX - body.right
-            if (outside > BODY_REACH) continue
-            pushX += side * (1 - Math.max(outside, 0) / BODY_REACH) * 0.7
           }
 
           for (const axis of [0, 1] as const) {

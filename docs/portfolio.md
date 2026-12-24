@@ -94,7 +94,7 @@ is no smoke in the header or the footer: Edward found it too busy.
 
 | File | What |
 |------|------|
-| `wireframe.ts` | The gold lines as cloth on springs. The pointer, scrolling and anything marked `data-pushes-field` shove them. |
+| `wireframe.ts` | The gold lines as cloth on springs. Scrolling shoves them, and without real graphics the pointer too. |
 | `ribbons.ts` | Draws the lines. |
 | `plain.ts` | Draws the lines without WebGL. |
 | `signal.ts` | Tells the koi and the opening whether this device has real graphics, and carries the koi's positions back so the lines part around them. |

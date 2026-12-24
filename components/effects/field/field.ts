@@ -8,7 +8,7 @@ import { Smoke } from './smoke'
 import { bestOf, isFastEnough, timeGraphics, whenReady } from './speed-test'
 import { Finger, type Piece, type Point, shareOut } from './stroke'
 import { STEP, Surface } from './surface'
-import { type Body, POND, Wireframe } from './wireframe'
+import { POND, Wireframe } from './wireframe'
 
 const PLAIN_FRAME_GAP = 28
 /** Nothing moves: half the frames, and only the ink still drifts. */
@@ -139,7 +139,6 @@ export class Field {
   private finger = new Finger()
   private rings: Ring[] = []
   judged: { frames: number; ms: number } | null = null
-  private bodies: readonly Body[] = []
   private swum: Swum[] = []
   private scrolled = 0
   /** 0 at the top of the page, 1 where only the koi's water is left. */
@@ -240,10 +239,6 @@ export class Field {
     this.wake()
   }
 
-  setBodies(bodies: readonly Body[]) {
-    this.bodies = bodies
-  }
-
   /** Koi make the same wakes as a finger, only smaller. */
   setSwimmers(swimmers: readonly SwimmerSpot[]) {
     for (const { x, y, vx, vy } of swimmers) {
@@ -321,7 +316,6 @@ export class Field {
       this.wireframe.step(
         Math.min(elapsed, 50),
         isPlain ? this.plainPushers() : [],
-        this.bodies,
         Math.max(-90, Math.min(90, this.scrolled)) * (isPlain ? 1 : 0.3)
       )
     }

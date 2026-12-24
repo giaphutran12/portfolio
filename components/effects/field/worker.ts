@@ -15,7 +15,6 @@ function tell(data: FieldMessage) {
   else if (data.type === 'leave') field.leave()
   else if (data.type === 'scroll') field.scroll(data.by)
   else if (data.type === 'swimmers') field.setSwimmers(data.swimmers)
-  else if (data.type === 'bodies') field.setBodies(data.bodies)
   else if (data.type === 'mood') field.setMood(data.leaving, data.isVisible)
 }
 
