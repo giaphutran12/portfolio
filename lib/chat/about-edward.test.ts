@@ -32,6 +32,13 @@ describe('what Edward said in public', () => {
     ['Does he write his LinkedIn posts with AI?', 'his-posts'],
     ['What has he done recently?', 'content-machine-win'],
     ['Has he been to a live MMA fight?', 'fight-team'],
+    ['Is he religious?', 'faith'],
+    ['What does Ave Christus Rex mean?', 'faith'],
+    ['When did he move back to Vietnam?', 'back-in-vietnam'],
+    ['How old is he?', 'age'],
+    ['What does he look for when he hires?', 'gamers-as-engineers'],
+    ['What is PortPal and why did he build it?', 'portpal'],
+    ['Did he ever get dengue?', 'dengue'],
   ])('%s', (question, id) => {
     expect(found(question)).toContain(id)
   })
