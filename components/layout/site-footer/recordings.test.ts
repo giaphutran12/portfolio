@@ -153,24 +153,24 @@ function recordingCanvas(size: { width: number; height: number }) {
   return { canvas: canvas as unknown as HTMLCanvasElement, drawn }
 }
 
-/** A pen that draws nothing, and remembers every stroke. */
+/** A pen that draws nothing, and remembers how it stood at every stroke. */
 function recordingPen(size: { width: number; height: number }) {
   const strokes: number[] = []
-  const pen = new Proxy(
-    {},
-    {
-      get:
-        () =>
-        (...values: unknown[]) => {
-          for (const one of values)
-            if (typeof one === 'number') strokes.push(one)
-        },
-      set: (_, __, value) => {
-        if (typeof value === 'number') strokes.push(value)
-        return true
-      },
-    }
-  )
+  const settings: Record<string, unknown> = {}
+  let moves: number[] = []
+  const pen = new Proxy(settings, {
+    get: (_, key: string) => {
+      if (key === 'stroke' || key === 'fill') {
+        const { globalAlpha, lineWidth } = settings
+        return () =>
+          strokes.push(...moves, Number(globalAlpha), Number(lineWidth))
+      }
+      return (...values: number[]) => {
+        if (key === 'setTransform' || key === 'resetTransform') moves = []
+        moves.push(...values)
+      }
+    },
+  })
   const canvas = { ...size, getContext: () => pen }
   return { canvas: canvas as unknown as HTMLCanvasElement, strokes }
 }
