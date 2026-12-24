@@ -88,7 +88,6 @@ export class SwimmingBody {
   velocity = { x: 0, y: 0 }
   through = { x: 0, y: 0 }
   pulls: Pull[]
-  bend = 0
 
   constructor(count: number, build: Build, phase: number) {
     this.build = build
@@ -146,7 +145,6 @@ export class SwimmingBody {
     const nose = this.links[0]
     this.velocity = { x: nose?.vx ?? 0, y: nose?.vy ?? 0 }
     this.trail.fill({ bend: 0, roll, depth })
-    this.bend = 0
   }
 
   driftWith(flow: Flow) {
@@ -212,7 +210,6 @@ export class SwimmingBody {
     const speed = Math.max(this.noseSpeed, build.length * 1.15)
     trail.add(speed * seconds, { bend, roll, depth })
     this.tense(beat.waves)
-    this.bend = bend
   }
 
   private get noseSpeed(): number {

@@ -114,6 +114,29 @@ const TIP = { from: 0.7, mostTurn: 0.5, reach: 2, rounds: 80 } as const
 const MANE_TURN = [-0.3, -0.35] as const
 const HEAD_SIZE = 1.04
 
+interface Rig {
+  legs: readonly Leg[]
+  seats: readonly number[]
+}
+
+const NO_LEGS: Rig = { legs: [], seats: [] }
+
+function writeStrand(
+  { data, width }: Rows,
+  row: number,
+  knots: readonly Knot[]
+) {
+  for (let k = 0; k < width; k++) {
+    const [from, toNext] = rowBefore(knots.length, k / (width - 1))
+    const along = (read: (knot: Knot) => number) =>
+      splineAlong(knots, from, toNext, read)
+    data.set(
+      [along(({ x }) => x), along(({ y }) => y), along(({ z }) => z), 1],
+      (row * width + k) * 4
+    )
+  }
+}
+
 function turnedAbout(
   frame: Frame,
   [x, y]: readonly [number, number],
@@ -140,17 +163,12 @@ export class AnimalBody {
   head: HeadPose
   readonly windField = new WindField()
   readonly breeze: Point = { x: 0, y: 0 }
+  readonly halves = new Float32Array(SPINE_POINTS)
+  lump: Lump | null = null
   clock = 0
   strandCount = 0
 
-  constructor(
-    seed: number,
-    size: number,
-    { legs, seats }: { legs: readonly Leg[]; seats: readonly number[] } = {
-      legs: [],
-      seats: [],
-    }
-  ) {
+  constructor(seed: number, size: number, { legs, seats }: Rig = NO_LEGS) {
     this.seed = seed
     this.size = size
     this.legs = legs
@@ -180,8 +198,6 @@ export class AnimalBody {
   get canGrow() {
     return this.legs.length > 0
   }
-
-  lump: Lump | null = null
 
   private swelling(share: number): number {
     const { lump } = this
@@ -325,14 +341,17 @@ export class AnimalBody {
       ),
     }))
     windField.step(seconds, bodies)
+    this.feelBreeze(wind)
+  }
+
+  private feelBreeze(wind: number) {
+    const { windField, spine, breeze } = this
     for (const { x, y } of spine) {
       const blown = windField.at(x, y)
       breeze.x += (blown.x * wind) / spine.length
       breeze.y += (blown.y * wind) / spine.length
     }
   }
-
-  readonly halves = new Float32Array(SPINE_POINTS)
 
   carry(by: number, dx: number, dy: number) {
     for (const spot of this.spine) {
@@ -363,19 +382,10 @@ export class AnimalBody {
     return this.rooted
   }
 
-  writeStrands({ data, width }: Rows, first: number): number {
+  writeStrands(rows: Rows, first: number): number {
     for (const { strands, row } of this.rooted) {
       for (const [i, { knots }] of strands.entries()) {
-        const start = (first + row + i) * width
-        for (let k = 0; k < width; k++) {
-          const [from, toNext] = rowBefore(knots.length, k / (width - 1))
-          const along = (read: (knot: Knot) => number) =>
-            splineAlong(knots, from, toNext, read)
-          data.set(
-            [along(({ x }) => x), along(({ y }) => y), along(({ z }) => z), 1],
-            (start + k) * 4
-          )
-        }
+        writeStrand(rows, first + row + i, knots)
       }
     }
     return first + this.strandCount

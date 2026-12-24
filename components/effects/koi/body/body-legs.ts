@@ -11,7 +11,7 @@ import {
   unit,
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
-import type { AnimalBody } from './animal-body'
+import type { AnimalBody, SpinePoint } from './animal-body'
 import type { LegGrowth } from './growth'
 import {
   between,
@@ -67,30 +67,32 @@ function stepToward(last: Vec3, wanted: Vec3, most: number): Vec3 {
   return distance <= most ? wanted : add(last, change, most / distance)
 }
 
+const distanceTo = ({ x, y, z }: SpinePoint, spot: Vec3) =>
+  Math.sqrt((spot[0] - x) ** 2 + (spot[1] - y) ** 2 + (spot[2] - z) ** 2)
+
 export function gapToSkin(
   { spine, halves }: AnimalBody,
   { ankle, palm, toes }: LegShape,
   share: number
 ): { gap: number; way: Vec3 } {
-  let gap = Number.POSITIVE_INFINITY
-  let way: Vec3 = [0, 0, 1]
   const spots = [ankle, palm, ...toes.map(({ knuckle }) => knuckle)]
+  let gap = Number.POSITIVE_INFINITY
+  let nearest = 0
+  let touched = ankle
   for (let i = 0; i < spine.length; i += 2) {
-    const skin = spine[i]
-    if (!skin) continue
-    const half = halves[i] ?? 0
-    for (const [x, y, z] of spots) {
-      const dx = x - skin.x
-      const dy = y - skin.y
-      const dz = z - skin.z
-      const here = Math.sqrt(dx * dx + dy * dy + dz * dz) - half
+    const skin = spine[i] as SpinePoint
+    for (const spot of spots) {
+      const here = distanceTo(skin, spot) - (halves[i] ?? 0)
       if (here >= gap) continue
       gap = here
-      const isNear = Math.abs(i / (spine.length - 1) - share) < 0.12
-      way = [dx, dy, isNear ? dz : dz * 3]
+      nearest = i
+      touched = spot
     }
   }
-  return { gap, way: unit(way) }
+  const { x, y, z } = spine[nearest] as SpinePoint
+  const isAtSeat = Math.abs(nearest / (spine.length - 1) - share) < 0.12
+  const [dx, dy, dz] = take(touched, [x, y, z])
+  return { gap, way: unit([dx, dy, isAtSeat ? dz : dz * 3]) }
 }
 
 export class BodyLegs {
@@ -129,13 +131,13 @@ export class BodyLegs {
     const hold = this.body.holdAt(share)
     const seat = seatOf(hold, leg.plan.flank)
     const rowed = this.rowingStance(leg, i, loose, rowing)
-    const stance = flattened(rowed, seat, loose)
     const half = mix(hold.half, this.commonHalf, clamp(loose))
     const held = {
       ...legGrowth,
       grip: loose * (0.3 + 0.3 * Math.sin(this.stroke + i * 1.9)),
       scale: half / leg.home,
     }
+    const stance = flattened(rowed, seat, loose)
     return { leg, hold, seat, stance, held, share }
   }
 

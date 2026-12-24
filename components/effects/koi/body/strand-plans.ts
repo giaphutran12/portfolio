@@ -21,32 +21,36 @@ const growingTo = (to: Vec3, from: Vec3) => ({
   grows: [from, to] as const,
 })
 
-export function maneOf(seed: number): StrandGroup[] {
-  return SIDES.map((side) => ({
-    place: 'mane' as const,
-    grows: 'mane' as const,
-    plans: Array.from({ length: MANE_EACH_SIDE }, (_, i) => {
-      const low = i / (MANE_EACH_SIDE - 1)
-      const wild = chance(seed + i * 3.7 + side)
-      return {
-        ...growingTo(
-          [
-            -1.15 - 0.45 * wild,
-            mix(0.5, -0.72, low),
-            side * (0.2 + 0.5 * Math.sin((0.1 + low * 0.7) * Math.PI)),
-          ],
-          [-0.47, -0.36, 0]
-        ),
-        way: unit([-1, mix(0.3, -0.24, low), side * 0.1]),
-        tip: unit([-1, mix(0.7, -0.1, low) * (wild - 0.25), 0]),
-        length: mix(2.3, 1.7, low) * (0.6 + 0.8 * wild),
-        knots: 8,
-        firm: 0.5,
-        drag: 2.8,
-      }
-    }),
-  }))
+const plansOf = (count: number, planAt: (i: number) => StrandPlan) =>
+  Array.from({ length: count }, (_, i) => planAt(i))
+
+function maneLock(wild: number, side: number, i: number): StrandPlan {
+  const low = i / (MANE_EACH_SIDE - 1)
+  const arch = Math.sin((0.1 + low * 0.7) * Math.PI)
+  const root: Vec3 = [
+    -1.15 - 0.45 * wild,
+    mix(0.5, -0.72, low),
+    side * (0.2 + 0.5 * arch),
+  ]
+  return {
+    ...growingTo(root, [-0.47, -0.36, 0]),
+    way: unit([-1, mix(0.3, -0.24, low), side * 0.1]),
+    tip: unit([-1, mix(0.7, -0.1, low) * (wild - 0.25), 0]),
+    length: mix(2.3, 1.7, low) * (0.6 + 0.8 * wild),
+    knots: 8,
+    firm: 0.5,
+    drag: 2.8,
+  }
 }
+
+export const maneOf = (seed: number): StrandGroup[] =>
+  SIDES.map((side) => ({
+    place: 'mane',
+    grows: 'mane',
+    plans: plansOf(MANE_EACH_SIDE, (i) =>
+      maneLock(chance(seed + i * 3.7 + side), side, i)
+    ),
+  }))
 
 const LIP: Record<'koi' | 'dragon', Vec3> = {
   koi: [0.94, -0.07, 0.12],
@@ -76,42 +80,42 @@ const WHISKER_WAYS: readonly (readonly Vec3[])[] = CURVES.map((dots) =>
   })
 )
 
-export function whiskersOf(): StrandGroup[] {
-  return SIDES.map((side) => ({
+const whisker = (side: number): StrandPlan => ({
+  root: [LIP.koi[0], LIP.koi[1], side * LIP.koi[2]],
+  way: unit([0.75, -0.35, side]),
+  tip: unit([-1, 0.25, side * 0.3]),
+  length: side < 0 ? 5.4 : 6.6,
+  knots: WHISKER_KNOTS,
+  firm: 0.8,
+  drag: 3.4,
+})
+
+export const whiskersOf = (): StrandGroup[] =>
+  SIDES.map((side) => ({
     place: 'head',
     grows: 'whiskers',
-    plans: [
-      {
-        root: [LIP.koi[0], LIP.koi[1], side * LIP.koi[2]],
-        way: unit([0.75, -0.35, side]),
-        tip: unit([-1, 0.25, side * 0.3]),
-        length: side < 0 ? 5.4 : 6.6,
-        knots: WHISKER_KNOTS,
-        firm: 0.8,
-        drag: 3.4,
-      },
-    ],
+    plans: [whisker(side)],
   }))
-}
 
-export function beardOf(seed: number): StrandGroup[] {
-  return SIDES.map((side) => ({
+const beardHair = (wild: number, side: number, i: number): StrandPlan => ({
+  ...growingTo(
+    [1.22 - 0.12 * i, -2.05 + 0.08 * i, side * (0.02 + 0.07 * i)],
+    [0.55, -0.28, 0]
+  ),
+  way: unit([-0.35 - 0.12 * i, -1, side * 0.12]),
+  tip: unit([-1, -0.3, side * 0.08]),
+  length: (1.0 - 0.1 * i) * (0.7 + 0.6 * wild),
+  knots: 6,
+  firm: 0.4,
+  drag: 3,
+})
+
+export const beardOf = (seed: number): StrandGroup[] =>
+  SIDES.map((side) => ({
     place: 'jaw',
     grows: 'mane',
-    plans: Array.from({ length: 4 }, (_, i) => ({
-      ...growingTo(
-        [1.22 - 0.12 * i, -2.05 + 0.08 * i, side * (0.02 + 0.07 * i)],
-        [0.55, -0.28, 0]
-      ),
-      way: unit([-0.35 - 0.12 * i, -1, side * 0.12]),
-      tip: unit([-1, -0.3, side * 0.08]),
-      length: (1.0 - 0.1 * i) * (0.7 + 0.6 * chance(seed + i * 2.3 + side)),
-      knots: 6,
-      firm: 0.4,
-      drag: 3,
-    })),
+    plans: plansOf(4, (i) => beardHair(chance(seed + i * 2.3 + side), side, i)),
   }))
-}
 
 const FINS = [
   { leg: 0, side: -1, rays: 7, length: 1.15, out: 0.5 },
@@ -121,45 +125,48 @@ const FINS = [
 ] as const
 const TAIL_RAYS = 11
 
-export function finsOf(): StrandGroup[] {
-  return FINS.map(({ leg, side, rays, length, out }) => ({
-    place: { leg },
-    grows: 'fins',
-    plans: Array.from({ length: rays }, (_, i) => {
-      const share = i / (rays - 1)
-      const arch = Math.sin((0.25 + share * 0.6) * Math.PI)
-      return {
-        root: [0.12 - share * 0.24, -0.12, side * (out - share * 0.05)],
-        way: unit([-0.4, -0.1, side]),
-        tip: unit([-1, 0, side * 0.4]),
-        length: length * (0.62 + 0.38 * arch),
-        knots: 7,
-        firm: 0.5,
-        drag: 6,
-      }
-    }),
-  }))
-}
-
-export function tailOf(): StrandGroup {
+function finRay(
+  { side, rays, length, out }: (typeof FINS)[number],
+  i: number
+): StrandPlan {
+  const share = i / (rays - 1)
+  const arch = Math.sin((0.25 + share * 0.6) * Math.PI)
   return {
-    place: 'tail',
-    grows: 'tail',
-    plans: Array.from({ length: TAIL_RAYS }, (_, i) => {
-      const open = (i / (TAIL_RAYS - 1)) * 2 - 1
-      const fork = Math.abs(open)
-      return {
-        root: [0.08, open * 0.03, open * 0.09],
-        way: unit([-1, open * 0.36, open * 0.9]),
-        tip: unit([-1, open * 0.1, open * 0.24]),
-        length: 0.92 + 0.85 * fork ** 1.3,
-        knots: 8,
-        firm: 0.3,
-        drag: 5,
-      }
-    }),
+    root: [0.12 - share * 0.24, -0.12, side * (out - share * 0.05)],
+    way: unit([-0.4, -0.1, side]),
+    tip: unit([-1, 0, side * 0.4]),
+    length: length * (0.62 + 0.38 * arch),
+    knots: 7,
+    firm: 0.5,
+    drag: 6,
   }
 }
+
+export const finsOf = (): StrandGroup[] =>
+  FINS.map((fin) => ({
+    place: { leg: fin.leg },
+    grows: 'fins',
+    plans: plansOf(fin.rays, (i) => finRay(fin, i)),
+  }))
+
+function tailRay(i: number): StrandPlan {
+  const open = (i / (TAIL_RAYS - 1)) * 2 - 1
+  return {
+    root: [0.08, open * 0.03, open * 0.09],
+    way: unit([-1, open * 0.36, open * 0.9]),
+    tip: unit([-1, open * 0.1, open * 0.24]),
+    length: 0.92 + 0.85 * Math.abs(open) ** 1.3,
+    knots: 8,
+    firm: 0.3,
+    drag: 5,
+  }
+}
+
+export const tailOf = (): StrandGroup => ({
+  place: 'tail',
+  grows: 'tail',
+  plans: plansOf(TAIL_RAYS, tailRay),
+})
 
 export function aimStrands(
   group: StrandGroup,
