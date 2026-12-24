@@ -1,5 +1,5 @@
-import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
 import { chance, mix } from '@/components/effects/koi/shared/numbers'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 import type { StrandPlan } from './strand'
 
 /** Where a soft part is rooted: on the head, the jaw, the tail, or a fin. */

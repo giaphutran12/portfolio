@@ -1,9 +1,9 @@
-import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
 import {
   clamp,
   mix,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 
 const STEPS = 26
 /** Pixels between two places, and how often a tight turn is opened. */

@@ -1,9 +1,9 @@
-import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
 import type { Flight } from '@/components/effects/koi/flying/flight'
 import { roundWay } from '@/components/effects/koi/motion/shortest-turn-path'
 import { Ride } from '@/components/effects/koi/motion/smooth-path'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 
 import type { Scene } from './fall-scene'
 

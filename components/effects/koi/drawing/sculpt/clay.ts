@@ -1,5 +1,5 @@
-/** Clay: a shape as a distance. Negative inside, zero on the skin. */
-export type Vec = readonly [x: number, y: number, z: number]
+import type { Vec } from '@/components/effects/koi/shared/vectors'
+
 export type Clay = (x: number, y: number, z: number) => number
 
 export const lerp = (from: number, to: number, share: number) =>

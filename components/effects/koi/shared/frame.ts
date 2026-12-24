@@ -1,4 +1,4 @@
-import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
+import type { Vec } from './vectors'
 
 /** A place on a creature: where it is and which way its axes point. */
 export interface Frame {

@@ -1,4 +1,3 @@
-import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
 import {
   dot,
   type Frame,
@@ -13,6 +12,7 @@ import {
   mix,
   type Point,
 } from '@/components/effects/koi/shared/numbers'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 import {
   add,
   from,

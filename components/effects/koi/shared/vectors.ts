@@ -66,3 +66,6 @@ export const from = (axes: Axes, a: Vec3): Vec3 => [
   dot(axes[1], a),
   dot(axes[2], a),
 ]
+
+/** Clay: a shape as a distance. Negative inside, zero on the skin. */
+export type Vec = readonly [x: number, y: number, z: number]

@@ -1,5 +1,5 @@
-import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
 import type { Point } from '@/components/effects/koi/shared/numbers'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 
 const TURN = Math.PI * 2
 /** Radians between two places on a turn. */

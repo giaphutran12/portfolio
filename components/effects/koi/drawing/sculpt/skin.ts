@@ -1,4 +1,5 @@
-import { type Clay, slopeOf, type Vec } from './clay'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
+import { type Clay, slopeOf } from './clay'
 
 export interface Skin {
   points: Vec[]

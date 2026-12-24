@@ -1,4 +1,3 @@
-import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
 import {
   type Frame,
   plus,
@@ -6,6 +5,7 @@ import {
   wayIn,
 } from '@/components/effects/koi/shared/frame'
 import type { Point } from '@/components/effects/koi/shared/numbers'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 import type { Air } from './wind'
 
 /**

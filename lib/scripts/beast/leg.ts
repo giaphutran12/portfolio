@@ -3,7 +3,8 @@ import {
   LEG_SCALE,
   type Shape,
 } from '@/components/effects/koi/drawing/packed-shapes'
-import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
+
 import { normalsOf, type RawMesh, tidy } from './glb'
 import { opennessOf } from './shade'
 
