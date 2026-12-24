@@ -11,7 +11,7 @@ A folder may import the folders above it in this table, never one below.
 | `motion/` | How something with weight flies, smooth paths, following the window. Knows no animal. | `flight-motion.ts` | `world/world.test.ts` |
 | `body/` | The shape of the animal: spine, head, legs, fins, hair, and how grown each part is. | `animal-body.ts` | `body/wind.test.ts`, `falling/fall-scene.test.ts` for legs |
 | `page-parts/` | What is read from the page: words, border lines, covers, the koi of the loading screen. | `word-pictures.ts` | none, look at the page |
-| `drawing/` | Paints the animal: WebGL helpers, brush, shaders, packed shapes. `sculpt/` only serves `lib/scripts/beast`. | `animal-painter.ts` | none, look at the page |
+| `drawing/` | Paints the animal: WebGL helpers, brush, shaders, packed shapes. The scripts that bake those shapes are in `lib/scripts/beast`. | `animal-painter.ts` | `animal-painter.test.ts` |
 | `water/` | The river, the drawn water, and how words and films bend. | `pond.ts`, `river.ts` | `water/lens.test.ts` |
 | `swimming/` | A koi in the water: its wishes, its muscles, the other koi. | `swimmer.ts` | the lock, `-t swim` |
 | `eating/` | Food, the way to it, jaws, growing from it. | `food-planner.ts`, `meal.ts` | `eating/` |
@@ -41,7 +41,9 @@ bun test components/effects/koi/behaviour-lock -t dance
 - Do not read `recorded-behaviour.txt`. It is 180 KB of numbers.
 - Hair blown by wind is compared for ten seconds only. After that the last digit of a
   sine, which differs between machines, has grown into pixels.
-- It does not see what is drawn: `drawing/`, `water/` but the river, `page/` and
-  `page-parts/` need a look at the page.
+- It does not see what is drawn: `water/` but the river, `page/` and `page-parts/`
+  need a look at the page. For `drawing/`, `animal-painter.test.ts` compares every number
+  sent to the graphics card with `lib/scripts/beast-bench/painter-lock/recorded-numbers.txt`
+  (`record.ts` beside it writes a new one). It does not see the shaders: look at those.
 - `rear-bend.ts` measures how much the rear 45% of a body bends, and whether it is
   nearly straight.

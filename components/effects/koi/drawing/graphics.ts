@@ -1,4 +1,5 @@
 /** Small helpers over WebGL2. No library. */
+import { NumbersBetweenTicks } from './numbers-between-ticks'
 
 export interface Texture {
   texture: WebGLTexture
@@ -47,7 +48,7 @@ export class Shader {
   readonly gl: WebGL2RenderingContext
   readonly program: WebGLProgram
   private slots: Map<string, Slot> | null = null
-  parts: WebGLShader[]
+  private readonly parts: WebGLShader[]
 
   constructor(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
     this.gl = gl
@@ -74,26 +75,33 @@ export class Shader {
   /** Reads the names of its values. Waits if the card is not done. */
   open(): Map<string, Slot> {
     if (this.slots) return this.slots
-    const { gl, program, parts } = this
+    const { gl, parts } = this
     started.get(gl)?.delete(this)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      const reasons = parts.map((part) => gl.getShaderInfoLog(part) ?? '')
-      throw new Error(
-        `shader did not link: ${gl.getProgramInfoLog(program)} ${reasons.join(' ')}`
-      )
-    }
+    this.throwIfUnlinked()
     for (const part of parts) gl.deleteShader(part)
+    this.slots = this.readSlots()
+    return this.slots
+  }
+
+  private throwIfUnlinked() {
+    const { gl, program, parts } = this
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) return
+    const reasons = parts.map((part) => gl.getShaderInfoLog(part) ?? '')
+    throw new Error(
+      `shader did not link: ${gl.getProgramInfoLog(program)} ${reasons.join(' ')}`
+    )
+  }
+
+  private readSlots() {
+    const { gl, program } = this
     const slots = new Map<string, Slot>()
     const count: number = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS)
     for (let i = 0; i < count; i++) {
       const info = gl.getActiveUniform(program, i)
       if (!info) continue
-      slots.set(info.name.replace('[0]', ''), {
-        place: gl.getUniformLocation(program, info.name),
-        type: info.type,
-      })
+      const place = gl.getUniformLocation(program, info.name)
+      slots.set(info.name.replace('[0]', ''), { place, type: info.type })
     }
-    this.slots = slots
     return slots
   }
 
@@ -105,22 +113,22 @@ export class Shader {
     for (const [name, value] of Object.entries(values)) {
       const slot = slots.get(name)
       if (!slot) continue
-      const { place, type } = slot
-      if (typeof value === 'number') {
-        if (type === gl.INT) gl.uniform1i(place, value)
-        else gl.uniform1f(place, value)
-      } else if ('texture' in value) {
+      if (typeof value === 'number') gl.uniform1f(slot.place, value)
+      else if ('texture' in value) {
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, value.texture)
-        gl.uniform1i(place, unit)
+        gl.uniform1i(slot.place, unit)
         unit += 1
-      } else if (type === gl.FLOAT) gl.uniform1fv(place, value as number[])
-      else if (type === gl.FLOAT_VEC2) gl.uniform2fv(place, value as number[])
-      else if (type === gl.FLOAT_VEC3) gl.uniform3fv(place, value as number[])
-      else if (type === gl.FLOAT_VEC4) gl.uniform4fv(place, value as number[])
-      else if (type === gl.FLOAT_MAT3)
-        gl.uniformMatrix3fv(place, false, value as number[])
+      } else this.sendList(slot, value as Float32List)
     }
+  }
+
+  private sendList({ place, type }: Slot, list: Float32List) {
+    const { gl } = this
+    if (type === gl.FLOAT) gl.uniform1fv(place, list)
+    else if (type === gl.FLOAT_VEC2) gl.uniform2fv(place, list)
+    else if (type === gl.FLOAT_VEC3) gl.uniform3fv(place, list)
+    else if (type === gl.FLOAT_VEC4) gl.uniform4fv(place, list)
   }
 }
 
@@ -141,7 +149,7 @@ export const breathe = () =>
  */
 export async function shadersReady(
   gl: WebGL2RenderingContext,
-  tell: (share: number) => void = () => undefined
+  tell: (share: number) => void
 ) {
   const parallel = parallelOf(gl)
   const waiting = started.get(gl) ?? new Set<Shader>()
@@ -191,9 +199,14 @@ export async function cardIsIdle(gl: WebGL2RenderingContext) {
 
 type Kind = 'bytes' | 'halves' | 'pair'
 
-function setWrap(gl: WebGL2RenderingContext, edge: number) {
+function setSampling(
+  gl: WebGL2RenderingContext,
+  { edge, shrunk, enlarged }: { edge: number; shrunk: number; enlarged: number }
+) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, edge)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, edge)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, shrunk)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, enlarged)
 }
 
 /** A picture the graphics card can draw into. */
@@ -209,13 +222,11 @@ export function makeSurface(
   const frame = gl.createFramebuffer()
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texStorage2D(gl.TEXTURE_2D, levels, inside, width, height)
-  setWrap(gl, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE)
-  gl.texParameteri(
-    gl.TEXTURE_2D,
-    gl.TEXTURE_MIN_FILTER,
-    levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR
-  )
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  setSampling(gl, {
+    edge: repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
+    shrunk: levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
+    enlarged: gl.LINEAR,
+  })
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
   gl.framebufferTexture2D(
     gl.FRAMEBUFFER,
@@ -235,57 +246,30 @@ export function dropSurface(gl: WebGL2RenderingContext, surface: Surface) {
 }
 
 /** A sheet of numbers the shaders can read, four to a cell. */
-export class Sheet implements Texture {
+export class Sheet extends NumbersBetweenTicks implements Texture {
   readonly texture: WebGLTexture
-  readonly width: number
   readonly height: number
-  /** The numbers of this tick. */
-  data: Float32Array
-  private before: Float32Array
-  mixed: Float32Array
   private gl: WebGL2RenderingContext
 
   constructor(gl: WebGL2RenderingContext, width: number, height: number) {
+    super(width, height)
     this.gl = gl
-    this.width = width
     this.height = height
-    this.data = new Float32Array(width * height * 4)
-    this.before = new Float32Array(this.data.length)
-    this.mixed = new Float32Array(this.data.length)
     this.texture = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, this.texture)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, width, height)
-    for (const [name, value] of [
-      [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
-      [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
-      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-    ] as const) {
-      gl.texParameteri(gl.TEXTURE_2D, name, value)
-    }
-  }
-
-  /** A new tick begins: this tick becomes the last one. */
-  turn() {
-    const { data, before } = this
-    this.data = before
-    this.before = data
-  }
-
-  /** Something was put down elsewhere, so there is no way in between. */
-  hold() {
-    this.before.set(this.data)
+    setSampling(gl, {
+      edge: gl.CLAMP_TO_EDGE,
+      shrunk: gl.NEAREST,
+      enlarged: gl.NEAREST,
+    })
   }
 
   /** Sends the numbers of the moment between the last two ticks. */
   send(rows: number, share: number) {
-    const { gl, width, data, before, mixed } = this
     if (rows === 0) return
-    const count = rows * width * 4
-    for (let i = 0; i < count; i++) {
-      const from = before[i] ?? 0
-      mixed[i] = from + ((data[i] ?? 0) - from) * share
-    }
+    this.mixRows(rows, share)
+    const { gl, width, mixed } = this
     gl.bindTexture(gl.TEXTURE_2D, this.texture)
     gl.texSubImage2D(
       gl.TEXTURE_2D,
@@ -340,97 +324,4 @@ export function sendCopies(
 ) {
   gl.bindBuffer(gl.ARRAY_BUFFER, copies)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW)
-}
-
-/** A smooth-edged picture with depth, copied into a plain one when done. */
-export class Studio {
-  readonly picture: Surface
-  gl: WebGL2RenderingContext
-  private frame: WebGLFramebuffer
-  private color: WebGLRenderbuffer
-  private depth: WebGLRenderbuffer
-
-  constructor(
-    gl: WebGL2RenderingContext,
-    width: number,
-    height: number,
-    samples: number
-  ) {
-    this.gl = gl
-    const levels = Math.min(
-      6,
-      Math.floor(Math.log2(Math.max(width, height))) + 1
-    )
-    this.picture = makeSurface(gl, width, height, 'bytes', { levels })
-    this.frame = gl.createFramebuffer()
-    this.color = gl.createRenderbuffer()
-    this.depth = gl.createRenderbuffer()
-    const most = Math.min(samples, gl.getParameter(gl.MAX_SAMPLES) as number)
-    for (const [buffer, format] of [
-      [this.color, gl.RGBA8],
-      [this.depth, gl.DEPTH_COMPONENT24],
-    ] as const) {
-      gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
-      gl.renderbufferStorageMultisample(
-        gl.RENDERBUFFER,
-        most,
-        format,
-        width,
-        height
-      )
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
-    gl.framebufferRenderbuffer(
-      gl.FRAMEBUFFER,
-      gl.COLOR_ATTACHMENT0,
-      gl.RENDERBUFFER,
-      this.color
-    )
-    gl.framebufferRenderbuffer(
-      gl.FRAMEBUFFER,
-      gl.DEPTH_ATTACHMENT,
-      gl.RENDERBUFFER,
-      this.depth
-    )
-  }
-
-  open() {
-    const { gl, picture } = this
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
-    gl.viewport(0, 0, picture.width, picture.height)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clearDepth(1)
-    gl.depthMask(true)
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-  }
-
-  close() {
-    const { gl, picture } = this
-    const { width, height } = picture
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.frame)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, picture.frame)
-    gl.blitFramebuffer(
-      0,
-      0,
-      width,
-      height,
-      0,
-      0,
-      width,
-      height,
-      gl.COLOR_BUFFER_BIT,
-      gl.NEAREST
-    )
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.bindTexture(gl.TEXTURE_2D, picture.texture)
-    gl.generateMipmap(gl.TEXTURE_2D)
-  }
-
-  drop() {
-    const { gl } = this
-    dropSurface(gl, this.picture)
-    gl.deleteFramebuffer(this.frame)
-    gl.deleteRenderbuffer(this.color)
-    gl.deleteRenderbuffer(this.depth)
-  }
 }

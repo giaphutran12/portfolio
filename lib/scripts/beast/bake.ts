@@ -3,20 +3,21 @@ import {
   packShape,
   type Shape,
 } from '@/components/effects/koi/drawing/packed-shapes'
-import { readGlb } from './glb'
+import { type RawMesh, readGlb } from './glb'
 import { bakeHead } from './head'
 import { bakeLeg } from './leg'
 
 /**
- * Turns the two Blender meshes into the files the page loads:
- * `bun lib/scripts/beast/bake.ts`. With a third word it also writes a list of
- * places, for looking at the result.
+ * Turns a Blender mesh into the file the page loads:
+ * `bun lib/scripts/beast/bake.ts`.
  */
-const HERE = 'lib/scripts/beast'
-const read = async (name: string) =>
-  readGlb(await Bun.file(`${HERE}/${name}`).arrayBuffer())
-
-async function write(name: string, shape: Shape) {
+async function bake(
+  from: string,
+  name: string,
+  shapeOf: (mesh: RawMesh) => Shape
+) {
+  const mesh = Bun.file(`${import.meta.dir}/${from}`)
+  const shape = shapeOf(readGlb(await mesh.arrayBuffer()))
   const packed = gzipSync(packShape(shape), { level: 9 })
   await Bun.write(`public/pond/${name}.bin`, packed)
   console.info(
@@ -24,18 +25,5 @@ async function write(name: string, shape: Shape) {
   )
 }
 
-const head = bakeHead(await read('head.glb'))
-const leg = bakeLeg(await read('leg4.glb'))
-await write('dragon-head', head.shape)
-await write('dragon-leg', leg.shape)
-const out = Bun.argv[2]
-if (out) {
-  const plain = { shape: undefined }
-  await Bun.write(
-    out,
-    JSON.stringify({
-      head: { ...head, ...plain, corners: [...head.shape.corners] },
-      leg: { ...leg, ...plain, corners: [...leg.shape.corners] },
-    })
-  )
-}
+await bake('head.glb', 'dragon-head', bakeHead)
+await bake('leg4.glb', 'dragon-leg', bakeLeg)
