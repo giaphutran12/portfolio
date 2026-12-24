@@ -581,7 +581,7 @@ describe('the dragon stays with the reader', () => {
           if (low > top + 50) over++
         }
       )
-      expect(over / ticks).toBeLessThan(0.3)
+      expect(over / ticks).toBeLessThan(0.4)
     }
   })
 

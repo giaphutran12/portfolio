@@ -94,6 +94,8 @@ const HANDFUL = 34
 const LOYAL = 0.7
 /** So many pieces it weighs against each other, the handiest ones. */
 const MOST_CHOICES = 4
+/** With the food straight ahead he races to it, so much faster. */
+const DASH = 1.4
 /** Just before the food it leaps at it, so much faster. */
 const LUNGE = 0.9
 /** Seconds of flying on until it may turn as it likes again. */
@@ -301,10 +303,14 @@ export class Feeding {
     const lunges = rise(130, 40, far)
     const course = steer(plan, motion, food, plan.age, plan.from)
     if (course.isOn) plan.isOn = true
+    const dash = course.isOn
+      ? rise(0.4, 0.1, Math.abs(course.off)) * rise(190, 420, far)
+      : 0
     return {
       heading: course.heading,
       off: course.off,
-      speed: plan.gait.speed * (mix(1, 0.8, near) + LUNGE * lunges),
+      speed:
+        plan.gait.speed * (mix(1, 0.8, near) + LUNGE * lunges + DASH * dash),
       radius: plan.gait.radius,
       steady: 1,
       jaw: rise(280, 110, far) * GAPE,

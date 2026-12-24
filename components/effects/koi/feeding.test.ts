@@ -171,7 +171,8 @@ describe('a minute of feeding', () => {
       /** After a straight stretch, or a trip outside, he may turn anew. */
       expect(turning).toBeLessThan(300)
       expect(ring).toBeGreaterThan(740)
-      expect(flip).toBeLessThan(5.5)
+      /** The most is when he throws his head back to bite in a turn. */
+      expect(flip).toBeLessThan(6.6)
       expect(world.beat).toBe('fly')
       expect(share).toBeGreaterThan(0.12)
       expect(Number.isFinite(world.flight.x + world.flight.heading)).toBe(true)
