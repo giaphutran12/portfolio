@@ -2,7 +2,7 @@ import { BOX, Dust, NUMBERS } from './dust'
 import { type Painter, programOf } from './gl'
 
 /** One piece: a hopping grain is a short stroke, dust is a torn soft cloud. */
-export const VERTEX = `#version 300 es
+const VERTEX = `#version 300 es
 in vec2 corner;
 in vec4 where;
 in vec4 what;
@@ -23,7 +23,7 @@ void main() {
   gl_Position = vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, 0.0, 1.0);
 }`
 
-export const FRAGMENT = `#version 300 es
+const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 spot;
 in float strength;

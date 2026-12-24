@@ -182,7 +182,7 @@ export class Dust {
   }
 
   private lift() {
-    const { dice, grains, puffs, wide } = this
+    const { dice, grains, wide } = this
     for (let i = 0; i < TRIES * (0.3 + 0.4 * wide); i++) {
       const x = dice() * (wide + 0.1) - 0.1
       const deep = dice()
@@ -192,9 +192,7 @@ export class Dust {
       const roll = dice()
       if (roll > chance) continue
       const scale = scaleOf(deep)
-      if (roll < chance * 0.035 && puffs.length < MOST_PUFFS) {
-        this.puff(x, deep, wind)
-      }
+      if (roll < chance * 0.035) this.puff(x, deep, wind)
       if (grains.length >= MOST_GRAINS) continue
       if (dice() > 0.08 + this.ribbonAt(x, deep)) continue
       grains.push({
