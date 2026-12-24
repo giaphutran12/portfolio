@@ -66,7 +66,8 @@ describe('the size of a canvas', () => {
     const canvas = { width: 300, height: 150 } as HTMLCanvasElement
     const hasChanged = fitCanvas(canvas, box, sharpest, widest)
     const again = fitCanvas(canvas, box, sharpest, widest)
-    return { ...canvas, hasChanged, again }
+    const { width, height } = canvas
+    return { width, height, hasChanged, again }
   }
 
   test('is as sharp as the screen, and tells once that it is empty', () => {
