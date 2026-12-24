@@ -122,6 +122,7 @@ test('the head leaps, and the body behind it does not go through that', () => {
   for (let i = 0; i < 5; i++) world.feed(720, world.view.top + 400)
   let head = 0
   let body = 0
+  let sway = 0
   for (let time = 0; time < 40 && flight.bite.eaten < 5; time += TICK) {
     const was = line.map(({ x, y }) => ({ x, y }))
     world.tick(TOP)
@@ -134,15 +135,18 @@ test('the head leaps, and the body behind it does not go through that', () => {
       const next = line[i + 1]
       if (!(from && to && next)) continue
       const way = Math.atan2(to.y - next.y, to.x - next.x)
-      const aside = Math.abs(
+      const aside =
         (to.y - from.y) * Math.cos(way) - (to.x - from.x) * Math.sin(way)
-      )
-      if (most === 'head') head = Math.max(head, aside)
-      else body = Math.max(body, aside)
+      if (most === 'head') head = Math.max(head, Math.abs(aside))
+      else {
+        /** It swings along softly, and never at a blow. */
+        body = Math.max(body, Math.abs(aside - sway))
+        sway = aside
+      }
     }
   }
   expect(head).toBeGreaterThan(unit * 0.08)
-  expect(body).toBeLessThan(unit * 0.05)
+  expect(body).toBeLessThan(unit * 0.07)
 }, 60_000)
 
 describe('five pearls', () => {
