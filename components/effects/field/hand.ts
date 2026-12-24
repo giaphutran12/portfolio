@@ -1,6 +1,7 @@
+import { lerp } from '@/utils/math'
 import type { Mark } from './brush'
 import { CURRENT_ROWS } from './smoke'
-import type { Piece, Point } from './stroke'
+import { lengthOf, type Piece, type Point, pathLength } from './stroke'
 import { STEP } from './surface'
 
 /** What one touch does to the water, the current and the ink. */
@@ -10,14 +11,16 @@ export interface Marks {
   ink: Mark[]
 }
 
+type Range = readonly [slow: number, fast: number]
+
 interface Touch {
   radius: number
-  /** Push on the surface, slow and at full speed. */
-  push: readonly [number, number]
-  /** Depth of the groove, slow and at full speed. */
-  groove: readonly [number, number]
-  /** Ink left behind, slow and at full speed. */
-  ink: readonly [number, number]
+  /** Push on the surface. */
+  push: Range
+  /** Depth of the groove. */
+  groove: Range
+  /** Ink left behind. */
+  ink: Range
   /** How firmly the water is dragged along. */
   grip: number
 }
@@ -50,11 +53,10 @@ const DROP_LIFE = 0.2
 /** Share of its own speed a touch gives to the water. */
 const DRAG = 0.55
 
-const mix = ([from, to]: readonly [number, number], share: number) =>
-  from + (to - from) * share
+const mix = ([slow, fast]: Range, share: number) => lerp(slow, fast, share)
 
-const lengthOf = ({ from, to }: Piece) =>
-  Math.hypot(to.x - from.x, to.y - from.y)
+const trembleOf = (fast: number, clock: number) =>
+  1 + 0.8 * (1 - fast) ** 3 * Math.sin(clock * RIPPLES_A_SECOND * 2 * Math.PI)
 
 /**
  * The marks of one step of a touch that went along `run` at `speed` pixels a
@@ -70,46 +72,37 @@ export function wakeOf(
     touch = FINGER,
   }: { speed: number; clock: number; height: number; touch?: Touch }
 ): Marks {
-  const marks: Marks = { press: [], stir: [], ink: [] }
-  const total = run.reduce((sum, piece) => sum + lengthOf(piece), 0)
-  if (total === 0) return marks
+  const { radius, grip } = touch
   const fast = Math.min(1, speed / FAST)
   const firm = Math.min(1, speed / SLOW)
-  const tremble =
-    1 + 0.8 * (1 - fast) ** 3 * Math.sin(clock * RIPPLES_A_SECOND * 2 * Math.PI)
-  const push = mix(touch.push, fast) * firm * tremble
+  const push = mix(touch.push, fast) * firm * trembleOf(fast, clock)
+  const pushPerPixel = push / pathLength(run)
   const cells = (speed * DRAG * CURRENT_ROWS) / height
-
-  for (const piece of run) {
-    const length = lengthOf(piece)
-    if (length === 0) continue
-    const { from, to } = piece
-    marks.press.push({
-      from,
-      to,
-      radius: touch.radius,
-      one: (push * length) / total,
-      two: mix(touch.groove, fast) * firm,
+  const groove = mix(touch.groove, fast) * firm
+  const ink = mix(touch.ink, fast) * firm
+  return {
+    press: run.map((piece) => ({
+      ...piece,
+      radius,
+      one: pushPerPixel * lengthOf(piece),
+      two: groove,
       three: 0,
-    })
-    marks.stir.push({
-      from,
-      to,
-      radius: touch.radius * 1.9,
-      one: ((to.x - from.x) / length) * cells,
-      two: (-(to.y - from.y) / length) * cells,
-      three: touch.grip,
-    })
-    marks.ink.push({
-      from,
-      to,
-      radius: touch.radius * (1 + 0.8 * fast),
-      one: mix(touch.ink, fast) * firm,
+    })),
+    stir: run.map((piece) => ({
+      ...piece,
+      radius: radius * 1.9,
+      one: ((piece.to.x - piece.from.x) / lengthOf(piece)) * cells,
+      two: ((piece.from.y - piece.to.y) / lengthOf(piece)) * cells,
+      three: grip,
+    })),
+    ink: run.map((piece) => ({
+      ...piece,
+      radius: radius * (1 + 0.8 * fast),
+      one: ink,
       two: 0.1 * fast,
       three: 0,
-    })
+    })),
   }
-  return marks
 }
 
 /** One step of a drop that hit the water `age` seconds ago. */
