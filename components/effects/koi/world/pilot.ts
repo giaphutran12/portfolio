@@ -18,7 +18,10 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
-import type { WindowView } from '@/components/effects/koi/shared/window-view'
+import {
+  HEADER_PX,
+  type WindowView,
+} from '@/components/effects/koi/shared/window-view'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 
 export const CRUISE = 330
@@ -60,8 +63,6 @@ const BITES = 0.7
 const STRIKES = { from: 5, each: 7, most: 6.5 } as const
 /** He flies slower while he eats, so that he is seen eating. */
 const SAVOURS = 0.62
-/** The bar of the page lies over the top of the window. */
-export const HEADER = 60
 const UP = -Math.PI / 2
 const DOWN = Math.PI / 2
 
@@ -363,7 +364,7 @@ export class Pilot {
     const isIn = ({ x, y }: Point) =>
       x > 0 &&
       x < view.width &&
-      y > view.top + HEADER &&
+      y > view.top + HEADER_PX &&
       y < view.top + view.height
     this.isOut = !isIn(flight.jawTips)
     this.gone =
@@ -386,7 +387,7 @@ export class Pilot {
     const isResting = surroundings.secondsSinceScroll > RESTS
     const margin = isResting ? LOOSE : MARGIN
     /** Turning round in a dive, it would slip under the bar of the page. */
-    const roof = dive.isBusy ? HEADER + MARGIN / 2 : margin
+    const roof = dive.isBusy ? HEADER_PX + MARGIN / 2 : margin
     const face = isResting ? 0 : mainAnimal.animalBody.unit * 1.5
     const fy = flight.y + Math.sin(flight.heading) * face
     const back = (a: number, b: number, low: number, high: number) =>
