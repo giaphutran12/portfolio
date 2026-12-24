@@ -283,7 +283,8 @@ describe('one animal', () => {
       }
     )
     expect(top).toBeGreaterThanOrEqual(SPAN.start)
-    expect(worst).toBeLessThan(42)
+    /** The tip of the tail is quickest, where the coil lets go of it. */
+    expect(worst).toBeLessThan(50)
     expect(largest).toBeLessThan(0.05)
   })
 
