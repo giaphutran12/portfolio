@@ -28,7 +28,9 @@ function tonesOf(picture: Element): Tones {
   let shades: Color = [1, 0, 0]
   for (const shade of ['night', 'gold'] as const) {
     const layer = picture.querySelector(`[data-shade="${shade}"]`)
-    const share = layer ? Number(getComputedStyle(layer).opacity) : 0
+    if (!layer) continue
+    const { display, opacity } = getComputedStyle(layer)
+    const share = display === 'none' ? 0 : Number(opacity)
     ink = blend(ink, TONES[shade].ink, share)
     paper = blend(paper, TONES[shade].paper, share)
     shades = blend(shades, shade === 'night' ? [0, 1, 0] : [0, 0, 1], share)
