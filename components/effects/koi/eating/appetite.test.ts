@@ -23,7 +23,7 @@ function worldAt(top: number, screen = LAPTOP) {
     fall: { top: SPAN.start, bottom: SPAN.start + screen.height },
   })
   world.fallScene.planCamera(screen.width, screen.height)
-  world.span = SPAN
+  world.fallStretch = SPAN
   world.start(top)
   return world
 }

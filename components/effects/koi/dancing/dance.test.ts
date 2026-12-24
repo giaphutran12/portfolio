@@ -41,7 +41,7 @@ function dancing(screen: Screen, { seed = 4, atWords = false } = {}) {
     fall: { top: 1000, bottom: 1000 + height },
   })
   world.fallScene.planCamera(width, height)
-  world.span = { start: 1000, travel: 2000 }
+  world.fallStretch = { start: 1000, travel: 2000 }
   world.start(TOP)
   if (atWords)
     world.lastWords = { x: width / 2, y: world.view.top + height / 2 }

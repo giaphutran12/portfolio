@@ -3,12 +3,12 @@ import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
 import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import type { DragonRig } from '@/components/effects/koi/falling/fall-scene'
 import {
-  findRules,
+  type BorderLine,
+  borderLineBox,
+  findBorderLines,
   putUnder,
-  type Rule,
-  ruleBox,
 } from '@/components/effects/koi/page-parts/border-lines'
-import { Lids } from '@/components/effects/koi/page-parts/covers'
+import { Covers } from '@/components/effects/koi/page-parts/covers'
 import {
   boxOf,
   findWords,
@@ -85,8 +85,8 @@ export class PondLife {
   readonly pond: Pond
   private pictures: WordPictures
   private words: Words[] = []
-  private rules: Rule[] = []
-  private lids = new Lids()
+  private rules: BorderLine[] = []
+  private lids = new Covers()
   private floats = new Floats(this.lids)
   private sections: { element: Element; ground: Band['ground'] }[] = []
   private seen = new Set<Element>()
@@ -213,7 +213,7 @@ export class PondLife {
       this.words.push(...findWords(part))
       yield
       if (part === footer) continue
-      this.rules.push(...findRules(part))
+      this.rules.push(...findBorderLines(part))
       yield
     }
     this.sections = Array.from(
@@ -433,7 +433,7 @@ export class PondLife {
       return { words, box }
     })
     const lines = this.rules.map((rule) => {
-      const box = ruleBox(rule)
+      const box = borderLineBox(rule)
       return {
         rule,
         isHidden: this.lids.hides(rule.element, box),
@@ -497,26 +497,26 @@ export class PondLife {
   /** The fall, as the camera of the scene sees it. */
   private fallView(): FallView | null {
     const { world, screen } = this
-    const { span, view, fallScene, activity, storyProgress } = world
-    if (!span || world.isFlying) return null
+    const { fallStretch, view, fallScene, activity, storyProgress } = world
+    if (!fallStretch || world.isFlying) return null
     const { climbs } = this
-    const left = (span.start - view.top) * (climbs ? -1 : 1)
+    const left = (fallStretch.start - view.top) * (climbs ? -1 : 1)
     if (left > screen.height * 1.25) return null
     const edge = climbs ? Math.min : Math.max
-    const middle = edge(span.start, view.top) + screen.height / 2
+    const middle = edge(fallStretch.start, view.top) + screen.height / 2
     /** From below all of the fall is in sight, from above its lip comes first. */
     const near = climbs ? 1 : rise(0.55, 0, left / screen.height)
     return {
       shot: fallScene.shotAt(activity === 'scene' ? storyProgress : 0),
       origin: [screen.width / 2, middle],
-      roof: span.start + mix(30, -420, near),
+      roof: fallStretch.start + mix(30, -420, near),
       dry: activity === 'scene' ? rise(0.35, 0.5, storyProgress) : 0,
     }
   }
 
   /** Thin lines a body touches. The pond draws those itself, bent. */
   private linesUnder(
-    places: readonly { rule: Rule; line: Line; isHidden: boolean }[],
+    places: readonly { rule: BorderLine; line: Line; isHidden: boolean }[],
     wet: readonly Box[]
   ): Line[] {
     const lines: Line[] = []

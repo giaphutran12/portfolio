@@ -2,7 +2,7 @@ import type { Box } from '@/components/effects/koi/shared/box'
 
 import {
   ClimbingWorld,
-  spanOf,
+  fallStretchOf,
 } from '@/components/effects/koi/world/climbing-world'
 import { World } from '@/components/effects/koi/world/world'
 
@@ -84,7 +84,7 @@ export function visitAt(screen: Screen, scroll: number): Visit {
     height: PAGE_HEIGHT_PX - FALL_TRAVEL_PX,
     fall: { top: FALL_START_PX, bottom: FALL_START_PX + screen.height },
   })
-  world.span = { start: FALL_START_PX, travel: FALL_TRAVEL_PX }
+  world.fallStretch = { start: FALL_START_PX, travel: FALL_TRAVEL_PX }
   layPage(world, screen)
   const lastWordsTop = world.waterHeightOf(LAST_WORDS_SCROLL_PX)
   world.lastWords = {
@@ -118,7 +118,7 @@ export function climbingVisitAt(screen: Screen, scroll: number): Visit {
     },
     isBelow: true,
   })
-  world.span = spanOf(true, {
+  world.fallStretch = fallStretchOf(true, {
     top: CLIMBING_FALL_TOP_PX,
     travel: FALL_TRAVEL_PX,
   })

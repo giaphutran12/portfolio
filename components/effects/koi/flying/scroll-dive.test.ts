@@ -40,7 +40,7 @@ function worldAt(top: number, { seed = 4, screen = SCREEN } = {}) {
     fall: { top: SPAN.start, bottom: SPAN.start + screen.height },
   })
   world.fallScene.planCamera(screen.width, screen.height)
-  world.span = SPAN
+  world.fallStretch = SPAN
   world.start(top)
   for (let time = 0; time < 5; time += TICK) world.tick(top)
   return world

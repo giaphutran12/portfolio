@@ -5,7 +5,7 @@ import type { Box } from '@/components/effects/koi/shared/box'
  * from behind it. What is behind it must not be drawn on the water, as the
  * water lies over the headline.
  */
-export class Lids {
+export class Covers {
   private found: HTMLElement[] = []
   private boxes: { lid: HTMLElement; bottom: number; top: number }[] = []
 

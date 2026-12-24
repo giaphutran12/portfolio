@@ -49,7 +49,7 @@ function fliesFor(seconds: number, screen: { width: number; height: number }) {
       fall: { top: SPAN.start, bottom: SPAN.start + screen.height },
     })
     world.fallScene.planCamera(screen.width, screen.height)
-    world.span = SPAN
+    world.fallStretch = SPAN
     world.start(FAR)
     for (let time = 0; time < seconds; time += TICK) {
       world.tick(FAR)
@@ -76,7 +76,7 @@ describe('the dragon does not fly through itself', () => {
       fall: { top: SPAN.start, bottom: SPAN.start + height },
     })
     world.fallScene.planCamera(width, height)
-    world.span = SPAN
+    world.fallStretch = SPAN
     world.start(top)
     for (let step = 0; step <= 60; step++) {
       const scroll = SPAN.start + SPAN.travel * (step / 60) * 0.999

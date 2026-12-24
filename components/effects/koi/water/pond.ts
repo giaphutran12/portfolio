@@ -11,7 +11,7 @@ import {
   sendCopies,
   type Texture,
 } from '@/components/effects/koi/drawing/graphics'
-import type { Rule } from '@/components/effects/koi/page-parts/border-lines'
+import type { BorderLine } from '@/components/effects/koi/page-parts/border-lines'
 import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
 import type { DrawnFood } from '@/components/effects/koi/shared/food'
@@ -66,7 +66,7 @@ export interface Calm extends Box {
 
 /** A thin line of the page, and where it is on the canvas. */
 export interface Line extends Box {
-  paint: Rule['paint']
+  paint: BorderLine['paint']
 }
 
 /** A film or a photo the surface bends, and where it is cut off. */

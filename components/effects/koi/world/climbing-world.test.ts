@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { TICK } from '@/components/effects/koi/shared/clock'
 
 import { River } from '@/components/effects/koi/water/river'
-import { ClimbingWorld, spanOf } from './climbing-world'
+import { ClimbingWorld, fallStretchOf } from './climbing-world'
 import type { Activity } from './world'
 
 const SCREEN = { width: 1440, height: 900 }
@@ -25,7 +25,7 @@ function worldAt(top: number) {
     isBelow: true,
   })
   world.fallScene.planCamera(SCREEN.width, SCREEN.height)
-  world.span = spanOf(true, FALL)
+  world.fallStretch = fallStretchOf(true, FALL)
   world.start(top)
   return world
 }
@@ -48,7 +48,7 @@ function climb(
 
 describe('the fall, met from below', () => {
   test('a page that runs down keeps its own numbers', () => {
-    expect(spanOf(false, FALL)).toEqual({ start: 12_000, travel: 7200 })
+    expect(fallStretchOf(false, FALL)).toEqual({ start: 12_000, travel: 7200 })
   })
 
   test('the water holds still while the reader climbs through the fall', () => {

@@ -1,4 +1,4 @@
-import type { Lids } from '@/components/effects/koi/page-parts/covers'
+import type { Covers } from '@/components/effects/koi/page-parts/covers'
 import type { Box } from '@/components/effects/koi/shared/box'
 
 import type { Film, Float } from '@/components/effects/koi/water/pond'
@@ -13,9 +13,9 @@ const SEARCHES = 500
 export class Floats {
   private found: readonly HTMLElement[] = []
   private foundAt = Number.NEGATIVE_INFINITY
-  private readonly lids: Lids
+  private readonly lids: Covers
 
-  constructor(lids: Lids) {
+  constructor(lids: Covers) {
     this.lids = lids
   }
 

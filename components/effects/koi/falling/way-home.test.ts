@@ -71,7 +71,7 @@ function goesBack(
     fall: { top: SPAN.start, bottom: SPAN.start + height },
   })
   world.fallScene.planCamera(width, height)
-  world.span = SPAN
+  world.fallStretch = SPAN
   world.start(far)
   for (let time = 0; time < 5; time += TICK) world.tick(far)
   const { animalBody } = world.mainAnimal

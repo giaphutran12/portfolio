@@ -49,7 +49,7 @@ function makeWorld(isDragon: boolean) {
     fall: { top: start, bottom: start + 700 },
   })
   next.fallScene.planCamera(view.width, view.height)
-  next.span = { start, travel: 2000 }
+  next.fallStretch = { start, travel: 2000 }
   next.start(START)
   return next
 }

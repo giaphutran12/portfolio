@@ -24,7 +24,7 @@ function flying({ width, height } = { width: 1440, height: 810 }, seed = 4) {
     fall: { top: 1000, bottom: 1810 },
   })
   world.fallScene.planCamera(view.width, view.height)
-  world.span = { start: 1000, travel: 2000 }
+  world.fallStretch = { start: 1000, travel: 2000 }
   world.start(TOP)
   for (let i = 0; i < 240; i++) world.tick(TOP)
   return world

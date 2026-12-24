@@ -1,7 +1,7 @@
 import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
 import type { Band } from '@/components/effects/koi/water/pond'
-import { spanOf } from '@/components/effects/koi/world/climbing-world'
+import { fallStretchOf } from '@/components/effects/koi/world/climbing-world'
 import type { World } from '@/components/effects/koi/world/world'
 import { holdPlace, isClimbing } from '@/lib/climb'
 
@@ -81,12 +81,13 @@ export function layRiver(
   const start = (rect?.top ?? 0) + scrollY
   const travel = (rect?.height ?? 0) - height
   const climbs = isClimbing()
-  world.span = travel > height ? spanOf(climbs, { top: start, travel }) : null
-  const top = world.span?.start ?? 0
+  world.fallStretch =
+    travel > height ? fallStretchOf(climbs, { top: start, travel }) : null
+  const top = world.fallStretch?.start ?? 0
   world.river.lay({
     width,
     height: document.documentElement.scrollHeight,
-    fall: world.span ? { top, bottom: top + height } : null,
+    fall: world.fallStretch ? { top, bottom: top + height } : null,
     isBelow: climbs,
   })
   world.fallScene.planCamera(width, height)

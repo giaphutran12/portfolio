@@ -79,7 +79,7 @@ const UP = -Math.PI / 2
 export type Activity = 'swim' | 'scene' | 'fly' | 'home'
 
 /** Where the page holds still for the scene, in page pixels. */
-export interface Span {
+export interface FallStretch {
   start: number
   /** How far the reader scrolls while it holds still. */
   travel: number
@@ -116,7 +116,7 @@ export class World {
   private readonly pilot: Pilot
   private readonly wayHome: WayHome
   view: WindowView
-  span: Span | null = null
+  fallStretch: FallStretch | null = null
   /** How much of the scene is behind the reader, 0 to 1, smoothed. */
   storyProgress = 0
   /** How fast the reader moves down the page, smoothed. */
@@ -184,19 +184,23 @@ export class World {
 
   /** From a height on the page to a height in the water. */
   waterHeightOf(y: number): number {
-    const { span } = this
-    return span ? y - clamp(y - span.start, 0, span.travel) : y
+    const { fallStretch } = this
+    return fallStretch
+      ? y - clamp(y - fallStretch.start, 0, fallStretch.travel)
+      : y
   }
 
   /** Share of the scene at a scroll, below 0 before and above 1 after it. */
   private storyProgressAt(scroll: number): number {
-    const { span } = this
-    return span ? (scroll - span.start) / span.travel : Number.NEGATIVE_INFINITY
+    const { fallStretch } = this
+    return fallStretch
+      ? (scroll - fallStretch.start) / fallStretch.travel
+      : Number.NEGATIVE_INFINITY
   }
 
   /** The reader comes to the fall from below, up the page. */
   private get climbs(): boolean {
-    return (this.span?.travel ?? 0) < 0
+    return (this.fallStretch?.travel ?? 0) < 0
   }
 
   /** Called once the river is laid and the screen is known. */
@@ -317,9 +321,9 @@ export class World {
 
   /** How near the fall is, 0 far away to 1 right here. */
   private get nearness(): number {
-    const { span, view } = this
-    if (!span) return 0
-    const left = Math.abs(span.start - view.top) / view.height
+    const { fallStretch, view } = this
+    if (!fallStretch) return 0
+    const left = Math.abs(fallStretch.start - view.top) / view.height
     return rise(APPROACH, 0.12, left)
   }
 
