@@ -395,7 +395,7 @@ the fallen cross upright, and Baldwin raising his hand.
 - Only opacity and transform move. Reduced motion: the flame and the view stand still, the drawing
   stays in `night`, and the scene changes only between visits.
 - The pond lies over it, but the dragon steers beside the people
-  (`peopleIn` in `components/effects/koi/life.ts`). Every scene must keep them in the
+  (`peopleIn` in `components/effects/koi/page/page-layout.ts`). Every scene must keep them in the
   left half.
 
 ## Project scenes

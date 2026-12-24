@@ -48,7 +48,11 @@ function errorOf(input: TextInput, value: string): FieldError {
   return { state: value !== '', message: `Invalid ${input.id || input.name}` }
 }
 
-function setAt<T>(set: Dispatch<SetStateAction<T[]>>, index: number, value: T) {
+function setAt<T>(
+  set: Dispatch<SetStateAction<T[]>>,
+  index: number,
+  value: NoInfer<T>
+) {
   set((prev) => {
     const next = [...prev]
     next[index] = value
