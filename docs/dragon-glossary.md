@@ -85,7 +85,7 @@ One thing, one name. Look here before you name something in
 ## Still to be renamed, by the lane that owns the file
 
 `Mark` and `Trail` (swimming), `Laid` (falling and flying),
-`one` for half the shorter side (dancing), `leapt` in `Chewing`,
+`one` for half the shorter side (dancing),
 `flow` for the current, `exit`, `glide`, `peak`, `gone` and `holding` in the pilot,
 `Way` in dancing and in the turn path, `rise` for a smooth step, and the locals still called
 `maw`, `crumb`, `rail`, `figure` and `off`. Constants without a unit get one when their

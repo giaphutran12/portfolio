@@ -1,4 +1,4 @@
-import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { clamp, rise } from '@/components/effects/koi/shared/numbers'
 import type { Flow } from '@/components/effects/koi/water/river'
 import { type TailBeat, TailRhythm } from './tail-rhythm'
 import { type Mark, Trail } from './trail'
@@ -27,8 +27,6 @@ export interface Build {
   length: number
   /** Share of the length that is skull and cannot bend. */
   skull: number
-  /** 0 koi, 1 dragon. */
-  dragon: number
 }
 
 export interface Drive {
@@ -37,8 +35,6 @@ export interface Drive {
   bend: number
   roll: number
   depth: number
-  /** Extra push from legs, pixels per second squared, along the body. */
-  legs: number
   /** Fins held out to brake, 0 to 1. */
   brake: number
   /** Pectoral fins turning the body, pixels per second squared. */
@@ -91,7 +87,7 @@ export class SwimmingBody {
   through = { x: 0, y: 0 }
   /** Forces of the water in the last step, for the bench. */
   pulls: Pull[]
-  private wasBend = 0
+  bend = 0
 
   constructor(count: number, build: Build, phase: number) {
     this.build = build
@@ -124,12 +120,11 @@ export class SwimmingBody {
   reshape(build: Build) {
     this.build = build
     const { links } = this
-    const { dragon } = build
     const last = links.length - 1
     for (const [i, link] of links.entries()) {
       const share = i / last
       const slim = 1 - rise(0.45, 1, share)
-      const heavy = mix(0.16 + 0.84 * slim, 0.3 + 0.7 * slim, dragon)
+      const heavy = 0.16 + 0.84 * slim
       link.light = 1 / heavy
       const fin = rise(0.86, 0.98, share)
       const chest = 1 - rise(0.15, 0.5, share)
@@ -137,7 +132,7 @@ export class SwimmingBody {
       link.across =
         ((TUNE.flank + TUNE.chest * chest) / heavy + fin * TUNE.fin) * small
       link.alongside = TUNE.along * small
-      link.firm = mix(0.25 + 0.75 * slim, 0.45 + 0.55 * slim, dragon)
+      link.firm = 0.25 + 0.75 * slim
     }
   }
 
@@ -156,7 +151,7 @@ export class SwimmingBody {
     }
     this.velocity = { x: cos * speed, y: sin * speed }
     this.trail.fill({ ...mark, bend: 0 })
-    this.wasBend = 0
+    this.bend = 0
   }
 
   /** Lies along a way it already has, nose first, swimming at a speed. */
@@ -188,7 +183,7 @@ export class SwimmingBody {
     const [nose] = links
     this.velocity = { x: nose?.vx ?? 0, y: nose?.vy ?? 0 }
     this.trail.fill({ bend: 0, roll: 0, depth: 0 })
-    this.wasBend = 0
+    this.bend = 0
   }
 
   shift(dx: number, dy: number) {
@@ -214,6 +209,10 @@ export class SwimmingBody {
       this.hold(part, i % 2 === 0)
       this.settle(part)
     }
+    this.measureSpeed()
+  }
+
+  private measureSpeed() {
     let vx = 0
     let vy = 0
     let wx = 0
@@ -238,9 +237,8 @@ export class SwimmingBody {
     if (!nose) return
     const forward =
       (nose.vx - nose.flow.x) * nose.tx + (nose.vy - nose.flow.y) * nose.ty
-    const { length, dragon, skull } = build
-    const slowest = mix(length * 1.15, 90, dragon)
-    trail.add(Math.max(forward, slowest) * seconds, { bend, roll, depth })
+    const { length, skull } = build
+    trail.add(Math.max(forward, length * 1.15) * seconds, { bend, roll, depth })
 
     const wave = (2 * Math.PI * beat.waves) / length
     const swing = length * TUNE.swing
@@ -251,27 +249,18 @@ export class SwimmingBody {
       const cell = rhythm.cells[i]
       if (!cell) continue
       const muscle = rise(skull * 0.8, skull + 0.06, share)
-      const grows = mix(
-        TUNE.front + (1 - TUNE.front) * share ** TUNE.curve,
-        0.35 + 0.65 * rise(0.05, 0.4, share) + 0.25 * share ** 3,
-        dragon
-      )
+      const grows = TUNE.front + (1 - TUNE.front) * share ** TUNE.curve
       const { bend: turn } = trail.read(Math.max(0, share - skull) * length)
       link.goal =
         muscle *
         gap *
         (Math.sin(cell.phase) * cell.power * strongest * grows + turn)
     }
-    this.wasBend = bend
+    this.bend = bend
   }
 
-  get bend() {
-    return this.wasBend
-  }
-
-  private feelWater(part: number, { legs, brake, fins }: Drive) {
-    const { links, pulls } = this
-    const calm = TUNE.calm
+  private feelWater(part: number, { brake, fins }: Drive) {
+    const { links } = this
     const last = links.length - 1
     for (const [i, link] of links.entries()) {
       const near = links[Math.max(0, i - 1)] ?? link
@@ -279,37 +268,37 @@ export class SwimmingBody {
       const dx = near.x - far.x
       const dy = near.y - far.y
       const size = Math.hypot(dx, dy) || 1
-      const tx = dx / size
-      const ty = dy / size
-      link.tx = tx
-      link.ty = ty
-      const { flow } = link
+      link.tx = dx / size
+      link.ty = dy / size
+      const { flow, tx, ty } = link
       const wx = link.vx - flow.x
       const wy = link.vy - flow.y
       const forward = wx * tx + wy * ty
       const aside = wx * -ty + wy * tx
-      const slowAside = 1 / (1 + part * (calm + link.across * Math.abs(aside)))
+      const slowAside =
+        1 / (1 + part * (TUNE.calm + link.across * Math.abs(aside)))
       const slowForward =
         1 /
         (1 +
           part * (TUNE.slow + brake * 2.4 + link.alongside * Math.abs(forward)))
-      const push = legs * part
-      const f = forward * slowForward + push
-      const share = i / last
-      const lever = leverAt(share)
-      const a = aside * slowAside + fins * lever * part
+      const f = forward * slowForward
+      const a = aside * slowAside + fins * leverAt(i / last) * part
       const nx = f * tx - a * ty + flow.x
       const ny = f * ty + a * tx + flow.y
-      const pull = pulls[i]
-      if (pull) {
-        pull.x = link.x
-        pull.y = link.y
-        pull.fx += (nx - link.vx) / link.light / (part * PARTS)
-        pull.fy += (ny - link.vy) / link.light / (part * PARTS)
-      }
-      link.vx = nx
-      link.vy = ny
+      this.speedUp(i, nx, ny, part * PARTS)
     }
+  }
+
+  private speedUp(i: number, vx: number, vy: number, seconds: number) {
+    const link = this.links[i]
+    const pull = this.pulls[i]
+    if (!(link && pull)) return
+    pull.x = link.x
+    pull.y = link.y
+    pull.fx += (vx - link.vx) / link.light / seconds
+    pull.fy += (vy - link.vy) / link.light / seconds
+    link.vx = vx
+    link.vy = vy
   }
 
   private move(part: number) {
