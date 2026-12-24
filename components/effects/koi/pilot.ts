@@ -81,7 +81,7 @@ export class Pilot {
   private diving = 0
   private peak = 0
   private wasDiving = false
-  /** How fast he is lifted off the people right now, pixels a second. */
+  /** How fast he is moved off the people right now, pixels a second, down is more. */
   private lifting = 0
   /** His head is out of the window. */
   private isOut = false
@@ -160,24 +160,31 @@ export class Pilot {
 
   /**
    * On a tall window the people stand right across it. His head keeps off them,
-   * but a body that has just come in can still hang there. It is lifted off.
+   * but a body that has just come in can still hang there. It is moved off, up
+   * or down, whichever side of them the reader sees more of.
    */
   private clearPeople() {
     const { flight, sky } = this
     const { leader, people, view } = sky
     let over = 0
+    const end = view.top + view.height
+    const foot = people ? people.top + people.height : 0
+    const isAbove = people !== null && people.top - view.top < end - foot
     if (people && people.width > view.width * 0.9) {
-      const low = Math.min(view.top + view.height, people.top + people.height)
+      const low = Math.min(end, foot)
       for (const { x, y } of leader.figure.line) {
         if (x > 0 && x < view.width && y > view.top && y < low) {
-          over = Math.max(over, y - people.top)
+          over = Math.max(over, isAbove ? foot - y : y - people.top)
         }
       }
     }
-    const room = flight.y - view.top - HEADER - MARGIN
-    const wanted = clamp(Math.min(over, room) * 2.4, 0, LIFTS)
+    const room = isAbove
+      ? end - MARGIN - flight.y
+      : flight.y - view.top - HEADER - MARGIN
+    const wanted =
+      clamp(Math.min(over, room) * 2.4, 0, LIFTS) * (isAbove ? 1 : -1)
     this.lifting += (wanted - this.lifting) * TICK * 5
-    if (this.lifting > 0.5) this.follow(-this.lifting * TICK)
+    if (Math.abs(this.lifting) > 0.5) this.follow(this.lifting * TICK)
   }
 
   /** It moves with the window, and so does the place it is on its way to. */
