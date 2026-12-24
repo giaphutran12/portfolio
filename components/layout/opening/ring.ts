@@ -3,8 +3,8 @@ export const OPENS_MS = 1100
 
 /**
  * A white koi swims once around and leaves a ring of ink behind it: the ring is
- * how much of the page is here. While nothing arrives it swims on the spot,
- * against the current. In the end the ring opens, and the page is behind it.
+ * how much of the page is here. While nothing arrives it swims on slowly, for as
+ * long as the page would wait. Then the ring opens, and the page is behind it.
  *
  * It stands in the page as text, so it moves before any other script is here.
  * `Count` says how far it is, in `--share` on the cover.
@@ -46,8 +46,8 @@ var began=performance.now(),last=began,done=0,opened=0;
 function draw(now){var state=root.dataset.opening;if(!state){canvas.width=0;return}
 var age=now-began,step=Math.min(50,now-last)/1000;last=now;
 var said=parseFloat(cover.style.getPropertyValue('--share'))||0;
-var goal=Math.max(said,.16*(1-Math.exp(-age/2600)));
-done=state==='done'?1:done+(goal-done)*Math.min(1,step*9);
+var goal=Math.max(said,.88*Math.min(1,age/9000));
+done=state==='done'?Math.min(1,done+step*5):done+(goal-done)*Math.min(1,step*9);
 var t=age/1000,unit=canvas.width/SIDE;
 pen.setTransform(unit,0,0,unit,canvas.width/2,canvas.height/2);pen.clearRect(-SIDE/2,-SIDE/2,SIDE,SIDE);
 ring(done);koi(TOP+done*TAU+LONG*.8/R,t);
