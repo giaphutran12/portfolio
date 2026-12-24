@@ -4,8 +4,7 @@ import type { Box } from '@/components/effects/koi/shared/box'
 import type { Film, Float } from '@/components/effects/koi/water/film-pictures'
 import { touches } from '@/components/effects/koi/water/touched-areas'
 
-const MOST_FILMS = 2
-const MOST_PHOTOS = 8
+const MOST = { films: 2, photos: 8 } as const
 /** Milliseconds between two searches of the page. */
 const SEARCHES = 500
 
@@ -64,8 +63,8 @@ export class Floats {
 
 function asManyAsTheCardTakes(films: readonly Film[]): Film[] {
   const isPlaying = ({ media }: Film) => media instanceof HTMLVideoElement
-  const playing = films.filter(isPlaying).slice(0, MOST_FILMS)
-  const photos = films.filter((film) => !isPlaying(film)).slice(0, MOST_PHOTOS)
+  const playing = films.filter(isPlaying).slice(0, MOST.films)
+  const photos = films.filter((film) => !isPlaying(film)).slice(0, MOST.photos)
   return [...playing, ...photos]
 }
 

@@ -73,7 +73,8 @@ export class FilmPictures {
   }
 
   /** Lets go of pictures of films and photos that are no longer bent. */
-  keepOnly(kept: ReadonlySet<Film['media']>) {
+  keepOnly(films: readonly Film[]) {
+    const kept = new Set(films.map(({ media }) => media))
     for (const [media, { texture }] of this.pictures) {
       if (kept.has(media)) continue
       this.gl.deleteTexture(texture)

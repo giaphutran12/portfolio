@@ -252,7 +252,6 @@ export class PondLife {
     const { floats, films } = page
 
     const river = { climbs, ...screen }
-    pond.forgetFilms(new Set(films.map(({ media }) => media)))
     pond.draw(bodiesOf(world), {
       top,
       fall: fallViewOf(world, river),

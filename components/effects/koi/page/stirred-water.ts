@@ -12,11 +12,8 @@ import {
 import type { Drip, Push } from '@/components/effects/koi/water/water-surface'
 import type { World } from '@/components/effects/koi/world/world'
 
-const RING_SECONDS = 0.24
-/** A ring is felt this far from its middle. */
-const RING_REACH = 260
-const WATER_SETTLES = 1.4
-const TRACE_GAP_MS = 180
+const RING = { seconds: 0.24, reachPx: 260 } as const
+const TRACE = { seconds: 1.4, gapMs: 180 } as const
 
 interface Ring {
   x: number
@@ -43,8 +40,8 @@ export class StirredWater {
   }
 
   age() {
-    this.rings = agedBy(this.rings, TICK, () => RING_SECONDS)
-    this.traces = agedBy(this.traces, TICK, () => WATER_SETTLES)
+    this.rings = agedBy(this.rings, TICK, () => RING.seconds)
+    this.traces = agedBy(this.traces, TICK, () => TRACE.seconds)
   }
 
   /**
@@ -67,9 +64,9 @@ export class StirredWater {
         around(swimmingBody.links, length * 0.42)
       ),
       ...(world.isFlying ? alongBody(world.mainAnimal.animalBody) : []),
-      ...this.rings.map((ring) => around([ring], RING_REACH)),
+      ...this.rings.map((ring) => around([ring], RING.reachPx)),
     ]
-    if (nowMs - this.tracedAtMs > TRACE_GAP_MS) {
+    if (nowMs - this.tracedAtMs > TRACE.gapMs) {
       this.tracedAtMs = nowMs
       for (const box of boxes) this.traces.push({ box, age: 0 })
     }

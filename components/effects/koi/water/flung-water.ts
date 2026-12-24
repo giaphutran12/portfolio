@@ -3,10 +3,8 @@ import type { WaterEffects } from '@/components/effects/koi/shared/water-effects
 import { agedBy } from './ageing'
 import type { CopyRow } from './passes'
 
-const MOST_DROPS = 300
-const MOST_STREAKS = 26
-const DROP_WEIGHT = 900
-const STREAK_SECONDS = 0.42
+const DROPS = { most: 300, weight: 900 } as const
+const STREAKS = { most: 26, seconds: 0.42 } as const
 
 type SplashPlan = Parameters<WaterEffects['splash']>[2]
 
@@ -38,7 +36,7 @@ export class FlungWater {
   splash(x: number, y: number, plan: SplashPlan, detail: number) {
     const count = Math.floor(plan.count * detail + this.dice())
     for (let i = 0; i < count; i++) {
-      if (this.drops.length >= MOST_DROPS) this.drops.shift()
+      if (this.drops.length >= DROPS.most) this.drops.shift()
       this.drops.push(this.flingDrop(x, y, plan))
     }
   }
@@ -64,18 +62,18 @@ export class FlungWater {
 
   /** Wind: one thin dry stroke that is gone in a moment. */
   streak(x: number, y: number, way: number, reach: number) {
-    if (this.streaks.length >= MOST_STREAKS) return
+    if (this.streaks.length >= STREAKS.most) return
     this.streaks.push({ x, y, way, reach, age: 0 })
   }
 
   step(seconds: number) {
     for (const drop of this.drops) {
-      drop.vy += DROP_WEIGHT * seconds
+      drop.vy += DROPS.weight * seconds
       drop.x += drop.vx * seconds
       drop.y += drop.vy * seconds
     }
     this.drops = agedBy(this.drops, seconds, ({ life }) => life)
-    this.streaks = agedBy(this.streaks, seconds, () => STREAK_SECONDS)
+    this.streaks = agedBy(this.streaks, seconds, () => STREAKS.seconds)
   }
 
   /** What there is to draw, one row for each: first the drops, then the wind. */
@@ -94,7 +92,7 @@ function markDrop({ x, y, vx, vy, age, life, size }: Drop): CopyRow {
 }
 
 function markStreak({ x, y, way, reach, age }: Streak): CopyRow {
-  const share = age / STREAK_SECONDS
+  const share = age / STREAKS.seconds
   const run = reach * share
   return [
     ...[x - Math.cos(way) * run, y - Math.sin(way) * run, way + Math.PI],

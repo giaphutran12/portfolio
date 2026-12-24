@@ -46,10 +46,11 @@ const QUIET_BAND = 2
 const PAINTED = { small: 0.3, large: 0.4 } as const
 /** Share of the travelling wave that small and large letters follow. */
 const SWAY = { small: 1.2, large: 1.7 } as const
-/** Of a picture only what is beside a body is seen, so that bends more. */
-const PICTURE_BEND = 1.4
-/** Small letters bend by this share, so a line at an edge can be read. */
-const SMALL_BEND = 0.5
+/**
+ * Small letters bend by this share, so a line at an edge can be read. Of a
+ * picture only what is beside a body is seen, so that bends more.
+ */
+const BEND = { small: 0.5, large: 1, picture: 1.4 } as const
 /** In the air it is farther off, so its shadow is too, and softer. */
 const SHADOW = {
   swimming: { shade: [5, 9], shadeSoft: 2.6 },
@@ -142,6 +143,8 @@ const paperOf = (bands: readonly Band[]) => ({
     bands.flatMap(({ ground }) => ground)
   ),
 })
+
+type Scene = ReturnType<Pond['sceneOf']>
 
 /** Draws the whole pond on one canvas over the page. */
 export class Pond {
@@ -239,6 +242,7 @@ export class Pond {
 
   draw(figures: readonly AnimalBody[], look: Look) {
     const { gl } = this
+    this.pictures.keepOnly(look.films)
     /** The bodies and the bend they make in the words move as one. */
     const top = look.top - look.ahead
     this.painter?.draw(figures, { size: this.area, top }, look.share)
@@ -295,7 +299,7 @@ export class Pond {
     }
   }
 
-  private drawFilm(film: Film, scene: ReturnType<Pond['sceneOf']>) {
+  private drawFilm(film: Film, scene: Scene) {
     const picture = this.pictures.read(film, scene)
     if (!picture) return
     const { texture, yields } = picture
@@ -310,17 +314,12 @@ export class Pond {
       crop: shape > frame ? [frame / shape, 1] : [1, shape / frame],
       lean: film.lean,
       corner: film.corner,
-      bend: PICTURE_BEND * yields,
+      bend: BEND.picture * yields,
       sway: SWAY.small * yields,
     })
   }
 
-  /** Lets go of pictures of films and photos that are no longer bent. */
-  forgetFilms(kept: ReadonlySet<Film['media']>) {
-    this.pictures.keepOnly(kept)
-  }
-
-  private drawLine(line: Line, scene: ReturnType<Pond['sceneOf']>) {
+  private drawLine(line: Line, scene: Scene) {
     drawBox(this.gl, this.shader.rule, {
       ...scene,
       box: edgesOf(line),
@@ -331,7 +330,7 @@ export class Pond {
   }
 
   /** Words lie over everything, in whichever ink can be read. */
-  private drawWords({ words, box }: Print, scene: ReturnType<Pond['sceneOf']>) {
+  private drawWords({ words, box }: Print, scene: Scene) {
     const { texture, fontSize, density } = words
     if (!texture) return
     const large = rise(20, 60, fontSize)
@@ -341,7 +340,7 @@ export class Pond {
       box: edgesOf(box),
       room: 0,
       least: mix(PAINTED.small, PAINTED.large, large),
-      bend: mix(SMALL_BEND, 1, large),
+      bend: mix(BEND.small, BEND.large, large),
       sway: mix(SWAY.small, SWAY.large, large),
       halo: Math.log2(density * QUIET_BAND),
     })
@@ -351,7 +350,7 @@ export class Pond {
     const { gl } = this
     dropSurfaces(gl, [this.waterPicture, this.quiet])
     this.surface.drop()
-    this.forgetFilms(new Set())
+    this.pictures.keepOnly([])
     this.painter?.drop()
     this.lens.drop()
     dropSurface(gl, this.nothing)

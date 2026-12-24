@@ -1,10 +1,9 @@
 import type { World } from '@/components/effects/koi/world/world'
 import { isLogWanted, MotionLog } from './motion-log'
 
-const FRAMES = 80
-const SLOW_FRAME = 21
-/** Longer than this nobody drew: the page was hidden or held up. */
-const HITCH = 250
+const SPELL_FRAMES = 80
+/** Longer than a hitch nobody drew: the page was hidden or held up. */
+const FRAME_MS = { slow: 21, hitch: 250 } as const
 
 /**
  * Watches how long frames take and asks for less when they take too long.
@@ -21,17 +20,17 @@ export class Judge {
   }
 
   note(elapsedMs: number, scriptMs: number, world: World) {
-    if (elapsedMs > HITCH) return
+    if (elapsedMs > FRAME_MS.hitch) return
     this.frames.push(elapsedMs)
     this.log?.note(elapsedMs, scriptMs, world)
-    if (this.frames.length === FRAMES) this.judge()
+    if (this.frames.length === SPELL_FRAMES) this.judge()
   }
 
   /** One slow moment now and then is no reason to give up. */
   private judge() {
-    const mean = this.frames.reduce((sum, ms) => sum + ms, 0) / FRAMES
+    const mean = this.frames.reduce((sum, ms) => sum + ms, 0) / SPELL_FRAMES
     this.frames = []
-    this.slowSpells = mean < SLOW_FRAME ? 0 : this.slowSpells + 1
+    this.slowSpells = mean < FRAME_MS.slow ? 0 : this.slowSpells + 1
     if (this.slowSpells > 0) this.onSlow(this.slowSpells, mean)
   }
 }

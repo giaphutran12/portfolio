@@ -1,7 +1,6 @@
 const NO_FOOD =
   'a, button, input, textarea, select, summary, video, label, footer, [role="dialog"], [role="button"], [data-no-food]'
-const STILL_TAP = 8
-const LONG_TAP_MS = 450
+const TAP = { mostPx: 8, mostMs: 450 } as const
 
 interface Press {
   x: number
@@ -15,8 +14,8 @@ const isControl = (target: EventTarget | null) =>
 const isSelecting = () => window.getSelection()?.isCollapsed === false
 
 const wasQuickAndStill = (press: Press, { clientX, clientY }: PointerEvent) =>
-  Math.hypot(clientX - press.x, clientY - press.y) <= STILL_TAP &&
-  performance.now() - press.atMs <= LONG_TAP_MS
+  Math.hypot(clientX - press.x, clientY - press.y) <= TAP.mostPx &&
+  performance.now() - press.atMs <= TAP.mostMs
 
 /** A click or tap feeds, unless it was a drag, a long press or on a control. */
 export function listenForFood(
