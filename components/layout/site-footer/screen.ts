@@ -1,6 +1,5 @@
 import { KEEPS_STILL } from '@/lib/climb-start'
 
-/** Below this width the drawings stand tall, as in scene.module.css. */
 const WIDE = '(width >= 600px)'
 
 export type Shape = 'wide' | 'tall'

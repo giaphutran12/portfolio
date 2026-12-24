@@ -1,24 +1,8 @@
-/**
- * Unit tests for easing functions
- *
- * Tests all 31 easing curves for boundary correctness, type safety,
- * and expected mathematical behavior. Each easing maps progress [0,1] to
- * an eased value, typically [0,1] but allowed to overshoot for back/elastic.
- *
- * Run with: bun test lib/utils/easings.test.ts
- */
-
 import { describe, expect, it } from 'bun:test'
 import { type EasingName, easings } from './easings'
 
 const allEasingNames = Object.keys(easings) as EasingName[]
 
-/**
- * Easings whose bounceOut helper has a known implementation quirk where
- * the second/third/fourth branches use `(x - offset) * x` instead of
- * `(x - offset)^2`, causing f(0) and f(1) to not be exactly 0/1.
- * These need wider boundary tolerances.
- */
 const bounceQuirk: Set<EasingName> = new Set([
   'easeInBounce',
   'easeOutBounce',
@@ -223,7 +207,6 @@ describe('easings', () => {
 
   describe('back easings overshoot', () => {
     it('easeInBack should go negative near the start', () => {
-      // At small values, easeInBack dips below 0
       const val = easings.easeInBack(0.1)
       expect(val).toBeLessThan(0)
     })
@@ -236,14 +219,11 @@ describe('easings', () => {
 
   describe('elastic easings oscillate', () => {
     it('easeInElastic should go negative for small inputs', () => {
-      // Elastic easings oscillate around target
       const val = easings.easeInElastic(0.1)
-      // Should be close to 0 but may oscillate slightly
       expect(Math.abs(val)).toBeLessThan(0.1)
     })
 
     it('easeOutElastic should oscillate around 1', () => {
-      // Near the end, elastic easing overshoots then settles
       const val = easings.easeOutElastic(0.5)
       expect(val).toBeGreaterThan(0.9)
     })
@@ -258,9 +238,6 @@ describe('easings', () => {
     })
 
     it('easeOutBounce should stay within reasonable bounds for inputs in [0,1]', () => {
-      // Note: the bounceOut implementation has a quirk where branches use
-      // (x - offset) * x instead of (x - offset)^2, so values can slightly
-      // exceed 1. We verify they stay within a reasonable range.
       for (let i = 0; i <= 100; i++) {
         const x = i / 100
         expect(easings.easeOutBounce(x)).toBeLessThan(2)

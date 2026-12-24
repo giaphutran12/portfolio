@@ -1,19 +1,13 @@
 import { add, cross, unit, type Vec } from './vectors'
 
-/** A place on a creature: where it is and which way its axes point. */
 export interface Frame {
   at: Vec
-  /** Toward the nose. */
   ahead: Vec
-  /** Toward the back, away from the belly. */
   up: Vec
-  /** Toward its side. */
   side: Vec
-  /** Pixels in one unit of the creature. */
   unit: number
 }
 
-/** Turns a direction given in the creature's own axes into the page's. */
 export const wayIn = ({ ahead, up, side }: Frame, [x, y, z]: Vec): Vec => [
   ahead[0] * x + up[0] * y + side[0] * z,
   ahead[1] * x + up[1] * y + side[1] * z,
@@ -23,11 +17,6 @@ export const wayIn = ({ ahead, up, side }: Frame, [x, y, z]: Vec): Vec => [
 export const spotIn = (frame: Frame, spot: Vec): Vec =>
   add(frame.at, wayIn(frame, spot), frame.unit)
 
-/**
- * The axes of a body that points along `ahead`. At roll 0 we look at its back.
- * A negative roll lifts the back to the left of its heading, which is up on
- * the screen for a body that swims to the right.
- */
 export function frameOf(
   at: Vec,
   heading: Vec,
@@ -47,7 +36,6 @@ export function frameOf(
   return { at, ahead, up, side: cross(ahead, up), unit: size }
 }
 
-/** Turns a frame around one of its own axes. */
 export function turned(frame: Frame, axis: 'up' | 'side', by: number): Frame {
   const cos = Math.cos(by)
   const sin = Math.sin(by)

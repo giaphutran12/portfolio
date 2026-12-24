@@ -1,8 +1,3 @@
-/**
- * Asks the graphics card a tiny question again and again, away from the page,
- * until it answers at once a few times in a row. Only then does the page open
- * its own context, so it never stands in the queue of somebody else's work.
- */
 const QUICK_MS = 6
 const IN_A_ROW = 4
 const PAUSE_MS = 12

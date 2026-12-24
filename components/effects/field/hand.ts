@@ -5,7 +5,6 @@ import { CURRENT_ROWS } from './smoke'
 import { lengthOf, type Piece, type Point, pathLength } from './stroke'
 import { STEP } from './surface'
 
-/** What one touch does to the water, the current and the ink. */
 export interface Marks {
   press: Mark[]
   stir: Mark[]
@@ -16,13 +15,9 @@ type Range = readonly [slow: number, fast: number]
 
 interface Touch {
   radius: number
-  /** Push on the surface. */
   push: Range
-  /** Depth of the groove. */
   groove: Range
-  /** Ink left behind. */
   ink: Range
-  /** How firmly the water is dragged along. */
   grip: number
 }
 
@@ -49,16 +44,13 @@ interface Motion {
   height: number
 }
 
-/** Pixels a second that count as fast. */
 const FAST = 1300
-/** Below this a touch counts as resting and lets go of the water. */
 const SLOW = 70
 const RIPPLES_A_SECOND = 4.4
 const DROP_RADIUS = 7
 const DROP_PUSH = 0.62
 const DROP_BEATS = 5.4
 const DROP_LIFE_SECONDS = 0.2
-/** Share of its own speed a touch gives to the water. */
 const DRAG = 0.55
 
 const mix = ([slow, fast]: Range, share: number) => lerp(slow, fast, share)
@@ -69,10 +61,6 @@ const trembleOf = (fast: number, clock: number) =>
 const fastnessOf = (speed: number) => Math.min(1, speed / FAST)
 const firmnessOf = (speed: number) => Math.min(1, speed / SLOW)
 
-/**
- * A slow touch trembles a little, which sends small rings. A fast one outruns
- * its own ripples, so they pile up into a V.
- */
 function pressOf(run: readonly Piece[], { touch, speed, clock }: Motion) {
   const fast = fastnessOf(speed)
   const firm = firmnessOf(speed)
@@ -117,7 +105,6 @@ export function wakeOf(run: readonly Piece[], motion: Motion): Marks {
   }
 }
 
-/** One step of a drop that hit the water `age` seconds ago. */
 export function dropMark(at: Point, age: number, strength: number): Mark {
   const beat = Math.cos(age * DROP_BEATS * 2 * Math.PI)
   return {

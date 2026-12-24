@@ -14,14 +14,12 @@ export class NumbersBetweenTicks implements Rows {
     this.mixed = new Float32Array(this.data.length)
   }
 
-  /** A new tick begins: this tick becomes the last one. */
   turn() {
     const { data, before } = this
     this.data = before
     this.before = data
   }
 
-  /** Something was put down elsewhere, so there is no way in between. */
   hold() {
     this.before.set(this.data)
   }

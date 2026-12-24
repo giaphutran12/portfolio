@@ -1,4 +1,3 @@
-/** What the world asks of the painter: thrown water, ink, rings. */
 export interface WaterEffects {
   splash: (
     x: number,
@@ -12,6 +11,5 @@ export interface WaterEffects {
     }
   ) => void
   ring: (x: number, y: number, force: number) => void
-  /** A stroke of wind. */
   streak: (x: number, y: number, way: number, reach: number) => void
 }

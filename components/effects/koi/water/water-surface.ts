@@ -19,9 +19,7 @@ import * as shaders from './pond-shaders'
 const WAVE_CELL = 7
 const TRACE_CELL = 2.4
 
-/** A push on the surface: where, how wide, how much outward. */
 export type Push = readonly [x: number, y: number, reach: number, bow: number]
-/** A drop of ink: where, how wide, how much. */
 export type Drip = readonly [x: number, y: number, reach: number, ink: number]
 
 interface Moment {

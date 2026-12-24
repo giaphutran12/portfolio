@@ -1,17 +1,12 @@
 import type { Box } from '@/components/effects/koi/shared/box'
 import type { Drawn } from './under-water'
 
-/** One block of real text, and a picture of it for the water to bend. */
 export interface Words extends Drawn {
   fontSize: number
   texture: WebGLTexture | null
-  /** Changes when the text does, so the picture is taken again. */
   signature: string
-  /** Pixels of the picture for one of the page. */
   density: number
-  /** Each line of letters, from the top left corner of the block. */
   lines: Box[]
-  /** The size of the picture in CSS pixels, before any scaling. */
   size: { width: number; height: number } | null
 }
 
@@ -23,7 +18,6 @@ function blockOf(node: Node): HTMLElement | null {
   return element
 }
 
-/** Every block that directly holds words, inside `root`. */
 export function findWords(root: HTMLElement): Words[] {
   const blocks = new Set<HTMLElement>()
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
@@ -53,7 +47,6 @@ const wordsOf = (element: HTMLElement): Words => ({
   lines: linesOf(element),
 })
 
-/** Where the letters really are. A block is often much wider than its text. */
 function linesOf(element: HTMLElement): Box[] {
   const home = element.getBoundingClientRect()
   const range = document.createRange()

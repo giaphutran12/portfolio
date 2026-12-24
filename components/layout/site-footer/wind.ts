@@ -9,12 +9,10 @@ export const throwIn = (
 ) => mix(low, high, dice() ** power)
 
 interface Gust {
-  /** Where its front is. Behind that it dies down over `long`. */
   front: number
   long: number
   speed: number
   force: number
-  /** Which strip of the ground it runs over, 0 far to 1 near. */
   lane: number
   breadth: number
 }
@@ -40,7 +38,6 @@ export class Wind {
     if (this.isFirstGone()) this.gusts.shift()
   }
 
-  /** How hard it blows at a place, 0 to about 1. */
   at(x: number, deep: number): number {
     let most = 0
     for (const { front, long, lane, breadth, force } of this.gusts) {
@@ -70,7 +67,6 @@ export class Wind {
       lane: throwIn(dice, [0.25, 0.8]),
       breadth: throwIn(dice, [0.16, 0.42]),
     })
-    /** Often two or three run close together, and then it is quiet. */
     const isCloseBehind = dice() < 0.5
     this.calmSeconds = throwIn(dice, isCloseBehind ? [0.3, 1] : [1.6, 3.6])
   }

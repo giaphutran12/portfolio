@@ -27,7 +27,6 @@ export class Touches {
     this.rings.push({ at, strength, age: 0 })
   }
 
-  /** Koi make the same wakes as a finger, only smaller. */
   swim(swimmers: readonly SwimmerSpot[], height: number) {
     for (const { x, y, vx, vy } of swimmers) {
       if (y < -SWIMMER_MARGIN || y > height + SWIMMER_MARGIN) continue

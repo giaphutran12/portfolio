@@ -39,12 +39,8 @@ interface RemoveButtonProps {
 
 const ModalContext = createContext<ModalContextType>({
   isOpen: false,
-  openCart: () => {
-    /* Default empty implementation */
-  },
-  closeCart: () => {
-    /* Default empty implementation */
-  },
+  openCart: () => {},
+  closeCart: () => {},
 })
 
 export function useCartModal(): ModalContextType {
@@ -195,7 +191,6 @@ function Quantity({ className, payload }: QuantityProps) {
     updateCartItem(payload.merchandiseId, type)
     await updateItemQuantity(null, updatePayload)
 
-    // Refresh the router to sync server state with optimistic state
     router.refresh()
   }
 
@@ -231,7 +226,6 @@ function RemoveButton({ merchandiseId, className }: RemoveButtonProps) {
     updateCartItem(merchandiseId, 'delete')
     await removeItem(null, merchandiseId)
 
-    // Refresh the router to sync server state with optimistic state
     router.refresh()
   }
 

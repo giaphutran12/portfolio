@@ -8,7 +8,6 @@ import {
 import { chance, mix } from '@/components/effects/koi/shared/numbers'
 import type { Shape } from './packed-shapes'
 
-/** Tufts of hair on the body: hard ones on the back and the edges, soft ones between. */
 const TUFTS = { ridge: 260, edges: 760, locks: 420 } as const
 
 type ColumnPlan = readonly [name: string, isShare: boolean]
@@ -96,7 +95,6 @@ function addCopies(
 export const strokesShape = (most: number) =>
   addCopies(stripShape(56), most, { strands: 4, more: 4 })
 
-/** A square for each piece of food. */
 export function foodShape(most: number): InstancedBufferGeometry {
   const shape = new InstancedBufferGeometry()
   shape.setAttribute(
@@ -148,7 +146,6 @@ function edgeTuft(i: number): Tuft {
   }
 }
 
-/** Long soft hair between the hard tufts. The wind plays with this. */
 function softLock(i: number): Tuft {
   const wild = chance(i * 2.7 + 0.9)
   const isEdge = i % 3 > 0
@@ -168,7 +165,6 @@ function softLock(i: number): Tuft {
 const copyColumn = (rows: number[][]) =>
   new InstancedBufferAttribute(new Float32Array(rows.flat()), 4)
 
-/** Flames along the back, and torn strokes along both edges of the body. */
 export function furShape(): InstancedBufferGeometry {
   const tufts = [
     ...Array.from({ length: TUFTS.ridge }, (_, i) => ridgeTuft(i)),

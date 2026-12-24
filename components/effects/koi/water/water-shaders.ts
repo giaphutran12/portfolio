@@ -1,5 +1,3 @@
-/** The water, with the same brush as the fish: white strokes, or nothing. */
-
 import { ON_CANVAS } from './shared-shaders'
 
 const COPY = `
@@ -21,13 +19,11 @@ void paint(float a) {
   color = vec4(1.0, 0.0, 0.0, 1.0) * a;
 }`
 
-/** From the sheet the rail is drawn on to the page, through the camera. */
 const CAMERA = `
 uniform vec3 shot;
 uniform vec2 origin;
 vec2 seen(vec2 spot) { return origin + (spot - shot.xy) * shot.z; }`
 
-/** Strands of the river before the fall. They run down both sides. */
 const STRAND_VERTEX = `
 ${COPY}
 uniform float run;
@@ -70,7 +66,6 @@ void main() {
   paint(rim * dry * smoothstep(0.12, 0.20, cover - hair.r * 0.2));
 }`
 
-/** The fall: a few long strokes of a very large dry brush. */
 const FALL_VERTEX = `
 ${COPY}
 out float high, page;
@@ -115,7 +110,6 @@ void main() {
   paint(smoothstep(0.0, 0.05, wet + hair * 1.9 - 1.72));
 }`
 
-/** Spray at the foot: strokes flung up and out, and drops, over and over. */
 const SPRAY_VERTEX = `
 ${COPY}
 uniform float clock, dry;
@@ -166,7 +160,6 @@ void main() {
   paint(low + (hair.r - 0.5) * 9.0 > 9.0 ? 0.0 : a);
 }`
 
-/** The white, churning mass the strokes land in. */
 const FOAM_VERTEX = `
 ${COPY}
 flat out float seed;
@@ -194,7 +187,6 @@ void main() {
   paint(smoothstep(0.30, 0.34, mass) * smoothstep(0.30, 0.36, mid + (big - 0.5) * 0.6 + 0.04));
 }`
 
-/** Drops and strokes of wind that stand on their own. */
 const MARK_VERTEX = `
 ${COPY}
 flat out vec4 kind;

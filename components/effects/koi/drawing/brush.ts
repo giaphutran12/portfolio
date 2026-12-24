@@ -7,7 +7,6 @@ void main() {
   gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
 }`
 
-/** Noise that repeats, so the brush has no seam. */
 const TILED = `
 float chance(vec2 p) {
   p = fract(p * vec2(0.1031, 0.1030));
@@ -31,10 +30,6 @@ float cloud(vec2 p, vec2 period) {
   return sum / 0.97;
 }`
 
-/**
- * The studio's brush, worked out once at the start:
- * red is the bristles, green a wet wash, blue the paper, alpha fish scales.
- */
 const BRUSH = `
 in vec2 uv;
 out vec4 color;
@@ -72,7 +67,6 @@ void main() {
 
 const BRUSH_SIZE = 1024
 
-/** The picture the brush will be painted into. Empty until `paintBrush`. */
 export function brushSurface(gl: WebGL2RenderingContext): Surface {
   return makeSurface(gl, BRUSH_SIZE, BRUSH_SIZE, 'bytes', {
     levels: Math.log2(BRUSH_SIZE) + 1,
@@ -98,7 +92,6 @@ export function paintBrush(
   gl.generateMipmap(gl.TEXTURE_2D)
 }
 
-/** All at once, for the bench. */
 export function makeBrush(gl: WebGL2RenderingContext): Surface {
   const surface = brushSurface(gl)
   paintBrush(gl, surface, brushShader(gl))

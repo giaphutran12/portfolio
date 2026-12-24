@@ -38,42 +38,24 @@ import { keepKoiIn, takenAlong } from './koi-in-window'
 import { CRUISE, Pilot } from './pilot'
 import { RESTS } from './staying-in-window'
 
-/** Its size over the page, against its size in the finished pose. */
 const AFTERWARDS = 0.31
-/** How quickly the picture follows the scroll, a second. */
 const FOLLOWING = 9
-/** And how much of the story may pass in a second, however fast one scrolls. */
 const FASTEST_STORY = 0.85
-/** The least of the story in a tick, for one who is late. */
 const LATE_STEP = 0.012
-/** So many windows before the fall the koi gets ready for it. */
 const APPROACH = 1.3
-/** The koi may lag behind the window by this share of its height, never more. */
 const SLACK = 0.15
-/** The koi heeds no faster water than this, or it would swim off the top. */
 const HEEDS = 1300
-/**
- * More than this in one tick is no wheel but a link or a reload: so many windows
- * and at least so many pixels. The first tick of a hard flick is 1100 px.
- */
 const JUMP = 3
 const LEAST_JUMP = 2800
-/** Most the koi changes its size in one tick. */
 const GROWS = 0.04
-/** Seconds out of the window, after which it comes in from the edge again. */
 const MOST_UNSEEN = 0.1
-/** At rest it dances out over the edge, and comes back by itself. */
 const DANCES_OUT = 0.9
-/** So far into the story he is a dragon, and wants what dragons eat. */
 const GROWN = 0.5
 
-/** What the one animal is doing. In `scene` the scroll moves it. */
 export type Activity = 'swim' | 'scene' | 'fly' | 'home'
 
-/** Where the page holds still for the scene, in page pixels. */
 export interface FallStretch {
   start: number
-  /** How far the reader scrolls while it holds still. */
   travel: number
 }
 
@@ -89,16 +71,9 @@ const MAIN_ANIMAL: Character = {
 }
 const AT_REST = { x: 0.62, y: 0.6 } as const
 
-/**
- * The whole story, with no page and no screen in it, so it can be tested. All
- * heights are heights in the water: while the fall holds still the page runs
- * on and the water does not, so `wet` turns one into the other.
- */
 export class World {
   readonly river = new River()
-  /** Where the page is empty. */
   readonly emptySpace = new EmptySpace()
-  /** The one animal. It is never exchanged for another. */
   readonly mainAnimal: Swimmer
   readonly fallScene: FallScene
   readonly flight: Flight
@@ -109,38 +84,25 @@ export class World {
   private readonly wayHome: WayHome
   view: WindowView
   fallStretch: FallStretch | null = null
-  /** How much of the scene is behind the reader, 0 to 1, smoothed. */
   storyProgress = 0
-  /** How fast the reader moves down the page, smoothed. */
   scrollSpeed = 0
   rush: Rush | null = null
   activity: Activity = 'swim'
-  /** Where the reader points, on the page, or null. */
   gaze: Point | null = null
-  /** The last words of the page. It flies hard round them, and over them. */
   lastWords: Point | null = null
-  /** The people of the last picture, in the water. */
   people: Box | null = null
-  /** The picture at the end of the page. It keeps above that. */
   floor = Number.POSITIVE_INFINITY
   most: number
   clock = 0
-  /** How far the water moved with the reader in this tick. */
   carried = 0
-  /** Whether the page runs so fast that the dragon dives along with it. */
   readonly dive = new ScrollDive()
-  /** How far the window moved in this tick, in the water. */
   scrolledPx = 0
   private readonly water = new WindowLag()
-  /** The reader jumped instead of scrolling, so the story has to leap. */
   private isCatchingUpJump = false
-  /** It jumped in this very tick. */
   readerJumped = false
   readonly waterEffects: WaterEffects
   readonly dice: Dice
-  /** A body was put down somewhere else, out of view. */
   bodyWasMovedUnseen = false
-  /** Seconds since the reader last scrolled. */
   secondsSinceScroll = 0
   isLate = false
   private unseen = 0
@@ -170,9 +132,6 @@ export class World {
     this.wayHome = new WayHome(this.flight, this.fallScene)
   }
 
-  // ------------------------------------------------------------ page and water
-
-  /** From a height on the page to a height in the water. */
   waterHeightOf(y: number): number {
     const { fallStretch } = this
     return fallStretch
@@ -180,7 +139,6 @@ export class World {
       : y
   }
 
-  /** Share of the scene at a scroll, below 0 before and above 1 after it. */
   private storyProgressAt(scroll: number): number {
     const { fallStretch } = this
     return fallStretch
@@ -188,12 +146,10 @@ export class World {
       : Number.NEGATIVE_INFINITY
   }
 
-  /** The reader comes to the fall from below, up the page. */
   get climbs(): boolean {
     return (this.fallStretch?.travel ?? 0) < 0
   }
 
-  /** Called once the river is laid and the screen is known. */
   start(scroll = this.view.top) {
     const { view, mainAnimal, river } = this
     view.top = this.waterHeightOf(scroll)
@@ -214,12 +170,10 @@ export class World {
     this.shoal.stock(this.wanted(), true)
   }
 
-  /** True when the animal flies over the page. */
   get isFlying() {
     return this.activity === 'fly' || this.activity === 'home'
   }
 
-  /** True once when a body was put down somewhere else, out of view. */
   takeJump() {
     const was = this.bodyWasMovedUnseen
     this.bodyWasMovedUnseen = false
@@ -231,7 +185,6 @@ export class World {
     this.activity = beat
   }
 
-  /** `y` is a height in the water. */
   feed(x: number, y: number) {
     if (y > this.floor) return
     const isDragon =
@@ -239,7 +192,6 @@ export class World {
     this.meal.drop({ x, y }, isDragon ? 'pearl' : 'grain')
   }
 
-  /** One sixtieth of a second. `scroll` is where the reader is now. */
   tick(scroll: number) {
     this.clock += TICK
     this.moveWindow(scroll)
@@ -275,7 +227,6 @@ export class World {
       Math.abs(this.scrollSpeed) > 40 ? 0 : this.secondsSinceScroll + TICK
   }
 
-  /** Scrolling down is the river running faster. Everything in it goes along. */
   private waterMoved(): number {
     const { water, scrolledPx, view } = this
     if (this.activity !== 'swim' || scrolledPx < 0) {
@@ -316,14 +267,10 @@ export class World {
     else this.fly(scroll)
   }
 
-  // ------------------------------------------------------------- in the water
-
-  /** Creatures fit the screen: about half the size on a phone. */
   get fit(): number {
     return clamp(this.view.width / 1150, 0.5, 1.15)
   }
 
-  /** How near the fall is, 0 far away to 1 right here. */
   private get nearness(): number {
     const { fallStretch, view } = this
     if (!fallStretch) return 0
@@ -331,7 +278,6 @@ export class World {
     return rise(APPROACH, 0.12, left)
   }
 
-  /** It comes closer to the eye on the way to the fall. */
   private koiScale(): number {
     const { scale } = this.fallScene.start
     const { size } = this.meal.appetite
@@ -347,7 +293,6 @@ export class World {
     }
     const { animalBody } = mainAnimal
     animalBody.growth = KOI
-    /** After a flick away from the fall it would shrink all at once. */
     animalBody.scale = clamp(
       this.koiScale(),
       animalBody.scale * (1 - GROWS),
@@ -368,7 +313,6 @@ export class World {
     if (at >= 0) this.enterScene(this.isOutOfSight() ? clamp(at) : 0)
   }
 
-  /** An outrun fish comes in again from below, nose up, against the water. */
   catchUp(fish: Swimmer) {
     const { river, dice, view } = this
     const flow = { x: 0, y: 0 }
@@ -383,10 +327,7 @@ export class World {
     this.bodyWasMovedUnseen = true
   }
 
-  // ---------------------------------------------------------------- the scene
-
   private enterScene(at: number) {
-    /** After a jump of the reader it is there already, not on its way. */
     const isFar = this.isOutOfSight()
     this.storyProgress = at
     this.fallScene.take(at, this.view.top, isFar)
@@ -394,7 +335,6 @@ export class World {
     this.startActivity('scene')
   }
 
-  /** The scroll moves it, and nothing else: on, back, or not at all. */
   private playScene(scroll: number) {
     const at = this.storyProgressAt(scroll)
     this.advanceStory(at)
@@ -411,10 +351,8 @@ export class World {
     const goal = clamp(at)
     const left = goal - this.storyProgress
     const step = left * (1 - Math.exp(-TICK * FOLLOWING))
-    /** The reader has gone on without it: it hurries, behind the words. */
     this.isLate = at > 1.02 || at < -0.02
     const most = FASTEST_STORY * TICK * (this.isLate ? 2.6 : 1)
-    /** No soft arrival for somebody who is late. */
     const least = this.isLate ? Math.min(Math.abs(left), LATE_STEP) : 0
     const wanted = Math.sign(left) * Math.max(Math.abs(step), least)
     this.storyProgress += limitStoryStep(this.fallScene, this.storyProgress, {
@@ -426,7 +364,6 @@ export class World {
     if (rest < 0.01) this.isCatchingUpJump = false
   }
 
-  /** Where the reader points, from -1 to 1 across the window and up it. */
   private gazeInWindow(): Point {
     const { gaze, view } = this
     if (!gaze) return { x: 0, y: 0 }
@@ -443,7 +380,6 @@ export class World {
     this.startActivity('swim')
   }
 
-  /** The fall splashes off its head, and it still eats on the way. */
   private climbThroughWater() {
     const { waterEffects, dice } = this
     const { head, unit } = this.mainAnimal.animalBody
@@ -465,7 +401,6 @@ export class World {
     }
   }
 
-  /** Food as it is drawn: what floats about, and what is between its jaws. */
   get food(): DrawnFood[] {
     const { meal, mainAnimal, fit } = this
     return meal.served({ unit: mainAnimal.animalBody.unit, fit })
@@ -479,14 +414,10 @@ export class World {
     return this.meal.bites
   }
 
-  /** The koi beside the one animal. */
   get others(): readonly Swimmer[] {
     return this.shoal.fish
   }
 
-  // ------------------------------------------------------------------- flight
-
-  /** Page pixels for one unit of the body, once it flies, as `AnimalBody.scale`. */
   private get airScale() {
     const { width, height } = this.view
     const unit = Math.max(21, 238 * fitOf(width, height) * AFTERWARDS)
@@ -501,7 +432,6 @@ export class World {
     this.startActivity('fly')
   }
 
-  /** The reader jumped past the fall, or left it behind. It comes in flying. */
   private flyIn() {
     this.growDragon()
     this.mainAnimal.animalBody.scale = this.airScale
@@ -532,7 +462,6 @@ export class World {
     this.pilot.wind()
   }
 
-  /** The way home is laid in the window as it is now. */
   private setOutForHome() {
     this.pilot.follow(this.scrolledPx)
     if (this.wayHome.begin(this.view.top)) this.startActivity('home')
@@ -547,7 +476,6 @@ export class World {
     animalBody.windField.over(this.view)
   }
 
-  /** On the rail again the scene goes on, or far above it he is a koi. */
   private hasComeHome(at: number): boolean {
     if (at < 0 && this.isOutOfSight()) this.backToKoi()
     else if (this.wayHome.follow(at)) this.enterScene(1)
@@ -555,7 +483,6 @@ export class World {
     return true
   }
 
-  /** Only when the window itself changed can it be out of it for long. */
   private findAgain() {
     this.unseen = this.isOutOfSight() ? this.unseen + TICK : 0
     const most = this.secondsSinceScroll > RESTS ? DANCES_OUT : MOST_UNSEEN
@@ -576,15 +503,12 @@ export class World {
     )
   }
 
-  // --------------------------------------------------- the last words, and home
-
   private takeOffAgain() {
     this.flight.leaveWayHome()
     this.pilot.takeOff()
     this.startActivity('fly')
   }
 
-  /** Far above the fall, with the dragon out of sight: it is a koi there. */
   private backToKoi() {
     const { mainAnimal } = this
     mainAnimal.animalBody.growth = KOI
@@ -594,9 +518,6 @@ export class World {
     this.catchUp(mainAnimal)
   }
 
-  // --------------------------------------------------------------- the others
-
-  /** One at the quiet top, more in the river, none near the fall or after. */
   private wanted(): number {
     const { view, most } = this
     if (this.activity !== 'swim' || this.nearness > 0) return 0
@@ -607,7 +528,6 @@ export class World {
     return most
   }
 
-  /** For the bench and the logs. */
   get facts() {
     const { activity: beat, bites, storyProgress: at } = this
     return { beat, bites, at, ...this.headMotion }

@@ -1,12 +1,7 @@
-/**
- * What is printed on the page, as it looks round and under a body: words, thin
- * lines, films and photos. All of them look through the same lens.
- */
 import { LENS } from './lens-shaders'
 import { FLOATS, INKS, SHADE, WISPS } from './pond-shaders'
 import { ON_CANVAS, PAPER } from './shared-shaders'
 
-/** Page pixels round a film or a line in which it may still be bent. */
 export const ROOM = 56
 
 export const BOX_VERTEX = `
@@ -22,12 +17,6 @@ void main() {
   gl_Position = onCanvas(place, size);
 }`
 
-/**
- * Letters are always whole and always in full ink. On the paint of a body they
- * take the colour of the ground, elsewhere they keep their own. Which of the
- * two it is comes from the paint in general, not from single scales; those are
- * left out right under a stroke, so nothing crosses it.
- */
 const PRINT = `
 uniform sampler2D ink, trace, brush;
 uniform vec2 size;
@@ -43,9 +32,7 @@ float paintedAt(vec2 uv) {
   vec4 sum = spreadAt(ink, uv, cell, broad);
   return (sum.r + sum.g) / max(sum.a, 0.02);
 }
-/** Whether a letter here lies on a body, and whether on its paint. */
 vec2 bodyAt(vec2 uv) {
-  /** The outline without its loose hairs: letters change ink along this one. */
   float whole = 0.0, tone = 0.0;
   if (textureLod(ink, uv, 3.0).a > 0.0) {
     whole = (textureLod(ink, uv, 2.0).a * 2.0 + textureLod(ink, uv, 3.0).a) / 3.0;
@@ -92,7 +79,6 @@ void main() {
   color = print(place, uv, body, own, letter.a, near);
 }`
 
-/** A thin line of the page, worked out for every pixel, so it stays sharp. */
 export const RULE = `
 in vec2 place;
 uniform vec4 box, paint;
@@ -114,10 +100,6 @@ void main() {
   color = print(place, uv, body, paint.rgb, a * paint.a, near * paint.a);
 }`
 
-/**
- * A film or a photo. Clear where nothing bends it: there the page shows its
- * own. Where the lens moves its edge inward, the ground shows instead.
- */
 export const FILM = `
 in vec2 place;
 uniform sampler2D film;

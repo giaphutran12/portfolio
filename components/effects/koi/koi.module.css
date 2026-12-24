@@ -2,7 +2,6 @@
   position: absolute;
   top: 0;
   left: 0;
-  /* Over the footer too: the dragon stays with the reader to the very end. */
   z-index: calc(var(--z-content) + 7);
   display: block;
   width: 100%;
@@ -10,7 +9,6 @@
   will-change: transform;
 }
 
-/* The pond draws these words itself, bent. The real ones stay selectable. */
 :global([data-under-water]),
 :global([data-under-water]) *,
 :global([data-under-water]) *::after {
@@ -23,7 +21,6 @@
   background-color: rgb(200 169 126 / 0.45);
 }
 
-/* Thin lines that the pond draws itself, bent round a body. */
 :global(html [data-under-lens-top][data-under-lens-top]) {
   border-top-color: transparent;
 }

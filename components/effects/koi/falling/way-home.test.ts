@@ -18,10 +18,8 @@ const quiet: WaterEffects = {
   streak: () => undefined,
 }
 
-/** In the coil the thin end of the tail is meant to curl. In the air it is not. */
 const BODY = { home: 1, scene: 0.85 } as const
 
-/** The sharpest turn of the body within three of its own widths, in degrees. */
 function sharpest(
   { spine, halfAt }: Pick<AnimalBody, 'spine' | 'halfAt'>,
   body: number

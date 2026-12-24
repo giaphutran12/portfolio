@@ -19,8 +19,6 @@ function initializeStudio() {
   }
 }
 
-// initializeStudio()
-
 export function Studio() {
   useEffect(() => {
     initializeStudio()
@@ -50,7 +48,6 @@ export function Studio() {
           const url = URL.createObjectURL(file)
           const a = document.createElement('a')
           a.href = url
-          // create title using id and date up to seconds
           const title = `${id}-${new Date().toISOString().slice(0, 19)}`
           a.download = title
           a.click()

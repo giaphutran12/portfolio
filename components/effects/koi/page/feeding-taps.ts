@@ -17,7 +17,6 @@ const wasQuickAndStill = (press: Press, { clientX, clientY }: PointerEvent) =>
   Math.hypot(clientX - press.x, clientY - press.y) <= TAP.mostPx &&
   performance.now() - press.atMs <= TAP.mostMs
 
-/** A click or tap feeds, unless it was a drag, a long press or on a control. */
 export function listenForFood(
   feed: (x: number, y: number) => void,
   how: { passive: true; signal: AbortSignal }

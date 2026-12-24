@@ -1,5 +1,5 @@
 export const BLEND = {
-  NORMAL: /* glsl */ `
+  NORMAL: `
 	  vec3 blendNormal(vec3 base, vec3 blend) {
 		  return blend;
 	  }
@@ -7,7 +7,7 @@ export const BLEND = {
 	  vec3 blendNormal(vec3 base, vec3 blend, float opacity) {
 		  return (blendNormal(base, blend) * opacity + base * (1.0 - opacity));
 	  }`,
-  COLOR_DODGE: /* glsl */ `
+  COLOR_DODGE: `
 	  float blendColorDodge(float base, float blend) {
 		  return (blend==1.0)?blend:min(base/(1.0-blend),1.0);
 	  }
@@ -20,7 +20,7 @@ export const BLEND = {
 		  return (blendColorDodge(base, blend) * opacity + base * (1.0 - opacity));
 	  }
 	  `,
-  ADD: /* glsl */ `
+  ADD: `
 	  float blendAdd(float base, float blend) {
 		  return min(base+blend,1.0);
 	  }
@@ -33,7 +33,7 @@ export const BLEND = {
 		  return (blendAdd(base, blend) * opacity + base * (1.0 - opacity));
 	  }
 	  `,
-  LIGHTEN: /* glsl */ `
+  LIGHTEN: `
 	  float blendLighten(float base, float blend) {
 		  return max(blend,base);
 	  }
@@ -46,7 +46,7 @@ export const BLEND = {
 		  return (blendLighten(base, blend) * opacity + base * (1.0 - opacity));
 	  }
 	  `,
-  SCREEN: /* glsl */ `
+  SCREEN: `
 	  float blendScreen(float base, float blend) {
 		  return 1.0-((1.0-base)*(1.0-blend));
 	  }

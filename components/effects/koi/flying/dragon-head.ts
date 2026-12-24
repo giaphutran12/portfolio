@@ -13,34 +13,22 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 
-/**
- * How the head is held in the air, so that the reader sees a face: turned
- * toward them, a little up, the jaw open. `roll` is a view from the side.
- */
 const FACE = { roll: 1.62, yaw: 0.5, nod: 0.3, lift: 0.98, jaw: 0.3 } as const
-/** How the track home holds the head, where it takes over again. */
 const AT_HOME = { yaw: 0.24, nod: 0.3, lift: 0 } as const
-/** The head rolls over faster than the body: nobody looks at its top for long. */
 export const FASTEST_FACE = 3.5
 const FACE_PULL = 60
-/** Quickest he rolls in the dance, body and head as one, in radians a second. */
 export const DANCE_ROLL = 9
-/** So far his upper jaw goes up with his jaws wide open, in radians. */
 const UPPER_JAW_LIFTS = 0.55
-/** And it nods no faster than this, food or not. */
 const FASTEST_NOD = 2.1
 
-/** What the head has to know of the flight that carries it. */
 export interface Carrier extends Point {
   heading: number
   turnSpeed: number
   roll: number
-  /** 1 when it flies left with its back up, -1 to the right. */
   backSide: number
   isGoingHome: boolean
 }
 
-/** The head of the dragon: where it looks, how it is held, and its meals. */
 export class DragonHead {
   readonly chewing = new Chewing()
   roll = 0
@@ -49,10 +37,8 @@ export class DragonHead {
   private yaw = 0
   private nod = 0
   private lift = 0
-  /** How far the face looks into the bend, in radians. */
   lead = 0
   private leapPx = 0
-  /** The side he leaps to, 1 the right. */
   private leapSide = 1
   private reachPx = 0
 
@@ -69,15 +55,10 @@ export class DragonHead {
     this.chewing.forget()
   }
 
-  /** How far the neck holds the head off its way, to the right. */
   get neckAsidePx() {
     return this.leapPx + this.reachPx
   }
 
-  /**
-   * The face looks at the reader. While the head rolls over its back it looks
-   * up as well, so its eyes stay in view as long as they can.
-   */
   get gaze() {
     const over = Math.max(0, Math.cos(this.roll))
     const { thrown } = this.chewing
@@ -87,12 +68,10 @@ export class DragonHead {
     }
   }
 
-  /** Like a crocodile he opens with the upper jaw too, and that is his head. */
   get upperJawLift(): number {
     return UPPER_JAW_LIFTS * clamp((this.jaw - FACE.jaw) / (GAPE - FACE.jaw))
   }
 
-  /** Returns the lump in his throat, or undefined when he is not eating. */
   step(
     seconds: number,
     carrier: Carrier,
@@ -106,7 +85,6 @@ export class DragonHead {
     return lump
   }
 
-  /** He leaps and strikes with the head and the neck alone. */
   strike(seconds: number, unitPx: number, freeSide: number) {
     if (Math.abs(this.leapPx) < unitPx * 0.2) this.leapSide = freeSide
     this.leapPx += this.chewing.leap(seconds, unitPx * this.leapSide)
@@ -119,7 +97,6 @@ export class DragonHead {
     this.rollSpeed = 0
   }
 
-  /** Homeward the head lies as the body does, as on the track. */
   private rollToReader(
     seconds: number,
     { isGoingHome, roll, backSide }: Carrier
@@ -170,7 +147,6 @@ export const danceRollToward = (
 ) =>
   stepToward(roll, easeToward(roll, wanted, 14, seconds), DANCE_ROLL * seconds)
 
-/** How far the face looks into a bend, in radians. */
 export const bendLead = (turnSpeed: number) =>
   clamp(turnSpeed * 0.08, -0.2, 0.2)
 

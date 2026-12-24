@@ -74,7 +74,6 @@ function openCard(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
     powerPreference: 'high-performance',
   })
   const canDraw = gl?.getExtension('EXT_color_buffer_float')
-  /** Asking later would wait for whatever the card is doing then. */
   for (const name of LATER_ASKED) gl?.getExtension(name)
   return canDraw ? gl : null
 }
@@ -95,11 +94,6 @@ async function preparePainter(
   return painter
 }
 
-/**
- * Opens the pond on `canvas`, in small steps. Between two of them the page has
- * its time back, and nothing ever waits for the graphics card. Resolves to a
- * function that closes the pond.
- */
 export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
   noteProgress('code', 0.5)
   if (typeof DecompressionStream === 'undefined') {

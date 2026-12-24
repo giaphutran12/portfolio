@@ -1,29 +1,19 @@
 import { mix, scatter } from './numbers'
 import type { Shape } from './screen'
 
-/** The open floor around the cross, on the wide drawing or the tall one. */
 export interface Floor {
-  /** So many places, and the floor is full. PETALS can be shared out evenly. */
   most: number
-  /** So many petals are in the air at once. */
   inAir: number
-  /** The petals fall from so high, in widths of the floor. */
   drop: number
-  /** The floor begins at this share of the box, and ends with it. */
   horizon: number
-  /** Width of a petal at the far end and up front, in widths of the floor. */
   far: number
   front: number
-  /** The light falls here, and so wide. */
   light: { x: number; y: number; wide: number; high: number }
   spread: number
-  /** Saladin. No petal lies on him, only in front of his feet. */
   man: { left: number; right: number; feet: number }
-  /** The foot of the wall: so deep at the left edge, and so steep from there. */
   wall: { deep: number; steep: number }
 }
 
-/** The box is `.petals` in details.module.css: the floor and the air over it. */
 export const FLOORS: Record<Shape, Floor> = {
   wide: {
     most: 3400,
@@ -51,22 +41,15 @@ export const FLOORS: Record<Shape, Floor> = {
   },
 }
 
-/**
- * There are so many different petals. After the last one the first falls again,
- * onto the very place where it lies: nothing under it changes or shows.
- */
 export const PETALS = 3400
 
-/** Where the far end lies, in heights of the floor. */
 export const FAR_END = 0.08
 
 const TRIES = 24
 const ROLLS_A_TRY = 4
 const DIMMEST = 0.2
-/** The pile thins out toward the far end of the floor, over so much of it. */
 const THINS = 0.2
 
-/** Petals from the side, two wide, and the edge that curls up and is dark. */
 export const SHAPES = [
   {
     whole:
@@ -91,16 +74,11 @@ export const SHAPES = [
 ] as const
 
 export interface Fallen {
-  /** The middle of the petal, in shares of the floor. */
   x: number
   y: number
-  /** In widths of the floor. */
   size: number
-  /** How it lies, in radians. */
   turn: number
-  /** Which of the petals it is, see SHAPES. */
   shape: number
-  /** 1 in the light, less in the dark. */
   light: number
 }
 
@@ -121,7 +99,6 @@ const DICE = {
 const rollOf = (petal: number, use: number) =>
   scatter(petal * 12.9898 + use * 78.233)
 
-/** A number of its own for every petal and every use, from 0 to 1. */
 export const chance = (petal: number, use: keyof typeof DICE) =>
   rollOf(petal, DICE[use])
 
@@ -144,7 +121,6 @@ const isOnWall = ({ x, y }: Spot, { wall }: Floor) =>
 const isTooFar = ({ y }: Spot, thinning: number) =>
   (y - FAR_END) / THINS < thinning
 
-/** As many on every stone, and the far stones are small. */
 function trySpot(petal: number, use: number, floor: Floor): Spot {
   const { far, front, light, spread } = floor
   const size = 1 / mix(1 / far, 1 / front, rollOf(petal, use))
@@ -170,10 +146,6 @@ function lightAt({ x, y }: Spot, { light }: Floor): number {
   return mix(DIMMEST, 1, Math.exp(-(Math.hypot(across, down) ** 2.6)))
 }
 
-/**
- * Where a petal comes to lie. The same petal always lies in the same place, so
- * nobody has to remember any of them: their number is enough.
- */
 export function placeOf(anyPetal: number, floor: Floor): Fallen {
   const petal = anyPetal % floor.most
   const spot = findSpot(petal, floor)

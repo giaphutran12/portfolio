@@ -13,14 +13,11 @@ import { STEP, Surface } from './surface'
 import { Touches } from './touches'
 import { POND_LINES, Wireframe } from './wireframe'
 
-/** Nothing moves: half the frames, and only the ink still drifts. */
 const CALM_FRAME_GAP_MS = 30
-/** The most steps of one frame. After a hitch the water skips ahead. */
 const MOST_STEPS = 8
 const STEPS_PER_CURRENT = 2
 const SCROLL_SHARE = 0.3
 
-/** How long a finger rests before it sends a ring, and between rings. */
 const REST_MS = 1500
 const REST_GAP_MS = 3400
 const REST_STRENGTH = 0.34
@@ -30,15 +27,12 @@ const OPENING_STRENGTH = 0.8
 const LINES_FADE = [0.02, 0.42] as const
 const SMOKE_FADES = [0.2, 0.8] as const
 const WATER_CALMS = [0.35, 1] as const
-/** How strong the water is behind the rest of the page. */
 const BODY_WATER = 0.6
-/** The water alone is soft, so it needs few pixels. */
 const BODY_RATIO = 0.75
 
 const SLOW_FRAME_MS = 26
 const HITCH_MS = 250
 const FRAMES_TO_JUDGE = 90
-/** What a slow device gives up, one row after the other. */
 const LEVELS = [
   { ratio: 1.5, inkRows: 512, isSimple: false },
   { ratio: 1, inkRows: 384, isSimple: false },
@@ -46,7 +40,6 @@ const LEVELS = [
   { ratio: 0.7, inkRows: 128, isSimple: true },
 ] as const
 
-/** A phone's address bar comes and goes. That must not empty the pond. */
 const isAddressBar = (before: FieldSize, after: FieldSize) =>
   after.width === before.width &&
   Math.abs(after.height / before.height - 1) < 0.2
@@ -60,7 +53,6 @@ export class Pond extends Field {
   private light: Program
   private ribbons: Strips
   private touches = new Touches(this.finger)
-  /** Marks waiting for the next step of the current. */
   private stirs: Mark[] = []
   private inks: Mark[] = []
   private steps = 0
@@ -170,7 +162,6 @@ export class Pond extends Field {
     this.rungAt = performance.now()
   }
 
-  /** Still water: the ink drifts, the swell goes by, nothing is simulated. */
   private rest(stepMs: number) {
     this.owedSeconds = 0
     this.smoke.drift(stepMs / 1000, this.clock, this.leaving)
@@ -192,7 +183,6 @@ export class Pond extends Field {
     return count
   }
 
-  /** The ink feels the slope of the last frame, so it is measured once. */
   private step({ press, stir, ink }: Marks) {
     this.surface.step(press, this.smoke.current)
     this.stirs.push(...stir)
@@ -237,14 +227,12 @@ export class Pond extends Field {
     gl.canvas.height = height
   }
 
-  /** Fills the pond anew, for this size and what the device can carry. */
   private pour() {
     this.surface.refill(this.area, this.detail.isSimple)
     this.smoke.refill(this.area, this.detail.inkRows)
     this.surface.measure(this.clock, 1)
   }
 
-  /** Gives up sharpness, then detail, on a device that cannot keep up. */
   private judge(elapsedMs: number) {
     const trial = this.trial
     if (!trial || elapsedMs > HITCH_MS) return

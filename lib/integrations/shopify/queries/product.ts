@@ -1,6 +1,6 @@
 import productFragment from '../fragments/product'
 
-export const getProductQuery = /* GraphQL */ `
+export const getProductQuery = `
 query getProduct($handle: String, $id: ID) {
   product(handle: $handle, id: $id) {
     ...product
@@ -9,7 +9,7 @@ query getProduct($handle: String, $id: ID) {
   ${productFragment}
 `
 
-export const getProductsQuery = /* GraphQL */ `
+export const getProductsQuery = `
   query getProducts(
     $sortKey: ProductSortKeys
     $reverse: Boolean
@@ -26,7 +26,7 @@ export const getProductsQuery = /* GraphQL */ `
   ${productFragment}
 `
 
-export const getProductRecommendationsQuery = /* GraphQL */ `
+export const getProductRecommendationsQuery = `
   query getProductRecommendations($productId: ID!) {
     productRecommendations(productId: $productId) {
       ...product

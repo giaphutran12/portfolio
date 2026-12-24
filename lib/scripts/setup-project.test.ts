@@ -1,23 +1,9 @@
-/**
- * Unit tests for the setup-project script
- *
- * Run with: bun test lib/scripts/setup-project.test.ts
- *
- * These tests verify:
- * 1. All regex patterns match their target content in actual source files
- * 2. Code transformations produce valid output (no broken imports/syntax)
- * 3. Integration bundle configurations are valid
- * 4. Preset configurations reference valid integrations
- */
-
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { getIntegrationNames, INTEGRATION_BUNDLES } from './integration-bundles'
 
-// Source file contents - loaded once for all tests
 const sourceFiles: Record<string, string> = {}
 
 beforeAll(async () => {
-  // Load all files that have code transforms
   const filesToLoad = new Set<string>()
 
   for (const bundle of Object.values(INTEGRATION_BUNDLES)) {
@@ -30,7 +16,6 @@ beforeAll(async () => {
     try {
       sourceFiles[file] = await Bun.file(file).text()
     } catch {
-      // File might not exist in some configurations
       sourceFiles[file] = ''
     }
   }
@@ -71,7 +56,6 @@ describe('Integration Bundle Configuration', () => {
           expect(pattern.regex).toBeTruthy()
           expect(pattern.flags).toBeTruthy()
 
-          // Verify regex is valid
           expect(() => new RegExp(pattern.regex, pattern.flags)).not.toThrow()
         }
       }
@@ -88,7 +72,7 @@ describe('Theatre.js Code Transforms', () => {
 
     it('should match Studio dynamic import', () => {
       const content = sourceFiles[file]
-      if (!content) return // Skip if file doesn't exist
+      if (!content) return
 
       const pattern = theatreBundle.codeTransforms
         .find((t) => t.file === file)
@@ -125,12 +109,10 @@ describe('Theatre.js Code Transforms', () => {
         content = content.replace(new RegExp(regex, flags), '')
       }
 
-      // Verify essential structure remains
       expect(content).toContain("'use client'")
       expect(content).toContain('export function OrchestraTools')
       expect(content).toContain('export function useOrchestra')
 
-      // Verify Theatre imports are removed
       expect(content).not.toContain('./theatre/studio')
       expect(content).not.toContain('<Studio')
     })
@@ -180,7 +162,7 @@ describe('WebGL Code Transforms', () => {
 
       const pattern = webglBundle.codeTransforms
         .find((t) => t.file === file)
-        ?.patterns.find((p) => p.regex.includes('WebGL/WebGPU Canvas'))
+        ?.patterns.find((p) => p.regex.includes('<LazyGlobalCanvas'))
 
       expect(pattern).toBeTruthy()
       const regex = new RegExp(pattern!.regex, pattern!.flags)
@@ -198,11 +180,9 @@ describe('WebGL Code Transforms', () => {
         content = content.replace(new RegExp(regex, flags), '')
       }
 
-      // Verify essential structure remains
       expect(content).toContain("'use client'")
       expect(content).toContain('export function OptionalFeatures')
 
-      // Verify WebGL code is removed
       expect(content).not.toContain('LazyGlobalCanvas')
     })
   })
@@ -229,7 +209,7 @@ describe('WebGL Code Transforms', () => {
 
       const pattern = webglBundle.codeTransforms
         .find((t) => t.file === file)
-        ?.patterns.find((p) => p.regex.includes('Enable WebGL for this page'))
+        ?.patterns.find((p) => p.regex.includes('webgl\\?: boolean'))
 
       expect(pattern).toBeTruthy()
       const regex = new RegExp(pattern!.regex, pattern!.flags)
@@ -283,7 +263,6 @@ describe('WebGL Code Transforms', () => {
         content = content.replace(new RegExp(regex, flags), '')
       }
 
-      // Verify essential structure remains
       expect(content).toContain("'use client'")
       expect(content).toContain('export function Wrapper')
       expect(content).toContain('interface WrapperProps')
@@ -292,7 +271,6 @@ describe('WebGL Code Transforms', () => {
       expect(content).toContain('<Footer')
       expect(content).toContain('<Lenis')
 
-      // Verify WebGL code is removed
       expect(content).not.toContain('@/webgl')
       expect(content).not.toContain('<Canvas')
       expect(content).not.toContain('webgl?:')
@@ -319,8 +297,6 @@ describe('WebGL Code Transforms', () => {
 })
 
 describe('Preset Configurations', () => {
-  // Import presets from setup script by parsing the file
-  // (We can't import directly due to the main() call)
   const presets = {
     editorial: ['sanity', 'hubspot', 'mailchimp'],
     studio: ['sanity', 'shopify', 'hubspot', 'mailchimp', 'webgl', 'theatre'],
@@ -377,7 +353,6 @@ describe('Preset Configurations', () => {
 
 describe('Combined Transforms (Multiple Integrations Removed)', () => {
   it('should work when both WebGL and Theatre are removed', async () => {
-    // This simulates the "blank" preset
     const filesToTransform = [
       'lib/dev/index.tsx',
       'lib/dev/cmdo.tsx',
@@ -393,7 +368,6 @@ describe('Combined Transforms (Multiple Integrations Removed)', () => {
       let content = sourceFiles[file]
       if (!content) continue
 
-      // Apply WebGL transforms
       const webglTransforms = webglBundle.codeTransforms.find(
         (t) => t.file === file
       )
@@ -403,7 +377,6 @@ describe('Combined Transforms (Multiple Integrations Removed)', () => {
         }
       }
 
-      // Apply Theatre transforms
       const theatreTransforms = theatreBundle.codeTransforms.find(
         (t) => t.file === file
       )
@@ -413,11 +386,9 @@ describe('Combined Transforms (Multiple Integrations Removed)', () => {
         }
       }
 
-      // Verify no broken imports to webgl or theatre
       expect(content).not.toMatch(/from ['"]~\/webgl/)
       expect(content).not.toMatch(/from ['"]\.\/theatre/)
 
-      // Verify basic structure is intact (no empty exports, etc.)
       if (file.includes('index.tsx')) {
         expect(content).toMatch(/export (function|const)/)
       }

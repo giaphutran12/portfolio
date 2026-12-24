@@ -15,7 +15,6 @@ interface Stroke {
   to: number
   wide: number
   seed: number
-  /** Where between the two strands a lock lies. */
   lane?: number
   long?: number
   ray?: number
@@ -26,7 +25,6 @@ interface Rays {
   count: number
 }
 
-/** Fins, tail, whiskers and loose hair, eight numbers for each stroke. */
 export class SoftStrokes {
   readonly shape: InstancedBufferGeometry = strokesShape(MOST_STROKES)
   private count = 0

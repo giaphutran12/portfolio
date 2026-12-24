@@ -2,51 +2,31 @@ import type { Lump } from '@/components/effects/koi/body/animal-body'
 import { easeToward } from '@/components/effects/koi/shared/easing'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 
-/** How wide the jaws go for something big. */
 export const GAPE = 1.7
-/** They slam in this time, and hold what they caught this far open. */
 const SLAM = 0.08
 const HOLD = 0.42
-/** From closed jaws he first has to open them: for what is already in them. */
 const OPENS = 0.14
-/** More food waits: a hop, chomp, chomp, and on to the next one. */
 const HOP = { chomps: 2, each: 0.2, lasts: 0.62, high: 2.6 } as const
-/**
- * The last one he eats like a crocodile. The jaws slam on it, he shakes it,
- * chomps on it, throws his head back and tosses it in, and they shut. The more
- * he had before it, the higher he leaps and the longer he chomps.
- */
 const FEAST = { chomps: 2, more: 5, each: 0.22, high: 2.6, higher: 2 } as const
 const SHAKE = { from: 0.1, to: 0.52, each: 0.3, far: 0.36 } as const
 const TOSS = { lasts: 0.4, far: 0.8 } as const
-/** So far the head goes back with every leap and with the toss, in radians. */
 const THROWS_BACK = 0.6
-/** So many pieces in a row make the greatest feast. */
 const GREAT = 5
-/** Seconds without a catch, and the next one is the first again. */
 const FORGETS = 3
-/** It lies so far behind the tips of his teeth, in units of the head. */
 const DEEP = 0.25
-/** How firmly head, jaws and leap follow what the bite asks for, a second. */
 const FOLLOWS = 40
-/** Two bites follow, and then a lump runs down the throat. */
 const CHEWS = { after: 0.16, each: 0.25, wide: 0.42 } as const
 const GULP = { after: 0.34, lasts: 1.1, start: 0.02, end: 0.26 } as const
 
-/** 0 at both ends, 1 in the middle, and soft all the way. */
 const swell = (time: number, from: number, to: number) =>
   Math.sin(clamp((time - from) / (to - from)) * Math.PI) ** 2
 
-/** One piece between his jaws, from the first slam until it is gone. */
 class Mouthful {
-  /** Seconds since the jaws came to it. Before 0 they still open. */
   age: number
   readonly isLast: boolean
-  /** When the jaws slam. With the last slam it is gone. */
   readonly slams: number[]
   readonly gone: number
   readonly high: number
-  /** How great a feast it is, 0 to 1. */
   readonly great: number
   private readonly begins: number
 
@@ -82,7 +62,6 @@ class Mouthful {
     return this.age >= this.gone
   }
 
-  /** 0 on his way, 1 at the top of the leap. */
   get leap(): number {
     return swell(this.age, this.begins, this.lasts + this.begins)
   }
@@ -127,27 +106,18 @@ class Mouthful {
   }
 }
 
-/** His meals in the air: what they do to his jaws, his neck and his way. */
 export class Chewing {
   private now: Mouthful | null = null
-  /** Pieces that are between his jaws and wait for their own chomp. */
   private waiting = 0
-  /** Pieces in a row, and seconds since the last catch. */
   private row = 0
   private calm = FORGETS
-  /** Seconds since something went down his throat. */
   private swallowed: number | null = null
-  /** More food floats about that he will go for. */
   isMore = false
-  /** Slams of the jaws, and pieces that are gone, ever since. */
   slams = 0
   eaten = 0
-  /** How far the leap has carried him from his way, in pixels. */
   leapPx = 0
-  /** How fast the neck shall reach to the right of its way, and how fast it does. */
   strike = 0
   private reaching = 0
-  /** How the head is thrown about, on top of where it looks. */
   readonly thrown = { yaw: 0, nod: 0 }
 
   forget() {
@@ -161,17 +131,14 @@ export class Chewing {
     this.thrown.nod = 0
   }
 
-  /** Something is between his jaws that is not gone yet. */
   get isFull(): boolean {
     return this.waiting > 0 || (this.now !== null && !this.now.isGone)
   }
 
-  /** How great the feast is that he is at, 0 to 1. */
   get great(): number {
     return this.now?.great ?? 0
   }
 
-  /** So many pieces are between his jaws. Every one gets its own chomp. */
   start(pieces: number) {
     if (this.calm >= FORGETS) this.row = 0
     this.calm = 0
@@ -187,40 +154,33 @@ export class Chewing {
     this.now = new Mouthful(isLast, great, begins)
   }
 
-  /** Pixels the neck reaches to the right for the food, just before the bite. */
   reach(seconds: number): number {
     this.reaching = easeToward(this.reaching, this.strike, 12, seconds)
     this.strike = 0
     return this.reaching * seconds
   }
 
-  /** Pixels he leaps to the right with what he caught. `high` is one unit. */
   leap(seconds: number, high: number): number {
     const { now, leapPx } = this
     const wanted = now ? now.leap * now.high * high : 0
-    /** Another catch on the way up must not throw him back at once. */
     this.leapPx = easeToward(leapPx, wanted, FOLLOWS, seconds)
     return this.leapPx - leapPx
   }
 
-  /** The head goes from side to side, and back with the leap and the toss. */
   throwHead(seconds: number) {
     const { thrown, now } = this
     thrown.yaw = easeToward(thrown.yaw, now?.yaw ?? 0, FOLLOWS, seconds)
     thrown.nod = easeToward(thrown.nod, now?.nod ?? 0, FOLLOWS, seconds)
   }
 
-  /** How far before his teeth the food lies, in units of the head. */
   get ahead(): number {
     return (this.now?.toss ?? 0) * TOSS.far - DEEP
   }
 
-  /** The jaws after this tick and the lump in the throat, or null: no meal. */
   chew(
     seconds: number,
     { jaw, hungry }: { jaw: number; hungry: number }
   ): { jaw: number; lump: Lump | null } | null {
-    /** While more of it floats about, the row goes on. */
     if (!this.isMore) this.calm += seconds
     const { now, swallowed } = this
     const lump = this.swallow(seconds)
@@ -238,7 +198,6 @@ export class Chewing {
       this.now = null
       if (this.waiting > 0) this.next(-OPENS)
     }
-    /** The next one is near: he leaves the chewing and opens wide again. */
     if (now.isGone && this.waiting === 0 && hungry >= 0.1) return { jaw, lump }
     return { jaw: easeToward(jaw, now.jaw, FOLLOWS, seconds), lump }
   }

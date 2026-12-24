@@ -6,11 +6,9 @@ export interface FoodPiece extends Point {
   age: number
   isEaten: boolean
   seed: number
-  /** Round grains for a koi. A dragon hunts the burning pearl. */
   kind: 'grain' | 'pearl'
 }
 
-/** A piece of food for the painter. */
 export interface DrawnFood extends Point {
   size: number
   seed: number

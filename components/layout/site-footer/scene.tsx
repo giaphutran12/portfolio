@@ -25,7 +25,6 @@ import {
   urlOf,
 } from './scenes'
 
-/** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
 
 interface Show {
@@ -33,7 +32,6 @@ interface Show {
   scene: number
 }
 
-/** The scene that is on its way in. */
 function comingIn({ phase, scene }: Show): number | null {
   if (phase === 'crossing') return after(scene)
   return phase === 'uncovering' ? scene : null
@@ -126,7 +124,6 @@ function useShow(stageRef: RefObject<HTMLDivElement | null>) {
     return bringIn(stage, coming, setShow)
   }, [stageRef, coming])
 
-  /** The slow move over a picture has ended: the next one may come. */
   const turn = coming === null ? () => leave(show.scene, setShow) : undefined
   return { show, isNear, isSeen, turn }
 }

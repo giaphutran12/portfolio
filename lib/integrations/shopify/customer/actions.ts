@@ -31,7 +31,6 @@ export async function LoginCustomerAction(
   _prevState: FormState | null,
   formData: FormData
 ): Promise<FormState> {
-  // Rate limit login attempts to prevent brute force attacks
   const headersList = await headers()
   const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
   const rateLimitResult = rateLimit(`login:${ip}`, rateLimiters.strict)
@@ -136,7 +135,6 @@ export async function CreateCustomerAction(
   _prevState: FormState | null,
   formData: FormData
 ): Promise<FormState> {
-  // Rate limit registration to prevent spam account creation
   const headersList = await headers()
   const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
   const rateLimitResult = rateLimit(`register:${ip}`, rateLimiters.standard)

@@ -29,7 +29,6 @@ const quiet: WaterEffects = {
 
 const LIVES = [2, 5, 11]
 
-/** The screens he dances on, and half the size of the last words there. */
 const SCREENS = [
   { width: 1440, height: 810, words: { wide: 478, high: 60 } },
   { width: 360, height: 780, words: { wide: 152, high: 20 } },
@@ -60,7 +59,6 @@ function dancing(screen: Screen, { seed = 4, atWords = false } = {}) {
 const danceOf = (world: World): Dance =>
   (world as unknown as { pilot: { dance: Dance } }).pilot.dance
 
-/** Length of the smallest loop the body makes with itself, in pixels. */
 function smallestLoop(line: readonly Point[]): number {
   const spots = line.filter((_, i) => i % 4 === 0)
   let least = Number.POSITIVE_INFINITY
@@ -229,7 +227,6 @@ test.each(LIVES_ON_SCREENS)(
       const { spine } = mainAnimal.animalBody
       const half = (k: number) =>
         flight.animalBody.halfAt(k / (SPINE_POINTS - 1))
-      /** Shares of the words with some of him over them, left to right. */
       const covered = new Set<number>()
       for (const [k, spot] of spine.entries()) {
         if (Math.abs(spot.y - y) > high + half(k)) continue

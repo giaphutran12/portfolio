@@ -3,7 +3,6 @@
   height: clamp(620px, 100svh, 1100px);
 }
 
-/* While the pond is open the fall holds still, and the scroll tells its story. */
 :global([data-pond="open"]) .falls {
   height: 900svh;
 }

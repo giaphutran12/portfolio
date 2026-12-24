@@ -20,14 +20,8 @@ import {
   startBlending,
 } from './passes'
 
-/** Bodies, then legs. */
 const MOST_TUBES = 8
-/** Page pixels to one cell of the soft map. */
 const PULL_CELL = 4
-/**
- * Shares of the way in one tick: back to rest behind a body, which takes about
- * 0.8 s, and toward a body that is here.
- */
 const PACE = [0.075, 0.34] as const
 
 function makeLensSurfaces(gl: WebGL2RenderingContext, size: Size) {
@@ -51,10 +45,6 @@ function makeLensSurfaces(gl: WebGL2RenderingContext, size: Size) {
   return { skin, depth, aim, pull: makePair(gl, cells, 'pair') }
 }
 
-/**
- * Bodies as solid lenses. Keeps two small maps of where the page is bent, for
- * the shaders that draw words, thin lines, films and photos.
- */
 export class Lens {
   private readonly gl: WebGL2RenderingContext
   private readonly sheet: Sheet
@@ -83,7 +73,6 @@ export class Lens {
     this.surfaces = makeLensSurfaces(this.gl, size)
   }
 
-  /** Takes note of where the bodies are, once a tick. */
   record(figures: readonly AnimalBody[], hasJumped: boolean) {
     const { sheet, last } = this
     last.set(sheet.data)
@@ -93,7 +82,6 @@ export class Lens {
     if (isNew) sheet.hold()
   }
 
-  /** One tick: the page gives way under the bodies and closes behind them. */
   close(top: number, shift: number) {
     const { gl, sheet, size, tubes } = this
     const { aim, pull } = this.surfaces
@@ -105,7 +93,6 @@ export class Lens {
     advance(gl, pull, this.shader.close, values)
   }
 
-  /** The round skins, as they are between the last two ticks. */
   draw(top: number, share: number) {
     const { gl, sheet, tubes } = this
     sheet.send(tubes.all * ROWS, share)
@@ -119,7 +106,6 @@ export class Lens {
     gl.disable(gl.DEPTH_TEST)
   }
 
-  /** The two maps, by the names they have in the shaders. */
   get maps() {
     const { skin, pull } = this.surfaces
     return { wrap: skin, pull: pull[0] }

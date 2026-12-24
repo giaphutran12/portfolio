@@ -1,19 +1,6 @@
-/**
- * Unit tests for zodToValidator bridge and form hook validators
- *
- * Tests that zodToValidator correctly converts Zod schemas into
- * boolean validator functions used by the form hook for client-side validation.
- *
- * Run with: bun test lib/utils/zodToValidator.test.ts
- */
-
 import { describe, expect, test } from 'bun:test'
 import { z } from 'zod'
 import { emailSchema, phoneSchema, zodToValidator } from './validation'
-
-// ============================================
-// zodToValidator
-// ============================================
 
 describe('zodToValidator', () => {
   test('returns a function', () => {
@@ -53,10 +40,6 @@ describe('zodToValidator', () => {
   })
 })
 
-// ============================================
-// Email validator parity with emailSchema
-// ============================================
-
 describe('email validator parity', () => {
   const validate = zodToValidator(emailSchema)
 
@@ -78,10 +61,6 @@ describe('email validator parity', () => {
     })
   }
 })
-
-// ============================================
-// Phone validator parity with phoneSchema
-// ============================================
 
 describe('phone validator parity', () => {
   const validate = zodToValidator(phoneSchema)

@@ -1,4 +1,4 @@
-const imageFragment = /* GraphQL */ `
+const imageFragment = `
   fragment image on Image {
     url
     altText

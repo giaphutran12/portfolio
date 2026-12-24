@@ -1,4 +1,4 @@
-export const customerAccessTokenCreateMutation = /* GraphQL */ `
+export const customerAccessTokenCreateMutation = `
   mutation customerAccessTokenCreate($input: CustomerAccessTokenCreateInput!) {
     customerAccessTokenCreate(input: $input) {
       customerAccessToken {
@@ -14,7 +14,7 @@ export const customerAccessTokenCreateMutation = /* GraphQL */ `
   }
 `
 
-export const customerAccessTokenDeleteMutation = /* GraphQL */ `
+export const customerAccessTokenDeleteMutation = `
   mutation customerAccessTokenDelete($customerAccessToken: String!) {
     customerAccessTokenDelete(customerAccessToken: $customerAccessToken) {
       deletedAccessToken
@@ -27,7 +27,7 @@ export const customerAccessTokenDeleteMutation = /* GraphQL */ `
   }
 `
 
-export const customerCreateMutation = /* GraphQL */ `
+export const customerCreateMutation = `
   mutation customerCreate($input: CustomerCreateInput!) {
     customerCreate(input: $input) {
       customer {

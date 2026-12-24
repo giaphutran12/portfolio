@@ -2,9 +2,7 @@ import type { Point } from '@/components/effects/koi/shared/numbers'
 import type { Vec } from '@/components/effects/koi/shared/vectors'
 
 const TURN = Math.PI * 2
-/** Radians between two places on a turn. */
 const FINE = 0.16
-/** Pixels between two places on the straight. */
 const GAP = 60
 
 const round = (angle: number) => ((angle % TURN) + TURN) % TURN
@@ -21,7 +19,6 @@ interface Way {
   length: number
 }
 
-/** One turn, a straight, one turn. `a` and `b` are 1 for a turn to the right. */
 function wayWith(from: Pose, to: Pose, r: number, a: 1 | -1, b: 1 | -1) {
   const centre = (at: Pose, side: number) => ({
     x: at.x - Math.sin(at.heading) * r * side,
@@ -48,10 +45,6 @@ function wayWith(from: Pose, to: Pose, r: number, a: 1 | -1, b: 1 | -1) {
   } satisfies Way
 }
 
-/**
- * The shortest way from one course onto another that never turns tighter than
- * `radius`: a round turn, a straight, a round turn. It leaves out both ends.
- */
 export function shortestTurnPath(from: Pose, to: Pose, radius: number): Vec[] {
   const sides = [1, -1] as const
   const [best] = sides

@@ -1,5 +1,3 @@
-// Asks the real model fifteen visitor questions. Needs OPENAI_API_KEY.
-// Run: bun run ask:dragon
 import { answer } from '@/lib/chat/answer'
 
 const questions = [

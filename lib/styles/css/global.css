@@ -1,16 +1,13 @@
-/* GLOBAL CSS FILE - Contains global styles that shouldn't be reset */
-
 html {
   --color-soft: #d0c9bd;
   --color-muted: #b3ac9f;
   --color-rule: rgb(200 169 126 / 0.18);
   --color-paper: #efe7d8;
-  /* The eye of the dragon, and the spot on the koi */
   --color-eye: #db2114;
   --page-width: calc(100vw - 40px);
   --bar-height: 68px;
   --scrollbar-gutter: 0px;
-  scrollbar-gutter: stable; /* This is needed to prevent the scrollbar from jumping */
+  scrollbar-gutter: stable;
   background-color: var(--color-primary);
 
   &.lenis-stopped {
@@ -62,11 +59,9 @@ section[id] {
   scroll-margin-top: 24px;
 }
 
-/* The page climbs: see lib/climb.ts. The order in the document stays. */
 html[data-climb="yes"] {
   --pinned: clamp(56px, min(9.5vw, 15svh), 176px);
   overflow-anchor: none;
-  /* `components/layout/climb` moves the page under a finger, not the browser. */
   touch-action: pinch-zoom;
   scroll-behavior: auto;
   scroll-padding-block: calc(var(--bar-height) + var(--pinned) + 48px) 48px;
@@ -81,8 +76,6 @@ html[data-climb="yes"] {
   text-wrap: balance;
 }
 
-/* A headline is met first and waits under the bar while its rows come down
-   from behind it. It lies on the ground of its section. */
 html[data-climb="yes"] .section-heading {
   position: sticky;
   top: calc(var(--bar-height) - 1px);
@@ -134,13 +127,11 @@ html[data-climb="yes"] .section-heading {
   }
 }
 
-/* Selection styling */
 *::selection {
   background-color: var(--color-contrast);
   color: var(--color-primary);
 }
 
-/* SVG icon colors */
 svg.icon {
   path[fill],
   rect[fill],
@@ -154,7 +145,6 @@ svg.icon {
   }
 }
 
-/* Hover states */
 .link {
   @media (--hover) {
     &:hover {
@@ -163,7 +153,6 @@ svg.icon {
   }
 }
 
-/* Focus states */
 *:focus-visible {
   outline: 2px solid var(--color-contrast);
   outline-offset: 4px;
@@ -181,7 +170,6 @@ img {
 
 button {
   cursor: pointer;
-  /* Fix vertical text centering by trimming font metric space */
   text-box-trim: both;
   text-box-edge: cap alphabetic;
   user-select: none;

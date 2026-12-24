@@ -1,4 +1,3 @@
-/** Small helpers over WebGL2. No library. */
 import { NumbersBetweenTicks } from './numbers-between-ticks'
 
 export interface Texture {
@@ -29,7 +28,6 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   return shader
 }
 
-/** Shaders that were started on a context and not looked at yet. */
 const started = new WeakMap<WebGL2RenderingContext, Set<Shader>>()
 
 interface Parallel {
@@ -39,11 +37,6 @@ interface Parallel {
 const parallelOf = (gl: WebGL2RenderingContext): Parallel | null =>
   gl.getExtension('KHR_parallel_shader_compile')
 
-/**
- * A program on the graphics card. Making one only starts the work: asking how
- * it went makes the page wait for the card, so that comes later, from
- * `shadersReady`, or at the first use.
- */
 export class Shader {
   readonly gl: WebGL2RenderingContext
   readonly program: WebGLProgram
@@ -65,14 +58,12 @@ export class Shader {
     started.set(gl, waiting)
   }
 
-  /** True once the card is done. Never waits, where the browser can tell. */
   isDone(parallel: Parallel | null): boolean {
     if (this.slots || !parallel) return true
     const { gl, program } = this
     return gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
   }
 
-  /** Reads the names of its values. Waits if the card is not done. */
   open(): Map<string, Slot> {
     if (this.slots) return this.slots
     const { gl, parts } = this
@@ -132,7 +123,6 @@ export class Shader {
   }
 }
 
-/** Gives the page back to the browser for a moment. */
 export const breathe = () =>
   new Promise<void>((done) => {
     const { port1, port2 } = new MessageChannel()
@@ -143,10 +133,6 @@ export const breathe = () =>
     requestAnimationFrame(() => port2.postMessage(null))
   })
 
-/**
- * Waits for all shaders that were started, without holding up the page, and
- * opens them one by one. `tell` hears how many are done, 0 to 1.
- */
 export async function shadersReady(
   gl: WebGL2RenderingContext,
   tell: (share: number) => void
@@ -168,7 +154,6 @@ export async function shadersReady(
 
 const CARD_PATIENCE_MS = 2000
 
-/** Waits, off the page, until the graphics card has time for somebody new. */
 export const cardAnswers = () =>
   new Promise<void>((done) => {
     const worker = new Worker(new URL('./card-worker.ts', import.meta.url), {
@@ -184,7 +169,6 @@ export const cardAnswers = () =>
     worker.addEventListener('error', finish)
   })
 
-/** Waits until the card has done what it was asked so far. */
 export async function cardIsIdle(gl: WebGL2RenderingContext) {
   const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
   if (!mark) return
@@ -209,7 +193,6 @@ function setSampling(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, enlarged)
 }
 
-/** A picture the graphics card can draw into. */
 export function makeSurface(
   gl: WebGL2RenderingContext,
   width: number,
@@ -245,7 +228,6 @@ export function dropSurface(gl: WebGL2RenderingContext, surface: Surface) {
   gl.deleteFramebuffer(surface.frame)
 }
 
-/** A sheet of numbers the shaders can read, four to a cell. */
 export class Sheet extends NumbersBetweenTicks implements Texture {
   readonly texture: WebGLTexture
   readonly height: number
@@ -265,7 +247,6 @@ export class Sheet extends NumbersBetweenTicks implements Texture {
     })
   }
 
-  /** Sends the numbers of the moment between the last two ticks. */
   send(rows: number, share: number) {
     if (rows === 0) return
     this.mixRows(rows, share)
@@ -290,7 +271,6 @@ export class Sheet extends NumbersBetweenTicks implements Texture {
   }
 }
 
-/** A flat strip, drawn many times with eight numbers for each copy. */
 export interface Mesh {
   array: WebGLVertexArrayObject
   copies: WebGLBuffer

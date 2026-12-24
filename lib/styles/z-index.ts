@@ -1,10 +1,3 @@
-/**
- * Z-Index Layer Contract
- *
- * Defines a consistent stacking order across the application.
- * All z-index values should use these custom properties to avoid collisions.
- */
-
 export const zIndex = {
   canvas: 0,
   noiseWaves: 5,

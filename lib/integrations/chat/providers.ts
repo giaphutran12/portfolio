@@ -11,7 +11,6 @@ export type ChatProvider = {
 
 type EnvMap = Record<string, string | undefined>
 
-/** OpenAI answers first. Kimi is only a backup, when its key is set. */
 export function resolveChatProviders(
   env: EnvMap = process.env
 ): ChatProvider[] {

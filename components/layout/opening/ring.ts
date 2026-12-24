@@ -1,21 +1,9 @@
 import { ESCAPES_AT } from './climb'
 import { KOI_PICTURE, PICTURE } from './koi-picture'
 
-/** The koi in pixels of the window: the length and the fit of `World`. */
 export const LONG = 319.2
 export const FITS = { width: 1150, least: 0.5, most: 1.15 } as const
 
-/**
- * The koi of the pond swims around and leaves a ring of ink behind it: the ring
- * is how much of the page is here. While nothing arrives it swims on slowly, for
- * as long as the page would wait. When everything is here it breaks away,
- * straight up, and the ring opens past it. So it is in the pond, where the real
- * one takes over, see `arrival.ts` of the koi.
- *
- * It stands in the page as text, so it moves before any other script is here.
- * `Count` says how far it is, in `--share` on the cover. Lengths are those of
- * the koi, and all times are seconds.
- */
 export const RING = `(function(){try{
 var root=document.documentElement;if(root.dataset.opening!=='yes')return;
 var cover=document.querySelector('[data-cover]'),dark=cover.firstElementChild,canvas=cover.querySelector('canvas'),pen=canvas.getContext('2d');

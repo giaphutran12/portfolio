@@ -19,12 +19,10 @@ import { readWindow, type WindowNow } from './window-now'
 const SMALL_SCREEN = 800
 const MARGIN = 0.14
 const MOST_TICKS = 4
-/** Share of the loose ink that stays off the words over the page. */
 const TIDY = 0.85
 
 const tallFor = (height: number) => Math.round(height * (1 + MARGIN * 2))
 
-/** Gives the canvas its size before anything is drawn on it. */
 export function sizeCanvas(canvas: HTMLCanvasElement) {
   const { height, pixelRatio } = readWindow()
   const tall = tallFor(height)
@@ -34,7 +32,6 @@ export function sizeCanvas(canvas: HTMLCanvasElement) {
   canvas.height = Math.round(tall * sharpness)
 }
 
-/** Joins the world to the page: where things are, what is wet, what is seen. */
 export class PondLife {
   readonly world: World
   readonly pond: Pond
@@ -42,9 +39,7 @@ export class PondLife {
   private readonly pieces: PagePieces
   private readonly stirred = new StirredWater()
   private readonly judge: Judge
-  /** The hero is at the bottom, and the reader comes to the fall from below. */
   private readonly climbs = isClimbing()
-  /** With water from the very top there is a little river there already. */
   private readonly leastRiver = isOnlyWater() ? 0.24 : 0
   private readonly isSmall = window.innerWidth < SMALL_SCREEN
   private sharpness = sharpnessOf(window.devicePixelRatio)
@@ -56,7 +51,6 @@ export class PondLife {
   private owedSeconds = 0
   private lastScroll = 0
   private lastWaterTop = 0
-  /** How far the window moved through the water in the last tick. */
   private movedPx = 0
 
   constructor(
@@ -81,10 +75,6 @@ export class PondLife {
     this.judge = new Judge((step, mean) => this.ease(step, mean, onGiveUp))
   }
 
-  /**
-   * Lays everything on the page, one thing after the other with time for the
-   * page in between. The first picture may be drawn after it.
-   */
   async open(breathe: () => Promise<void>) {
     openFalls(true)
     await breathe()
@@ -93,7 +83,6 @@ export class PondLife {
     this.lastScroll = window.scrollY
   }
 
-  /** Draws one picture that nobody sees, so the card knows all of it. */
   rehearse() {
     const { x, y } = this.world.mainAnimal.nose
     this.pond.record([this.world.mainAnimal.animalBody], true, [
@@ -133,7 +122,6 @@ export class PondLife {
     for (const _ of this.lay());
   }
 
-  /** The page may have changed. Lays it again only if it really did. */
   refit() {
     if (this.layoutNow() !== this.laidFor) this.layAgain()
   }
@@ -232,7 +220,6 @@ export class PondLife {
     return this.canvasTop(now) - now.scrollY + this.world.view.top
   }
 
-  /** Reads the whole page first, then writes: else it is laid out twice. */
   private draw(now: WindowNow, share: number) {
     const { pond, pieces, world, screen, climbs, lastMs: nowMs } = this
     const canvasTop = this.canvasTop(now)
@@ -280,7 +267,6 @@ export class PondLife {
       .filter(({ start, end }) => end > top && start < bottom)
   }
 
-  /** Lets the gold lines at the top feel the fish. */
   private tellTheLines(seconds: number) {
     if (this.isSmall || seconds === 0) return
     if (journey() > this.screen.height * 1.2) return
@@ -295,7 +281,6 @@ export class PondLife {
     window.dispatchEvent(new CustomEvent(SWIMMERS_EVENT, { detail }))
   }
 
-  /** Gives up sharpness first, then detail, then company, then the pond. */
   private ease(slowSpells: number, meanMs: number, onGiveUp: () => void) {
     const { world, pond } = this
     const say = (what: string) =>

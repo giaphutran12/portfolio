@@ -11,7 +11,6 @@ const lengthOf = (path: readonly Piece[]) =>
     0
   )
 
-/** Largest gap between the end of a piece and the start of the next. */
 const gapOf = (path: readonly Piece[]) =>
   Math.max(
     0,
@@ -170,7 +169,6 @@ describe('compiling', () => {
   const LINK_STATUS = 2
   const COMPLETION_STATUS = 0x91b1
 
-  /** Just enough of a graphics card to see what it is asked, and when. */
   const fakeCard = (canTell: boolean) => {
     const asked: number[] = []
     const card = { isDone: false, isGood: true }

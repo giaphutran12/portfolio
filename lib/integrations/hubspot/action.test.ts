@@ -1,17 +1,7 @@
-/**
- * Unit tests for HubSpot newsletter action validation schema
- *
- * Tests the Zod schema used by HubspotNewsletterAction in isolation,
- * without requiring Next.js server-side mocks (headers, cookies, etc.).
- *
- * Run with: bun test lib/integrations/hubspot/action.test.ts
- */
-
 import { describe, expect, test } from 'bun:test'
 import { z } from 'zod'
 import { emailSchema } from '@/utils/validation'
 
-// Replicate the schema from action.ts to test validation in isolation
 const hubspotNewsletterSchema = z.object({
   email: emailSchema,
   formId: z.string().min(1, { error: 'Form ID is required' }),

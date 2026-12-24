@@ -31,14 +31,10 @@ export interface WaterView {
   top: number
 }
 
-/** The fall as the camera sees it. */
 export interface FallView {
   shot: Shot
-  /** Page spot in the middle of the window. */
   origin: readonly [number, number]
-  /** Above this height of the page the strokes have not begun yet. */
   roof: number
-  /** 0 all of it is there, 1 it is gone. */
   dry: number
 }
 
@@ -70,9 +66,7 @@ class Strokes {
   }
 }
 
-/** The painted water of the page: river, fall and spray. */
 export class Water {
-  /** Fewer strokes on slow machines. */
   detail = 1
   clock = 0
   private readonly gl: WebGL2RenderingContext
@@ -84,7 +78,6 @@ export class Water {
   private readonly foam: Strokes
   private readonly spray: Strokes
   private readonly marks: Strokes
-  /** How far the water of the river has run. */
   private run = 0
 
   constructor(gl: WebGL2RenderingContext, brush: Surface, river: River) {
@@ -109,7 +102,6 @@ export class Water {
 
   streak: WaterEffects['streak'] = (...where) => this.flung.streak(...where)
 
-  /** One tick. `carried` is how far the water moved with the reader. */
   step(seconds: number, { size, top }: WaterView, carried: number) {
     this.clock += seconds
     this.run += this.river.speedAt(top + size[1] / 2) * seconds + carried

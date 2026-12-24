@@ -1,12 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Generate Component Module
- *
- * Generates new components with pre-configured templates through interactive prompts.
- * Used by the unified generator: `bun run generate`
- *
- * Cross-platform compatible (Windows, macOS, Linux)
- */
 
 import * as p from '@clack/prompts'
 import { createDir } from './utils'
@@ -21,9 +13,6 @@ export interface ComponentConfig {
   options: ComponentOptions
 }
 
-/**
- * Interactive prompts for component configuration
- */
 export const promptComponentConfig = async (): Promise<ComponentConfig> => {
   const category = await p.select({
     message: 'Which category should this component belong to?',
@@ -94,18 +83,12 @@ export const promptComponentConfig = async (): Promise<ComponentConfig> => {
   }
 }
 
-/**
- * Convert kebab-case to PascalCase
- */
 const toPascalCase = (str: string): string =>
   str
     .split('-')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join('')
 
-/**
- * Convert kebab-case to camelCase
- */
 const toCamelCase = (str: string): string =>
   str
     .split('-')
@@ -114,9 +97,6 @@ const toCamelCase = (str: string): string =>
     )
     .join('')
 
-/**
- * Generate component index.tsx content
- */
 const generateComponentContent = (
   componentName: string,
   options: ComponentOptions
@@ -131,22 +111,9 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import s from './${componentName}.module.css'
 
 interface ${pascalName}Props extends HTMLAttributes<HTMLDivElement> {
-  /** Component content */
   children?: ReactNode
 }
 
-/**
- * ${pascalName} component.
- *
- * @example
- * \`\`\`tsx
- * import { ${pascalName} } from '@/components/${options.category}/${componentName}'
- *
- * <${pascalName}>
- *   Content here
- * </${pascalName}>
- * \`\`\`
- */
 export function ${pascalName}({
   children,
   className,
@@ -161,23 +128,14 @@ export function ${pascalName}({
 `
 }
 
-/**
- * Generate CSS module content
- */
 const generateCssContent = (componentName: string): string => {
   const cssClassName = toCamelCase(componentName)
 
-  return `/* ${componentName}.module.css */
-
-.${cssClassName} {
-  /* Add your component styles here */
+  return `.${cssClassName} {
 }
 `
 }
 
-/**
- * Update barrel export file
- */
 const updateBarrelExport = async (
   componentPath: string,
   componentName: string
@@ -188,44 +146,26 @@ const updateBarrelExport = async (
   const pascalName = toPascalCase(componentName)
 
   try {
-    // Check if barrel file exists
     const file = Bun.file(barrelPath)
     const exists = await file.exists()
 
     if (!exists) {
-      // Create new barrel file with header comment based on category
-      const categoryTitles: Record<string, string> = {
-        ui: 'UI Primitives - Reusable across any project',
-        layout: 'Layout Components - Site chrome (customize per project)',
-        effects: 'Effects Components - Animations and visual enhancements',
-        blocks: 'Block Components - Pre-built page sections',
-      }
-
-      const header =
-        categoryTitles[category] || `${toPascalCase(category)} Components`
-      const content = `// ${header}
-// Import from '@/components/${category}' or '@/components/${category}/[component]'
-
-export { ${pascalName} } from './${componentName}'
+      const content = `export { ${pascalName} } from './${componentName}'
 `
       await Bun.write(barrelPath, content)
       p.log.success(`Created barrel export: ${barrelPath}`)
       return
     }
 
-    // Update existing barrel file
     const content = await file.text()
 
-    // Check if already exported
     if (content.includes(`from './${componentName}'`)) {
       p.log.warn(`Component already exported in ${barrelPath}`)
       return
     }
 
-    // Add export at the end, maintaining the file's style
     const lines = content.split('\n')
 
-    // Find the last non-empty line to append after
     let insertIndex = lines.length
     for (let i = lines.length - 1; i >= 0; i--) {
       if (lines[i]?.trim()) {
@@ -234,7 +174,6 @@ export { ${pascalName} } from './${componentName}'
       }
     }
 
-    // Insert the new export
     lines.splice(
       insertIndex,
       0,
@@ -250,9 +189,6 @@ export { ${pascalName} } from './${componentName}'
   }
 }
 
-/**
- * Generate component files and directories
- */
 export const createComponent = async (
   componentPath: string,
   options: ComponentOptions
@@ -263,22 +199,18 @@ export const createComponent = async (
     const pathParts = componentPath.split('/')
     const componentName = pathParts[pathParts.length - 1] ?? ''
 
-    // Validate component name
     if (!/^[a-z][a-z0-9-]*$/.test(componentName)) {
       throw new Error(
         'Component name must be kebab-case (lowercase with hyphens)'
       )
     }
 
-    // Create directory structure
     const componentDir = `components/${componentPath}`
 
     s.start(`Generating component "${componentPath}"`)
 
-    // Create component directory (cross-platform)
     await createDir(componentDir)
 
-    // Generate and write files
     const componentContent = generateComponentContent(componentName, options)
     const cssContent = generateCssContent(componentName)
 
@@ -287,12 +219,10 @@ export const createComponent = async (
 
     s.stop(`Component "${componentPath}" generated successfully!`)
 
-    // Show what was created
     p.log.success(`Created files:`)
     p.log.message(`  📄 ${componentDir}/index.tsx`)
     p.log.message(`  🎨 ${componentDir}/${componentName}.module.css`)
 
-    // Try to update barrel exports
     await updateBarrelExport(componentPath, componentName)
 
     const pascalName = toPascalCase(componentName)
@@ -308,5 +238,3 @@ export const createComponent = async (
     throw error instanceof Error ? error : new Error(String(error))
   }
 }
-
-// Export functions for use by unified create script

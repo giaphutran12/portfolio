@@ -16,7 +16,6 @@
   outline: none;
 }
 
-/* The hero stands at the bottom, and every section on top of the one before. */
 :global(html[data-climb="yes"]) .shell,
 :global(html[data-climb="yes"]) .main {
   display: flex;

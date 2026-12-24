@@ -113,7 +113,6 @@ function boundsOf(points: readonly Vec[]): [low: Vec, high: Vec] {
   return [pick(Math.min), pick(Math.max)]
 }
 
-/** 0 deep in a fold, 1 out in the open. Rays are sent from the skin and counted. */
 function opennessAt(point: Vec, normal: Vec, grid: TriangleGrid): number {
   const from = add(point, normal, STARTS_ABOVE_SKIN)
   let open = 0

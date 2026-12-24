@@ -1,9 +1,3 @@
-/**
- * Unit tests for string utilities
- *
- * Run with: bun test lib/utils/strings.test.ts
- */
-
 import { describe, expect, it } from 'bun:test'
 import {
   capitalizeFirstLetter,
@@ -154,8 +148,6 @@ describe('isEmptyArray', () => {
   })
 
   it('should return false for non-arrays (strings)', () => {
-    // Note: strings are not arrays, so Array.isArray returns false
-    // The function returns false for non-arrays that have a truthy value
     expect(isEmptyArray('test')).toBe(false)
   })
 

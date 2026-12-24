@@ -8,8 +8,6 @@ import { useOrchestra } from '@/lib/dev'
 import { useMinimap } from '@/lib/dev/minimap'
 import { clamp, mapRange } from '@/utils/math'
 
-// @refresh reset
-
 type UseMarkerOptions = {
   text?: string
   color?: string
@@ -70,13 +68,11 @@ function useMarker({
 
     innerElement.innerText = (fixed ? 'viewport ' : `${id} `) + text
 
-    // setElementRef?.(element)
     elementRef.current = element
     element.style.pointerEvents = 'none'
     document.documentElement.appendChild(elementRef.current)
 
     return () => {
-      // setElementRef?.(null)
       elementRef.current?.remove()
     }
   }, [color, text, fixed, id, visible, type, setElementRef, minimap])
@@ -129,77 +125,11 @@ export type UseScrollTriggerOptions = {
   steps?: number
 }
 
-/**
- * Hook for creating scroll-based animations and triggers.
- *
- * Provides a powerful way to trigger animations based on scroll position,
- * with support for GSAP ScrollTrigger-like positioning and progress tracking.
- *
- * @param options - Configuration options
- * @param deps - Dependencies that trigger updates (rarely needed)
- * @returns void
- *
- * @example
- * ```tsx
- * import { useScrollTrigger } from '@/hooks/use-scroll-trigger'
- * import { useRect } from 'hamo'
- *
- * function AnimatedSection() {
- *   const [setRectRef, rect] = useRect()
- *
- *   useScrollTrigger({
- *     rect,
- *     start: 'bottom bottom',  // Start when element bottom hits viewport bottom
- *     end: 'top top',         // End when element top hits viewport top
- *     onProgress: ({ progress }) => {
- *       // Animate based on scroll progress (0-1)
- *       element.style.opacity = progress
- *     }
- *   })
- *
- *   return <div ref={setRectRef}>Animated content</div>
- * }
- * ```
- *
- * @example
- * ```tsx
- * // Advanced usage with markers (dev mode only)
- * useScrollTrigger({
- *   rect,
- *   start: 'center center',  // Start when centers align
- *   end: 'center top',      // End when element center hits viewport top
- *   markers: true,          // Show debug markers
- *   onEnter: ({ progress }) => console.log('Entered:', progress),
- *   onLeave: ({ progress }) => console.log('Left:', progress),
- *   onProgress: ({ progress, isActive, steps }) => {
- *     // progress: 0-1 animation progress
- *     // isActive: whether element is in trigger zone
- *     // steps: array of step progress values
- *   }
- * })
- * ```
- *
- * @example
- * ```tsx
- * // Position syntax
- * // Format: "element-position viewport-position"
- *
- * useScrollTrigger({
- *   rect,
- *   start: 'top bottom',     // Element top meets viewport bottom
- *   end: 'bottom top',       // Element bottom meets viewport top
- *   // ... other options
- * })
- *
- * // Available positions: 'top', 'center', 'bottom', or pixel values
- * // Examples: 'top 100', 'center center', 'bottom bottom'
- * ```
- */
 export function useScrollTrigger(
   {
     rect,
-    start = 'bottom bottom', // bottom of the element meets the bottom of the viewport
-    end = 'top top', // top of the element meets the top of the viewport
+    start = 'bottom bottom',
+    end = 'top top',
     id = '',
     offset = 0,
     disabled = false,
@@ -240,7 +170,6 @@ export function useScrollTrigger(
 
   const { height: windowHeight = 0 } = useWindowSize()
 
-  // rect is not defined in the initial render, just wait for it to be defined
   const isReady = rect?.top !== undefined
 
   const [elementStartKeyword, viewportStartKeyword] =
@@ -285,8 +214,6 @@ export function useScrollTrigger(
   const startValue = elementStart - viewportStart
   const endValue = elementEnd - viewportEnd
 
-  // Use useEffectEvent for callback handlers to avoid re-running effects
-  // when callback dependencies change
   const handleProgress = useEffectEvent(
     (progress: number, lastProgress: number) => {
       onProgress?.({
@@ -334,11 +261,9 @@ export function useScrollTrigger(
         handleLeave(progress)
       }
     },
-    [endValue, startValue, steps] // Cleaner - callbacks not in deps
+    [endValue, startValue, steps]
   )
 
-  // Use useEffectEvent for the update callback to avoid re-registering
-  // when values like viewportStart, elementStart, etc. change
   const update = useEffectEvent(() => {
     if (disabled) return
     if (!isReady) return
@@ -377,7 +302,7 @@ export function useScrollTrigger(
     return () => {
       window.removeEventListener('scroll', update, false)
     }
-  }, [lenis, ...deps]) // Effect only re-runs when lenis changes
+  }, [lenis, ...deps])
 
   useTransform(update)
 

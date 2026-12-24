@@ -5,7 +5,6 @@ import {
 import type { Box } from '@/components/effects/koi/shared/box'
 import { rise } from '@/components/effects/koi/shared/numbers'
 
-/** Seconds a picture takes to give way, once the card has it. */
 const PICTURE_YIELDS = 0.5
 const PHOTO_ROOM = 1.3
 
@@ -13,19 +12,15 @@ export interface Float extends Box {
   corner: number
 }
 
-/** A film or a photo the surface bends, and where it is cut off. */
 export interface Film extends Float {
   media: HTMLVideoElement | HTMLImageElement
-  /** Which part of the picture shows, 0 to 1 each way. */
   lean: readonly [number, number]
-  /** They lie on the film. It is not drawn over them, but the body is. */
   buttons: readonly Float[]
 }
 
 interface FilmPicture {
   texture: WebGLTexture
   copiedSecond: number | null
-  /** When it was first there to be bent, on the clock of the pond. */
   since: number | null
 }
 
@@ -37,7 +32,6 @@ export const shapeOf = (media: Film['media']) =>
     ? media.naturalWidth / media.naturalHeight
     : media.videoWidth / media.videoHeight
 
-/** From the file, not from the element: that would unpack it on the page. */
 async function unpackPhoto(image: HTMLImageElement, widthPx: number) {
   const { naturalWidth, naturalHeight, currentSrc } = image
   const share = Math.min(1, widthPx / naturalWidth)
@@ -67,7 +61,6 @@ export class FilmPictures {
     return { texture: picture.texture, yields }
   }
 
-  /** Lets go of pictures of films and photos that are no longer bent. */
   keepOnly(films: readonly Film[]) {
     const kept = new Set(films.map(({ media }) => media))
     for (const [media, { texture }] of this.pictures) {

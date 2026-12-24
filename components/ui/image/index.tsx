@@ -1,51 +1,26 @@
 'use client'
 
-/**
- * Enhanced Image Component
- *
- * Next.js Image wrapper with optimized defaults and error handling.
- * Always use this component instead of next/image directly.
- *
- * Note: This is a Client Component due to event handlers (onDragStart).
- * Blur placeholders are still generated efficiently via blurDataURL prop.
- */
-
 import cn from 'clsx'
 import NextImage, { type ImageProps as NextImageProps } from 'next/image'
 import type { CSSProperties, Ref } from 'react'
 import { breakpoints } from '@/styles/config'
 import s from './image.module.css'
 
-/**
- * Enhanced Image component props extending Next.js Image.
- *
- * Adds responsive sizing, aspect ratio support, and automatic blur placeholders.
- * Always use this component instead of next/image directly.
- */
 export type ImageProps = Omit<NextImageProps, 'objectFit' | 'alt'> & {
-  /** CSS object-fit property for image positioning */
   objectFit?: CSSProperties['objectFit']
-  /** Display as block element (adds display: block) */
   block?: boolean
-  /** Size on mobile devices (e.g., "100vw", "50vw") */
   mobileSize?: `${number}vw`
-  /** Size on desktop devices (e.g., "33vw", "25vw") */
   desktopSize?: `${number}vw`
-  /** Ref for accessing the underlying img element */
   ref?: Ref<HTMLImageElement>
-  /** Alt text for accessibility (required for meaningful images) */
   alt?: string
-  /** Aspect ratio for automatic placeholder and layout stability */
   aspectRatio?: number
 }
 
-// Base64 encoding for blur placeholders (works in browser and Node.js)
 const toBase64 = (str: string) =>
   typeof window === 'undefined'
     ? Buffer.from(str).toString('base64')
     : btoa(str)
 
-// Helper to generate blur placeholder with transparent background by default
 const generateShimmer = (w: number, h: number) => `
   <svg width="${w}" height="${h}" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
     <defs>
@@ -60,7 +35,6 @@ const generateShimmer = (w: number, h: number) => `
     <animate xlink:href="#r" attributeName="x" from="-${w}" to="${w}" dur="1s" repeatCount="indefinite"  />
   </svg>`
 
-// Helper to determine if blur placeholder should be used
 const shouldUseBlurPlaceholder = (
   src: NextImageProps['src'],
   placeholder: string,
@@ -71,7 +45,6 @@ const shouldUseBlurPlaceholder = (
   return !isSvg && placeholder === 'blur' && !blurDataURL
 }
 
-// Helper to generate blur data URL
 const generateBlurDataURL = (
   shouldUse: boolean,
   aspectRatio: number | undefined,
@@ -83,7 +56,6 @@ const generateBlurDataURL = (
   return `data:image/svg+xml;base64,${toBase64(shimmerSvg)}`
 }
 
-// Helper to determine final placeholder value
 const getFinalPlaceholder = (
   shouldUse: boolean,
   aspectRatio: number | undefined,
@@ -99,55 +71,6 @@ const getFinalPlaceholder = (
   return aspectRatio || blurDataURL ? 'blur' : 'empty'
 }
 
-/**
- * Enhanced Image component with responsive sizing and automatic optimizations.
- *
- * Always use this component instead of next/image directly. Provides:
- * - Automatic responsive sizes generation
- * - Smart blur placeholders with aspect ratio support
- * - Performance optimizations (lazy loading by default)
- * - Preload for LCP images
- *
- * @param props - Image props extending Next.js Image
- * @param props.aspectRatio - Aspect ratio for layout stability and blur placeholder
- * @param props.mobileSize - Size on mobile (e.g., "100vw")
- * @param props.desktopSize - Size on desktop (e.g., "50vw")
- * @param props.block - Display as block element
- * @param props.preload - Enable preloading for LCP images
- *
- * @example
- * ```tsx
- * // Basic usage with aspect ratio
- * <Image
- *   src="/hero.jpg"
- *   alt="Hero image"
- *   aspectRatio={16/9}
- * />
- * ```
- *
- * @example
- * ```tsx
- * // LCP image with preload
- * <Image
- *   src="/hero.jpg"
- *   alt="Hero image"
- *   aspectRatio={16/9}
- *   preload // Preloads image for LCP
- * />
- * ```
- *
- * @example
- * ```tsx
- * // Responsive grid image
- * <Image
- *   src="/product.jpg"
- *   alt="Product"
- *   aspectRatio={1}
- *   mobileSize="100vw"
- *   desktopSize="33vw"
- * />
- * ```
- */
 export function Image({
   style,
   className,
@@ -170,17 +93,13 @@ export function Image({
   preload = false,
   ...props
 }: ImageProps) {
-  // Determine loading strategy
   const finalLoading = loading ?? (preload ? 'eager' : 'lazy')
 
-  // Generate responsive sizes if not provided
   const finalSizes =
     sizes || `(max-width: ${breakpoints.dt}px) ${mobileSize}, ${desktopSize}`
 
-  // Early return after hooks
   if (!src) return null
 
-  // Determine SVG status and placeholder logic
   const isSvg = typeof src === 'string' && src.includes('.svg')
   const shouldUsePlaceholder = shouldUseBlurPlaceholder(
     src,

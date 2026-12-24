@@ -5,7 +5,6 @@ import { flagPainter, type Hang } from './flag-paint'
 import { Painted } from './painted'
 import { type Shape, shapeNow } from './screen'
 
-/** The pole beside the box of the flag, on the wide drawing and the tall one. */
 const HANGS: Record<Shape, Hang> = {
   wide: { x: 226 / 400, y: 40 / 400, height: 256 / 400 },
   tall: { x: 211 / 270, y: 29 / 270, height: 172 / 270 },
@@ -17,12 +16,10 @@ const dustOn = (canvas: HTMLCanvasElement) => dustPainter(canvas, Math.random)
 
 const percent = (share: number) => `${(share * 100).toFixed(3)}%`
 
-/** Even, but without a pattern: every number far from the one before it. */
 const spread = (i: number, by: number) => (i * by + 0.37) % 1
 
 const MOTES = 14
 
-/** Motes in the light. */
 function Motes() {
   return (
     <div className={s.motes}>

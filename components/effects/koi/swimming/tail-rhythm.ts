@@ -1,14 +1,6 @@
-/**
- * The muscles' clock: a chain of oscillators from head to tail, each pulled
- * into step with its neighbours. Speed and strength change through the chain,
- * so a beat never jumps.
- */
 export interface TailBeat {
-  /** Beats a second. */
   rate: number
-  /** How strongly it bends, 0 to 1 and a little over. */
   power: number
-  /** Body waves between head and tail. */
   waves: number
 }
 
@@ -52,7 +44,6 @@ export class TailRhythm {
     }
   }
 
-  /** The chain as if it had been beating for a while already. */
   settle(waves: number, power: number) {
     const lag = (waves * 2 * Math.PI) / this.cells.length
     const start = this.cells[0]?.phase ?? 0

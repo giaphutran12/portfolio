@@ -5,7 +5,6 @@ import type { Film, Float } from '@/components/effects/koi/water/film-pictures'
 import { touches } from '@/components/effects/koi/water/touched-areas'
 
 const MOST = { films: 2, photos: 8 } as const
-/** Milliseconds between two searches of the page. */
 const SEARCHES = 500
 
 interface CanvasPlace {
@@ -13,7 +12,6 @@ interface CanvasPlace {
   canvasHeight: number
 }
 
-/** Films, photos and buttons that lie on the water. */
 export class Floats {
   private found: readonly HTMLElement[] = []
   private foundAt = Number.NEGATIVE_INFINITY
@@ -23,7 +21,6 @@ export class Floats {
     this.lids = lids
   }
 
-  /** The page is only searched twice a second, it rarely changes. */
   private floating(nowMs: number): readonly HTMLElement[] {
     if (nowMs - this.foundAt > SEARCHES) {
       this.foundAt = nowMs
@@ -32,10 +29,6 @@ export class Floats {
     return this.found
   }
 
-  /**
-   * Films and photos under a body are bent with the surface, the films while
-   * they play. Everything else that floats, such as buttons, stays dry.
-   */
   read(
     wet: readonly Box[],
     { nowMs, ...place }: { nowMs: number } & CanvasPlace
@@ -87,7 +80,6 @@ function filmOf(
   ]
 }
 
-/** The film that plays in there, or else its picture. */
 function mediaOf(element: HTMLElement): Film['media'] | null {
   const video = element.querySelector('video')
   if (video && video.readyState >= 2 && video.currentTime > 0) return video
@@ -98,7 +90,6 @@ function mediaOf(element: HTMLElement): Film['media'] | null {
 
 const LEANS = new WeakMap<Element, readonly [number, number]>()
 
-/** Which part of a picture shows when it is cut off to fit its frame. */
 function leanOf(media: HTMLElement): readonly [number, number] {
   const known = LEANS.get(media)
   if (known) return known
@@ -109,7 +100,6 @@ function leanOf(media: HTMLElement): readonly [number, number] {
   return lean
 }
 
-/** Null for anything that is not on the canvas, which is `canvasHeight` tall. */
 function floatOf(
   element: HTMLElement,
   { offset, canvasHeight }: CanvasPlace

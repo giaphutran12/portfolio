@@ -13,7 +13,7 @@ function getHash(input: string) {
 
   for (let i = 0; i < input.length; i++) {
     hash = (hash << 5) - hash + input.charCodeAt(i)
-    hash |= 0 // to 32bit integer
+    hash |= 0
   }
   return hash
 }

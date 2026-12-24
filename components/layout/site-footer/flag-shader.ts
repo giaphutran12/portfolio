@@ -1,7 +1,6 @@
 import { LEAN, LENGTH } from './cloth'
 import { GLSL_NOISE } from './gl'
 
-/** The eye looks up at the flag a little, so what is further back sinks. */
 export const LOOKS_UP = 0.24
 
 export const VERTEX = `#version 300 es
@@ -22,10 +21,6 @@ void main() {
   there = point;
 }`
 
-/**
- * Ivory linen with the cross of Jerusalem, engraved: every shadow is made of
- * ink lines that lie on the cloth and grow wider the darker it is.
- */
 export const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 facing;
@@ -44,13 +39,11 @@ float box(vec2 p, vec2 half_) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
 }
 
-/** Two shapes as one, with a round inner corner. */
 float join(float a, float b, float round_) {
   float h = max(round_ - abs(a - b), 0.0) / round_;
   return min(a, b) - h * h * round_ * 0.25;
 }
 
-/** Below 0 inside the great cross with a bar on every arm. */
 float greatCross(vec2 p) {
   p = abs(p);
   if (p.y > p.x) p = p.yx;
@@ -59,14 +52,12 @@ float greatCross(vec2 p) {
   return join(arm, bar, 0.06);
 }
 
-/** Below 0 inside one of the four small crosses, wider at its ends. */
 float smallCross(vec2 p) {
   p = abs(abs(p) - 0.178);
   if (p.y > p.x) p = p.yx;
   return max(p.x - 0.072, p.y - 0.014 - p.x * 0.17);
 }
 
-/** Lines of ink side by side. So much of the paper is dark. */
 float lines(float across, float dark) {
   float soft = fwidth(across);
   float off = abs(fract(across) - 0.5) * 2.0;
@@ -75,7 +66,6 @@ float lines(float across, float dark) {
 }
 
 void main() {
-  /** Behind the pole when it blows to that side. */
   float pole = there.x - there.y * ${LEAN};
   if (there.z < 0.0 && pole > 0.004 && pole < 0.056) discard;
 
@@ -109,7 +99,6 @@ void main() {
   vec3 dye = mix(mix(ink, paper, 0.5), mix(ink, paper, 0.3), dark);
   tone = mix(tone, dye, dyed);
 
-  /** The lines run with the folds: down and away from the pole. */
   float bend = p.x * 1.15 + p.x * p.x * 0.25 - p.y * 0.78;
   float across = bend * 46.0 + (wobble - 0.5) * 2.4;
   float shade = lines(across, clamp(dark * 1.15 - 0.16 + (grain - 0.5) * 0.25, 0.0, 0.8));
@@ -120,12 +109,10 @@ void main() {
   tone = mix(tone, ink, deep * 0.8);
   tone = mix(tone, ink, outline * 0.92);
 
-  /** A hem all around. */
   float rim = min(min(p.x, LONG - p.x), min(p.y, 1.0 - p.y));
   float seam = 1.0 - smoothstep(0.0, edge, abs(rim - 0.016) - 0.0012);
   tone = mix(tone, ink, seam * 0.4);
 
-  /** And an ink line where the cloth turns away from the eye. */
   float turned = 1.0 - smoothstep(0.04, 0.3, abs(dot(out_, EYE)));
   tone = mix(tone, ink, turned * 0.75);
 

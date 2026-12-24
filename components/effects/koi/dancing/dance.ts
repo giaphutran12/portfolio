@@ -32,39 +32,28 @@ import {
   spotsOf,
 } from './dance-moves'
 
-/** Quickest he turns in the dance, in radians a second: a loop in 1.2 seconds. */
 export const DANCE_TURN = 5.4
-/** Quickest he flies, in halves of the shorter side of his ground a second. */
 const TOP_SPEED = 4
 const BEND_PX = 80
-/** He falls through the low part of a move so much faster, and climbs slower. */
 const FALLS = 0.2
-/** The side of his body that the reader sees, back to the inside of the bend. */
 const BANKS = 1.42
 const JAW = 0.45
-/** So far his head reaches to the side of his line, in units of the body. */
 const HEAD_UNITS = 2.1
-/** How many ways into a move he looks at. */
 const WAYS_TO_TRY = 16
-/** Against one pixel of the way there: a pixel out of the window, words he covers, and chance. */
 const HEEDS_EDGE = 4
 const HEEDS_WORDS = 900
 const CHANCE = 260
 
-/** Where he dances. All of it comes from the page. */
 export interface Floor extends AreaClaims {
   view: WindowView
   emptySpace: EmptySpace
-  /** Where the reader points. */
   gaze: Point | null
 }
 
 interface DanceArea {
-  /** Half of its shorter side. */
   one: number
   wide: number
   high: number
-  /** 1 as a move is drawn, less when it is pressed flat. */
   flat: number
   centre: Point
 }
@@ -72,17 +61,11 @@ interface DanceArea {
 interface Line {
   move: Move
   path: SmoothPath
-  /** The share of the path after which the move itself begins. */
   from: number
   one: number
   cost: number
 }
 
-/**
- * The dance of the dragon while nobody scrolls. One drawn line leads from where
- * he is through the next move, and he flies along it: a flip, a figure, a flip.
- * Round the last words he flies laps, and right across them.
- */
 export class Dance {
   private readonly dice: Dice
   private flips: readonly Move[] = []
@@ -91,7 +74,6 @@ export class Dance {
   private line: Line | null = null
   private share = 0
   private isRoundWords = false
-  /** 1 with his back to the inside of a bend to the right. */
   private bankSide = 1
 
   constructor(dice: Dice) {
@@ -110,12 +92,10 @@ export class Dance {
     this.line = null
   }
 
-  /** The window moved, and the line in it. */
   shift(along: number) {
     this.line?.path.shift(0, along)
   }
 
-  /** One tick of the dance, no faster than `most` pixels a second. */
   perform(
     seconds: number,
     flight: Flight,
@@ -145,7 +125,6 @@ export class Dance {
     })
   }
 
-  /** How fast he can fly round the next bends, in pixels a second. */
   private bendAhead({ path }: Line, speed: number): number {
     const at = this.share * path.length
     const turns = [0, 0.1, 0.2, 0.3].map((seconds) =>
@@ -169,7 +148,6 @@ export class Dance {
     return mix(1 - FALLS, 1 + FALLS, depth)
   }
 
-  /** As a plane in a loop: his back keeps to the inside of the bend. */
   private rollOn({ move, from }: Line, turnSpeed: number): number {
     const { rolls = 0 } = move
     const done = rolls * rise(from, 1, this.share)
@@ -179,7 +157,6 @@ export class Dance {
     return this.bankSide * (BANKS + done * Math.PI * 2)
   }
 
-  /** The shortest way into the next move that leaves the words free. */
   private nextLine(flight: Flight, floor: Floor): Line {
     const move = this.isRoundWords ? ROUND_AND_ACROSS : this.deal()
     const ground = this.groundIn(floor, flight)
@@ -234,7 +211,6 @@ export class Dance {
     return { move, path, one, from: clamp(1 - own / path.length), cost }
   }
 
-  /** A flip follows a figure, and a figure a flip. */
   private deal(): Move {
     if (this.dealt === 0) {
       this.flips = shuffled(FLIPS, this.dice)
@@ -247,7 +223,6 @@ export class Dance {
   }
 }
 
-/** His own order of the moves, another in every life. */
 const shuffled = (moves: readonly Move[], dice: Dice): Move[] =>
   moves
     .map((move) => ({ move, at: dice() }))
@@ -266,7 +241,6 @@ function poseAt(spots: readonly Point[]): Pose {
   return { ...first, heading: Math.atan2(next.y - first.y, next.x - first.x) }
 }
 
-/** From the height he flies at down to the page. */
 const sinkingPath = ({ spot, z }: Flight, line: readonly Point[]) =>
   new SmoothPath([
     spot,
@@ -282,7 +256,6 @@ const shareOutside = (
       Math.abs(x - centre.x) > wide / 2 || Math.abs(y - centre.y) > high / 2
   ).length / line.length
 
-/** The lap sits lower and lies flatter until the whole head fits under the bar. */
 function lapBelowTheHeader(
   one: number,
   words: number,
@@ -301,7 +274,6 @@ function lapBelowTheHeader(
   return { flat, lower }
 }
 
-/** A move on his ground, in pixels: turned upright where it is too wide. */
 function laidOut(
   drawn: readonly Point[],
   ground: DanceArea,

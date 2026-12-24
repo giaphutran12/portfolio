@@ -7,12 +7,9 @@ import { aheadOf } from '@/lib/climb'
 import { climb, OPENS_MS, type Ready, shareOf } from './climb'
 
 const FONTS = ['--next-font-display', '--next-font-body'] as const
-/** Pictures that begin within this many screens belong to the opening. */
 const SCREENS_AHEAD = 2.5
-/** A busy moment slows the count down instead of making it jump. */
 const MOST_STEP = 50
 
-/** Counts every promise that settles. A failure is as good as an arrival. */
 function countIn(
   waits: readonly Promise<unknown>[],
   tell: (share: number) => void
@@ -46,7 +43,6 @@ function fonts(): Promise<unknown>[] {
   )
 }
 
-/** Follows what has arrived, and tells the ring, see ring.ts. */
 export function Count() {
   useEffect(() => {
     const root = document.documentElement
@@ -89,7 +85,6 @@ export function Count() {
         .join(', ')
 
     const step = (now: number) => {
-      // Without real graphics there will be no koi to wait for.
       if (knowsGraphics() && !getGraphics()) ready.koi = 1
       const age = now - startedAt
       shown = climb({

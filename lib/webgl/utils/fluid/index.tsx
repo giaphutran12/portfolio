@@ -10,7 +10,6 @@ export function useFluidSim() {
   const gl = useThree((state) => state.gl)
   const size = useThree((state) => state.size)
 
-  // Use ref to ensure fluid is only created once
   const fluidRef = useRef<Fluid | null>(null)
   if (!fluidRef.current) {
     fluidRef.current = new Fluid(gl, {
@@ -32,13 +31,11 @@ export function useFluidSim() {
 
   const lastMouseRef = useRef({ x: 0, y: 0, isInit: false })
 
-  // Setup mouse event listeners
   useEffect(() => {
     const updateMouse = (event: MouseEvent | TouchEvent) => {
       let clientX: number
       let clientY: number
 
-      // Handle both mouse and touch events
       if ('changedTouches' in event && event.changedTouches?.length) {
         clientX = event.changedTouches[0]?.clientX ?? 0
         clientY = event.changedTouches[0]?.clientY ?? 0
@@ -51,7 +48,6 @@ export function useFluidSim() {
 
       const lastMouse = lastMouseRef.current
 
-      // First input
       if (!lastMouse.isInit) {
         lastMouse.isInit = true
         lastMouse.x = clientX
@@ -65,12 +61,10 @@ export function useFluidSim() {
       lastMouse.x = clientX
       lastMouse.y = clientY
 
-      // Add if the mouse is moving
       if (Math.abs(deltaX) || Math.abs(deltaY)) {
         const normalizedX = clientX / size.width
         const normalizedY = 1 - clientY / size.height
 
-        // Add splat to fluid simulation
         fluid.addSplat(normalizedX, normalizedY, deltaX * 8, deltaY * -8)
       }
     }
@@ -78,23 +72,19 @@ export function useFluidSim() {
     const handleMouseMove = (event: MouseEvent) => updateMouse(event)
     const handleTouchMove = (event: TouchEvent) => updateMouse(event)
 
-    // Add event listeners
     window.addEventListener('mousemove', handleMouseMove, false)
     window.addEventListener('touchmove', handleTouchMove, false)
 
-    // Cleanup function
     return () => {
       window.removeEventListener('mousemove', handleMouseMove, false)
       window.removeEventListener('touchmove', handleTouchMove, false)
     }
   }, [fluid, size.width, size.height])
 
-  // Update aspect ratio when viewport size changes
   useEffect(() => {
     fluid.splatMaterial.uniforms.uAspect!.value = size.width / size.height
   }, [size, fluid])
 
-  // Theatre.js controls for fluid parameters
   useTheatre(
     sheet,
     'fluid simulation',
@@ -129,7 +119,6 @@ export function useFluidSim() {
     }
   )
 
-  // Update fluid simulation each frame
   useFrame(() => {
     fluid.update()
   }, -10)

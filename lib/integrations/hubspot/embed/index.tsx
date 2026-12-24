@@ -13,7 +13,6 @@ type EmbedHubspotFormProps = {
   onSubmit?: () => void
 }
 
-// Track script loading state globally
 let isScriptLoaded = false
 
 export function EmbedHubspotForm({
@@ -52,7 +51,6 @@ export function EmbedHubspotForm({
   // biome-ignore lint/correctness/useExhaustiveDependencies: React Compiler handles dependency tracking
   useEffect(() => {
     createForm()
-    // Reset the ref when component unmounts
     return () => {
       formCreatedRef.current = false
     }

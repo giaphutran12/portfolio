@@ -3,7 +3,6 @@ import type { FieldMessage, FieldReport, StartMessage } from './messages'
 import { openField } from './open-field'
 
 let field: Field | null = null
-/** What the page said while the graphics card was still getting ready. */
 let early: FieldMessage[] | null = []
 
 function tell(data: FieldMessage) {

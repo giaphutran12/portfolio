@@ -86,7 +86,6 @@
   }
 }
 
-/* The page climbs: the first row is met first, so it stands lowest. */
 :global(html[data-climb="yes"]) .activities {
   display: flex;
   flex-direction: column-reverse;

@@ -174,7 +174,6 @@
   outline-color: var(--color-primary);
 }
 
-/* The page climbs: the first project is met first, so it stands lowest. */
 :global(html[data-climb="yes"]) .projects,
 :global(html[data-climb="yes"]) .more,
 :global(html[data-climb="yes"]) .small,

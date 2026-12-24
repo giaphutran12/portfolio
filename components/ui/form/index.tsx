@@ -15,53 +15,8 @@ import type {
   SubmitButtonProps,
 } from './types'
 
-/**
- * Form component with built-in state management and server action support.
- *
- * @example
- * ```tsx
- * // Basic usage with any server action
- * async function submitAction(prevState: FormState | null, formData: FormData) {
- *   'use server'
- *   const email = formData.get('email')
- *   // Process form...
- *   return { status: 200, message: 'Success!' }
- * }
- *
- * <Form action={submitAction}>
- *   <Input id="email" type="email" label="Email" />
- *   <SubmitButton>Subscribe</SubmitButton>
- * </Form>
- * ```
- *
- * @example
- * ```tsx
- * // With success callback
- * <Form
- *   action={contactAction}
- *   onSuccess={(state) => console.log('Submitted:', state)}
- *   onError={(state) => console.log('Error:', state)}
- * >
- *   {children}
- * </Form>
- * ```
- */
-
-// Context with standard { state, actions, meta } structure
 const FormContext = createContext<FormContextStandard | null>(null)
 
-/**
- * Hook to access the form context with standard structure.
- * Returns { state, actions, meta } for new implementations.
- *
- * @example
- * ```tsx
- * const { state, actions, meta } = useFormContext()
- * const { isPending, formState, errors } = state
- * const { register, resetForm } = actions
- * const { formId } = meta
- * ```
- */
 export function useFormContext(): FormContextStandard {
   const context = useContext(FormContext)
   if (!context) {
@@ -70,10 +25,6 @@ export function useFormContext(): FormContextStandard {
   return context
 }
 
-/**
- * @deprecated Use useFormContext() which returns { state, actions, meta }.
- * This hook is kept for backward compatibility.
- */
 export function useFormContextLegacy(): FormContextValue {
   const { state, actions } = useFormContext()
   return {
@@ -82,7 +33,6 @@ export function useFormContextLegacy(): FormContextValue {
   }
 }
 
-// Main Form component
 export function Form<T = unknown>({
   children,
   action,
@@ -110,7 +60,6 @@ export function Form<T = unknown>({
   )
 }
 
-// Provider
 type FormProviderProps<T> = FormProps<T> & {
   setKey: (key: string | null) => void
 }
@@ -141,13 +90,11 @@ function FormProvider<T = unknown>({
     initialState: null,
   })
 
-  // Handle success/error callbacks
   useEffect(() => {
     if (!formState) return
 
     if (formState.status === 200) {
       onSuccess?.(formState as FormState<T>)
-      // Reset form after success
       mutate(() => {
         setTimeout(() => {
           setKey(crypto.randomUUID())
@@ -158,7 +105,6 @@ function FormProvider<T = unknown>({
     }
   }, [formState, onSuccess, onError, setKey])
 
-  // Reset form function for actions
   const resetForm = () => {
     setKey(crypto.randomUUID())
   }
@@ -195,7 +141,6 @@ function FormProvider<T = unknown>({
   )
 }
 
-// Submit Button
 export function SubmitButton({
   className,
   children,
@@ -257,7 +202,6 @@ export function SubmitButton({
   )
 }
 
-// Messages (error display)
 export function Messages({ className, ...props }: MessagesProps) {
   const { state } = useFormContext()
   const { errors, formState } = state
@@ -283,7 +227,6 @@ export function Messages({ className, ...props }: MessagesProps) {
 }
 
 export { useForm } from './hook'
-// Re-export types
 export type {
   FormAction,
   FormContextActions,

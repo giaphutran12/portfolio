@@ -26,7 +26,6 @@
   box-shadow: 0 4px 12px rgba(0 0 0 / 0.15);
   position: relative;
 
-  /* Base UI animation states */
   transition:
     transform 200ms ease-out,
     opacity 200ms ease-out;
@@ -49,7 +48,6 @@
     border-radius: desktop-vw(8px);
   }
 
-  /* Toast types */
   &.success {
     border-left: 4px solid #22c55e;
   }

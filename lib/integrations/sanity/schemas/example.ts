@@ -1,15 +1,10 @@
 import { defineField, defineType } from 'sanity'
 
-/**
- * Example schema demonstrating common patterns and best practices
- * This can be used as a reference for creating new content types
- */
 export const example = defineType({
   name: 'example',
   title: 'Example Page',
   type: 'document',
   fields: [
-    // Basic required fields
     defineField({
       name: 'title',
       title: 'Title',
@@ -29,7 +24,6 @@ export const example = defineType({
       validation: (Rule) => Rule.required(),
     }),
 
-    // Hero section object
     defineField({
       name: 'hero',
       title: 'Hero Section',
@@ -84,7 +78,6 @@ export const example = defineType({
       ],
     }),
 
-    // Rich text content
     defineField({
       name: 'content',
       title: 'Content',
@@ -92,7 +85,6 @@ export const example = defineType({
       description: 'The main content of the page',
     }),
 
-    // Features array
     defineField({
       name: 'features',
       title: 'Features',
@@ -125,7 +117,6 @@ export const example = defineType({
       ],
     }),
 
-    // Tags array
     defineField({
       name: 'tags',
       title: 'Tags',
@@ -136,7 +127,6 @@ export const example = defineType({
       },
     }),
 
-    // SEO metadata
     defineField({
       name: 'metadata',
       title: 'SEO & Metadata',
@@ -144,7 +134,6 @@ export const example = defineType({
       description: 'SEO settings for this page',
     }),
 
-    // Publishing info
     defineField({
       name: 'publishedAt',
       title: 'Published At',
@@ -153,7 +142,6 @@ export const example = defineType({
       initialValue: () => new Date().toISOString(),
     }),
 
-    // Conditional field example
     defineField({
       name: 'showInNavigation',
       title: 'Show in Navigation',
@@ -161,7 +149,6 @@ export const example = defineType({
       initialValue: false,
     }),
 
-    // Custom validation example
     defineField({
       name: 'contactEmail',
       title: 'Contact Email',
@@ -171,7 +158,6 @@ export const example = defineType({
     }),
   ],
 
-  // Custom preview
   preview: {
     select: {
       title: 'title',
@@ -187,7 +173,6 @@ export const example = defineType({
     },
   },
 
-  // Ordering options
   orderings: [
     {
       title: 'Published Date, New',

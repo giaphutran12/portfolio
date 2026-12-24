@@ -3,7 +3,6 @@ import type { Flow } from '@/components/effects/koi/water/river'
 import { type TailBeat, TailRhythm } from './tail-rhythm'
 import { type Mark, Trail } from './trail'
 
-/** Found by search on the bench, against measured fish. See docs. */
 export const TUNE = {
   flank: 0.15,
   chest: 0.25,
@@ -15,31 +14,23 @@ export const TUNE = {
   calm: 2,
   slow: 0.12,
   strength: 300_000,
-  /** The settings were found for a fish this long. */
   length: 300,
 }
 
-/** Physics runs this often inside one step. */
 const PARTS = 8
 
 export interface Build {
-  /** Nose to tail end, in pixels. */
   length: number
-  /** Share of the length that is skull and cannot bend. */
   skull: number
 }
 
 export interface Drive {
   beat: TailBeat
-  /** Wanted bend at the neck, one over the radius in pixels. */
   bend: number
   roll: number
   depth: number
-  /** Fins held out to brake, 0 to 1. */
   brake: number
-  /** Pectoral fins turning the body, pixels per second squared. */
   fins: number
-  /** The current at a spot. Still water when left out. */
   flowAt?: (x: number, y: number, flow: Flow) => void
 }
 
@@ -48,20 +39,15 @@ export interface Link {
   y: number
   vx: number
   vy: number
-  /** Where it was at the start of a part step. */
   ox: number
   oy: number
-  /** One over its mass. */
   light: number
-  /** How hard the water resists it sideways and lengthways. */
   across: number
   alongside: number
-  /** Bend it aims for now, as an angle, and how firmly. */
   goal: number
   firm: number
   tx: number
   ty: number
-  /** The current around it. */
   flow: Flow
 }
 
@@ -72,20 +58,13 @@ export interface Pull {
   fy: number
 }
 
-/**
- * A body in water. Muscles bend it, water resists, and where it goes comes
- * out of that. Nothing in here moves the body directly.
- */
 export class SwimmingBody {
   readonly links: Link[]
   readonly rhythm: TailRhythm
   readonly trail = new Trail()
   build: Build
-  /** Speed of the middle of the body, for measuring. */
   velocity = { x: 0, y: 0 }
-  /** The same, seen from the water around it. */
   through = { x: 0, y: 0 }
-  /** Forces of the water in the last step, for the bench. */
   pulls: Pull[]
   bend = 0
 
@@ -116,7 +95,6 @@ export class SwimmingBody {
     return this.build.length / (this.links.length - 1)
   }
 
-  /** Mass, stiffness and water resistance for its present shape. */
   reshape(build: Build) {
     this.build = build
     const { links } = this
@@ -136,7 +114,6 @@ export class SwimmingBody {
     }
   }
 
-  /** Lays the body out straight behind its nose, already swimming. */
   place(x: number, y: number, heading: number, speed: number, mark: Mark) {
     const { gap } = this
     const cos = Math.cos(heading)
@@ -154,7 +131,6 @@ export class SwimmingBody {
     this.bend = 0
   }
 
-  /** Lies along a way it already has, nose first, swimming at a speed. */
   lay(way: readonly { x: number; y: number }[], speed: number) {
     const { gap, links } = this
     let k = 0
@@ -229,7 +205,6 @@ export class SwimmingBody {
     this.through = { x: (vx - wx) / mass, y: (vy - wy) / mass }
   }
 
-  /** Works out the bend each joint aims for: the beat, plus the turn. */
   private steer(seconds: number, { beat, bend, roll, depth }: Drive) {
     const { links, rhythm, trail, build, gap } = this
     rhythm.step(seconds, beat)
@@ -310,7 +285,6 @@ export class SwimmingBody {
     }
   }
 
-  /** Keeps the links together, and pulls each joint toward its bend. */
   private hold(part: number, fromHead: boolean) {
     const { links, gap } = this
     const strength = TUNE.strength * (gap * gap)
@@ -339,7 +313,6 @@ export class SwimmingBody {
     }
   }
 
-  /** The body line at `far` pixels behind the nose. */
   at(far: number): { x: number; y: number } {
     const { links, gap } = this
     const place = clamp(far / gap, 0, links.length - 1.0001)
@@ -373,13 +346,11 @@ export function through(
   )
 }
 
-/** Pectoral fins push the chest one way and the hips the other. */
 function leverAt(share: number): number {
   if (share < 0.3) return 1
   return share > 0.45 && share < 0.85 ? -0.75 : 0
 }
 
-/** One joint: turns the two sides toward the wanted angle. */
 function flex(a: Link, b: Link, c: Link, give: number) {
   const ux = b.x - a.x
   const uy = b.y - a.y

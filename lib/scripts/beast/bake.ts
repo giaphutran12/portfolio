@@ -7,10 +7,6 @@ import { type RawMesh, readGlb } from './glb'
 import { bakeHead } from './head'
 import { bakeLeg } from './leg'
 
-/**
- * Turns a Blender mesh into the file the page loads:
- * `bun lib/scripts/beast/bake.ts`.
- */
 async function bake(
   from: string,
   name: string,

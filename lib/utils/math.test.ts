@@ -1,9 +1,3 @@
-/**
- * Unit tests for math utilities
- *
- * Run with: bun test lib/utils/math.test.ts
- */
-
 import { describe, expect, it } from 'bun:test'
 import {
   clamp,

@@ -1,12 +1,5 @@
 import type { Metadata } from 'next'
 
-/**
- * Metadata Generation Utilities
- *
- * Helpers to generate consistent metadata across pages,
- * reducing duplication and ensuring SEO best practices.
- */
-
 interface GenerateMetadataOptions {
   title?: string
   description?: string
@@ -29,24 +22,6 @@ interface GenerateMetadataOptions {
 const APP_BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL ?? 'https://localhost:3000'
 
-/**
- * Generate complete metadata object for pages
- *
- * @example
- * ```ts
- * export async function generateMetadata({ params }) {
- *   const page = await fetchPage(params.slug)
- *
- *   return generatePageMetadata({
- *     title: page.metadata?.title || page.title,
- *     description: page.metadata?.description,
- *     image: { url: page.metadata?.image?.asset?.url },
- *     url: `/page/${params.slug}`,
- *     noIndex: page.metadata?.noIndex,
- *   })
- * }
- * ```
- */
 export function generatePageMetadata(
   options: GenerateMetadataOptions
 ): Metadata {
@@ -125,23 +100,6 @@ export function generatePageMetadata(
   return metadata
 }
 
-/**
- * Generate metadata specifically for Sanity CMS pages
- *
- * @example
- * ```ts
- * import { sanityFetch } from '@/integrations/sanity/live'
- *
- * export async function generateMetadata({ params }) {
- *   const { data } = await sanityFetch({ query: pageQuery, params })
- *
- *   return generateSanityMetadata({
- *     document: data,
- *     url: `/sanity/${params.slug}`,
- *   })
- * }
- * ```
- */
 export function generateSanityMetadata(options: {
   document: {
     title?: string
@@ -162,7 +120,6 @@ export function generateSanityMetadata(options: {
   const metadata = document.metadata
 
   if (!metadata) {
-    // Fallback to basic metadata if none provided
     return generatePageMetadata({
       ...(document.title && { title: document.title }),
       ...(url && { url }),

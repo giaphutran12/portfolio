@@ -35,7 +35,6 @@ export function AddToCart({
   }
 
   async function formAction() {
-    // Need to force priority
     setTimeout(() => {
       addCartItem(variant, product, quantity)
       openCart()
@@ -46,7 +45,6 @@ export function AddToCart({
       quantity,
     })
 
-    // Refresh the router to sync server state with optimistic state
     router.refresh()
   }
 

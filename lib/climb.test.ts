@@ -25,7 +25,6 @@ const root = document.documentElement
 const WINDOW = 900
 const BAR = 68
 
-/** A page in blocks, in the order it is told. A climbing page stacks them up. */
 let heights: Record<string, number> = {}
 const pageHeight = () => Object.values(heights).reduce((a, b) => a + b, 0)
 

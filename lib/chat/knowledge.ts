@@ -265,7 +265,6 @@ export const baseFacts = [
 const UNSAID =
   /\b(hardest|toughest|most difficult|biggest challenge|proudest|favou?rite|best (project|thing|work)|regret|hate|love most|weakness(es)?|worst)\b/i
 
-/** Questions about feelings and rankings Edward never answered on the site. */
 export function asksForAnOpinion(question: string): boolean {
   return UNSAID.test(question)
 }

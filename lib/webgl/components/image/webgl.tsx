@@ -7,13 +7,9 @@ import { useWebGLRect } from '@/webgl/hooks/use-webgl-rect'
 type WebGLImageProps = {
   src: string | undefined
   rect: Rect
-  /** Whether the element is visible in the viewport */
   visible?: boolean
 }
 
-/**
- * Check if rect has valid measurements (not initial empty state)
- */
 function isRectValid(rect: Rect): boolean {
   return (
     rect.width !== undefined &&
@@ -23,9 +19,6 @@ function isRectValid(rect: Rect): boolean {
   )
 }
 
-/**
- * WebGL image mesh with visibility-aware optimizations.
- */
 export function WebGLImage({ src, rect, visible = true }: WebGLImageProps) {
   const meshRef = useRef<Mesh>(null!)
   const [material] = useState(() => new MeshBasicMaterial())
@@ -46,10 +39,8 @@ export function WebGLImage({ src, rect, visible = true }: WebGLImageProps) {
     material.needsUpdate = true
   })
 
-  // Check if rect is valid (has been measured)
   const rectIsValid = isRectValid(rect)
 
-  // Pass visibility to skip computations when off-screen
   useWebGLRect(
     rect,
     ({
@@ -66,7 +57,6 @@ export function WebGLImage({ src, rect, visible = true }: WebGLImageProps) {
     { visible: visible && rectIsValid }
   )
 
-  // Don't render until rect is measured
   if (!rectIsValid) return null
 
   return (

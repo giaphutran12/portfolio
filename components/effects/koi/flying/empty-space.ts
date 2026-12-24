@@ -4,24 +4,20 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 
-/** Something on the page that people came to read or see, in page pixels. */
 export interface OccupiedBox {
   left: number
   top: number
   width: number
   height: number
   isPicture: boolean
-  /** People in a picture: nothing flies over them if it can help it. */
   isPeople?: boolean
 }
 
 const CELL = 20
-/** The body is this wide on each side of its line, and a little shy. */
 const BODY = 34
 const SHY = 78
 const LOOK_STEPS = 13
 const LOOK_SECONDS = 0.1
-/** It flies behind pictures, so those are only a small detour's worth. */
 const PICTURE_COST = 0.2
 const PEOPLE_COST = 5
 const OUTSIDE_COST = 0.3
@@ -29,14 +25,12 @@ const OFFSETS = [
   0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2,
 ] as const
 
-/** Knows which parts of the page are empty, and how to stay in them. */
 export class EmptySpace {
   private cells = new Float32Array(0)
   private wide = 0
   private high = 0
   private last = 0;
 
-  /** Takes note of everything on the page, a few things at a time. */
   *lay(
     width: number,
     height: number,
@@ -73,7 +67,6 @@ export class EmptySpace {
     }
   }
 
-  /** 0 is empty paper, 1 is on top of words. */
   costAt(x: number, y: number): number {
     const i = Math.floor(x / CELL)
     const j = Math.floor(y / CELL)
@@ -81,7 +74,6 @@ export class EmptySpace {
     return this.cells[j * this.wide + i] ?? 0
   }
 
-  /** What it costs to fly along a line of spots. */
   costAlong(spots: readonly Point[]): number {
     let sum = 0
     let count = 0
@@ -104,10 +96,6 @@ export class EmptySpace {
     return count > 0 ? sum / count : 0
   }
 
-  /**
-   * The heading closest to the wish that keeps to empty paper, for something
-   * that can only turn `turn` radians a second.
-   */
   steer(
     from: Point & { heading: number; speed: number },
     wish: number,

@@ -15,46 +15,30 @@ import {
 } from '@/components/effects/koi/shared/turn-onto'
 import { GAPE } from './chewing'
 
-/** What it has to know before it decides how to reach a piece of food. */
 export interface FoodSituation {
   motion: Motion
   foodPieces: readonly FoodPiece[]
   view: { width: number; height: number; top: number }
-  /** The jaws are so far before the place that flies. */
   neck: number
-  /** And so far to the right of its way. The way has to pass beside the food. */
   aside: number
-  /** The smallest circle he can fly now, whipping round, in pixels. */
   radiusPx: number
-  /** How big it is, 1 on a desktop. All its distances go with that. */
   size: number
 }
 
-/** Pixels a second, straight at the food. */
 const RUSH = 1150
-/** From the pearl to his teeth he is so much quicker than he roams. */
 export const WHIPS = 2
-/** He rushes only as fast as the turn still to make fits in the way left. */
 const TURNS_IN = 3
-/** Food that needs a longer turn is passed first, in radians. */
 const MOST_TURNING = (225 / 180) * Math.PI
-/** Pieces so close together are one mouthful. */
 const HANDFUL = 34
-/** Seconds before the bite: the jaws begin to open, and are wide open. */
 const OPENS = { from: 1, wide: 0.45 } as const
 
 interface Approach {
   piece: FoodPiece
-  /** The turn still to make, to the right above 0. */
   turn: number
   distancePx: number
   seconds: number
 }
 
-/**
- * How the dragon reaches food: one turn, then straight at it. Food inside the
- * circle he can fly is passed first, and taken on the way back.
- */
 export function courseToFood(situation: FoodSituation): FlightCourse | null {
   const nearest = floating(situation)
     .map((piece) => approachTo(piece, situation))
@@ -109,7 +93,6 @@ function approachTo(piece: FoodPiece, situation: FoodSituation): Approach {
   }
 }
 
-/** Where to fly to, so that the jaws come to the food and not the brow. */
 const beside = (
   { x, y }: Point,
   { motion: { heading }, aside }: FoodSituation

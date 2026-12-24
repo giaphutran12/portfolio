@@ -112,7 +112,6 @@ export class PagePieces {
     return { words, box: { ...box, top: box.top + offset } }
   }
 
-  /** Links that are not open yet have a place, but nothing to show. */
   private isHidden({ element }: Words) {
     if (element.closest('[inert]')) return true
     return this.lids.hides(element, element.getBoundingClientRect())

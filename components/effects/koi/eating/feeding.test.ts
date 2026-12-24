@@ -64,7 +64,6 @@ function feedAt(world: World, [across, down]: readonly [number, number]) {
   world.feed(width * across, top + height * down)
 }
 
-/** Where he passes over himself: the gap in depth, 1 where the two just touch. */
 function smallestGapOverItself(body: AnimalBody): number {
   const { spine } = body
   const last = spine.length - 1

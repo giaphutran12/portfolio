@@ -17,10 +17,8 @@ interface WindowSize {
 
 const SHOTS = 240
 const FOOT = 2024
-/** The bar of the page lies over the top of the window, in pixels. */
 const HEADER = 72
 
-/** Where a spot of the sheet is in the window. */
 export const inWindow = (
   { x, y }: Point,
   shot: Shot,
@@ -30,7 +28,6 @@ export const inWindow = (
   y: (y - shot.y) * shot.zoom + height / 2,
 })
 
-/** The zoom at which the finished pose just fits a window. */
 export function fitOf(width: number, height: number): number {
   return Math.min(width / (SHEET.width * 0.985), height / (SHEET.height * 1.02))
 }
@@ -56,7 +53,6 @@ function boxOfAnimal(fallPath: FallPath, at: number) {
 
 function shotOfAnimal(fallPath: FallPath, at: number, view: WindowSize): Shot {
   const { left, right, high, low } = boxOfAnimal(fallPath, at)
-  /** The foot of the fall stays in the window while he takes to it. */
   const lowest = mix(Math.max(low, FOOT), low, easeBetween(0.05, 0.15, at))
   return {
     x: (left + right) / 2,
@@ -68,7 +64,6 @@ function shotOfAnimal(fallPath: FallPath, at: number, view: WindowSize): Shot {
   }
 }
 
-/** Around the finished pose the whole sheet is in the window. */
 function towardSheet(shot: Shot, at: number, view: WindowSize): Shot {
   const share = easeBetween(0.6, 0.84, at) * (1 - easeBetween(0.93, 1, at))
   const full = fitOf(view.width, view.height)
@@ -79,7 +74,6 @@ function towardSheet(shot: Shot, at: number, view: WindowSize): Shot {
   }
 }
 
-/** Moves a shot just enough to keep the whole head well inside. */
 function withHead(
   shot: Shot,
   at: number,
@@ -100,7 +94,6 @@ function withHead(
   }
 }
 
-/** Takes the shake out of a row of shots. */
 function steadied(shots: readonly Shot[], reach: number): Shot[] {
   return shots.map((_, i) => {
     const sum = { x: 0, y: 0, zoom: 0, weight: 0 }
@@ -121,7 +114,6 @@ function steadied(shots: readonly Shot[], reach: number): Shot[] {
   })
 }
 
-/** One shot for every moment of the story, for a window of this size. */
 export function planShots(fallPath: FallPath, view: WindowSize): Shot[] {
   const planned = Array.from({ length: SHOTS + 1 }, (_, i) =>
     towardSheet(shotOfAnimal(fallPath, i / SHOTS, view), i / SHOTS, view)
@@ -136,7 +128,6 @@ export function planShots(fallPath: FallPath, view: WindowSize): Shot[] {
   return shots
 }
 
-/** The shot at a moment of the story, between the two that were planned. */
 export function shotBetween(shots: readonly Shot[], at: number): Shot | null {
   const [i, share] = rowBefore(SHOTS + 1, at)
   const [from, to] = [shots[i], shots[i + 1]]

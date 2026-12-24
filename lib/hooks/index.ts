@@ -1,14 +1,3 @@
-/**
- * Custom React Hooks
- *
- * Import individual hooks:
- *   import { useScrollTrigger } from '@/hooks/use-scroll-trigger'
- *
- * Or import from barrel:
- *   import { useScrollTrigger, useTransform } from '@/hooks/use-scroll-trigger'
- */
-
-// Standard context type
 export type { StandardContext } from '@/utils/context'
 export { useStore } from './store'
 export { useDeviceDetection } from './use-device-detection'

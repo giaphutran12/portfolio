@@ -3,9 +3,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { mutate } from '@/utils/raf'
 
-/**
- * Viewport values available for subscription
- */
 export type ViewportValues = {
   vw: number
   dvh: number
@@ -13,10 +10,6 @@ export type ViewportValues = {
   lvh: number
   scrollbarWidth: number
 }
-
-// ============================================================================
-// Viewport Store (External Store Pattern)
-// ============================================================================
 
 let viewportState: ViewportValues = {
   vw: 0,
@@ -53,10 +46,6 @@ function getServerSnapshot(): ViewportValues {
   }
 }
 
-// ============================================================================
-// Scrollbar Width Calculation
-// ============================================================================
-
 let cachedScrollbarWidth: number | null = null
 
 function getScrollbarWidth(): number {
@@ -79,10 +68,6 @@ function getScrollbarWidth(): number {
   return scrollbarWidth
 }
 
-// ============================================================================
-// Viewport Update Logic
-// ============================================================================
-
 function updateViewport() {
   mutate(() => {
     const vw = document.documentElement.offsetWidth * 0.01
@@ -91,7 +76,6 @@ function updateViewport() {
     const lvh = 1
     const scrollbarWidth = getScrollbarWidth()
 
-    // Set CSS custom properties
     document.documentElement.style.setProperty(
       '--vw',
       `${Math.round(vw * 100) / 100}px`
@@ -110,7 +94,6 @@ function updateViewport() {
       `${Math.round(scrollbarWidth * 100) / 100}px`
     )
 
-    // Only emit if values changed
     const newState: ViewportValues = { vw, dvh, svh, lvh, scrollbarWidth }
 
     if (
@@ -125,7 +108,6 @@ function updateViewport() {
   })
 }
 
-// Debounce helper
 function debounce<T extends (...args: unknown[]) => void>(
   fn: T,
   delay: number
@@ -139,69 +121,34 @@ function debounce<T extends (...args: unknown[]) => void>(
 
 const debouncedUpdateViewport = debounce(updateViewport, 100)
 
-// ============================================================================
-// Hooks
-// ============================================================================
-
-/**
- * Subscribe to viewport values with selector support.
- *
- * Uses useSyncExternalStore for concurrent-rendering safety.
- * Components only re-render when their selected value changes.
- *
- * @param selector - Optional selector to pick specific values
- * @returns Selected viewport value(s)
- *
- * @example
- * ```tsx
- * // Subscribe to all values (re-renders on any change)
- * const viewport = useViewport()
- *
- * // Subscribe to specific value (only re-renders when dvh changes)
- * const dvh = useViewport(state => state.dvh)
- *
- * // Subscribe to computed value
- * const isShortViewport = useViewport(state => state.dvh < 6)
- * ```
- */
 export function useViewport(): ViewportValues
 export function useViewport<T>(selector: (state: ViewportValues) => T): T
 export function useViewport<T>(
   selector?: (state: ViewportValues) => T
 ): ViewportValues | T {
-  // Cache selector and its result to prevent unnecessary re-renders
   const selectorRef = useRef(selector)
   const resultRef = useRef<T | ViewportValues | undefined>(undefined)
   const stateRef = useRef<ViewportValues | undefined>(undefined)
 
-  // Update selector ref on each render (selector may be inline function)
   selectorRef.current = selector
 
-  // Create a stable getSnapshot that integrates the selector
-  // This ensures useSyncExternalStore only triggers re-renders
-  // when the selected value actually changes
   const getSnapshotWithSelector = (): T | ViewportValues => {
     const nextState = getSnapshot()
 
-    // If no selector, return full state
     if (!selectorRef.current) {
       return nextState
     }
 
-    // If state hasn't changed, return cached result
     if (stateRef.current === nextState && resultRef.current !== undefined) {
       return resultRef.current
     }
 
-    // Compute new result
     const nextResult = selectorRef.current(nextState)
 
-    // If result is the same (by value for primitives), return cached
     if (Object.is(resultRef.current, nextResult)) {
       return resultRef.current as T
     }
 
-    // Update cache and return new result
     stateRef.current = nextState
     resultRef.current = nextResult
     return nextResult
@@ -219,57 +166,14 @@ export function useViewport<T>(
   )
 }
 
-/**
- * @deprecated Use `useViewport()` instead for better performance with selectors
- */
 export function useRealViewport(): ViewportValues {
   return useViewport()
 }
 
-// ============================================================================
-// Provider Component
-// ============================================================================
-
-/**
- * Initializes viewport tracking and CSS custom properties.
- *
- * Place this component once at the root of your app.
- * It sets up resize listeners and CSS variables (--vw, --dvh, --svh, --lvh).
- *
- * @example
- * ```tsx
- * // app/layout.tsx
- * import { RealViewport } from '@/components/ui/real-viewport'
- *
- * export default function RootLayout({ children }) {
- *   return (
- *     <html>
- *       <body>
- *         <RealViewport />
- *         {children}
- *       </body>
- *     </html>
- *   )
- * }
- * ```
- *
- * Then in any component:
- * ```tsx
- * import { useViewport } from '@/components/ui/real-viewport'
- *
- * function MyComponent() {
- *   // Only re-renders when dvh changes
- *   const dvh = useViewport(state => state.dvh)
- *   return <div style={{ height: `${dvh * 100}px` }} />
- * }
- * ```
- */
 export function RealViewport({ children }: { children?: React.ReactNode }) {
   useEffect(() => {
-    // Set initial values
     updateViewport()
 
-    // Subscribe to resize events
     window.addEventListener('resize', debouncedUpdateViewport, false)
 
     return () => {

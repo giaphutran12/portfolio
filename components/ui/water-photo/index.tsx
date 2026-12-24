@@ -15,10 +15,6 @@ interface WaterPhotoProps {
   className?: string | undefined
 }
 
-/**
- * A photo that the koi bend like the films. The pond only bends a playing
- * video, so a hidden one plays the photo: one picture, no file, no decoding.
- */
 export function WaterPhoto({ src, alt, sizes, className }: WaterPhotoProps) {
   const imageRef = useRef<HTMLImageElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)

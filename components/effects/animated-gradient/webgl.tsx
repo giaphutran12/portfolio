@@ -6,11 +6,8 @@ import { useFlowmap } from '@/webgl/components/flowmap-provider'
 import { useWebGLRect } from '@/webgl/hooks/use-webgl-rect'
 import { AnimatedGradientMaterial } from './material'
 
-// @refresh reset
-
 function useGradient(colors: string[]) {
   const [canvas] = useState(() => document.createElement('canvas'))
-  // React Compiler handles memoization automatically
   const [texture] = useState(() => {
     const texture = new CanvasTexture(canvas)
     texture.minFilter = LinearFilter
@@ -49,7 +46,6 @@ function useGradient(colors: string[]) {
 
 type WebGLAnimatedGradientProps = {
   rect: DOMRect
-  /** Whether the element is visible in the viewport */
   visible?: boolean
   amplitude?: number
   frequency?: number
@@ -62,9 +58,6 @@ type WebGLAnimatedGradientProps = {
   speed?: number
 }
 
-/**
- * WebGL animated gradient mesh with visibility-aware optimizations.
- */
 export function WebGLAnimatedGradient({
   rect,
   visible = true,
@@ -145,7 +138,6 @@ export function WebGLAnimatedGradient({
 
   const meshRef = useRef<Mesh>(null!)
 
-  // Pass visibility to skip computations when off-screen
   useWebGLRect(
     rect,
     ({ scale, position, rotation }) => {
@@ -158,7 +150,6 @@ export function WebGLAnimatedGradient({
   )
 
   useFrame(({ clock }) => {
-    // Skip expensive updates when off-screen
     if (!visible) return
     material.time = clock.getElapsedTime() * speed * 0.05
   })

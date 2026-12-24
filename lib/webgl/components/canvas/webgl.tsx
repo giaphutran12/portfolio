@@ -19,12 +19,6 @@ type WebGLCanvasProps = React.HTMLAttributes<HTMLDivElement> & {
   className?: string
 }
 
-/**
- * Local WebGLCanvas component for legacy (local) canvas mode.
- * Used when Canvas is mounted with local={true}.
- *
- * For GlobalCanvas, see @/webgl/components/global-canvas
- */
 export function WebGLCanvas({
   render = true,
   postprocessing = false,
@@ -32,7 +26,6 @@ export function WebGLCanvas({
   className,
   ...props
 }: WebGLCanvasProps) {
-  // Use context directly for local tunnels
   const { WebGLTunnel, DOMTunnel } = useContext(CanvasContext)
 
   if (!(WebGLTunnel && DOMTunnel)) {
@@ -45,14 +38,12 @@ export function WebGLCanvas({
         gl={{
           precision: 'highp',
           powerPreference: 'high-performance',
-          // Disable MSAA when DPR is high to avoid redundant work
           antialias: !postprocessing && window.devicePixelRatio < 2,
           alpha,
           ...(postprocessing && { stencil: false, depth: false }),
         }}
         dpr={[1, 2]}
         orthographic
-        // camera={{ position: [0, 0, 5000], near: 0.001, far: 10000, zoom: 1 }}
         frameloop="never"
         linear
         flat
@@ -61,7 +52,6 @@ export function WebGLCanvas({
         resize={{ scroll: false, debounce: 500 }}
         style={{ pointerEvents: 'all' }}
       >
-        {/* <StateListener onChange={onChange} /> */}
         <SheetProvider id="webgl">
           <OrthographicCamera
             makeDefault

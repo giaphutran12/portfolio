@@ -6,7 +6,6 @@ import { announce, SWIMMERS_EVENT } from './signal'
 const SMALL_SCREEN = 800
 const FORCE_KEY = 'field-force'
 
-/** Set localStorage 'field-force' to 'yes' to test on a machine without a GPU. */
 function isForced() {
   try {
     return window.localStorage.getItem(FORCE_KEY) === 'yes'
@@ -95,7 +94,6 @@ export class LiveLayer extends Layer {
     if (by !== 0 && leavingShare() < 1) this.send({ type: 'scroll', by })
   }
 
-  /** A mouse moves more often than the screen draws. Nothing of it is lost. */
   private onMove = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return
     const between = event.getCoalescedEvents?.() ?? []

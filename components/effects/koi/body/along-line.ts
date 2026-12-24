@@ -1,14 +1,12 @@
 import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
 import { dot, size, type Vec3 } from '@/components/effects/koi/shared/vectors'
 
-/** The row before a share of a line, and how far it is on to the next. */
 export function rowBefore(count: number, share: number): [number, number] {
   const place = clamp(share) * (count - 1)
   const i = Math.min(count - 2, Math.floor(place))
   return [i, place - i]
 }
 
-/** From `b` to `c`, smooth through `a` and `d` on either side. */
 export const spline = (
   a: number,
   b: number,
@@ -22,7 +20,6 @@ export const spline = (
     (2 * a - 5 * b + 4 * c - d) * share * share +
     (3 * b - a - 3 * c + d) * share * share * share)
 
-/** A smooth way from row `i` to the next that also respects their neighbours. */
 export function splineAlong<Row>(
   rows: readonly Row[],
   i: number,
@@ -39,7 +36,6 @@ export function splineAlong<Row>(
   )
 }
 
-/** The way of a line at one of its places, from the place before to the next. */
 export function directionAlong(line: readonly Point[], i: number): Point {
   const before = line[Math.max(0, i - 1)] as Point
   const next = line[Math.min(line.length - 1, i + 1)] as Point
@@ -50,7 +46,6 @@ export function directionAlong(line: readonly Point[], i: number): Point {
   }
 }
 
-/** The camera moved: a point goes along with the picture. */
 export function carryPoint(point: Point, by: number, dx: number, dy: number) {
   point.x = point.x * by + dx
   point.y = point.y * by + dy
@@ -60,10 +55,6 @@ interface Spot extends Point {
   z: number
 }
 
-/**
- * Where a line turns sharper than `mostTurn` it is drawn straighter, more the
- * sharper it is. True when it did.
- */
 export function straightenFold(
   line: readonly Spot[],
   i: number,

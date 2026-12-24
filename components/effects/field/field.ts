@@ -3,7 +3,6 @@ import type { FieldSize, SwimmerSpot } from './messages'
 import { Finger } from './stroke'
 import type { Wireframe } from './wireframe'
 
-/** How long the field stays busy after the last touch. */
 const RESTLESS_MS = 3600
 const LONGEST_STEP_MS = 50
 const LONGEST_CLOCK_STEP_MS = 100
@@ -27,7 +26,6 @@ export abstract class Field {
   protected readonly finger = new Finger()
   protected readonly wireframe: Wireframe
   protected size: FieldSize = { width: 1, height: 1, ratio: 1, bar: 0 }
-  /** 0 at the top of the page, 1 where only the koi's water is left. */
   protected leaving = 0
   protected clock = 0
   protected touchedAt = Number.NEGATIVE_INFINITY
@@ -53,7 +51,6 @@ export abstract class Field {
     this.paint()
   }
 
-  /** The pointer moved: x, y, x, y, oldest first. */
   trace(places: readonly number[]) {
     this.finger.trace(places, performance.now())
     this.touch()
@@ -76,7 +73,6 @@ export abstract class Field {
     if (swimmers.length > 0) this.touch()
   }
 
-  /** Below the top only the water is left, without smoke or lines. */
   setMood(leaving: number, isVisible: boolean) {
     this.leaving = leaving
     if (isVisible) this.wakeUp()

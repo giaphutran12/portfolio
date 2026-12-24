@@ -3,7 +3,6 @@ export interface Pen {
   left: number
   top: number
   scale: number
-  /** Lines of text stand on whole steps of this. */
   grid: number
 }
 
@@ -17,7 +16,6 @@ const REACHES = new Map<string, Reach>()
 const fontOf = (style: CSSStyleDeclaration, size = style.fontSize) =>
   `${style.fontStyle} ${style.fontWeight} ${size} ${style.fontFamily}`
 
-/** How far a font reaches over and under its line. */
 function measureFont(context: CanvasRenderingContext2D, font: string): Reach {
   const before = context.font
   context.font = font
@@ -46,7 +44,6 @@ function setFont({ context }: Pen, style: CSSStyleDeclaration) {
   }
 }
 
-/** A piece that is broken over two lines is written letter by letter. */
 function writePiece(
   pen: Pen,
   node: Text,
@@ -94,7 +91,6 @@ function writeText(pen: Pen, node: Text, parent: HTMLElement) {
   if (linked) underline(pen, linked)
 }
 
-/** The Japanese letter that stands in while the name scrambles. */
 function writeGlyph(pen: Pen, letter: HTMLElement, glyph: string) {
   const style = getComputedStyle(letter, '::after')
   const rect = letter.getBoundingClientRect()
@@ -126,11 +122,6 @@ function underline({ context, left, top, scale }: Pen, link: HTMLElement) {
   }
 }
 
-/**
- * How many whole steps the browser lays text out in for one page pixel: as many
- * as the screen has, or one, when it only zooms the finished page. A border of
- * half a pixel tells which: it can only be drawn that thin on the finer grid.
- */
 export function layoutGrid(pixelRatio: number): number {
   const probe = document.createElement('i')
   probe.style.cssText =

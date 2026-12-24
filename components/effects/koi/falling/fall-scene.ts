@@ -40,21 +40,16 @@ import {
   RailJoin,
 } from './rail-join'
 
-/** The water of the fall, in half widths of the body a second. */
 const FALLING = 0.45
-/** The neck takes up the difference between head and body in this share. */
 const NECK = 0.05
 
-/** A slow wave through the body that holds its pose, in half widths. */
 const BREATH = { high: 0.13, pace: 1.15, waves: 11 }
 
-/** The body of the finished pose where a leg grows. */
 function holdOn(rail: FallPath, share: number): Hold {
   const distance = mix(rail.neckDistance, rail.tipDistance, share)
   const { x, y, z, roll, perspective } = rail.read(distance)
   const ahead = rail.read(distance + 12)
   const back = rail.read(distance - 12)
-  /** The hips were measured on the drawing, with its own depth. */
   const at: Vec = [x, y, z / DEPTH]
   const heading: Vec = [ahead.x - back.x, ahead.y - back.y, 0]
   return {
@@ -63,7 +58,6 @@ function holdOn(rail: FallPath, share: number): Hold {
   }
 }
 
-/** The rail and the four legs that belong on it. */
 export interface DragonRig {
   fallPath: FallPath
   seats: readonly number[]
@@ -78,14 +72,12 @@ const legsOn = (fallPath: FallPath): DragonRig => {
   return { fallPath, seats, legs }
 }
 
-/** Made once for a page. All at once, for tests and the bench. */
 export function makeDragonRig(): DragonRig {
   const rail = new FallPath()
   for (const _ of rail.finish());
   return legsOn(rail)
 }
 
-/** The same in small slices, with time for the page in between. */
 export async function openDragonRig(
   breathe: () => Promise<void>
 ): Promise<DragonRig> {
@@ -95,7 +87,6 @@ export async function openDragonRig(
   return legsOn(rail)
 }
 
-/** How the head is held against the neck: to the eye, and up. */
 const YAW = [
   [0.3, 0],
   [0.5, 0.2],
@@ -111,11 +102,6 @@ const NOD = [
   [1, 0.3],
 ] as const
 
-/**
- * The fall, the change, the coil, the pose and the way out, all from one
- * number: how far the reader has scrolled. The head rides the rail; each part
- * of the body lies where the head has been.
- */
 export class FallScene {
   readonly fallPath: FallPath
   readonly animalBody: AnimalBody
@@ -125,13 +111,9 @@ export class FallScene {
   private join: RailJoin | null = null
   private top = 0
   private isNew = false
-  /** How big he has eaten himself, 1 for a hungry one. */
   size = 1
-  /** 1 once the reader has let him rest for a moment, 0 while he moves on. */
   private rest = 0
-  /** Where the story is. */
   private now = 0
-  /** For the bench: holds the head at these angles instead. */
   held: { yaw: number; nod: number; size?: number } | null = null
 
   constructor(rail: FallPath, figure: AnimalBody) {
@@ -139,13 +121,11 @@ export class FallScene {
     this.animalBody = figure
   }
 
-  /** Plans the camera for a window of this size. */
   planCamera(width: number, height: number) {
     this.window = { width, height }
     this.shots = planShots(this.fallPath, this.window)
   }
 
-  /** It comes from its own swimming or flying: take it over where it is. */
   take(at: number, top: number, isFar = false) {
     this.isNew = !isFar
     if (isFar) {
@@ -156,7 +136,6 @@ export class FallScene {
     this.top = top
   }
 
-  /** A place of the rail as it lies on the page. */
   private placeOnPage(
     distance: number,
     shot = this.shot,
@@ -167,12 +146,10 @@ export class FallScene {
     return { ...place, x, y: y + top, z: place.z * shot.zoom }
   }
 
-  /** `AnimalBody.scale` for a unit of the body that is so many pixels big. */
   private scaleFor(unitPx: number): number {
     return unitPx / (KOI.unit * this.animalBody.size)
   }
 
-  /** Where the koi waits for the scene to begin, in pixels of the window. */
   get start(): { x: number; y: number; scale: number } {
     const shot = this.shotAt(0)
     const unit = unitAt(0)
@@ -181,7 +158,6 @@ export class FallScene {
     return { x, y, scale: this.scaleFor(unit * perspective * shot.zoom) }
   }
 
-  /** The way along the rail to where it lies at the end, for flying home. */
   pointsHome(top: number): Place[] {
     const shot = this.shotAt(1)
     const head = headDistanceAt(this.fallPath, 1)
@@ -191,7 +167,6 @@ export class FallScene {
     )
   }
 
-  /** Its size at the end of the scene, as `AnimalBody.scale`. */
   get lastScale() {
     return this.scaleFor(unitAt(1) * this.shotAt(1).zoom)
   }
@@ -200,10 +175,6 @@ export class FallScene {
     return shotBetween(this.shots, at) ?? this.shot
   }
 
-  /**
-   * Lays the animal on the rail for a place in the story. `top` is the page
-   * pixel at the top of the window.
-   */
   pose(
     at: number,
     seconds: number,
@@ -227,7 +198,6 @@ export class FallScene {
     this.join?.grow(seconds)
   }
 
-  /** Everything soft moves along with the picture, without a shake. */
   private moveCamera(seconds: number, top: number) {
     const { animalBody, shot: last, window: view } = this
     const shot = this.shotAt(this.now)
@@ -258,7 +228,6 @@ export class FallScene {
     return headDistanceAt(this.fallPath, this.now)
   }
 
-  /** One unit of the body, in pixels of the sheet near the eye. */
   private get unit() {
     return unitAt(this.now) * koiSizeAt(this.size, this.now)
   }
@@ -281,7 +250,6 @@ export class FallScene {
     const { growth, spine } = this.animalBody
     const long = growth.length * this.unit
     const face = fallPath.faceAt(headDistance)
-    /** The far loop dries out only once the near coil has closed over it. */
     const drying = mix(0.35, 1.3, rise(0.82, 0.9, now))
     for (const [i, spot] of spine.entries()) {
       const share = i / (SPINE_POINTS - 1)
@@ -298,7 +266,6 @@ export class FallScene {
     const { now: at, fallPath, animalBody } = this
     const { side, skull } = animalBody.growth
     const effort = effortAt(at)
-    /** 1 when the back of the head is up or down on the screen, 0 toward us. */
     const sideways = Math.sin(fallPath.faceAt(this.headDistance)) ** 3
     return {
       heading: this.heading + turn,
@@ -317,7 +284,6 @@ export class FallScene {
     }
   }
 
-  /** The finished dragon is never quite still. The head keeps its place. */
   private breathe() {
     const { animalBody, now } = this
     const { spine, clock, unit } = animalBody
@@ -353,7 +319,6 @@ export class FallScene {
     this.join = new RailJoin(before, animalBody, { head, heading, landings })
   }
 
-  /** Brings it onto the rail. Returns how far the head is still turned. */
   private stepJoin(): number {
     const { join, animalBody } = this
     if (!join) return 0
@@ -364,14 +329,12 @@ export class FallScene {
     return join.turn * left
   }
 
-  /** How far the head still had to go when it came onto the rail, in pixels. */
   get headOff(): number {
     const { perspective } = this.fallPath.read(this.headDistance)
     return this.join?.headOffPx(2.4 * perspective * this.shot.zoom) ?? 0
   }
 }
 
-/** Far parts are drawn thicker than they would look, up to as thick as near ones. */
 function fillOut(line: readonly SpinePoint[], share: number) {
   const nearest = Math.max(...line.map(({ perspective }) => perspective))
   for (const spot of line) spot.heft = (nearest / spot.perspective) ** share

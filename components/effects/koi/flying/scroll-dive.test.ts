@@ -16,14 +16,11 @@ const PHONE = { width: 390, height: 844 }
 const SPAN = { start: 9940, travel: 7200 }
 const AFTER = SPAN.start + SPAN.travel
 const FAR = AFTER + 5000
-/** A page long enough for the longest flick, down and up. */
 const PAGE = 60_000
 const HEADER = 60
-/** Seconds after the last scroll until all is as usual, and until he dances. */
 const SETTLED = 0.8
 const DANCES = 1
 
-/** One for all lives here: it takes the longest to make. */
 const beast = makeDragonRig()
 
 const quiet: WaterEffects = {
@@ -49,14 +46,11 @@ function worldAt(top: number, { seed = 4, screen = SCREEN, rests = 5 } = {}) {
 type Part = readonly [pixels: number, seconds: number]
 
 interface Seen {
-  /** Seconds since the wheel stopped, below 0 while it runs. */
   since: number
-  /** Seconds since it began. */
   time: number
   beat: Activity
   head: Point
   mouth: Point
-  /** Pixels the head moved in the window in this frame. */
   step: number
   length: number
   heading: number
@@ -64,7 +58,6 @@ interface Seen {
   speed: number
   isDiving: boolean
   at: number
-  /** The body, in pixels of the window. */
   line: Point[]
   hasJumped: boolean
 }
@@ -75,7 +68,6 @@ const lengthOf = (line: readonly Point[]) =>
     return last ? sum + Math.hypot(x - last.x, y - last.y) : 0
   }, 0)
 
-/** Turns the wheel, waits, and writes down every frame. */
 function flick(world: World, from: number, parts: readonly Part[], after = 1) {
   const seen: Seen[] = []
   const total = parts.reduce((sum, [, seconds]) => sum + seconds, 0)
@@ -118,14 +110,9 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
   return seen
 }
 
-/** How far a spot is inside the window, below 0 when it is out. */
 const inside = ({ x, y }: Point, { width, height } = SCREEN) =>
   Math.min(x, width - x, y, height - y)
 
-/**
- * The longest his head is out of the window, in seconds. He may swim out over
- * the edge, but he is back within about a second.
- */
 function goneFor(spots: readonly Point[], screen = SCREEN): number {
   let gone = 0
   let longest = 0
@@ -154,7 +141,6 @@ const WAYS: readonly [string, (pixels: number) => readonly Part[]][] = [
 ]
 const SEEDS = [4, 9, 13] as const
 
-/** Lives that dance close to a side, and turn there when the page runs. */
 const TURNS_AT_A_SIDE = [
   [{ width: 1440, height: 810 }, 3.5, [34, 48, 61]],
   [{ width: 360, height: 780 }, 5, [13, 14, 20]],
@@ -165,7 +151,6 @@ const flicks = WAYS.flatMap(([name, partsOf]) =>
     SEEDS.map((seed) => [name, pixels, seed, partsOf(pixels)] as const)
   )
 )
-/** Up needs page above it, and must not reach the fall. */
 const startOf = (name: string) => (name === 'up' ? FAR + 9000 : FAR)
 
 describe('the dragon at any speed of the wheel', () => {
@@ -220,13 +205,11 @@ describe('the dragon at any speed of the wheel', () => {
       const world = worldAt(from, { seed })
       const seen = flick(world, from, [[way * 8000, 1]], 0)
       for (const { time, heading, head, line } of seen) {
-        /** Out of the wildest dance it has turned and found its place by then. */
         if (time < 0.6) continue
         expect(Math.sin(heading) * way).toBeGreaterThan(0.9)
         expect(head.y / SCREEN.height).toBeGreaterThan(high)
         expect(head.y / SCREEN.height).toBeLessThan(low)
         expect(head.y).toBeGreaterThan(HEADER + 40)
-        /** The front half of the body streams out behind the head. */
         const back = line[40]
         expect((head.y - (back?.y ?? head.y)) * way).toBeGreaterThan(300)
       }
@@ -246,7 +229,6 @@ describe('the dragon at any speed of the wheel', () => {
     const secondsOut = (spots: readonly Point[]) =>
       spots.filter(({ x }) => x < 0 || x > screen.width).length * TICK
     expect(secondsOut(seen.map(({ head }) => head))).toBe(0)
-    /** Turning on the spot, the tips of his jaws may brush the side. */
     expect(secondsOut(seen.map(({ mouth }) => mouth))).toBeLessThan(0.11)
   })
 
@@ -342,7 +324,6 @@ describe('the dragon at any speed of the wheel', () => {
     for (const seed of SEEDS) {
       const from = way > 0 ? FAR : PAGE - 10_000
       const world = worldAt(from, { seed, screen })
-      /** The slower the dive, the longer until the body has come round. */
       const seconds = Math.max(1.5, 4200 / pace)
       const seen = flick(world, from, [[way * pace * seconds, seconds]], 0)
       const steady = seen.filter(({ time }) => time > seconds * 0.6)
@@ -350,12 +331,9 @@ describe('the dragon at any speed of the wheel', () => {
       if (!first) throw new Error('no frames')
       for (const { head, heading, speed, line, step } of steady) {
         expect(Math.sin(heading) * way).toBeGreaterThan(0.9999)
-        /** It flies as fast as the reader goes, */
         expect(Math.abs(speed / pace - 1)).toBeLessThan(0.05)
-        /** so the page does not take it along: it stands in the window. */
         expect(Math.abs(head.x - first.head.x)).toBeLessThan(2)
         expect(step).toBeLessThan(3)
-        /** What has gone through the bend hangs in a line behind the head. */
         const flown = pace * 0.25
         const near = line.filter(
           ({ y }) => Math.abs(y - head.y) < Math.min(flown, screen.height)
@@ -433,7 +411,6 @@ describe('the dragon at any speed of the wheel', () => {
   })
 })
 
-/** Radius of the tightest bend in the front half of the body, in pixels. */
 function tightestOf(line: readonly Point[]): number {
   let least = Number.POSITIVE_INFINITY
   const reach = 3
@@ -475,7 +452,6 @@ describe('the koi and the half dragon at a hard flick', () => {
   )('%s, at %d, %d px', (_, from, pixels) => {
     const world = worldAt(from)
     const seen = flick(world, from, [[pixels, 0.25]], 1.2)
-    /** To the sides it wanders as it likes, in quiet water. */
     expect(least(seen.map(({ head }) => inside(head)))).toBeGreaterThan(0)
     const high = seen.map(({ head }) =>
       Math.min(head.y, SCREEN.height - head.y)

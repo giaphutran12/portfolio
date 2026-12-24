@@ -1,19 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Client Handoff Preparation Script
- *
- * Prepares the codebase for delivery to clients by:
- * - Removing example pages
- * - Swapping README with production version
- * - Generating component inventory
- * - Creating deployment checklist
- *
- * Usage:
- *   bun run handoff
- *   bun run handoff --dry-run
- *
- * Cross-platform compatible (Windows, macOS, Linux)
- */
 
 import * as p from '@clack/prompts'
 import { getConfiguredIntegrations } from '@/integrations/check-integration'
@@ -35,9 +20,6 @@ interface HandoffOptions {
   cleanupEnvVars: boolean
 }
 
-/**
- * Remove Satūs-specific branding and assets (cross-platform)
- */
 const removeBrandingAssets = async (dryRun: boolean): Promise<boolean> => {
   const brandingFiles = [
     'components/ui/darkroom.svg',
@@ -60,9 +42,6 @@ const removeBrandingAssets = async (dryRun: boolean): Promise<boolean> => {
   return removedCount > 0
 }
 
-/**
- * Update package.json with project-specific information
- */
 const updatePackageJson = async (
   projectName: string,
   dryRun: boolean
@@ -71,14 +50,12 @@ const updatePackageJson = async (
     const pkgPath = resolvePath('package.json')
     const pkg = await Bun.file(pkgPath).json()
 
-    // Generate a slug from project name
     const slug = projectName
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '-')
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '')
 
-    // Update package.json fields
     const updates: Record<string, string> = {
       name: slug,
       description: `${projectName} - Built with Next.js`,
@@ -103,9 +80,6 @@ const updatePackageJson = async (
   }
 }
 
-/**
- * Clean up unused environment variables from .env.example
- */
 const cleanupEnvVars = async (dryRun: boolean): Promise<boolean> => {
   try {
     const envExamplePath = resolvePath('.env.example')
@@ -117,7 +91,6 @@ const cleanupEnvVars = async (dryRun: boolean): Promise<boolean> => {
     const configuredIntegrations = getConfiguredIntegrations()
     const content = await Bun.file(envExamplePath).text()
 
-    // Keep only variables for configured integrations
     const keepPatterns: Record<string, RegExp[]> = {
       Sanity: [/^NEXT_PUBLIC_SANITY_/, /^SANITY_/],
       Shopify: [/^SHOPIFY_/],
@@ -125,7 +98,6 @@ const cleanupEnvVars = async (dryRun: boolean): Promise<boolean> => {
       Mailchimp: [/^MAILCHIMP_/],
     }
 
-    // Always keep these core variables
     const alwaysKeep = [
       /^NEXT_PUBLIC_BASE_URL$/,
       /^NEXT_PUBLIC_GOOGLE_/,
@@ -144,11 +116,9 @@ const cleanupEnvVars = async (dryRun: boolean): Promise<boolean> => {
         continue
       }
 
-      // Check if this variable should be kept
       let shouldKeep = false
       const varName = trimmed.split('=')[0] ?? ''
 
-      // Always keep core variables
       for (const pattern of alwaysKeep) {
         if (pattern.test(varName)) {
           shouldKeep = true
@@ -157,7 +127,6 @@ const cleanupEnvVars = async (dryRun: boolean): Promise<boolean> => {
       }
 
       if (!shouldKeep) {
-        // Check integration-specific variables
         for (const integration of configuredIntegrations) {
           const patterns = keepPatterns[integration]
           if (patterns) {
@@ -190,9 +159,6 @@ const cleanupEnvVars = async (dryRun: boolean): Promise<boolean> => {
   }
 }
 
-/**
- * Swap README.md with PROD-README.md content
- */
 const swapReadme = async (
   projectName: string,
   dryRun: boolean
@@ -208,19 +174,15 @@ const swapReadme = async (
 
     let content = await Bun.file(prodReadmePath).text()
 
-    // Replace placeholders
     content = content.replace(/\[PROJECT NAME\]/g, projectName)
     content = content.replace(/\[your-domain\.com\]/g, 'your-domain.com')
 
     if (!dryRun) {
-      // Backup original README
       const originalReadme = await Bun.file(readmePath).text()
       await Bun.write(resolvePath('README.original.md'), originalReadme)
 
-      // Write new README
       await Bun.write(readmePath, content)
 
-      // Remove PROD-README (cross-platform)
       await removeFile('PROD-README.md')
     }
 
@@ -231,9 +193,6 @@ const swapReadme = async (
   }
 }
 
-/**
- * Generate component inventory
- */
 const generateInventory = async (dryRun: boolean): Promise<string> => {
   const inventory: string[] = []
 
@@ -242,7 +201,6 @@ const generateInventory = async (dryRun: boolean): Promise<string> => {
   inventory.push(`Generated: ${new Date().toISOString().split('T')[0]}`)
   inventory.push('')
 
-  // Configured integrations
   const integrations = getConfiguredIntegrations()
   inventory.push('## Active Integrations')
   inventory.push('')
@@ -255,7 +213,6 @@ const generateInventory = async (dryRun: boolean): Promise<string> => {
   }
   inventory.push('')
 
-  // Scan components directory
   inventory.push('## UI Components')
   inventory.push('')
   try {
@@ -273,7 +230,6 @@ const generateInventory = async (dryRun: boolean): Promise<string> => {
   }
   inventory.push('')
 
-  // Scan layout components
   inventory.push('## Layout Components')
   inventory.push('')
   try {
@@ -291,7 +247,6 @@ const generateInventory = async (dryRun: boolean): Promise<string> => {
   }
   inventory.push('')
 
-  // Scan effects components
   inventory.push('## Effect Components')
   inventory.push('')
   try {
@@ -309,7 +264,6 @@ const generateInventory = async (dryRun: boolean): Promise<string> => {
   }
   inventory.push('')
 
-  // Scan pages
   inventory.push('## Pages')
   inventory.push('')
   try {
@@ -320,7 +274,6 @@ const generateInventory = async (dryRun: boolean): Promise<string> => {
     )
     for (const page of pages.sort()) {
       const route = page.replace('/page.tsx', '').replace('page.tsx', '/')
-      // Skip example pages
       if (!route.includes('(examples)')) {
         inventory.push(`- \`/${route}\``)
       }
@@ -338,9 +291,6 @@ const generateInventory = async (dryRun: boolean): Promise<string> => {
   return content
 }
 
-/**
- * Generate deployment checklist
- */
 const generateChecklist = async (
   projectName: string,
   dryRun: boolean
@@ -436,9 +386,6 @@ const generateChecklist = async (
   return content
 }
 
-/**
- * Main handoff function
- */
 const runHandoff = async (options: HandoffOptions): Promise<void> => {
   const {
     dryRun,
@@ -452,21 +399,18 @@ const runHandoff = async (options: HandoffOptions): Promise<void> => {
 
   const s = p.spinner()
 
-  // Remove branding
   if (doRemoveBranding) {
     s.start('Removing Satūs branding...')
     const removed = await removeBrandingAssets(dryRun)
     s.stop(removed ? 'Removed branding assets' : 'No branding assets to remove')
   }
 
-  // Update package.json
   if (doUpdatePackageJson) {
     s.start('Updating package.json...')
     const updated = await updatePackageJson(projectName, dryRun)
     s.stop(updated ? 'Updated package.json' : 'No package.json changes needed')
   }
 
-  // Cleanup environment variables
   if (doCleanupEnvVars) {
     s.start('Cleaning up environment variables...')
     const cleaned = await cleanupEnvVars(dryRun)
@@ -475,14 +419,12 @@ const runHandoff = async (options: HandoffOptions): Promise<void> => {
     )
   }
 
-  // Remove examples
   if (removeExamples) {
     s.start('Removing example pages...')
     const removed = await removeDir('app/(examples)', dryRun)
     s.stop(removed ? 'Removed example pages' : 'No example pages to remove')
   }
 
-  // Swap README
   if (doSwapReadme) {
     s.start('Swapping README...')
     const swapped = await swapReadme(projectName, dryRun)
@@ -491,20 +433,15 @@ const runHandoff = async (options: HandoffOptions): Promise<void> => {
     )
   }
 
-  // Generate inventory
   s.start('Generating component inventory...')
   await generateInventory(dryRun)
   s.stop('Component inventory generated')
 
-  // Generate checklist
   s.start('Generating deployment checklist...')
   await generateChecklist(projectName, dryRun)
   s.stop('Deployment checklist generated')
 }
 
-/**
- * CLI entry point
- */
 const main = async (): Promise<void> => {
   const { dryRun } = parseCliFlags()
 
@@ -516,7 +453,6 @@ const main = async (): Promise<void> => {
     p.log.warn('Dry run mode - no files will be modified')
   }
 
-  // Get project name
   const projectName = await p.text({
     message: 'What is the project name?',
     placeholder: 'My Project',
@@ -531,7 +467,6 @@ const main = async (): Promise<void> => {
     process.exit(0)
   }
 
-  // Ask what to do
   const actions = await p.multiselect({
     message: 'What would you like to do?',
     options: [
@@ -587,12 +522,10 @@ const main = async (): Promise<void> => {
     process.exit(0)
   }
 
-  // Show summary
   p.log.step('Summary:')
   p.log.message(`  Project: ${projectName}`)
   p.log.message(`  Actions: ${(actions as string[]).join(', ')}`)
 
-  // Confirm
   const proceed = await p.confirm({
     message: dryRun ? 'Preview changes?' : 'Proceed with handoff preparation?',
   })
@@ -602,7 +535,6 @@ const main = async (): Promise<void> => {
     process.exit(0)
   }
 
-  // Run handoff
   const actionsArray = actions as string[]
   await runHandoff({
     dryRun,
@@ -614,7 +546,6 @@ const main = async (): Promise<void> => {
     cleanupEnvVars: actionsArray.includes('cleanupEnvVars'),
   })
 
-  // Done
   if (dryRun) {
     p.outro('Dry run complete. Run without --dry-run to apply changes.')
   } else {
@@ -634,7 +565,6 @@ const main = async (): Promise<void> => {
   }
 }
 
-// Run
 main().catch((err) => {
   p.log.error(`Handoff failed: ${err.message}`)
   process.exit(1)

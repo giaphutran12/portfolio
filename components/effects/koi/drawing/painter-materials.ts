@@ -19,7 +19,6 @@ export type PaintedMesh = Mesh<BufferGeometry, RawShaderMaterial>
 
 export interface PictureArea {
   size: readonly [number, number]
-  /** The page pixel at the top edge of the picture. */
   top: number
 }
 

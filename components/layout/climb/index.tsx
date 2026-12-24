@@ -4,7 +4,6 @@ import { useEffect } from 'react'
 import { isClimbing, setMover } from '@/lib/climb'
 import { CLIMB_TAKEN } from '@/lib/climb-start'
 
-/** Every section is there. */
 const isParsed = () =>
   new Promise<void>((resolve) => {
     if (document.readyState !== 'loading') resolve()
@@ -15,7 +14,6 @@ const isParsed = () =>
     }
   })
 
-/** Takes the page over from the small script that turned it. See `lib/climb.ts`. */
 export function Climb() {
   useEffect(() => {
     if (!isClimbing()) return

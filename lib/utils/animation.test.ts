@@ -1,12 +1,3 @@
-/**
- * Unit tests for animation utilities
- *
- * Tests stagger, ease, spring, and fromTo -- the high-level animation helpers
- * that combine math, easings, and timing for declarative animations.
- *
- * Run with: bun test lib/utils/animation.test.ts
- */
-
 import { describe, expect, it } from 'bun:test'
 import { ease, fromTo, spring, stagger } from './animation'
 
@@ -42,7 +33,6 @@ describe('stagger', () => {
       stagger(i, total, progress, staggerAmount)
     )
 
-    // Each element should have >= progress of the next element
     for (let i = 0; i < results.length - 1; i++) {
       expect(results[i]).toBeGreaterThanOrEqual(results[i + 1]!)
     }
@@ -68,7 +58,6 @@ describe('stagger', () => {
   })
 
   it('should handle large stagger amounts gracefully', () => {
-    // With large stagger, middle elements may not reach full progress
     const result = stagger(2, 5, 0.5, 0.3)
     expect(result).toBeGreaterThanOrEqual(0)
     expect(result).toBeLessThanOrEqual(1)
@@ -77,13 +66,10 @@ describe('stagger', () => {
 
 describe('ease', () => {
   it('should delegate to the correct easing function', () => {
-    // linear should pass through
     expect(ease(0.5, 'linear')).toBe(0.5)
 
-    // easeInQuad(0.5) = 0.25
     expect(ease(0.5, 'easeInQuad')).toBe(0.25)
 
-    // easeOutQuad(0.5) = 0.75
     expect(ease(0.5, 'easeOutQuad')).toBe(0.75)
   })
 
@@ -104,7 +90,6 @@ describe('ease', () => {
     const quad = ease(0.3, 'easeInQuad')
     const cubic = ease(0.3, 'easeInCubic')
 
-    // These should all differ
     expect(linear).not.toBe(quad)
     expect(quad).not.toBe(cubic)
   })
@@ -153,7 +138,6 @@ describe('spring', () => {
   })
 
   it('should use default parameter values', () => {
-    // Uses default stiffness=200, damping=20, deltaTime=1/60
     const result = spring(0, 100, 0)
     expect(result.value).toBeGreaterThan(0)
   })
@@ -170,7 +154,6 @@ describe('spring', () => {
       current = result.value
       velocity = result.velocity
 
-      // Count how many times we cross the target
       if (
         (prev < target && current > target) ||
         (prev > target && current < target)
@@ -179,7 +162,6 @@ describe('spring', () => {
       }
     }
 
-    // Low damping should cause multiple oscillations (overshoots)
     expect(overshootCount).toBeGreaterThan(1)
   })
 
@@ -203,7 +185,6 @@ describe('spring', () => {
       }
     }
 
-    // High damping: might overshoot once or not at all
     expect(overshootCount).toBeLessThanOrEqual(1)
   })
 })
@@ -224,7 +205,6 @@ describe('fromTo', () => {
     })
 
     expect(results.length).toBe(3)
-    // With linear easing and no stagger, all values should be at 50
     for (const r of results) {
       expect(r.values.value).toBeCloseTo(50, 5)
     }
@@ -262,7 +242,6 @@ describe('fromTo', () => {
       },
     })
 
-    // easeInQuad(0.5) = 0.25, so value should be 25 not 50
     expect(linearResults[0]!.value).toBeCloseTo(50, 5)
     expect(easedResults[0]!.value).toBeCloseTo(25, 5)
   })
@@ -279,7 +258,6 @@ describe('fromTo', () => {
     })
 
     expect(results.length).toBe(5)
-    // With stagger, earlier elements should have higher progress
     expect(results[0]!.values.value).toBeGreaterThanOrEqual(
       results[4]!.values.value!
     )
@@ -307,7 +285,6 @@ describe('fromTo', () => {
       },
     })
 
-    // render should only be called for truthy elements
     expect(renderCalls.length).toBe(1)
     expect(renderCalls[0]!).toBe(1)
   })
@@ -354,7 +331,6 @@ describe('fromTo', () => {
       }
     )
 
-    // At progress=1, rotation should be the "to" value for each index
     expect(results[0]!.values.rotation).toBeCloseTo(0 * 10 + 360, 1)
     expect(results[1]!.values.rotation).toBeCloseTo(1 * 10 + 360, 1)
     expect(results[2]!.values.rotation).toBeCloseTo(2 * 10 + 360, 1)

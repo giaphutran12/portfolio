@@ -100,7 +100,6 @@
   outline-color: var(--color-primary);
 }
 
-/* The page climbs: the newest job is met first, so it stands lowest. */
 :global(html[data-climb="yes"]) .experience {
   --ground: var(--color-paper);
 }
@@ -111,7 +110,6 @@
   flex-direction: column-reverse;
 }
 
-/* The company waits right under the headline while its jobs come down. */
 :global(html[data-climb="yes"]) .company {
   position: sticky;
   top: calc(var(--bar-height) + var(--pinned) * 0.9 + 34px);
@@ -121,7 +119,6 @@
   background: var(--ground);
 }
 
-/* The company lies over what comes down, so links stop lower. */
 :global(html[data-climb="yes"]) .link {
   scroll-margin-top: 130px;
 }

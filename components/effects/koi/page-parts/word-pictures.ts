@@ -6,11 +6,8 @@ import { sharpnessOf, snapTo } from './screen-pixels'
 import { putUnder } from './under-water'
 
 export const PADDING = 44
-/** Letters are drawn finer than the screen, as the lens makes them larger. */
 const FINER = 2
-/** So many pixels a picture may have. Very large headings get the plain size. */
 const MOST_PIXELS = 7.5e6
-/** Samples along the squeezed side of a letter. */
 const ALONG = 8
 
 function signatureOf(element: HTMLElement): string {
@@ -27,7 +24,6 @@ const roomySize = ({ offsetWidth, offsetHeight }: HTMLElement) => ({
 const scaleOf = ({ offsetWidth }: HTMLElement, { width }: DOMRect) =>
   offsetWidth ? width / offsetWidth : 1
 
-/** Pixels of the picture for one of the page: twice the screen, if it fits. */
 function densityFor(
   element: HTMLElement,
   sharpness: number,
@@ -41,7 +37,6 @@ function densityFor(
   return fits ? fine : sharpness
 }
 
-/** The box of the picture on screen: the block and some room to bend in. */
 export function boxOf({ element, size }: Words, pixelRatio: number): Box {
   const box = element.getBoundingClientRect()
   const sharpness = sharpnessOf(pixelRatio)
@@ -67,7 +62,6 @@ function smoothFromFarAndAside(gl: WebGL2RenderingContext) {
   gl.texParameteri(gl.TEXTURE_2D, slanted.TEXTURE_MAX_ANISOTROPY_EXT, ALONG)
 }
 
-/** Keeps pictures of the words near the fish, and hides the real ones there. */
 export class WordPictures {
   private readonly gl: WebGL2RenderingContext
   private readonly canvas = document.createElement('canvas')
@@ -80,7 +74,6 @@ export class WordPictures {
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
     this.longestPx = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
-    /** Only a canvas inside the page draws letters as thin as the page does. */
     this.canvas.style.cssText =
       'position:absolute;width:0;height:0;visibility:hidden;pointer-events:none'
     this.canvas.setAttribute('aria-hidden', 'true')
@@ -88,21 +81,15 @@ export class WordPictures {
     this.context = this.canvas.getContext('2d')
   }
 
-  /** A new frame begins: one new picture may be taken in it. */
   turn(pixelRatio: number) {
     this.canTake = true
     this.pixelRatio = pixelRatio
   }
 
-  /** Takes a picture ahead of time, when this frame has none to take. */
   prepare(words: Words) {
     if (this.canTake && !words.texture) this.take(words)
   }
 
-  /**
-   * Puts a block under water. Returns false when it cannot be drawn now. New
-   * pictures cost time, so there is only one in each frame.
-   */
   sink(words: Words): boolean {
     if (!this.isUpToDate(words)) {
       const mayTake = this.canTake || words.isUnder

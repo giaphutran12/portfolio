@@ -1,10 +1,3 @@
-# Lighthouse Performance Reports
-#
-# Runs Lighthouse on Vercel deployments and posts results as commit comments.
-# Our GitHub → Slack integration forwards these to Slack automatically.
-#
-# Required GitHub Secrets:
-#   VERCEL_TOKEN - Vercel API token (Settings → Tokens)
 
 name: Lighthouse
 
@@ -33,7 +26,6 @@ jobs:
           project_name="portfolio"
           echo "Looking for Vercel project: $project_name"
           
-          # Get project ID from personal account (no team needed)
           projects=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v9/projects")
           project_id=$(echo "$projects" | jq -r ".projects[] | select(.name==\"$project_name\") | .id")
           echo "Project ID: $project_id"

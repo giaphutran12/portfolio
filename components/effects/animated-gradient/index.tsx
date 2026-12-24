@@ -52,12 +52,6 @@ type AnimatedGradientProps = {
   style?: CSSProperties
 } & Omit<ComponentProps<typeof WebGLAnimatedGradient>, 'rect' | 'visible'>
 
-/**
- * Animated gradient effect with WebGL rendering.
- *
- * Uses useWebGLElement for unified rect + visibility tracking.
- * The visible prop is passed to WebGL component for performance optimization.
- */
 export function AnimatedGradient({
   className,
   style,

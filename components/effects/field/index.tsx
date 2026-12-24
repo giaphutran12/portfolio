@@ -6,7 +6,6 @@ import { type Layer, StillLayer } from './layer'
 import { LiveLayer } from './live-layer'
 import { announce } from './signal'
 
-/** Waits for the first paint and a quiet moment before drawing anything. */
 function whenQuiet(run: () => void) {
   const gone = new AbortController()
   const runUnlessGone = () => {

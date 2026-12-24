@@ -25,56 +25,42 @@ import {
 import type { Flow, River } from '@/components/effects/koi/water/river'
 import { type Drive, SwimmingBody } from './swimming-body'
 
-/** Head of a koi, in its own units. */
 const KOI_HEAD = 1.05
 const CORE = 0.36
 const UP = -Math.PI / 2
 const MOUTH = 15
-/** The bend a koi swims easily, in its own lengths. */
 const BEND = 0.25
-/** Food that needs a longer turn it swims past first, in radians. */
 const MOST_TURNING = 3.9
 
 export interface Character {
   seed: number
   size: number
-  /** 0 shy, 1 fearless. */
   bold: number
-  /** 0 busy, 1 mostly coasting. */
   lazy: number
-  /** Which way it likes to turn, -1 to 1. */
   leaning: number
-  /** Its own beat, about 1. */
   tempo: number
   isLoner: boolean
-  /** Below the page is negative. */
   depth: number
 }
 
 export interface Rush extends Point {
-  /** Pointer speed in pixels a second. */
   speed: number
 }
 
 export interface Pool {
   river: River
-  /** The part of the page on screen. */
   view: { width: number; height: number; top: number }
-  /** How fast the screen travels down the page, smoothed. */
   scrollSpeed: number
   fish: readonly Swimmer[]
   foodPieces: readonly FoodPiece[]
   rush: Rush | null
 }
 
-/** An order that replaces the fish's own wishes for a moment. */
 export interface SwimCourse {
   heading: number
-  /** Speed through the water, pixels a second. */
   speed: number
   power?: number
   jaw?: number
-  /** How hard it curls into the turn, 1 as when it is startled. */
   curls?: number
 }
 
@@ -103,7 +89,6 @@ export function characterOf(seed: number, index: number): Character {
   }
 }
 
-/** One koi: a body that swims, and a mind that decides why. */
 export class Swimmer {
   readonly character: Character
   readonly animalBody: AnimalBody
@@ -125,16 +110,12 @@ export class Swimmer {
   private startle = 0
   private startleSide = 1
   private calmLeft = 0
-  /** Where it holds itself on screen, as shares of the screen. */
   station: Point
   private burst = 0
   private wish: SwimCourse = { heading: -Math.PI / 2, speed: 100 }
   order: SwimCourse | null = null
-  /** Set for the frame in which it takes a piece. */
   ate: FoodPiece | null = null
-  /** Tired fish let go and are carried off. */
   isTired = false
-  /** Seconds since the fall began to take it down with it. */
   swept = 0
   private hidden = 0
 
@@ -185,7 +166,6 @@ export class Swimmer {
     return this.swimmingBody.at(0)
   }
 
-  /** Where the skull points right now, wag and all. */
   get bearing(): number {
     const { nose } = this
     const neck = this.swimmingBody.at(this.skull * this.length)
@@ -200,7 +180,6 @@ export class Swimmer {
     return this.swimmingBody.at(this.length * 0.4)
   }
 
-  /** Puts it down swimming. Only ever used where nobody can see it. */
   place(x: number, y: number, heading: number, speed: number, flow: Flow) {
     const { swimmingBody, animalBody, character } = this
     this.fitBody()
@@ -227,16 +206,11 @@ export class Swimmer {
     animalBody.settle()
   }
 
-  /** The water it swims in moved with the reader, and it moves along. */
   carry(dy: number) {
     this.swimmingBody.shift(0, dy)
     this.animalBody.shift(0, dy)
   }
 
-  /**
-   * Goes on swimming from the line it lies on right now, after something else
-   * moved it. Nothing jumps: same places, same size.
-   */
   takeOver(speed: number) {
     const { swimmingBody, animalBody } = this
     const { spine, head } = animalBody
@@ -260,7 +234,6 @@ export class Swimmer {
     this.swim(seconds, this.wish, pool)
   }
 
-  /** Where the front of the body points, without the wag of the beat. */
   private feel(seconds: number) {
     const { swimmingBody, length } = this
     const { nose } = this
@@ -310,7 +283,6 @@ export class Swimmer {
     }
   }
 
-  /** Quiet water: curved, unhurried, a few beats and a long coast. */
   private roam(seconds: number, pool: Pool): SwimCourse {
     const { character, length } = this
     this.moodLeft -= seconds
@@ -346,7 +318,6 @@ export class Swimmer {
     if (this.mood === 'beat') this.burst = mix(0.7, 1.35, dice())
   }
 
-  /** It stays behind when the others go on, and slips out at the side. */
   private leave({ view }: Pool): SwimCourse {
     const isLeft = this.nose.x < view.width / 2
     const heading = isLeft ? Math.PI - 0.2 : 0.2
@@ -354,7 +325,6 @@ export class Swimmer {
     return { heading: this.aim, speed: this.length * 0.8, power: 1 }
   }
 
-  /** How badly it wants to come back into view, and which way that is. */
   private inward({ view }: Pool): Point {
     const { x, y } = this.nose
     const { velocity } = this.swimmingBody
@@ -376,11 +346,6 @@ export class Swimmer {
     return { x: ix, y: iy }
   }
 
-  /**
-   * Strong water: face it, and swim just hard enough to keep a place on
-   * screen. A fish that wants to be lower lets itself be carried, tail first.
-   * It never turns round: it swims against the water all the way.
-   */
   private hold(
     seconds: number,
     { view, scrollSpeed }: Pool,
@@ -411,7 +376,6 @@ export class Swimmer {
     }
   }
 
-  /** Keeps apart, lines up, comes together. Loosely. */
   private company({ fish }: Pool): Point {
     const { character, length } = this
     const { x, y } = this.middle
@@ -439,7 +403,6 @@ export class Swimmer {
     return sum
   }
 
-  /** Swims to where the food will be. */
   private hunt(seconds: number, pool: Pool): SwimCourse | null {
     const { length, nose } = this
     const piece = this.mostTempting(pool)
@@ -470,7 +433,6 @@ export class Swimmer {
     }
   }
 
-  /** It sees food ahead sooner than behind. */
   private mostTempting({ foodPieces, view }: Pool): FoodPiece | null {
     const { character, nose } = this
     const shy = 1 - character.bold
@@ -526,7 +488,6 @@ export class Swimmer {
     this.startleSide = Math.sign(away || this.character.leaning || 1)
   }
 
-  /** Curl, kick, glide. */
   private kick(seconds: number): SwimCourse {
     this.startle -= seconds
     const isCurling = this.startle > 0.38
@@ -567,7 +528,6 @@ export class Swimmer {
     swimmingBody.step(seconds, drive)
   }
 
-  /** Bends into the turn, and returns how far it still points elsewhere. */
   private bendToward(seconds: number, heading: number, curls: number): number {
     const { length } = this
     const isStartled = this.startle > 0
@@ -609,7 +569,6 @@ export class Swimmer {
     this.power = easeToward(this.power, strength, 7, seconds)
   }
 
-  /** Hands the swimming line to the figure, for the skin and the fins. */
   pose(seconds: number) {
     const { swimmingBody, animalBody, length, skull, wish } = this
     const { spine } = animalBody
@@ -638,7 +597,6 @@ export class Swimmer {
     animalBody.follow(seconds, bearing)
   }
 
-  /** Seconds since any of it was on screen. */
   outOfView(seconds: number, { view }: Pool): number {
     const { x, y } = this.middle
     const room = this.length * 0.75

@@ -34,7 +34,6 @@ const POINT_BYTES = 12
 const UNSIGNED_INT = 5125
 const JOINS_WITHIN = 1 / 20_000
 
-/** Reads the one mesh of a GLB, and joins corners that lie on each other. */
 export function readGlb(file: ArrayBuffer): RawMesh {
   const view = new DataView(file)
   const jsonBytes = view.getUint32(12, true)
@@ -108,7 +107,6 @@ function trianglesOf(corners: readonly number[]): Triangle[] {
   return triangles
 }
 
-/** Smooth ways out of the skin, larger triangles count for more. */
 export function normalsOf({ points, triangles }: RawMesh): Vec[] {
   const sums = points.map(() => ORIGIN)
   for (const triangle of triangles) {
@@ -121,7 +119,6 @@ export function normalsOf({ points, triangles }: RawMesh): Vec[] {
   return sums.map(unit)
 }
 
-/** Only the largest piece that hangs together. Crumbs are left out. */
 export function largestOf(triangles: Triangle[]): Triangle[] {
   const boss = new Map<number, number>()
   const find = (corner: number): number => {
@@ -143,7 +140,6 @@ export function largestOf(triangles: Triangle[]): Triangle[] {
   return triangles.filter(([a]) => find(a) === best?.[0])
 }
 
-/** Drops corners no triangle uses, and orders the rest by first use. */
 export function tidy(triangles: Triangle[]) {
   const order: number[] = []
   const place = new Map<number, number>()

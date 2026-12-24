@@ -7,7 +7,6 @@ import type { WindowView } from '@/components/effects/koi/shared/window-view'
 
 const LASTS_SECONDS = 3.5
 
-/** One inward stroke after a dive, to the far side of the window, before he joins his line again. */
 export class InwardStroke {
   private readonly flight: Flight
   private goal: Point | null = null
@@ -43,7 +42,6 @@ export class InwardStroke {
     return Math.atan2(y, x)
   }
 
-  /** The course of the stroke, or null once it is over. */
   course(
     speed: number,
     view: WindowView,
@@ -52,7 +50,6 @@ export class InwardStroke {
     if (!this.goal) return null
     this.secondsLeft -= TICK
     const { flight, toGoal, heading } = this
-    /** Leave the stroke before the target falls inside the turning circle. */
     const radius = Math.min(speed * 0.6, view.width * 0.28)
     const isNear = Math.hypot(toGoal.x, toGoal.y) <= radius * 0.8
     if (this.secondsLeft <= 0 || isNear) {

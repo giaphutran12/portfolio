@@ -3,7 +3,6 @@ import { climb, ESCAPES_AT, LEAST_MS, MOST_MS, shareOf } from './climb'
 
 const FRAME = 1000 / 60
 
-/** Runs the count and gives every number it showed, one for each frame. */
 function run(readyAt: (age: number) => number, step = FRAME) {
   const seen = [0]
   let age = 0

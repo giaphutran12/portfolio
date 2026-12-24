@@ -1,9 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Docs Check Script - Validate documentation freshness
- *
- * Run with: bun run docs:check
- */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -33,7 +28,6 @@ function fail(message: string, fix?: string) {
   failed++
 }
 
-/** List subdirectories that contain an index.tsx */
 function listComponentDirs(dir: string): string[] {
   const abs = join(ROOT, dir)
   if (!existsSync(abs)) return []
@@ -47,7 +41,6 @@ function listComponentDirs(dir: string): string[] {
   return entries.sort()
 }
 
-/** List files matching a pattern in a directory */
 function listFiles(dir: string, ext: string, exclude: string[]): string[] {
   const abs = join(ROOT, dir)
   if (!existsSync(abs)) return []
@@ -62,7 +55,6 @@ function listFiles(dir: string, ext: string, exclude: string[]): string[] {
     .sort()
 }
 
-/** List effect component files (*.tsx) */
 function listEffectFiles(): string[] {
   const abs = join(ROOT, 'components/effects')
   if (!existsSync(abs)) return []
@@ -71,7 +63,6 @@ function listEffectFiles(): string[] {
     .sort()
 }
 
-/** Check that a file has at least one export statement */
 function hasExport(filePath: string): boolean {
   try {
     const content = readFileSync(filePath, 'utf-8')
@@ -81,7 +72,6 @@ function hasExport(filePath: string): boolean {
   }
 }
 
-/** Convert a file basename to import-path segment (strip extension) */
 function fileToSegment(file: string): string {
   return file.replace(/\.(tsx?|js)$/, '')
 }
@@ -89,8 +79,6 @@ function fileToSegment(file: string): string {
 function run() {
   console.log('\n\uD83D\uDCCB Satus Docs Check\n')
   console.log(colors.dim('Checking documentation freshness...\n'))
-
-  // ── 1. Check doc files exist and are non-empty ────────────────────────
 
   const docs: Array<{ name: string; path: string }> = [
     { name: 'COMPONENTS.md', path: join(ROOT, 'COMPONENTS.md') },
@@ -116,7 +104,6 @@ function run() {
     pass(`${doc.name} exists`)
   }
 
-  // If COMPONENTS.md is missing or empty, skip completeness checks
   if (!componentsContent) {
     console.log(
       `\n${colors.yellow('!')} Skipping completeness checks (COMPONENTS.md not available)\n`
@@ -125,9 +112,6 @@ function run() {
     return
   }
 
-  // ── 2. COMPONENTS.md completeness ─────────────────────────────────────
-
-  // UI components
   const uiDirs = listComponentDirs('components/ui')
   const missingUi = uiDirs.filter(
     (name) => !componentsContent.includes(`@/components/ui/${name}`)
@@ -143,7 +127,6 @@ function run() {
     }
   }
 
-  // Layout components
   const layoutDirs = listComponentDirs('components/layout')
   const missingLayout = layoutDirs.filter(
     (name) => !componentsContent.includes(`@/components/layout/${name}`)
@@ -159,7 +142,6 @@ function run() {
     }
   }
 
-  // Effect components
   const effectFiles = listEffectFiles()
   const missingEffects = effectFiles.filter((f) => {
     const segment = fileToSegment(f)
@@ -177,7 +159,6 @@ function run() {
     }
   }
 
-  // Hooks (lib/hooks/*.ts excluding .test.ts, .d.ts, index.ts)
   const hookFiles = listFiles('lib/hooks', '.ts', [
     '.test.ts',
     '.d.ts',
@@ -199,7 +180,6 @@ function run() {
     }
   }
 
-  // Utilities (lib/utils/*.ts excluding .test.ts, .d.ts)
   const utilFiles = listFiles('lib/utils', '.ts', ['.test.ts', '.d.ts'])
   const missingUtils = utilFiles.filter((f) => {
     const segment = fileToSegment(f)
@@ -216,8 +196,6 @@ function run() {
       )
     }
   }
-
-  // ── 3. Export consistency ─────────────────────────────────────────────
 
   const noExport: string[] = []
   for (const name of uiDirs) {
@@ -236,8 +214,6 @@ function run() {
       )
     }
   }
-
-  // ── Summary ───────────────────────────────────────────────────────────
 
   console.log('')
   printSummary()

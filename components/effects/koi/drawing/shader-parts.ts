@@ -1,10 +1,3 @@
-/**
- * The one brush. Koi and dragon, body, head, legs, fins and hair are all
- * painted with what is in here: flat paint or bare ground, nothing between.
- * Light only decides which of the two a place gets, and the bristles that
- * tear the edge between them are fixed to the skin, so they never crawl.
- */
-
 export const CANVAS = `
 uniform vec2 size;
 uniform float top;
@@ -58,17 +51,13 @@ uniform sampler2D brush;
 uniform float swell;
 out vec4 color;
 const vec3 SUN = vec3(-0.300, -0.600, 0.742);
-/** Hair hangs in front of its own shade: its light comes from the reader. */
 const vec3 FRONT = vec3(-0.176, -0.317, 0.932);
 const vec3 LEG_SUN = vec3(-0.150, -0.380, 0.913);
 vec4 stroke(vec2 place) { return texture(brush, place); }
-/** A torn edge that is one pixel soft, however near the camera is. */
 float torn_(float over) { return clamp(over / max(fwidth(over), 1e-5) + 0.5, 0.0, 1.0); }
-/** How much paint, how much red, and how much of the ground is covered. */
 vec4 lay(float ink, float red, float cover) {
   return vec4(smoothstep(0.10, 0.86, ink), clamp(red, 0.0, 1.0), 0.0, 1.0) * cover;
 }
-/** Paint where the light falls, bare ground in the folds and underneath. */
 float flat_(vec3 n, float open, float bristle, float level, vec3 sun) {
   float lit = dot(n, sun) * 0.5 + 0.5;
   float got = lit * mix(0.42, 1.0, open) + (bristle - 0.5) * 0.26;
@@ -77,7 +66,6 @@ float flat_(vec3 n, float open, float bristle, float level, vec3 sun) {
 float rounded(vec3 n, float dry) {
   return smoothstep(-0.25, 0.85, dot(n, normalize(vec3(-0.25, -0.45, 0.85))) + (dry - 0.5) * 0.35);
 }
-/** From one coat to the other in patches that spread like wet ink. */
 float spread_(float share, float noise) {
   return smoothstep(-0.04, 0.04, share * 1.24 - 0.12 - noise);
 }`

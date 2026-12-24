@@ -1,6 +1,3 @@
-/* X's own dark theme, so that it reads as a timeline at a glance.
-   --p is one pixel of the column. On a phone it follows the width of the
-   screen, so every post keeps the lines it was counted with (feed-posts.ts). */
 .track {
   --p: calc(100vw / 390);
   --is-wide: 0;
@@ -211,7 +208,6 @@
   fill: currentcolor;
 }
 
-/* Why a filter takes a post out */
 .why {
   position: absolute;
   top: calc(7 * var(--p));
@@ -242,7 +238,6 @@
   }
 }
 
-/* The five stages, beside the column, with a mark at the one that runs */
 @media (width >= 1180px) {
   .stages {
     --step: 44px;
@@ -276,7 +271,6 @@
   }
 }
 
-/* The scroll moment. Without it, or with reduced motion, the feed is finished. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .track {
@@ -330,8 +324,6 @@
   }
 }
 
-/* The page climbs: the reader comes from below, so the story runs the other way
-   along the same track. */
 :global(html[data-climb="yes"]) .track {
   margin-block: 0 clamp(48px, 6vw, 96px);
 }
@@ -356,7 +348,6 @@
   }
 }
 
-/* Runs past, closes up twice, then puts itself in order. */
 @keyframes rank {
   0% {
     transform: translateY(var(--arrives));

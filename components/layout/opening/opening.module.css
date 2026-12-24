@@ -21,14 +21,12 @@
   scrollbar-gutter: stable;
 }
 
-/* The ring opens as a hole in the dark, see ring.ts. What is left fades. */
 :global([data-opening="done"]) .cover {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease 1.3s;
 }
 
-/* The koi leaves the ring for the window, so this is as large as that. */
 .ring {
   position: absolute;
   inset: 0;

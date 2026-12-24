@@ -3,11 +3,9 @@ import type { Vec } from '@/components/effects/koi/shared/vectors'
 import { carryPoint, directionAlong } from './along-line'
 import type { AnimalBody } from './animal-body'
 
-/** What a full wind does to the short hair of the head and of the body. */
 const HEAD_BLOWS = 0.32
 const FUR_BLOWS = 0.75
 
-/** Sideways lean of the hair at one place of the body, and its speed. */
 interface Lean extends Point {
   at: number
   pace: number
@@ -15,7 +13,6 @@ interface Lean extends Point {
 
 const sideways = (push: Point, way: Point) => push.x * way.y - push.y * way.x
 
-/** The short strokes on head and body. They trail behind it like a flag. */
 export class ShortHair {
   isFresh = true
   readonly leans: Lean[]

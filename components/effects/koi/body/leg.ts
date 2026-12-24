@@ -32,47 +32,28 @@ import {
   TOES,
 } from './leg-skeleton'
 
-/**
- * What a joint may do, in degrees. A knee or elbow only ever closes one way,
- * is never quite straight and never folds flat. Every stance goes through
- * these limits, whatever asked for it.
- */
 export const LIMITS = { knee: [12, 142] } as const
 
-/** A place on the body a leg grows from. */
 export interface Hold extends Frame {
-  /** Half the width of the body here. */
   half: number
 }
 
-/** How a leg is held, seen from the body it grows on. */
 export interface Stance {
-  /** Way of the upper leg. */
   thigh: Vec3
-  /** The hinge of the knee, at a right angle to the thigh. */
   hinge: Vec3
-  /** Degrees. */
   knee: number
-  /** The foot, as three axes seen from the lower leg. */
   foot: Axes
 }
 
-/** What is asked of a leg beside its stance. */
 export interface Held {
-  /** 0 folded away in the fin, 1 grown. */
   grown: number
   claws: number
-  /** How far the toes close, 0 to 1. */
   grip: number
-  /** Size of the body here against the drawing. */
   scale: number
-  /** 0 as in the drawing, 1 as in flight. */
   loose: number
 }
 
-/** All the places of one leg in one frame, for drawing and for tests. */
 export interface LegShape {
-  /** Which of the four it is. */
   leg: number
   hip: Vec3
   knee: Vec3
@@ -81,13 +62,10 @@ export interface LegShape {
   hinge: Vec3
   toes: { root: Vec3; knuckle: Vec3; tip: Vec3 }[]
   grown: number
-  /** One turn, size and place for every bone, ready for the shader. */
   bones: Float32Array
 }
 
-/** Pixels of the drawing for one of the leg mesh, at a thickness of 1. */
 export const MESH = 232
-/** Feet are drawn larger than they were modelled. */
 export const FOOT = 1.26
 
 const turnedBy = (axes: Axes, by: Axes): Axes => [
@@ -96,14 +74,12 @@ const turnedBy = (axes: Axes, by: Axes): Axes => [
   into(axes, by[2]),
 ]
 
-/** Between two sets of axes, square again afterwards. */
 const mixAxes = (a: Axes, b: Axes, share: number): Axes => {
   const x = unit(blend(a[0], b[0], share))
   const y = across(blend(a[1], b[1], share), x)
   return [x, y, cross(x, y)]
 }
 
-/** The axes of the body where a leg sits: to the tail, to the back, outward. */
 export const seatOf = ({ ahead, up, side }: Hold, flank: number): Axes => [
   scaled(ahead, -1),
   [...up],
@@ -118,7 +94,6 @@ const limited = (stance: Stance): Stance => ({
   knee: clamp(stance.knee, ...LIMITS.knee),
 })
 
-/** Between two stances. The way out goes through the open side. */
 export function between(
   a: Stance,
   b: Stance,
@@ -137,11 +112,6 @@ export function between(
   }
 }
 
-/**
- * Turns a leg a little flatter to the eye, the way the drawing shows every
- * leg. Never all the way: the knee has to be able to pass through the depth
- * when the body rolls, or it would snap from one side to the other.
- */
 export function flattened(stance: Stance, seat: Axes, by: number): Stance {
   if (by <= 0) return stance
   const thigh = into(seat, stance.thigh)
@@ -151,25 +121,18 @@ export function flattened(stance: Stance, seat: Axes, by: number): Stance {
   return { ...stance, thigh: from(seat, flat), hinge: from(seat, turned) }
 }
 
-/** The hip in flight: low on the flank, in half widths of the body. */
 const AIR_SEAT: Vec3 = [0, -0.3, 0.42]
 
-/** Every leg is of one size in flight, in half widths of the body. */
 const AIR_THICK = 1.75
 const AIR_LONG = 3.2
 
 const PLAIN = plainAxes()
 
-/** One leg: bones of a fixed length on joints with limits. */
 export class Leg {
   readonly plan: LegPlan
-  /** Half the width of the body where it grows, in the drawing. */
   readonly home: number
-  /** The hip in the axes of its seat, in half widths of the body. */
   readonly seat: Vec3
-  /** As the drawing shows it. */
   readonly drawn: Stance
-  /** Length of upper leg and lower leg, in pixels of the drawing. */
   readonly long: readonly [upper: number, lower: number]
   readonly rest: RestLeg
   readonly shape: LegShape
@@ -201,11 +164,6 @@ export class Leg {
     }
   }
 
-  /**
-   * Puts the leg on the body. It comes out of the fin that was there: first
-   * thin and straight between the rays, then it bends, fills out, and last
-   * the claws come.
-   */
   place(hold: Hold, asked: Stance, held: Held): LegShape {
     const { rest, shape } = this
     const { upper, lower, fat } = this.sizesOf(held)
@@ -276,11 +234,6 @@ export class Leg {
     return { root, knuckle, tip }
   }
 
-  /**
-   * Writes the way from the mesh at rest to the page for one bone, by columns.
-   * The mesh is mirrored first for the other side of the body. `along` and
-   * `wide` are how long and how thick the bone is, against the mesh.
-   */
   private writeBone(
     index: number,
     at: Vec3,

@@ -46,7 +46,6 @@ const beside = ({ flight }: World, degrees: number, far: number): Point => {
   }
 }
 
-/** Feeds for a minute, and writes down how it went about it. */
 function minuteOf(seed: number, drops: Drops) {
   const world = flying(seed)
   const { flight, mainAnimal, view } = world
@@ -84,7 +83,6 @@ function minuteOf(seed: number, drops: Drops) {
     seen.turning = Math.max(seen.turning, (high - low) * DEGREES)
     const now = [...animalBody.head.frame.ahead]
     const same = now.reduce((sum, v, i) => sum + v * (ahead[i] ?? 0), 0)
-    /** What he holds in his teeth he shakes, faster than he ever turns. */
     const calm = flight.chewing.isFull ? 0.6 : 1
     if (!(world.takeJump() || isDancing(world))) {
       seen.flip = Math.max(
@@ -154,10 +152,8 @@ describe('a minute of feeding', () => {
     test.each([4, 9, 13])(`${name}, life %d`, (seed) => {
       const { world, turning, ring, flip, share } = minuteOf(seed, drops)
       expect(world.bites).toBeGreaterThanOrEqual(least)
-      /** One loop back to it, never two. */
       expect(turning).toBeLessThan(480)
       expect(ring).toBeGreaterThan(300)
-      /** The most is when he throws his head back to bite in a turn. */
       expect(flip).toBeLessThan(26)
       expect(world.activity).toBe('fly')
       expect(share).toBeGreaterThan(0.05)

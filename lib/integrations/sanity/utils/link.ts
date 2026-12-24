@@ -9,17 +9,14 @@ type InternalReference = {
 export const urlForReference = (link: Link): string => {
   if (!link) return '#'
 
-  // External URL
   if (link.linkType === 'external' && link.externalUrl) {
     return link.externalUrl
   }
 
-  // Internal path (manual URL entry)
   if (link.linkType === 'internal' && link.internalLink) {
     return link.internalLink._ref
   }
 
-  // Internal reference (dereferenced document)
   if (
     link.internalLink &&
     typeof link.internalLink === 'object' &&
@@ -44,7 +41,6 @@ function resolveDocumentUrl(documentType: string, slug?: string): string {
   }
 }
 
-// Helper to get link attributes
 export const getLinkAttributes = (link: Link | null) => {
   if (!link) return { href: '#', target: undefined, rel: undefined }
 

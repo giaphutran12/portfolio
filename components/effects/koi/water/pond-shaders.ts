@@ -9,7 +9,6 @@ import {
 export const MOST_FLOATS = 12
 const CALM_REACH = 54
 
-/** Soft discs, added up: pushes on the water, or drops of ink. */
 export const SPLAT_VERTEX = `
 layout(location = 0) in vec2 grid;
 layout(location = 1) in vec4 spot;
@@ -35,10 +34,6 @@ void main() {
   color = vec4(place * force.z * soft, force.w * soft, 1.0);
 }`
 
-/**
- * The surface of the page, as a sheet of jelly: xy is how far each spot is
- * pushed aside, zw how fast. Stiff enough that nothing on it ever tears.
- */
 export const WAVE = `
 in vec2 uv;
 uniform sampler2D before, push;
@@ -61,7 +56,6 @@ void main() {
   color = vec4(way, speed) * edge.x * edge.y;
 }`
 
-/** Ink left in the water: carried, spread, thinned out and gone. */
 export const TRACE = `
 in vec2 uv;
 uniform sampler2D before, waves, drops, brush;
@@ -83,7 +77,6 @@ void main() {
   color = vec4(min(ink, 1.6), 0.0, 0.0, 1.0);
 }`
 
-/** Where the water must stay quiet: words, films, buttons. Never a body. */
 export const QUIET_VERTEX = `
 layout(location = 0) in vec2 grid;
 layout(location = 1) in vec4 box;
@@ -120,7 +113,6 @@ float open(vec2 place) {
   return free;
 }`
 
-/** Loose ink, torn into wisps: how much of it covers this spot. */
 export const WISPS = `
 float inkLeft(sampler2D trace, sampler2D brush, vec2 uv, vec2 page, vec2 size, float clock) {
   vec2 dx = dFdx(uv), dy = dFdy(uv);
@@ -139,7 +131,6 @@ float inkLeft(sampler2D trace, sampler2D brush, vec2 uv, vec2 page, vec2 size, f
 }`
 
 export const INKS = `
-/** The real colour of every light section: cream is not the only one. */
 uniform vec3 grounds[4];
 vec3 groundAt(float y) {
   vec3 ground = vec3(0.039, 0.039, 0.031);
@@ -152,7 +143,6 @@ vec3 groundAt(float y) {
 vec3 inkAt(float paper) { return mix(vec3(0.965, 0.945, 0.902), vec3(0.047, 0.043, 0.039), paper); }
 const vec3 RED = vec3(0.86, 0.13, 0.08);`
 
-/** The soft shadow of the bodies on the page: its colour, and how much. */
 export const SHADE = `
 ${SPREAD}
 uniform vec2 shade;
@@ -165,7 +155,6 @@ vec4 shadeAt(sampler2D ink, vec2 uv, vec2 size, float paper) {
   return vec4(mix(vec3(0.0), vec3(0.23, 0.17, 0.11), paper), dark * mix(0.5, 0.20, paper));
 }`
 
-/** Everything together, laid over the page. */
 export const COMPOSE = `
 in vec2 uv;
 uniform sampler2D ink, water, trace, waves, quiet, brush;
@@ -185,12 +174,10 @@ void main() {
   vec2 place = vec2(uv.x, 1.0 - uv.y) * size;
   vec2 page = vec2(place.x, place.y + top);
   vec2 fall = vec2(shade.x, -shade.y) / size;
-  /** Taken before any way out: past one the card can no longer tell them. */
   vec2 dx = dFdx(uv), dy = dFdy(uv);
   vec2 px = dFdx(page), py = dFdy(page);
   vec2 wave = texture(waves, uv).xy;
   vec4 w = texture(water, uv + vec2(-wave.x, wave.y) * 0.7 / size);
-  /** Most of the page is empty: nothing to work out there. */
   float any = textureLod(ink, uv, 3.0).a + textureLod(ink, uv - fall, shadeSoft + 1.0).a + w.a;
   float left = inkLeft(trace, brush, uv, page, size, clock);
   if (any + left < 0.003) { color = vec4(0.0); return; }

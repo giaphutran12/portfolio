@@ -36,13 +36,11 @@ function animal(window = WINDOW) {
   return { rail: fallPath, figure, scene }
 }
 
-/** Where a spot of the window lies on the sheet the rail is drawn on. */
 const onSheet = (scene: FallScene, x: number, y: number) => ({
   x: (x - WINDOW.width / 2) / scene.shot.zoom + scene.shot.x,
   y: (y - WINDOW.height / 2) / scene.shot.zoom + scene.shot.y,
 })
 
-/** How far a spot is from a line of spots. */
 function toWay(
   way: readonly { x: number; y: number }[],
   spot: { x: number; y: number }
@@ -73,13 +71,9 @@ const angle = (a: Vec3, b: Vec3) =>
 describe('one rope, at 200 steps through the whole change', () => {
   interface Seen {
     at: number
-    /** Widest step between neighbours, against the usual one. */
     gap: number
-    /** Length of the body, measured along its samples, in units. */
     length: number
-    /** Farthest any place of the body is from the way the head took. */
     off: number
-    /** Smallest bend against the width of the body there. */
     bend: number
   }
   const seen: Seen[] = []

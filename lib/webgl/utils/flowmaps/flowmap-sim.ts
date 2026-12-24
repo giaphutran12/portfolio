@@ -1,5 +1,3 @@
-// https://github.com/alienkitty/alien.js/blob/main/src/three/utils/Flowmap.js
-
 import {
   HalfFloatType,
   NoBlending,
@@ -18,7 +16,6 @@ export class Flowmap {
     read: null as WebGLRenderTarget | null,
     write: null as WebGLRenderTarget | null,
 
-    // Helper function to ping pong the render targets and update the uniform
     swap: () => {
       const temp = this.mask.read
       this.mask.read = this.mask.write
@@ -36,12 +33,7 @@ export class Flowmap {
 
   constructor(
     renderer: WebGLRenderer,
-    {
-      size = 128, // default size of the render targets
-      falloff = 0.3, // size of the stamp, percentage of the size
-      alpha = 1, // opacity of the stamp
-      dissipation = 0.98, // affects the speed that the stamp fades. Closer to 1 is slower
-    } = {}
+    { size = 128, falloff = 0.3, alpha = 1, dissipation = 0.98 } = {}
   ) {
     this.renderer = renderer
 
@@ -64,7 +56,6 @@ export class Flowmap {
         uAlpha: { value: alpha },
         uDissipation: { value: dissipation },
 
-        // User needs to update these
         uAspect: { value: 1 },
         uMouse: { value: this.mouse },
         uVelocity: { value: this.velocity },
@@ -86,7 +77,6 @@ export class Flowmap {
   }
 
   updateMouse = (e: MouseEvent | TouchEvent) => {
-    // Normalize touch and mouse events to get x/y coordinates
     let pageX: number
     let pageY: number
 
@@ -173,9 +163,7 @@ export class Flowmap {
   }
 }
 
-const vertexShader = /* glsl */ `
-    // attribute vec2 uv;
-    // attribute vec2 position;
+const vertexShader = `
 
     varying vec2 vUv;
 
@@ -185,7 +173,7 @@ const vertexShader = /* glsl */ `
     }
 `
 
-const fragmentShader = /* glsl */ `
+const fragmentShader = `
     precision highp float;
 
     uniform sampler2D tMap;

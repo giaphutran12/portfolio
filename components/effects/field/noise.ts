@@ -1,5 +1,3 @@
-// Perlin 2D noise, ported from AntoineW/AW-2025-Portfolio Noise.js
-
 import { lerp } from '@/utils/math'
 
 const SLOPES_X = [1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0]

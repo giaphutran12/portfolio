@@ -19,7 +19,6 @@ export interface Shape {
   blend: Blend
 }
 
-/** Draws strips straight into the simulation, only where they are. */
 export class Strips {
   readonly program: Program
   readonly gl: WebGL2RenderingContext

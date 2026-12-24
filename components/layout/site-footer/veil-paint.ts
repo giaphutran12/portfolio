@@ -34,7 +34,6 @@ mat2 turned(float angle) {
   return mat2(c, -s, s, c);
 }
 
-/** Clouds that come out of one spot and fly past the eye. */
 float rush(vec2 p, float time) {
   float sum = 0.0;
   for (int i = 0; i < 3; i++) {
@@ -71,7 +70,6 @@ void main() {
   lookFrom(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y));
   drawVeil();
 
-  /** The drawings rise out of the black of the page, and so does the veil. */
   float dawn = smoothstep(0.0, size.y > size.x ? 0.3 : 0.16, share.y);
   paint = mix(vec3(0.039, 0.039, 0.031), paint, dawn);
   shine *= dawn;
@@ -82,7 +80,6 @@ void main() {
 
 export type Spot = readonly [x: number, y: number]
 
-/** Spots are shares of the stage. Null where the browser has no WebGL: the scenes fade into each other. */
 export function veilOn(
   canvas: HTMLCanvasElement,
   way: Way,
@@ -94,7 +91,6 @@ export function veilOn(
   const { gl } = brush
   brush.feed({ corner: 2 })(SQUARE)
   brush.set({ size: [canvas.width, canvas.height], from, to })
-  /** The way into the flame, or the window, is seen before it is covered. */
   const late = way === 'chess' || way === 'parley' ? 0.46 : 0.25
   return {
     draw: (now: number) => {

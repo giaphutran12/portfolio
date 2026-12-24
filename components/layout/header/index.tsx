@@ -40,8 +40,6 @@ export function Header() {
     return () => root.classList.remove('overflow-hidden')
   }, [isNavOpened])
 
-  // The store outlives this header, so an open menu must not leave the
-  // scroll-lock on after a route change.
   useEffect(
     () => () => {
       setIsNavOpened(false)
@@ -98,7 +96,6 @@ export function Header() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isNavOpened, setIsNavOpened])
 
-  // The overlay is a modal surface: move focus in on open, restore on close
   useEffect(() => {
     if (isNavOpened) {
       wasOpenedRef.current = true
@@ -112,8 +109,6 @@ export function Header() {
   useEffect(() => {
     const desktopQuery = window.matchMedia(`(min-width: ${breakpoints.dt}px)`)
 
-    // CSS hides the overlay at desktop widths; without this mount-time check a
-    // stale-open store would leave an invisible scroll-lock on the page
     if (desktopQuery.matches) {
       setIsNavOpened(false)
     }
@@ -153,8 +148,6 @@ export function Header() {
       window.history.replaceState(null, '', `#${sectionId}`)
     }
 
-    // The nav scroll-lock (html.overflow-hidden) is removed in an effect after
-    // this click commits; scrolling before that leaves the page pinned at top.
     if (scrollRafRef.current !== null) {
       cancelAnimationFrame(scrollRafRef.current)
     }

@@ -1,19 +1,16 @@
 import { NUMBERS } from './vector'
 
-/** So many times finer than the net itself is what one sees of it. */
 const FINER = 3
 
 export const finely = (count: number) => (count - 1) * FINER + 1
 
 type Four = [number, number, number, number]
 
-/** Four neighbours on the line, and how much of each. */
 interface Blend {
   near: Four
   much: Four
 }
 
-/** A round curve through every point of a line, also at its two ends. */
 function curveShares(t: number, isFirst: boolean, isLast: boolean): Four {
   const a = ((2 - t) * t - 1) * t * 0.5
   const b = ((3 * t - 5) * t * t + 2) * 0.5
@@ -58,7 +55,6 @@ function smoothLines(count: number, blends: Blend[], from: Net, to: Net) {
   }
 }
 
-/** Makes a net of points, three numbers each, finer without a corner in it. */
 export function smoother(across: number, down: number) {
   const row = finely(across) * NUMBERS
   const sideways = blendsOf(across)

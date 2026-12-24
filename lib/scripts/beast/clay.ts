@@ -2,7 +2,6 @@ import { clamp, mix } from '@/components/effects/koi/shared/numbers'
 import { add, unit, type Vec } from '@/components/effects/koi/shared/vectors'
 import { nearestOnLine } from './geometry'
 
-/** Clay: a shape as a distance. Negative inside, zero on the skin. */
 export type Clay = (x: number, y: number, z: number) => number
 
 type Spot = readonly [x: number, y: number, z: number, thickness: number]
@@ -54,7 +53,6 @@ function curved(spots: readonly Spot[]): Spot[] {
   return [...found, ...spots.slice(-1)]
 }
 
-/** A limb that curves through several spots. */
 export function rope(spots: readonly Spot[], flat = 1): Clay {
   const smooth = curved(spots)
   const parts = smooth.slice(1).map((to, i) => limb(smooth[i] ?? to, to, flat))
@@ -102,7 +100,6 @@ export const slopeOf = (clay: Clay, [x, y, z]: Vec): Vec =>
     clay(x, y, z + SLOPE_STEP) - clay(x, y, z - SLOPE_STEP),
   ])
 
-/** 0 in a deep crease, about 0.5 on a plain, 1 on a sharp ridge. */
 export function reliefAt(
   clay: Clay,
   point: Vec,

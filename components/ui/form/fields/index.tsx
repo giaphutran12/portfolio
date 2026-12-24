@@ -6,29 +6,6 @@ import { useState } from 'react'
 import { useFormContext } from '..'
 import s from './fields.module.css'
 
-/**
- * Form field components built on Base UI Field for accessibility.
- *
- * @example
- * ```tsx
- * <Form action={myAction}>
- *   <InputField
- *     id="email"
- *     type="email"
- *     label="Email address"
- *     placeholder="you@example.com"
- *     required
- *   />
- *   <TextareaField
- *     id="message"
- *     label="Message"
- *     rows={4}
- *   />
- *   <SubmitButton>Send</SubmitButton>
- * </Form>
- * ```
- */
-
 type InputFieldProps = {
   className?: string
   type?: 'text' | 'email' | 'password' | 'number' | 'tel' | 'url' | 'search'
@@ -218,7 +195,6 @@ export function CheckboxesField({
   )
 }
 
-// For backward compatibility
 export const InputSelector = {
   inputType: ({
     props,

@@ -28,21 +28,15 @@ interface AirStance {
   thigh: Vec3
   knee: number
 }
-/** Legs in flight lie back along the body, loosely bent. */
 const AIR: Record<'front' | 'hind', AirStance> = {
   front: { thigh: [0.66, -0.6, 0.44], knee: 52 },
   hind: { thigh: [0.5, -0.66, 0.52], knee: 56 },
 }
-/** In a dive they lie back almost straight. */
 const TUCKED: AirStance = { thigh: [0.94, -0.26, 0.22], knee: 20 }
-/** A foot keeps this far from the skin, in half widths of the body. */
 const CLEAR = 0.22
-/** The second leg of a pair follows the first so closely, in radians. */
 const PAIR = 0.3
-/** Farthest a leg in the air is turned away from the body in one tick. */
 const DODGE = 0.03
 
-/** How hard the legs row, and how far they are laid back, both 0 to 1. */
 interface Rowing {
   pace: number
   tuck: number
@@ -73,10 +67,6 @@ function stepToward(last: Vec3, wanted: Vec3, most: number): Vec3 {
   return distance <= most ? wanted : add(last, change, most / distance)
 }
 
-/**
- * How far the ankle and the foot are from the nearest skin, and the way that
- * leads away from it. Below 0 they are inside the body.
- */
 export function gapToSkin(
   { spine, halves }: AnimalBody,
   { ankle, palm, toes }: LegShape,
@@ -103,11 +93,9 @@ export function gapToSkin(
   return { gap, way: unit(way) }
 }
 
-/** The four legs of one animal: how they are held, row, and keep off the body. */
 export class BodyLegs {
   private readonly body: AnimalBody
   private stroke = 0
-  /** How far each leg is turned away from the body right now. */
   private readonly dodges: Vec3[] = []
 
   constructor(body: AnimalBody) {
@@ -125,10 +113,6 @@ export class BodyLegs {
     })
   }
 
-  /**
-   * All four legs are of one size, whatever the body is where they grow: it is
-   * thinner and farther from the eye behind. Half a body's width, in pixels.
-   */
   private get commonHalf(): number {
     const { body } = this
     return Math.sqrt(body.halfAt(body.seatOf(0)) * body.halfAt(body.seatOf(2)))
@@ -163,7 +147,6 @@ export class BodyLegs {
   ): Stance {
     const open = leg.plan.isHind ? 0.55 : 0.2
     const stance = between(leg.drawn, airStance(leg, tuck), loose, open)
-    /** The two of a pair row together, like the feet of a landing bird. */
     const beat = this.stroke + (i % 2) * PAIR + (i > 1 ? 1.3 : 0)
     const row = loose * mix(0.45, 1, pace) * mix(1, 0.4, tuck)
     const swing = Math.sin(beat) * 12 * row * DEGREE
@@ -176,13 +159,11 @@ export class BodyLegs {
     }
   }
 
-  /** A foot that would touch the body, any part of it, is turned away. */
   private place(i: number, placed: PlacedLeg) {
     const { leg, hold, stance, held } = placed
     leg.place(hold, stance, held)
     if (held.loose <= 0) return
     const wanted = take(this.thighOffSkin(placed), stance.thigh)
-    /** The nearest skin can change from one tick to the next. The leg cannot. */
     const last = held.loose < 1 ? wanted : (this.dodges[i] ?? wanted)
     const dodge = stepToward(last, wanted, DODGE)
     this.dodges[i] = dodge

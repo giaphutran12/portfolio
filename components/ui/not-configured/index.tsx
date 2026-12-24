@@ -3,25 +3,10 @@ import { Link } from '@/components/ui/link'
 import s from './not-configured.module.css'
 
 interface NotConfiguredProps {
-  /**
-   * Name of the integration (e.g., 'Sanity', 'Shopify', 'HubSpot')
-   */
   integration: string
-  /**
-   * Optional description of what the integration does
-   */
   description?: string
-  /**
-   * Link to the integration's documentation or setup guide
-   */
   docsUrl?: string
-  /**
-   * Environment variables required for this integration
-   */
   envVars?: string[]
-  /**
-   * Additional CSS classes
-   */
   className?: string
 }
 
@@ -59,24 +44,6 @@ const INTEGRATION_INFO: Record<
   },
 }
 
-/**
- * Displays a friendly message when an integration is not configured.
- *
- * Use this in example pages to show helpful setup instructions instead of crashing.
- *
- * @example
- * ```tsx
- * import { isSanityConfigured } from '@/integrations/check-integration'
- * import { NotConfigured } from '@/components/ui/not-configured'
- *
- * export default function SanityPage() {
- *   if (!isSanityConfigured()) {
- *     return <NotConfigured integration="Sanity" />
- *   }
- *   // ... rest of page
- * }
- * ```
- */
 export function NotConfigured({
   integration,
   description,

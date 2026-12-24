@@ -1,6 +1,6 @@
 import productFragment from './product'
 
-const cartFragment = /* GraphQL */ `
+const cartFragment = `
   fragment cart on Cart {
     id
     checkoutUrl

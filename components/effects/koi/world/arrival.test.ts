@@ -29,7 +29,6 @@ function pondOn(screen: { width: number; height: number }) {
   return world
 }
 
-/** Straight up, with its nose at a spot of the window. */
 function koiAt({ x, y }: Point, long: number, speed: number): LoaderKoi {
   const spine = Array.from({ length: 25 }, (_, i) => ({
     x,

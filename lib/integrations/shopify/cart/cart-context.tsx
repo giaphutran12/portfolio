@@ -8,12 +8,10 @@ import { CartModal } from './modal'
 import type { CartAction } from './optimistic-utils'
 import { cartReconciler } from './optimistic-utils'
 
-// Standard context state
 export interface CartState {
   cart: Cart | undefined
 }
 
-// Standard context actions
 export interface CartActions {
   updateCartItem: (
     merchandiseId: string,
@@ -22,22 +20,16 @@ export interface CartActions {
   addCartItem: (variant: unknown, product: unknown, quantity?: number) => void
 }
 
-// Standard context meta (computed values)
 export interface CartMeta {
   totalQuantity: () => number
 }
 
-// Standard context type
 export type CartContextStandard = StandardContext<
   CartState,
   CartActions,
   CartMeta
 >
 
-/**
- * @deprecated Use CartContextStandard for new implementations.
- * This type is kept for backward compatibility.
- */
 export interface CartContextType {
   cart?: Cart | undefined
   updateCartItem: (
@@ -55,18 +47,6 @@ interface CartProviderProps {
 
 const CartContext = createContext<CartContextStandard | null>(null)
 
-/**
- * Hook to access the cart context with standard structure.
- * Returns { state, actions, meta } for new implementations.
- *
- * @example
- * ```tsx
- * const { state, actions, meta } = useCartContext()
- * const { cart } = state
- * const { addCartItem, updateCartItem } = actions
- * const quantity = meta?.totalQuantity()
- * ```
- */
 export function useCartContext(): CartContextStandard {
   const context = useContext(CartContext)
   if (!context) {
@@ -75,10 +55,6 @@ export function useCartContext(): CartContextStandard {
   return context
 }
 
-/**
- * @deprecated Use useCartContext() which returns { state, actions, meta }.
- * This hook is kept for backward compatibility.
- */
 export function useCartContextLegacy(): CartContextType {
   const { state, actions, meta } = useCartContext()
   return {
