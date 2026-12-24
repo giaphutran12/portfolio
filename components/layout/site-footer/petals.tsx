@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { prefersStillness } from '@/lib/climb-start'
 import { everyFrame, fitCanvas, onResize } from './canvas'
 import s from './details.module.css'
 import { FLOORS, type Floor } from './fallen'
 import { PetalFall } from './falling'
 import { PetalPainter } from './petal-paint'
-import { prefersStillness, shapeNow } from './screen'
+import { shapeNow } from './screen'
 
 const SHARPEST = 2
 const WIDEST = 2048

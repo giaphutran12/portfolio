@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { prefersStillness } from '@/lib/climb-start'
 import { everyFrame, fitCanvas, onResize } from './canvas'
 import type { Painter } from './gl'
-import { prefersStillness } from './screen'
 import { tonesOf } from './tones'
 
 interface Painting {

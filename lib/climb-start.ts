@@ -1,6 +1,7 @@
 import { LEFT_BELOW, PARTS } from './climb'
 
 export const KEEPS_STILL = '(prefers-reduced-motion: reduce)'
+export const prefersStillness = () => window.matchMedia(KEEPS_STILL).matches
 export const LEFT_AT = 'climb-left-at'
 export const CLIMB_TAKEN = 'climb:taken'
 const PATIENCE_MS = 20_000
