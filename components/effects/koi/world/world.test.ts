@@ -43,7 +43,7 @@ function worldAt(top: number, seed = 4, screen = SCREEN) {
     height: 28_000,
     fall: { top: SPAN.start, bottom: SPAN.start + screen.height },
   })
-  world.scene.lay(screen.width, screen.height)
+  world.fallScene.planCamera(screen.width, screen.height)
   world.span = SPAN
   world.floor = PICTURE
   world.start(top)
@@ -239,7 +239,7 @@ describe('one animal', () => {
     const { animalBody } = world.mainAnimal
     const beats = beatsOf(world, 26, (time) => time * 760)
     expect(beats).toEqual(['swim', 'scene', 'fly'])
-    expect(world.scene.animalBody).toBe(animalBody)
+    expect(world.fallScene.animalBody).toBe(animalBody)
     expect(world.flight.animalBody).toBe(animalBody)
     expect(animalBody.shapes).toHaveLength(4)
   })

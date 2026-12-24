@@ -162,9 +162,9 @@ export class Flight {
   /** How far back on the track each sample of the body lies. */
   private readonly spans = new Float64Array(SPINE_POINTS)
   /** On its way back to the rail: it takes the sizes from there again. */
-  isHoming = false
+  isGoingHome = false
   /** The end of the way home, along the rail itself. */
-  isOnRail = false
+  isOnFallPath = false
   perspectiveNow = 1
   private ridden = 0
   /** How far it is stretched out for a dive, 0 to 1. */
@@ -405,10 +405,10 @@ export class Flight {
     )
     /** The track home has its own depth, and its loops are clear of each other. */
     const wanted =
-      height === null || this.isOnRail ? 0 : Math.max(0, height - this.z)
+      height === null || this.isOnFallPath ? 0 : Math.max(0, height - this.z)
     const isRising = wanted > this.over
     const free = isRising ? RISE_PULL : SINK_PULL
-    const pull = this.isOnRail ? HOME_PULL : free
+    const pull = this.isOnFallPath ? HOME_PULL : free
     this.rising +=
       ((wanted - this.over) * pull - this.rising * 2 * Math.sqrt(pull)) *
       seconds
@@ -430,16 +430,16 @@ export class Flight {
     }
     this.bite.throwHead(seconds)
     this.gape(seconds)
-    this.airy = clamp(this.airy + (this.isHoming ? -seconds : seconds) / 2.6)
+    this.airy = clamp(this.airy + (this.isGoingHome ? -seconds : seconds) / 2.6)
     this.loose = clamp(
-      this.loose + (this.isHoming ? -seconds / 2.6 : seconds / LOOSENS)
+      this.loose + (this.isGoingHome ? -seconds / 2.6 : seconds / LOOSENS)
     )
     /** On the rail again the tail takes back the curl it has there. */
     this.eased = clamp(
-      this.eased + (this.isOnRail ? -seconds / 0.7 : seconds / 1.5)
+      this.eased + (this.isOnFallPath ? -seconds / 0.7 : seconds / 1.5)
     )
-    this.sized = this.isHoming ? 0 : clamp(this.sized + seconds / 2.6)
-    const held = this.isHoming ? AT_HOME : FACE
+    this.sized = this.isGoingHome ? 0 : clamp(this.sized + seconds / 2.6)
+    const held = this.isGoingHome ? AT_HOME : FACE
     let yaw: number = held.yaw
     let nod: number = held.nod
     if (look) {
@@ -455,7 +455,7 @@ export class Flight {
     this.yaw += (yaw - this.yaw) * Math.min(1, seconds * 3)
     const nods = (nod - this.nod) * Math.min(1, seconds * mix(3, 11, hungry))
     this.nod += clamp(nods, -FASTEST_NOD * seconds, FASTEST_NOD * seconds)
-    const lift = this.isHoming ? 0 : FACE.lift
+    const lift = this.isGoingHome ? 0 : FACE.lift
     this.lift += (lift - this.lift) * Math.min(1, seconds * 3)
   }
 
@@ -482,15 +482,15 @@ export class Flight {
         share
       )
     }
-    this.isHoming = true
+    this.isGoingHome = true
     this.sized = 0
     this.resize(scale)
   }
 
   /** Off again before it was home. Nothing changes its size at once. */
   dismount() {
-    this.isHoming = false
-    this.isOnRail = false
+    this.isGoingHome = false
+    this.isOnFallPath = false
     this.resize(this.animalBody.scale * this.perspectiveHere)
     this.perspectiveNow = 1
   }
@@ -559,7 +559,7 @@ export class Flight {
     )
     this.roll += this.rolling * seconds
     /** Homeward the head lies as the body does, as on the track. */
-    const upright = this.isHoming ? this.roll : this.flank * FACE.roll
+    const upright = this.isGoingHome ? this.roll : this.flank * FACE.roll
     const turn =
       (upright - this.face) * FACE_PULL - this.facing * 2 * Math.sqrt(FACE_PULL)
     this.facing = clamp(

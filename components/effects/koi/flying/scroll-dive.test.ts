@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
+import { makeDragonRig } from '@/components/effects/koi/falling/fall-scene'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 import { Lag } from '@/components/effects/koi/motion/window-lag'
 import { TICK } from '@/components/effects/koi/shared/clock'
@@ -24,7 +24,7 @@ const SETTLED = 0.8
 const DANCES = 1
 
 /** One for all lives here: it takes the longest to make. */
-const beast = makeBeast()
+const beast = makeDragonRig()
 
 const quiet: Stage = {
   splash: () => undefined,
@@ -39,7 +39,7 @@ function worldAt(top: number, { seed = 4, screen = SCREEN } = {}) {
     height: PAGE,
     fall: { top: SPAN.start, bottom: SPAN.start + screen.height },
   })
-  world.scene.lay(screen.width, screen.height)
+  world.fallScene.planCamera(screen.width, screen.height)
   world.span = SPAN
   world.start(top)
   for (let time = 0; time < 5; time += TICK) world.tick(top)

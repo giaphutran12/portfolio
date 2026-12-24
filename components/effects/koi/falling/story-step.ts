@@ -1,6 +1,6 @@
 import type { Point } from '@/components/effects/koi/shared/numbers'
-import type { Scene } from './fall-scene'
-import { riddenAt } from './fall-story'
+import type { FallScene } from './fall-scene'
+import { headDistanceAt } from './fall-story'
 
 /** Farthest the head goes in a tick of the story, in pixels of the window. */
 const STRIDE = 86
@@ -10,10 +10,10 @@ const JOINING = 0.029
 const LEAP = 170
 
 /** Where the story has the head at a moment, in pixels of the window. */
-function headAt(scene: Scene, at: number): Point {
-  const { rail, place, window: size } = scene
+function headAt(scene: FallScene, at: number): Point {
+  const { fallPath, place, window: size } = scene
   const shot = scene.shotAt(at)
-  rail.read(riddenAt(rail, at), place)
+  fallPath.read(headDistanceAt(fallPath, at), place)
   return {
     x: (place.x - shot.x) * shot.zoom + size.width / 2,
     y: (place.y - shot.y) * shot.zoom + size.height / 2,
@@ -21,8 +21,8 @@ function headAt(scene: Scene, at: number): Point {
 }
 
 /** So much of a step in the story that the head does not leap. */
-export function inStride(
-  scene: Scene,
+export function limitStoryStep(
+  scene: FallScene,
   at: number,
   { step, isLeaping }: { step: number; isLeaping: boolean }
 ): number {

@@ -85,7 +85,7 @@ export function layRiver(
     fall: world.span ? { top, bottom: top + height } : null,
     isBelow: climbs,
   })
-  world.scene.lay(width, height)
+  world.fallScene.planCamera(width, height)
   const picture = document
     .querySelector('footer [role="img"]')
     ?.getBoundingClientRect()

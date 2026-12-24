@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
 import { crosses } from '@/components/effects/koi/eating/food-planner'
-import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
+import { makeDragonRig } from '@/components/effects/koi/falling/fall-scene'
 import { Room } from '@/components/effects/koi/flying/empty-space'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 
@@ -17,7 +17,7 @@ import { Dance } from './dance'
 import { FINALE, SHOW } from './dance-moves'
 
 const TOP = 40_000
-const beast = makeBeast()
+const beast = makeDragonRig()
 const quiet: Stage = {
   splash: () => undefined,
   ring: () => undefined,
@@ -40,7 +40,7 @@ function dancing(screen: Screen, { seed = 4, atWords = false } = {}) {
     height: 100_000,
     fall: { top: 1000, bottom: 1000 + height },
   })
-  world.scene.lay(width, height)
+  world.fallScene.planCamera(width, height)
   world.span = { start: 1000, travel: 2000 }
   world.start(TOP)
   if (atWords) world.words = { x: width / 2, y: world.view.top + height / 2 }

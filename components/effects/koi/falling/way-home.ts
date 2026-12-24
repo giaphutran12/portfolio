@@ -5,7 +5,7 @@ import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import type { Vec } from '@/components/effects/koi/shared/vectors'
 
-import type { Scene } from './fall-scene'
+import type { FallScene } from './fall-scene'
 
 /** Quickest way home, in pixels a second. */
 const FASTEST_HOME = 4900
@@ -19,7 +19,7 @@ const level = ([x, y]: Vec): Vec => [x, y, 0]
 /** The reader goes back up: he flies onto his track, and along it. */
 export class WayHome {
   private readonly flight: Flight
-  private readonly scene: Scene
+  private readonly fallScene: FallScene
   /** The designed way of the flight home. */
   private ride: Ride | null = null
   private perspectives: readonly number[] = []
@@ -28,15 +28,15 @@ export class WayHome {
   /** How near he was when he set out for home. */
   private perspectiveAtStart = 1
 
-  constructor(flight: Flight, scene: Scene) {
+  constructor(flight: Flight, scene: FallScene) {
     this.flight = flight
-    this.scene = scene
+    this.fallScene = scene
   }
 
   /** Lays the way in the window as it is now. False when there is none. */
   begin(top: number): boolean {
-    const { flight, scene } = this
-    const way = scene.wayHome(top)
+    const { flight, fallScene } = this
+    const way = fallScene.pointsHome(top)
     this.perspectives = way.map(({ perspective }) => perspective)
     const track = way.map(({ x, y, z }): Vec => [x, y, z])
     const [first, second] = track
@@ -50,7 +50,7 @@ export class WayHome {
     this.ride = new Ride(this.sinking([flight.spot, ...there, ...track]))
     /** Out of a dive it may come far faster than it can follow its track. */
     flight.speed = Math.min(flight.speed, FASTEST_HOME)
-    flight.mount(scene.lastScale)
+    flight.mount(fallScene.lastScale)
     this.perspectiveAtStart = flight.perspectiveHere
     return true
   }
@@ -97,7 +97,7 @@ export class WayHome {
       perspectives[Math.round(place)] ?? 1,
       away
     )
-    flight.isOnRail = share > from && share < 1
+    flight.isOnFallPath = share > from && share < 1
     return share >= 1
   }
 }

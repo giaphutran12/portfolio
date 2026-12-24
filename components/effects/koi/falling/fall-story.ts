@@ -1,6 +1,6 @@
 import type { Growth, LegGrowth } from '@/components/effects/koi/body/growth'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
-import type { Rail } from './fall-path'
+import type { FallPath } from './fall-path'
 import { CLIMB, FULL_UNIT } from './fall-path'
 
 /**
@@ -115,7 +115,7 @@ const COIL = [
 ] as const
 
 /** How far the head has ridden on the rail. */
-export function riddenAt(rail: Rail, at: number): number {
+export function headDistanceAt(rail: FallPath, at: number): number {
   if (at > COIL_FROM && at < POSED[0]) return rail.coilAt(through(COIL, at))
   const { foot, top } = CLIMB
   const neck = rail.distanceAt(rail.neck)
@@ -144,14 +144,15 @@ const EARLY = [
  * Length of the body behind the head, in units. In the coil the tail goes on
  * slowly to where it will lie, and the body is all there is between the two.
  */
-export function lengthAt(rail: Rail, at: number): number {
+export function lengthAt(rail: FallPath, at: number): number {
   if (at <= COIL_FROM) return through(EARLY, at)
   const tip = rail.distanceAt(rail.tip)
   const start =
-    riddenAt(rail, COIL_FROM) - through(EARLY, COIL_FROM) * unitAt(COIL_FROM)
+    headDistanceAt(rail, COIL_FROM) -
+    through(EARLY, COIL_FROM) * unitAt(COIL_FROM)
   const share = clamp((at - COIL_FROM) / (POSED[0] - COIL_FROM))
   const tail = mix(start, tip, share ** 1.5 * (2.5 - 1.5 * share))
-  const head = Math.min(riddenAt(rail, at), rail.distanceAt(rail.neck))
+  const head = Math.min(headDistanceAt(rail, at), rail.distanceAt(rail.neck))
   return (head - tail) / unitAt(at)
 }
 
@@ -206,7 +207,7 @@ const legAt = (at: number): LegGrowth => ({
 })
 
 /** Everything about the animal but its line, at a place in the story. */
-export function growthAt(rail: Rail, at: number): Growth {
+export function growthAt(rail: FallPath, at: number): Growth {
   const leg = legAt(at)
   return {
     unit: 60,

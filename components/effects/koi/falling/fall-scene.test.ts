@@ -13,12 +13,12 @@ import {
   unit,
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
-import { makeBeast, Scene } from './fall-scene'
+import { FallScene, makeDragonRig } from './fall-scene'
 import {
   growthAt,
+  headDistanceAt,
   lengthAt,
   POSED,
-  riddenAt,
   SLICES,
   unitAt,
 } from './fall-story'
@@ -27,15 +27,15 @@ const STEPS = 200
 const WINDOW = { width: 1440, height: 900 }
 
 function animal(window = WINDOW) {
-  const { rail, seats, legs } = makeBeast()
+  const { fallPath, seats, legs } = makeDragonRig()
   const figure = new AnimalBody(3.4, 1.12, { legs, seats })
-  const scene = new Scene(rail, figure)
-  scene.lay(window.width, window.height)
-  return { rail, figure, scene }
+  const scene = new FallScene(fallPath, figure)
+  scene.planCamera(window.width, window.height)
+  return { rail: fallPath, figure, scene }
 }
 
 /** Where a spot of the window lies on the sheet the rail is drawn on. */
-const onSheet = (scene: Scene, x: number, y: number) => ({
+const onSheet = (scene: FallScene, x: number, y: number) => ({
   x: (x - WINDOW.width / 2) / scene.shot.zoom + scene.shot.x,
   y: (y - WINDOW.height / 2) / scene.shot.zoom + scene.shot.y,
 })
@@ -87,8 +87,8 @@ describe('one rope, at 200 steps through the whole change', () => {
     const { rail, figure, scene } = made
     const way: { x: number; y: number }[] = []
     const place = { x: 0, y: 0, z: 0, roll: 0, perspective: 1, faded: 0 }
-    const start = riddenAt(rail, 0) - lengthAt(rail, 0) * unitAt(0)
-    for (let far = start; far < riddenAt(rail, 1); far += 14) {
+    const start = headDistanceAt(rail, 0) - lengthAt(rail, 0) * unitAt(0)
+    for (let far = start; far < headDistanceAt(rail, 1); far += 14) {
       const { x, y } = rail.read(far, place)
       way.push({ x, y })
     }
@@ -172,7 +172,7 @@ describe('one rope, at 200 steps through the whole change', () => {
     let tail = 0
     for (let step = 0; step <= STEPS; step++) {
       const at = step / STEPS
-      const now = riddenAt(rail, at)
+      const now = headDistanceAt(rail, at)
       const end = now - lengthAt(rail, at) * unitAt(at)
       expect(now).toBeGreaterThanOrEqual(head - 1e-6)
       expect(end).toBeGreaterThanOrEqual(tail - 12)
@@ -223,19 +223,21 @@ describe('the legs, at 200 steps', () => {
       expect(grown).toBeGreaterThanOrEqual(before)
       before = grown
     }
-    expect(growthAt(makeBeast().rail, 0.4).legs[0]?.grown).toBeLessThan(0.6)
+    expect(growthAt(makeDragonRig().fallPath, 0.4).legs[0]?.grown).toBeLessThan(
+      0.6
+    )
   })
 
   test('the back legs never run backwards along the way while he grows', () => {
-    const { rail } = makeBeast()
+    const { fallPath } = makeDragonRig()
     const { figure, scene } = animal()
     for (const leg of [2, 3]) {
       let before = Number.NEGATIVE_INFINITY
       for (let step = 60; step <= 300; step++) {
         const at = step / 300
         scene.pose(at, 1 / 60, { top: 0 })
-        const long = lengthAt(rail, at) * unitAt(at)
-        const hip = riddenAt(rail, at) - figure.seatOf(leg) * long
+        const long = lengthAt(fallPath, at) * unitAt(at)
+        const hip = headDistanceAt(fallPath, at) - figure.seatOf(leg) * long
         expect(hip).toBeGreaterThan(before - 1)
         before = hip
       }

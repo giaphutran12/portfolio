@@ -1,12 +1,12 @@
 import { DRAGON, KOI } from '@/components/effects/koi/body/growth'
 import { Meal } from '@/components/effects/koi/eating/meal'
 import {
-  type Beast,
+  type DragonRig,
+  FallScene,
   fitOf,
-  makeBeast,
-  Scene,
+  makeDragonRig,
 } from '@/components/effects/koi/falling/fall-scene'
-import { inStride } from '@/components/effects/koi/falling/story-step'
+import { limitStoryStep } from '@/components/effects/koi/falling/story-step'
 import { WayHome } from '@/components/effects/koi/falling/way-home'
 import { Room } from '@/components/effects/koi/flying/empty-space'
 import { Flight } from '@/components/effects/koi/flying/flight'
@@ -105,7 +105,7 @@ export class World {
   readonly room = new Room()
   /** The one animal. It is never exchanged for another. */
   readonly mainAnimal: Swimmer
-  readonly scene: Scene
+  readonly fallScene: FallScene
   readonly flight: Flight
   readonly meal: Meal
   readonly arrival = new Arrival()
@@ -159,22 +159,22 @@ export class World {
     {
       seed = 1,
       most = 3,
-      beast = makeBeast(),
-    }: { seed?: number; most?: number; beast?: Beast } = {}
+      beast = makeDragonRig(),
+    }: { seed?: number; most?: number; beast?: DragonRig } = {}
   ) {
     this.view = view
     this.stage = stage
     this.most = most
     this.dice = makeDice(seed)
-    const { rail, seats, legs } = beast
-    this.fullLength = rail.length
+    const { fallPath, seats, legs } = beast
+    this.fullLength = fallPath.length
     this.mainAnimal = new Swimmer(MAIN_ANIMAL, { ...AT_REST }, { legs, seats })
-    this.scene = new Scene(rail, this.mainAnimal.animalBody)
+    this.fallScene = new FallScene(fallPath, this.mainAnimal.animalBody)
     this.flight = new Flight(this.mainAnimal.animalBody)
     this.meal = new Meal(stage, this.dice)
     this.shoal = new Shoal(this)
     this.pilot = new Pilot(this, this.flight)
-    this.wayHome = new WayHome(this.flight, this.scene)
+    this.wayHome = new WayHome(this.flight, this.fallScene)
   }
 
   // ------------------------------------------------------------ page and water
@@ -273,7 +273,7 @@ export class World {
 
     this.meal.drift(this.view, this)
     this.meal.appetite.digest(TICK, view.width)
-    this.scene.size = this.meal.appetite.size
+    this.fallScene.size = this.meal.appetite.size
     this.shoal.stock(this.wanted(), false)
     this.moveMainAnimal(scroll)
     if (this.isFlying) this.meal.chew(this.flight.held, this.flight.bite)
@@ -321,7 +321,7 @@ export class World {
 
   /** It comes closer to the eye on the way to the fall. */
   private koiScale(): number {
-    const { scale } = this.scene.start
+    const { scale } = this.fallScene.start
     const { size } = this.meal.appetite
     return size * this.fit * (scale / this.fit) ** this.nearness
   }
@@ -343,7 +343,7 @@ export class World {
     )
     if (this.arrival.leads(this)) return
     const { nearness } = this
-    const { x, y } = this.scene.start
+    const { x, y } = this.fallScene.start
     mainAnimal.station.x = mix(AT_REST.x, x / view.width, nearness)
     mainAnimal.station.y = mix(AT_REST.y, y / view.height, nearness)
     mainAnimal.carry(this.carried + this.takenAlong())
@@ -419,14 +419,14 @@ export class World {
     /** After a jump of the reader it is there already, not on its way. */
     const isFar = this.isOutOfSight()
     this.storyProgress = at
-    this.scene.take(at, this.view.top, isFar)
+    this.fallScene.take(at, this.view.top, isFar)
     if (isFar) this.jumped = true
     this.startActivity('scene')
   }
 
   /** The scroll moves it, and nothing else: on, back, or not at all. */
   private playScene(scroll: number) {
-    const { scene, view, mainAnimal, stage, dice, gaze } = this
+    const { fallScene, view, mainAnimal, stage, dice, gaze } = this
     const at = this.storyProgressAt(scroll)
     const goal = clamp(at)
     const step = (goal - this.storyProgress) * (1 - Math.exp(-TICK * FOLLOWING))
@@ -437,7 +437,7 @@ export class World {
     const left = goal - this.storyProgress
     const least = this.isLate ? Math.min(Math.abs(left), LATE_STEP) : 0
     const wanted = Math.sign(left) * Math.max(Math.abs(step), least)
-    this.storyProgress += inStride(scene, this.storyProgress, {
+    this.storyProgress += limitStoryStep(fallScene, this.storyProgress, {
       step: clamp(wanted, -most, most),
       isLeaping: this.isLeaping,
     })
@@ -449,7 +449,7 @@ export class World {
           y: clamp(1 - ((gaze.y - view.top) / view.height) * 2, -1, 1),
         }
       : { x: 0, y: 0 }
-    scene.pose(this.storyProgress, TICK, { top: view.top, look })
+    fallScene.pose(this.storyProgress, TICK, { top: view.top, look })
     if (at < 0 && this.storyProgress < 0.004) {
       mainAnimal.takeOver(mainAnimal.length * 1.1)
       mainAnimal.animalBody.growth = KOI
@@ -509,8 +509,8 @@ export class World {
 
   private takeOff() {
     this.flight.begin(Math.max(420, CRUISE * this.fit))
-    this.flight.isHoming = false
-    this.flight.isOnRail = false
+    this.flight.isGoingHome = false
+    this.flight.isOnFallPath = false
     this.flight.perspectiveNow = 1
     this.pilot.takeOff()
     this.isLate = false
@@ -525,8 +525,8 @@ export class World {
     animalBody.scale = this.airScale
     const isUp = pace < (this.climbs ? 60 : -60)
     this.pilot.comeIn(isUp)
-    flight.isHoming = false
-    flight.isOnRail = false
+    flight.isGoingHome = false
+    flight.isOnFallPath = false
     flight.perspectiveNow = 1
     this.jumped = true
     this.unseen = -1

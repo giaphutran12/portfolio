@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { AnimalBody } from '@/components/effects/koi/body/animal-body'
-import { makeBeast, Scene } from '@/components/effects/koi/falling/fall-scene'
+import {
+  FallScene,
+  makeDragonRig,
+} from '@/components/effects/koi/falling/fall-scene'
 import { TICK } from '@/components/effects/koi/shared/clock'
 
 import { World } from '@/components/effects/koi/world/world'
@@ -20,7 +23,7 @@ function flying({ width, height } = { width: 1440, height: 810 }, seed = 4) {
     height: 100_000,
     fall: { top: 1000, bottom: 1810 },
   })
-  world.scene.lay(view.width, view.height)
+  world.fallScene.planCamera(view.width, view.height)
   world.span = { start: 1000, travel: 2000 }
   world.start(TOP)
   for (let i = 0; i < 240; i++) world.tick(TOP)
@@ -183,10 +186,10 @@ describe('five pearls', () => {
 })
 
 test('a leg that moves along the body never jumps to a new direction', () => {
-  const beast = makeBeast()
+  const beast = makeDragonRig()
   const figure = new AnimalBody(3.4, 1.12, beast)
-  const scene = new Scene(beast.rail, figure)
-  scene.lay(1440, 810)
+  const scene = new FallScene(beast.fallPath, figure)
+  scene.planCamera(1440, 810)
   scene.take(0, 0, true)
   let most = 0
   for (const at of [0.5, 0.72, 0.94, 0.96, 0.98]) {

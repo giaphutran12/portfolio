@@ -9,7 +9,7 @@ import {
   type Shape,
   unpackShape,
 } from '@/components/effects/koi/drawing/packed-shapes'
-import { openBeast } from '@/components/effects/koi/falling/fall-scene'
+import { openDragonRig } from '@/components/effects/koi/falling/fall-scene'
 import { awaitLoaderKoi } from '@/components/effects/koi/page-parts/loader-koi'
 import { noteProgress } from './loading-progress'
 import { PondLife, sizeCanvas } from './pond-life'
@@ -99,7 +99,7 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
     resizing = window.setTimeout(() => isOpen && life.refit(), 180)
   })
   let resizing = 0
-  const beast = await openBeast(breathe)
+  const beast = await openDragonRig(breathe)
   const life = new PondLife(canvas, gl, { beast, onGiveUp: close })
   const { pond } = life
   life.world.arrival.guide = awaitLoaderKoi

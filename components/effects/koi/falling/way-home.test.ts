@@ -8,10 +8,10 @@ import { TICK } from '@/components/effects/koi/shared/clock'
 import { turnBetween } from '@/components/effects/koi/shared/numbers'
 import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
-import { makeBeast } from './fall-scene'
+import { makeDragonRig } from './fall-scene'
 
 const SPAN = { start: 9940, travel: 7200 }
-const beast = makeBeast()
+const beast = makeDragonRig()
 const quiet: Stage = {
   splash: () => undefined,
   ring: () => undefined,
@@ -70,7 +70,7 @@ function goesBack(
     height: 60_000,
     fall: { top: SPAN.start, bottom: SPAN.start + height },
   })
-  world.scene.lay(width, height)
+  world.fallScene.planCamera(width, height)
   world.span = SPAN
   world.start(far)
   for (let time = 0; time < 5; time += TICK) world.tick(far)

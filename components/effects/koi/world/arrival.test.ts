@@ -24,7 +24,7 @@ function pondOn(screen: { width: number; height: number }) {
     { seed: 4, most: 0 }
   )
   world.river.lay({ ...screen, height: 9000, fall: null })
-  world.scene.lay(screen.width, screen.height)
+  world.fallScene.planCamera(screen.width, screen.height)
   world.start(TOP)
   return world
 }

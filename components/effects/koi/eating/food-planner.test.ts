@@ -27,7 +27,7 @@ function flying(seed: number) {
     height: 28_000,
     fall: { top: SPAN.start, bottom: SPAN.start + SCREEN.height },
   })
-  world.scene.lay(SCREEN.width, SCREEN.height)
+  world.fallScene.planCamera(SCREEN.width, SCREEN.height)
   world.span = SPAN
   world.floor = 28_450 - SPAN.travel
   world.start(TOP)

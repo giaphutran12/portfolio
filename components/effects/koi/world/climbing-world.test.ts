@@ -24,7 +24,7 @@ function worldAt(top: number) {
     fall: { top: LOWER_END, bottom: LOWER_END + SCREEN.height },
     isBelow: true,
   })
-  world.scene.lay(SCREEN.width, SCREEN.height)
+  world.fallScene.planCamera(SCREEN.width, SCREEN.height)
   world.span = spanOf(true, FALL)
   world.start(top)
   return world

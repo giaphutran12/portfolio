@@ -200,7 +200,7 @@ function draftOf(): { rows: Draft[]; tip: number; neck: number } {
   return { rows: all, tip: places[tipRow] ?? 0, neck: places[neckRow] ?? 0 }
 }
 
-export class Rail {
+export class FallPath {
   readonly count: number
   /** Index of the tip of the tail and of the neck in the finished pose. */
   readonly tip: number

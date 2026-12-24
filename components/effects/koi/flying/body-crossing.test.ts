@@ -3,14 +3,14 @@ import {
   type AnimalBody,
   SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
-import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
+import { makeDragonRig } from '@/components/effects/koi/falling/fall-scene'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 
 const SPAN = { start: 9940, travel: 7200 }
 const FAR = SPAN.start + SPAN.travel + 5000
-const beast = makeBeast()
+const beast = makeDragonRig()
 const quiet: Stage = {
   splash: () => undefined,
   ring: () => undefined,
@@ -48,7 +48,7 @@ function fliesFor(seconds: number, screen: { width: number; height: number }) {
       height: 60_000,
       fall: { top: SPAN.start, bottom: SPAN.start + screen.height },
     })
-    world.scene.lay(screen.width, screen.height)
+    world.fallScene.planCamera(screen.width, screen.height)
     world.span = SPAN
     world.start(FAR)
     for (let time = 0; time < seconds; time += TICK) {
@@ -75,7 +75,7 @@ describe('the dragon does not fly through itself', () => {
       height: 60_000,
       fall: { top: SPAN.start, bottom: SPAN.start + height },
     })
-    world.scene.lay(width, height)
+    world.fallScene.planCamera(width, height)
     world.span = SPAN
     world.start(top)
     for (let step = 0; step <= 60; step++) {

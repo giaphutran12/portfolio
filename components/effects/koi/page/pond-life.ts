@@ -1,7 +1,7 @@
 import type { SwimmerSpot } from '@/components/effects/field/messages'
 import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
 import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
-import type { Beast } from '@/components/effects/koi/falling/fall-scene'
+import type { DragonRig } from '@/components/effects/koi/falling/fall-scene'
 import {
   findRules,
   putUnder,
@@ -117,7 +117,7 @@ export class PondLife {
   constructor(
     canvas: HTMLCanvasElement,
     gl: WebGL2RenderingContext,
-    { beast, onGiveUp }: { beast: Beast; onGiveUp: () => void }
+    { beast, onGiveUp }: { beast: DragonRig; onGiveUp: () => void }
   ) {
     this.canvas = canvas
     this.leastRiver = isOnlyWater() ? 0.24 : 0
@@ -497,7 +497,7 @@ export class PondLife {
   /** The fall, as the camera of the scene sees it. */
   private fallView(): FallView | null {
     const { world, screen } = this
-    const { span, view, scene, activity, storyProgress } = world
+    const { span, view, fallScene, activity, storyProgress } = world
     if (!span || world.isFlying) return null
     const { climbs } = this
     const left = (span.start - view.top) * (climbs ? -1 : 1)
@@ -507,7 +507,7 @@ export class PondLife {
     /** From below all of the fall is in sight, from above its lip comes first. */
     const near = climbs ? 1 : rise(0.55, 0, left / screen.height)
     return {
-      shot: scene.shotAt(activity === 'scene' ? storyProgress : 0),
+      shot: fallScene.shotAt(activity === 'scene' ? storyProgress : 0),
       origin: [screen.width / 2, middle],
       roof: span.start + mix(30, -420, near),
       dry: activity === 'scene' ? rise(0.35, 0.5, storyProgress) : 0,
