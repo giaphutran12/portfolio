@@ -1,11 +1,12 @@
-import { Brush, type Mark } from './brush'
+import type { Mark } from './brush'
 import { dropMark, KOI, type Marks, wakeOf } from './hand'
 import { Light } from './light'
 import type { FieldSize, SwimmerSpot } from './messages'
 import { paintPlain, SOFTWARE_DRAWING } from './plain'
-import { Ribbons } from './ribbons'
+import { RIBBONS } from './ribbons'
 import { Smoke } from './smoke'
 import { bestOf, isFastEnough, timeGraphics, whenReady } from './speed-test'
+import { Strips } from './strips'
 import { Finger, type Piece, type Point, shareOut } from './stroke'
 import { STEP, Surface } from './surface'
 import { CLOTH_LINES, POND_LINES, Wireframe } from './wireframe'
@@ -65,11 +66,10 @@ const between = (from: number, to: number, value: number) => {
 interface Pond {
   name: 'webgl'
   gl: WebGL2RenderingContext
-  brush: Brush
   surface: Surface
   smoke: Smoke
   light: Light
-  ribbons: Ribbons
+  ribbons: Strips
 }
 
 type Renderer =
@@ -105,18 +105,15 @@ async function pickRenderer(
   const gl = await getHardwareGl(canvas, canForce)
   if (gl) {
     const began = performance.now()
-    const brush = new Brush(gl)
     const pond: Pond = {
       name: 'webgl',
       gl,
-      brush,
-      surface: new Surface(gl, brush),
-      smoke: new Smoke(gl, brush),
+      surface: new Surface(gl),
+      smoke: new Smoke(gl),
       light: new Light(gl),
-      ribbons: new Ribbons(gl),
+      ribbons: new Strips(gl, RIBBONS),
     }
     await whenReady([
-      ...Object.values(brush.programs),
       ...pond.surface.programs,
       ...pond.smoke.programs,
       pond.light.program,
@@ -450,7 +447,11 @@ export class Field {
     const strength = 1 - between(0.02, LINES_GONE, leaving)
     if (strength <= 0) return
     const ratio = gl.canvas.width / size.width
-    ribbons.paint(wireframe, { surface, ink, size: view, ratio, bar, strength })
+    ribbons.draw(
+      { surface, ink, size: view, ratio, bar, strength },
+      wireframe.vertices,
+      { frame: null, width: gl.canvas.width, height: gl.canvas.height }
+    )
   }
 
   /** Gives up sharpness, then detail, on a device that cannot keep up. */

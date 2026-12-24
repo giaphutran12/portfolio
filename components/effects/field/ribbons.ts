@@ -1,5 +1,5 @@
-import { Program, type Target } from './gl'
-import { STRIDE, type Wireframe } from './wireframe'
+import type { Shape } from './strips'
+import { STRIDE } from './wireframe'
 
 const PIECES = 4
 const CORNERS = (PIECES + 1) * 2
@@ -70,63 +70,12 @@ void main() {
   color = vec4(mix(vec3(0.784, 0.663, 0.494), vec3(0.92, 0.77, 0.55), glow) * bright, bright);
 }`
 
-export interface Floor {
-  surface: Target
-  ink: Target
-  size: [number, number]
-  ratio: number
-  /** Height of the navigation bar in pixels. No lines behind it. */
-  bar: number
-  strength: number
-}
-
-export class Ribbons {
-  readonly gl: WebGL2RenderingContext
-  readonly program: Program
-  private buffer: WebGLBuffer
-  private spans: WebGLVertexArrayObject
-
-  constructor(gl: WebGL2RenderingContext) {
-    this.gl = gl
-    this.program = new Program(gl, VERTEX, FRAGMENT)
-    this.buffer = gl.createBuffer()
-    this.spans = gl.createVertexArray()
-
-    const bytes = STRIDE * Float32Array.BYTES_PER_ELEMENT
-    gl.bindVertexArray(this.spans)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    for (let place = 0; place < 4; place++) {
-      gl.enableVertexAttribArray(place)
-      gl.vertexAttribPointer(
-        place,
-        STRIDE,
-        gl.FLOAT,
-        false,
-        bytes,
-        place * bytes
-      )
-      gl.vertexAttribDivisor(place, 1)
-    }
-    gl.bindVertexArray(null)
-  }
-
-  /** Lines never add to the water's light: the brighter of the two shows. */
-  paint(
-    wireframe: Wireframe,
-    { surface, ink, size, ratio, bar, strength }: Floor
-  ) {
-    const { gl } = this
-    const points = wireframe.vertices.length / STRIDE
-    gl.bindVertexArray(this.spans)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, wireframe.vertices, gl.DYNAMIC_DRAW)
-    this.program.use({ surface, ink, size, ratio, bar, strength })
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE)
-    gl.blendEquation(gl.MAX)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, CORNERS, points - 3)
-    gl.blendEquation(gl.FUNC_ADD)
-    gl.disable(gl.BLEND)
-    gl.bindVertexArray(null)
-  }
+export const RIBBONS: Shape = {
+  vertex: VERTEX,
+  fragment: FRAGMENT,
+  corners: CORNERS,
+  inputs: 4,
+  floatsPerInput: STRIDE,
+  floatsPerStrip: STRIDE,
+  blend: 'brightest',
 }

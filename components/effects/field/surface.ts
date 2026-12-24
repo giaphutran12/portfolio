@@ -1,4 +1,4 @@
-import type { Brush, Mark } from './brush'
+import { floatsOf, type Mark, PRESS } from './brush'
 import {
   type DoubleTarget,
   dropDouble,
@@ -11,6 +11,7 @@ import {
   type Target,
   texelOf,
 } from './gl'
+import { Strips } from './strips'
 
 /** Seconds per step. Always the same, whatever the screen refreshes at. */
 export const STEP = 1 / 120
@@ -126,16 +127,16 @@ export class Surface {
   look: Target | null = null
   private step_: Program
   private look_: Program
-  private brush: Brush
+  private pressing: Strips
   private size: [number, number] = [1, 1]
   private cell = 1
 
-  constructor(gl: WebGL2RenderingContext, brush: Brush) {
+  constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
-    this.brush = brush
+    this.pressing = new Strips(gl, PRESS)
     this.step_ = new Program(gl, FULL_SCREEN, STEP_WATER)
     this.look_ = new Program(gl, FULL_SCREEN, LOOK)
-    this.programs = [this.step_, this.look_]
+    this.programs = [this.step_, this.look_, this.pressing.program]
   }
 
   resize(width: number, height: number, isSimple: boolean) {
@@ -152,7 +153,7 @@ export class Surface {
   step(marks: readonly Mark[], current: Target) {
     const { gl, water, cell } = this
     if (!water) return
-    this.brush.draw('press', water.read, marks, this.size)
+    this.pressing.draw({ size: this.size }, floatsOf(marks), water.read)
     const [x = 0, y = 0] = texelOf(current)
     this.step_.use({
       water: water.read,

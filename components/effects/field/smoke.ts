@@ -1,4 +1,4 @@
-import type { Brush, Mark } from './brush'
+import { floatsOf, INK, type Mark, STIR } from './brush'
 import {
   type DoubleTarget,
   dropDouble,
@@ -11,6 +11,7 @@ import {
   type Target,
   texelOf,
 } from './gl'
+import { Strips } from './strips'
 
 /**
  * Stable fluids, after the simulation the old site used (Pavel Dobryakov's
@@ -133,7 +134,8 @@ const TRACE = 0.1
 export class Smoke {
   readonly gl: WebGL2RenderingContext
   readonly programs: readonly Program[]
-  brush: Brush
+  private stirring: Strips
+  private inking: Strips
   shader: Record<
     | 'advect'
     | 'carry'
@@ -150,9 +152,10 @@ export class Smoke {
   ink_: DoubleTarget | null = null
   size: [number, number] = [1, 1]
 
-  constructor(gl: WebGL2RenderingContext, brush: Brush) {
+  constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
-    this.brush = brush
+    this.stirring = new Strips(gl, STIR)
+    this.inking = new Strips(gl, INK)
     const full = (fragment: string) => new Program(gl, FULL_SCREEN, fragment)
     this.shader = {
       advect: full(ADVECT),
@@ -163,7 +166,11 @@ export class Smoke {
       pressure: full(PRESSURE),
       project: full(PROJECT),
     }
-    this.programs = Object.values(this.shader)
+    this.programs = [
+      ...Object.values(this.shader),
+      this.stirring.program,
+      this.inking.program,
+    ]
   }
 
   get current() {
@@ -189,10 +196,10 @@ export class Smoke {
 
   /** Drags the water along with whatever moves in it, and leaves some ink. */
   stir(current: readonly Mark[], ink: readonly Mark[]) {
-    const { brush, velocity, ink_, size } = this
+    const { velocity, ink_, size } = this
     if (!(velocity && ink_)) return
-    brush.draw('stir', velocity.read, current, size)
-    brush.draw('ink', ink_.read, ink, size)
+    this.stirring.draw({ size }, floatsOf(current), velocity.read)
+    this.inking.draw({ size }, floatsOf(ink), ink_.read)
   }
 
   /** `leaving` 1 is the end of the page's top: the ink sinks and is gone. */
