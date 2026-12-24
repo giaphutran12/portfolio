@@ -9,13 +9,8 @@ html {
   --color-eye: #db2114;
   --page-width: calc(100vw - 40px);
   --bar-height: 68px;
-  --scrollbar-gutter: 0px;
   scrollbar-gutter: stable; /* This is needed to prevent the scrollbar from jumping */
   background-color: var(--color-primary);
-
-  &.lenis-stopped {
-    --scrollbar-gutter: var(--scrollbar-width);
-  }
 }
 
 * {
@@ -140,36 +135,12 @@ html[data-climb="yes"] .section-heading {
   color: var(--color-primary);
 }
 
-/* SVG icon colors */
-svg.icon {
-  path[fill],
-  rect[fill],
-  circle[fill] {
-    fill: currentColor;
-  }
-  path[stroke],
-  rect[stroke],
-  circle[stroke] {
-    stroke: currentColor;
-  }
-}
-
-/* Hover states */
-.link {
-  @media (--hover) {
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
-
 /* Focus states */
 *:focus-visible {
   outline: 2px solid var(--color-contrast);
   outline-offset: 4px;
 }
 
-html.scrollbar-grabbing,
 img {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -185,11 +156,4 @@ button {
   text-box-trim: both;
   text-box-edge: cap alphabetic;
   user-select: none;
-}
-
-html.screenshot {
-  *:not(:has(canvas), canvas, :has(#orchestra), #orchestra, #orchestra *) {
-    /* biome-ignore lint: it's all good */
-    opacity: 0 !important;
-  }
 }

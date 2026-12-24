@@ -20,8 +20,6 @@
         dialog,
         vercel-live-feedback,
         nextjs-portal,
-        #theatrejs-studio-root,
-        .sc-default,
         :where(select, option)
       ):not(svg *, symbol *)
   ) {

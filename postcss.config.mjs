@@ -1,5 +1,3 @@
-import { functions } from './lib/styles/scripts/postcss-functions.mjs'
-
 /**
  * PostCSS preset-env config
  * @see Docs {@link https://github.com/csstools/postcss-plugins/blob/main/plugin-packs/postcss-preset-env/README.md#options}
@@ -33,7 +31,6 @@ const postcssConfig = {
   plugins: {
     '@tailwindcss/postcss': {},
     '@csstools/postcss-global-data': globalDataConfig,
-    'postcss-functions': { functions },
     // NOTE: This has to be last config
     'postcss-preset-env': presetEnvConfig,
   },
