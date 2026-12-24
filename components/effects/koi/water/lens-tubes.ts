@@ -2,7 +2,8 @@ import type {
   AnimalBody,
   Rows,
 } from '@/components/effects/koi/body/animal-body'
-import { clamp, mix } from '@/components/effects/koi/shared/numbers'
+import { TICK } from '@/components/effects/koi/shared/clock'
+import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
 
 /** Places along one tube, from before the snout to the tip of the tail. */
 export const SPOTS = 96
@@ -11,7 +12,6 @@ export const ROWS = 2
 const HEAD_SPOTS = 16
 /** Loose strokes of the brush stand out a little over the skin. */
 const PAINTED = 1.08
-const SECOND = 60
 
 /** Ahead of the neck, toward the back, half width: in units of the head. */
 type Slice = readonly [ahead: number, up: number, half: number]
@@ -36,7 +36,7 @@ interface Spot {
 }
 
 /** The two entries of a list around `place`, and how far it is between them. */
-function around<Entry>(list: readonly Entry[], place: number) {
+function neighbours<Entry>(list: readonly Entry[], place: number) {
   const i = Math.min(list.length - 2, Math.floor(place))
   const from = list[i] as Entry
   const to = list[i + 1] as Entry
@@ -49,8 +49,8 @@ const spotsAlong = (count: number, spotAt: (share: number) => Spot) =>
 
 /** One smooth slice of a head, `place` from 0 to 5. */
 function headSlice(skull: number, place: number) {
-  const { from, to, share } = around(KOI_HEAD, place)
-  const grown = around(DRAGON_HEAD, place)
+  const { from, to, share } = neighbours(KOI_HEAD, place)
+  const grown = neighbours(DRAGON_HEAD, place)
   const smooth = share * share * (3 - 2 * share)
   const at = (i: 0 | 1 | 2) =>
     mix(
@@ -78,7 +78,7 @@ function trunkSpots(figure: AnimalBody): Spot[] {
   const start = Math.min(0.4, 0.45 / growth.length)
   return spotsAlong(SPOTS - HEAD_SPOTS, (way) => {
     const down = mix(start, 1, way)
-    const { from, to, share } = around(spine, down * (spine.length - 1))
+    const { from, to, share } = neighbours(spine, down * (spine.length - 1))
     const there = 1 - clamp(mix(from.faded, to.faded, share) * 1.6)
     return {
       x: mix(from.x, to.x, share),
@@ -113,7 +113,7 @@ function legSpots(
     { at: shape.toes[1]?.tip ?? palm, thick: 0 },
   ]
   return spotsAlong(SPOTS, (way) => {
-    const { from, to, share } = around(joints, way * (joints.length - 1))
+    const { from, to, share } = neighbours(joints, way * (joints.length - 1))
     return {
       x: mix(from.at[0], to.at[0], share),
       y: mix(from.at[1], to.at[1], share),
@@ -126,6 +126,17 @@ function legSpots(
 /** Speed of the skin along the body, smoothed over about a tenth of a second. */
 const SMOOTH = 0.16
 
+/** How far the skin moved since `before`, toward the head. */
+function slideOf(spots: readonly Spot[], i: number, before: Point): number {
+  const { x, y } = spots[i] as Spot
+  const near = spots[Math.max(0, i - 1)] as Spot
+  const far = spots[Math.min(spots.length - 1, i + 1)] as Spot
+  const dx = near.x - far.x
+  const dy = near.y - far.y
+  const size = Math.hypot(dx, dy) || 1
+  return ((x - before.x) * dx + (y - before.y) * dy) / size
+}
+
 /** Writes one tube: x y z half, then speed along itself. */
 function writeTube(
   { data, width }: Rows,
@@ -134,25 +145,13 @@ function writeTube(
   spots: readonly Spot[],
   isNew: boolean
 ) {
-  for (let i = 0; i < width; i++) {
-    const spot = spots[i]
-    const near = spots[Math.max(0, i - 1)]
-    const far = spots[Math.min(spots.length - 1, i + 1)]
-    if (!(spot && near && far)) continue
+  for (const [i, { x, y, z, half }] of spots.entries()) {
     const at = (row * width + i) * 4
     const below = at + width * 4
-    const dx = near.x - far.x
-    const dy = near.y - far.y
-    const size = Math.hypot(dx, dy) || 1
-    const moved =
-      ((spot.x - (before[at] ?? 0)) * dx +
-        (spot.y - (before[at + 1] ?? 0)) * dy) /
-      size
-    data[at] = spot.x
-    data[at + 1] = spot.y
-    data[at + 2] = spot.z
-    data[at + 3] = spot.half
-    data[below] = isNew ? 0 : mix(before[below] ?? 0, moved * SECOND, SMOOTH)
+    const was = { x: before[at] ?? 0, y: before[at + 1] ?? 0 }
+    const speed = slideOf(spots, i, was) / TICK
+    data.set([x, y, z, half], at)
+    data[below] = isNew ? 0 : mix(before[below] ?? 0, speed, SMOOTH)
   }
 }
 
