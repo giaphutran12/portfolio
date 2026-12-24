@@ -1,4 +1,4 @@
-import type { LoaderKoi } from './loader-koi'
+import type { LoaderKoi } from './page-parts/loader-koi'
 import { TICK } from './shared/water-effects'
 import type { Swimmer } from './swimmer'
 

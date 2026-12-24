@@ -1,4 +1,4 @@
-import type { Box } from './words'
+import type { Box } from './word-pictures'
 
 /**
  * On a page that climbs a headline waits under the bar, and its rows come down

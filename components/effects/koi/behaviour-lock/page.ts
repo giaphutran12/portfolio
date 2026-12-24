@@ -1,5 +1,5 @@
 import { ClimbingWorld, spanOf } from '@/components/effects/koi/climbing-world'
-import type { Box } from '@/components/effects/koi/words'
+import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
 import { World } from '@/components/effects/koi/world'
 
 export interface Screen {

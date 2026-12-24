@@ -8,7 +8,7 @@ import {
 } from './drawing/graphics'
 import { type Shape, unpackShape } from './drawing/packed-shapes'
 import { PondLife, sizeCanvas } from './life'
-import { awaitLoaderKoi } from './loader-koi'
+import { awaitLoaderKoi } from './page-parts/loader-koi'
 import { noteProgress } from './progress'
 
 const SHAPES = ['/pond/dragon-head.bin', '/pond/dragon-leg.bin'] as const

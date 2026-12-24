@@ -4,6 +4,7 @@ import { DRAGON, KOI } from './body/growth'
 import { Dive, Lag, SLIP } from './dive'
 import { Flight } from './flight'
 import { Meal } from './meal'
+import type { Box } from './page-parts/word-pictures'
 import { CRUISE, HEADER, MARGIN, Pilot, PUSH, RESTS } from './pilot'
 import { River } from './river'
 import { Room, type View } from './room'
@@ -20,7 +21,6 @@ import {
   Swimmer,
 } from './swimmer'
 import { WayHome } from './way-home'
-import type { Box } from './words'
 
 const PART = 1 / 120
 /** Its size over the page, against its size in the finished pose. */

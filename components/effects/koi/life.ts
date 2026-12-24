@@ -8,7 +8,20 @@ import { ClimbingWorld } from './climbing-world'
 import { Floats } from './floats'
 import { Judge } from './judge'
 import { groundOf, layRiver, layRoom, openFalls } from './layout'
-import { Lids } from './lids'
+import {
+  findRules,
+  putUnder,
+  type Rule,
+  ruleBox,
+} from './page-parts/border-lines'
+import { Lids } from './page-parts/covers'
+import {
+  type Box,
+  boxOf,
+  findWords,
+  WordPictures,
+  type Words,
+} from './page-parts/word-pictures'
 import {
   type Band,
   type Calm,
@@ -17,12 +30,10 @@ import {
   Pond,
   type Push,
 } from './pond'
-import { findRules, putUnder, type Rule, ruleBox } from './rules'
 import { clamp, mix, rise } from './shared/numbers'
 import { type Stage, TICK } from './shared/water-effects'
 import type { Swimmer } from './swimmer'
 import type { FallView } from './water'
-import { type Box, boxOf, findWords, WordPictures, type Words } from './words'
 import { World } from './world'
 
 const SMALL_SCREEN = 800

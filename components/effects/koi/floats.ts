@@ -1,7 +1,7 @@
 import { touches } from './boxes'
-import type { Lids } from './lids'
+import type { Lids } from './page-parts/covers'
+import type { Box } from './page-parts/word-pictures'
 import type { Film, Float } from './pond'
-import type { Box } from './words'
 
 const MOST_FILMS = 2
 const MOST_PHOTOS = 8

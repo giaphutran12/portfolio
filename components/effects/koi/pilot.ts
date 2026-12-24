@@ -4,12 +4,12 @@ import { type Dive, Lag } from './dive'
 import { Feeding } from './feeding'
 import { type Course, DIVE_TURN, type Flight } from './flight'
 import type { Meal } from './meal'
+import type { Box } from './page-parts/word-pictures'
 import type { Room, View } from './room'
 import { clamp, mix, type Point, rise } from './shared/numbers'
 import type { Dice } from './shared/random'
 import { type Stage, TICK } from './shared/water-effects'
 import type { Swimmer } from './swimmer'
-import type { Box } from './words'
 
 export const CRUISE = 330
 /** One unit of its body on a desktop, where its feeding was tuned. */

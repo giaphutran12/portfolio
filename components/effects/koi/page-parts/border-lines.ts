@@ -1,4 +1,4 @@
-import type { Box } from './words'
+import type { Box } from './word-pictures'
 
 const UNDER_LENS = 'data-under-lens'
 type Edge = 'Top' | 'Bottom'

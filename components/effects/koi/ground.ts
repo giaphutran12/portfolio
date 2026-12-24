@@ -1,6 +1,6 @@
+import type { Box } from './page-parts/word-pictures'
 import type { View } from './room'
 import { clamp, type Point } from './shared/numbers'
-import type { Box } from './words'
 
 /** Above people on a tall window he keeps high up, so his body clears them. */
 const LIFTED = 0.05

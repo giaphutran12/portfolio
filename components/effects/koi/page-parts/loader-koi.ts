@@ -1,4 +1,4 @@
-import type { Point } from './shared/numbers'
+import type { Point } from '@/components/effects/koi/shared/numbers'
 
 /** The koi of the loading screen, as `ring.ts` of the opening tells it. */
 export interface LoaderKoi {

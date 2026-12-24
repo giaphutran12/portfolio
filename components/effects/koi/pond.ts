@@ -12,14 +12,14 @@ import {
   type Texture,
 } from './drawing/graphics'
 import { Lens } from './lens'
+import type { Rule } from './page-parts/border-lines'
+import type { Box, Words } from './page-parts/word-pictures'
 import * as shaders from './pond-shaders'
 import * as prints from './print-shaders'
 import type { River } from './river'
-import type { Rule } from './rules'
 import { clamp, mix, rise } from './shared/numbers'
 import type { Morsel } from './shared/water-effects'
 import { type FallView, Water } from './water'
-import type { Box, Words } from './words'
 
 const WAVE_CELL = 7
 const TRACE_CELL = 2.4

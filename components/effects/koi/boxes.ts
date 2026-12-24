@@ -1,7 +1,7 @@
 import type { Figure } from './body/animal-body'
+import { type Box, PADDING } from './page-parts/word-pictures'
 import type { Calm, Push } from './pond'
 import { rise } from './shared/numbers'
-import { type Box, PADDING } from './words'
 
 /**
  * Crests off the flanks of a body: page pixels between two places that push,

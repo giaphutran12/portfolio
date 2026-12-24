@@ -1,7 +1,7 @@
 import { holdPlace, isClimbing } from '@/lib/climb'
 import { spanOf } from './climbing-world'
+import type { Box, Words } from './page-parts/word-pictures'
 import type { Band } from './pond'
-import type { Box, Words } from './words'
 import type { World } from './world'
 
 /** The dragon circles these, and flies across them. */
