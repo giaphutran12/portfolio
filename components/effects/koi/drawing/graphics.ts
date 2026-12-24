@@ -1,4 +1,5 @@
 /** Small helpers over WebGL2. No library. */
+import { NumbersBetweenTicks } from './numbers-between-ticks'
 
 export interface Texture {
   texture: WebGLTexture
@@ -105,18 +106,22 @@ export class Shader {
     for (const [name, value] of Object.entries(values)) {
       const slot = slots.get(name)
       if (!slot) continue
-      const { place, type } = slot
-      if (typeof value === 'number') gl.uniform1f(place, value)
+      if (typeof value === 'number') gl.uniform1f(slot.place, value)
       else if ('texture' in value) {
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, value.texture)
-        gl.uniform1i(place, unit)
+        gl.uniform1i(slot.place, unit)
         unit += 1
-      } else if (type === gl.FLOAT) gl.uniform1fv(place, value as number[])
-      else if (type === gl.FLOAT_VEC2) gl.uniform2fv(place, value as number[])
-      else if (type === gl.FLOAT_VEC3) gl.uniform3fv(place, value as number[])
-      else if (type === gl.FLOAT_VEC4) gl.uniform4fv(place, value as number[])
+      } else this.sendList(slot, value as Float32List)
     }
+  }
+
+  private sendList({ place, type }: Slot, list: Float32List) {
+    const { gl } = this
+    if (type === gl.FLOAT) gl.uniform1fv(place, list)
+    else if (type === gl.FLOAT_VEC2) gl.uniform2fv(place, list)
+    else if (type === gl.FLOAT_VEC3) gl.uniform3fv(place, list)
+    else if (type === gl.FLOAT_VEC4) gl.uniform4fv(place, list)
   }
 }
 
@@ -187,9 +192,14 @@ export async function cardIsIdle(gl: WebGL2RenderingContext) {
 
 type Kind = 'bytes' | 'halves' | 'pair'
 
-function setWrap(gl: WebGL2RenderingContext, edge: number) {
+function setSampling(
+  gl: WebGL2RenderingContext,
+  { edge, shrunk, enlarged }: { edge: number; shrunk: number; enlarged: number }
+) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, edge)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, edge)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, shrunk)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, enlarged)
 }
 
 /** A picture the graphics card can draw into. */
@@ -205,13 +215,11 @@ export function makeSurface(
   const frame = gl.createFramebuffer()
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texStorage2D(gl.TEXTURE_2D, levels, inside, width, height)
-  setWrap(gl, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE)
-  gl.texParameteri(
-    gl.TEXTURE_2D,
-    gl.TEXTURE_MIN_FILTER,
-    levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR
-  )
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  setSampling(gl, {
+    edge: repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
+    shrunk: levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
+    enlarged: gl.LINEAR,
+  })
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
   gl.framebufferTexture2D(
     gl.FRAMEBUFFER,
@@ -231,57 +239,30 @@ export function dropSurface(gl: WebGL2RenderingContext, surface: Surface) {
 }
 
 /** A sheet of numbers the shaders can read, four to a cell. */
-export class Sheet implements Texture {
+export class Sheet extends NumbersBetweenTicks implements Texture {
   readonly texture: WebGLTexture
-  readonly width: number
   readonly height: number
-  /** The numbers of this tick. */
-  data: Float32Array
-  private before: Float32Array
-  mixed: Float32Array
   private gl: WebGL2RenderingContext
 
   constructor(gl: WebGL2RenderingContext, width: number, height: number) {
+    super(width, height)
     this.gl = gl
-    this.width = width
     this.height = height
-    this.data = new Float32Array(width * height * 4)
-    this.before = new Float32Array(this.data.length)
-    this.mixed = new Float32Array(this.data.length)
     this.texture = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, this.texture)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, width, height)
-    for (const [name, value] of [
-      [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
-      [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
-      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-    ] as const) {
-      gl.texParameteri(gl.TEXTURE_2D, name, value)
-    }
-  }
-
-  /** A new tick begins: this tick becomes the last one. */
-  turn() {
-    const { data, before } = this
-    this.data = before
-    this.before = data
-  }
-
-  /** Something was put down elsewhere, so there is no way in between. */
-  hold() {
-    this.before.set(this.data)
+    setSampling(gl, {
+      edge: gl.CLAMP_TO_EDGE,
+      shrunk: gl.NEAREST,
+      enlarged: gl.NEAREST,
+    })
   }
 
   /** Sends the numbers of the moment between the last two ticks. */
   send(rows: number, share: number) {
-    const { gl, width, data, before, mixed } = this
     if (rows === 0) return
-    const count = rows * width * 4
-    for (let i = 0; i < count; i++) {
-      const from = before[i] ?? 0
-      mixed[i] = from + ((data[i] ?? 0) - from) * share
-    }
+    this.mixRows(rows, share)
+    const { gl, width, mixed } = this
     gl.bindTexture(gl.TEXTURE_2D, this.texture)
     gl.texSubImage2D(
       gl.TEXTURE_2D,
