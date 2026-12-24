@@ -204,7 +204,7 @@ export class Pond {
     this.traces = pair(TRACE_CELL, 'pair')
     this.pushes = makeSurface(gl, ...cells(WAVE_CELL), 'halves')
     this.quiet = makeSurface(gl, ...cells(QUIET_CELL), 'bytes')
-    this.lens.resize(width, height)
+    this.lens.resize([width, height])
   }
 
   record(
