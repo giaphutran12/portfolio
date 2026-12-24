@@ -2,7 +2,7 @@ import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import { PADDING } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
 import { rise } from '@/components/effects/koi/shared/numbers'
-import type { Push } from './pond'
+import type { Push } from './water-surface'
 
 /**
  * Crests off the flanks of a body: page pixels between two places that push,

@@ -22,10 +22,9 @@ import type { WaterEffects } from '@/components/effects/koi/shared/water-effects
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import {
   type Band,
-  type Drip,
   type Line,
   Pond,
-  type Push,
+  type Print,
 } from '@/components/effects/koi/water/pond'
 import {
   alongBody,
@@ -35,6 +34,7 @@ import {
   touches,
 } from '@/components/effects/koi/water/touched-areas'
 import type { FallView } from '@/components/effects/koi/water/water-strokes'
+import type { Drip, Push } from '@/components/effects/koi/water/water-surface'
 import { ClimbingWorld } from '@/components/effects/koi/world/climbing-world'
 import { World } from '@/components/effects/koi/world/world'
 import { isClimbing, journey } from '@/lib/climb'
@@ -445,39 +445,35 @@ export class PondLife {
     const bands = this.findBands(top)
 
     // Everything is read by now. From here on the page is only written to.
-    const near: { words: Words; box: Box }[] = []
+    const prints: Print[] = []
     const quiet: Box[] = []
     let waiting: Words | null = null
     this.pictures.turn()
     for (const { words, box } of places) {
       if (box) quiet.push(calmFor(box))
       const isWet = box && wet.some((spot) => touches(spot, box))
-      if (isWet && this.pictures.sink(words)) near.push({ words, box })
+      if (isWet && this.pictures.sink(words)) prints.push({ words, box })
       else this.pictures.surface(words)
       if (box && !words.texture) waiting ??= words
     }
     if (waiting) this.pictures.prepare(waiting)
     const rules = this.linesUnder(lines, wet)
     const { figures } = this.cast()
-    pond.draw(
-      figures,
-      {
-        top,
-        fall: this.fallView(),
-        isFlying: world.isFlying,
-        river: this.riverStrength(),
-        share,
-        ahead,
-        floats,
-        bands,
-        quiet: [...quiet, ...floats, ...films],
-        tidy: world.isFlying || world.isLate ? TIDY : 0,
-        films,
-        rules,
-      },
-      near.map(({ words }) => words),
-      near.map(({ box }) => box)
-    )
+    pond.draw(figures, {
+      top,
+      fall: this.fallView(),
+      isFlying: world.isFlying,
+      river: this.riverStrength(),
+      share,
+      ahead,
+      floats,
+      bands,
+      quiet: [...quiet, ...floats, ...films],
+      tidy: world.isFlying || world.isLate ? TIDY : 0,
+      films,
+      rules,
+      prints,
+    })
     canvas.style.transform = `translateY(${canvasTop}px)`
   }
 

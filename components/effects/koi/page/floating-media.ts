@@ -1,7 +1,7 @@
 import type { Covers } from '@/components/effects/koi/page-parts/covers'
 import type { Box } from '@/components/effects/koi/shared/box'
 
-import type { Film, Float } from '@/components/effects/koi/water/pond'
+import type { Film, Float } from '@/components/effects/koi/water/film-pictures'
 import { touches } from '@/components/effects/koi/water/touched-areas'
 
 const MOST_FILMS = 2

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
 import { TICK } from '@/components/effects/koi/shared/clock'
-import { type Film, Pond } from '@/components/effects/koi/water/pond'
+import type { Film } from '@/components/effects/koi/water/film-pictures'
+import { Pond } from '@/components/effects/koi/water/pond'
 import {
   alongBody,
   calmFor,
@@ -81,43 +82,45 @@ function watch(screen: Screen, from: number, pxPerTick: number) {
       { top, shift: pxPerTick, current: 12 }
     )
     const isFlying = world.isFlying
-    pond.draw(
-      figures,
-      {
-        top,
-        fall: isFlying
-          ? null
-          : {
-              shot: world.fallScene.shotAt(world.storyProgress),
-              origin: [width / 2, top + height / 2],
-              roof: top - 200,
-              dry: 0.1,
-            },
-        isFlying,
-        river: 0.7,
-        share: 0.4,
-        ahead: 3,
-        floats: [{ left: 9, top: 20, width: 90, height: 40, corner: 20 }],
-        bands: [{ start: top + 100, end: top + 300, ground: [0.9, 0.8, 0.7] }],
-        quiet: alongBody(mainAnimal.animalBody).slice(0, 2).map(calmFor),
-        tidy: 0.85,
-        films: [shown],
-        rules: [
-          {
-            left: 5,
-            top: 99,
-            width: 300,
-            height: 1,
-            paint: [1, 0.5, 0.2, 0.9],
+    pond.draw(figures, {
+      top,
+      fall: isFlying
+        ? null
+        : {
+            shot: world.fallScene.shotAt(world.storyProgress),
+            origin: [width / 2, top + height / 2],
+            roof: top - 200,
+            dry: 0.1,
           },
-        ],
-      },
-      [block(17), block(72)],
-      [
-        { left: 10, top: 20, width: 200, height: 50 },
-        { left: 15, top: 120, width: 300, height: 90 },
-      ]
-    )
+      isFlying,
+      river: 0.7,
+      share: 0.4,
+      ahead: 3,
+      floats: [{ left: 9, top: 20, width: 90, height: 40, corner: 20 }],
+      bands: [{ start: top + 100, end: top + 300, ground: [0.9, 0.8, 0.7] }],
+      quiet: alongBody(mainAnimal.animalBody).slice(0, 2).map(calmFor),
+      tidy: 0.85,
+      films: [shown],
+      rules: [
+        {
+          left: 5,
+          top: 99,
+          width: 300,
+          height: 1,
+          paint: [1, 0.5, 0.2, 0.9],
+        },
+      ],
+      prints: [
+        {
+          words: block(17),
+          box: { left: 10, top: 20, width: 200, height: 50 },
+        },
+        {
+          words: block(72),
+          box: { left: 15, top: 120, width: 300, height: 90 },
+        },
+      ],
+    })
     if (tick % 60 === 0) parts.push(takeNotes())
   }
   pond.forgetFilms(new Set())
