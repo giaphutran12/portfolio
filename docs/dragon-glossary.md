@@ -35,7 +35,7 @@ One thing, one name. Look here before you name something in
 
 | Name | Means | Retired |
 |------|-------|---------|
-| `flownTrack`, `TrackPoint` | Where the head has been. The body follows through it. | `track`, `Step` |
+| `FlownTrack`, `flownTrack`, `TrackPoint` | Where the head has been. The body follows through it. | `track`, `Step` |
 | `FlightCourse`, `SwimCourse`, `DiveCourse` | Where to steer now and how fast. | `Course`, `Order`, `Plunge` |
 | `turnSpeed` | Radians a second. | `spin` |
 | `turnToMake` | Radians still to turn, on the chosen side. | `off` of a course |
@@ -47,7 +47,7 @@ One thing, one name. Look here before you name something in
 | `EmptySpace`, `OccupiedBox` | Where the page has no words, and what stands there. | `Room`, `Taken` |
 | `ScrollDive` | Tells when the page runs so fast that he dives along. | `Dive` |
 | `crossingHeight` | How far the head is lifted over his own body. | `over` |
-| `headRoll` | The roll of the head, ahead of the body. | `face` |
+| `DragonHead` | The head in the air: its roll ahead of the body, jaw, gaze and meals. The neck aims, the body does not. | `headRoll`, `face` |
 | `backSide` | 1 when he flies left with his back up, -1 to the right. | `flank` of a flight |
 | `flightBlend`, `flightSizeBlend`, `tailTipBlend`, `diveBlend` | 0 to 1: how far shape, size, tail tip and dive have moved from the fall to free flight. | `airy`, `sized`, `eased`, `stretch` |
 | `neckAsidePx` | How far the neck holds the head beside his way: a leap or a strike at food. The body never sees it. | |

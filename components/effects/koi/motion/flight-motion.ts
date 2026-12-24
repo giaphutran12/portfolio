@@ -1,3 +1,4 @@
+import { stepToward } from '@/components/effects/koi/shared/easing'
 import { clamp } from '@/components/effects/koi/shared/numbers'
 
 /** Quickest it ever turns, in radians a second. 2.4 degrees a picture. */
@@ -9,8 +10,6 @@ export interface FlightCourse {
   /** Speed it settles at in level flight. */
   speed: number
   jaw?: number
-  /** Air pushed by hand, pixels a second squared, along its course. */
-  drive?: number
   /** Where it looks, on the page. */
   look?: { x: number; y: number }
   /** 1 when that is food within reach: then the whole face turns to it. */
@@ -39,19 +38,14 @@ export interface Motion {
 export function stepFlight(
   motion: Motion,
   seconds: number,
-  {
-    off,
-    speed,
-    radius,
-    drive = 0,
-  }: { off: number; speed: number; radius: number; drive?: number }
+  { off, speed, radius }: { off: number; speed: number; radius: number }
 ) {
   const fastest = Math.min(FASTEST_TURN, motion.speed / radius)
   const wanted = clamp(off * 2.8, -fastest, fastest)
   const slew = FASTEST_TURN * seconds * 3.6
-  motion.turnSpeed += clamp(wanted - motion.turnSpeed, -slew, slew)
+  motion.turnSpeed = stepToward(motion.turnSpeed, wanted, slew)
   motion.heading += motion.turnSpeed * seconds
-  const push = clamp((speed - motion.speed) * 1.9, -1100, 1500) + drive
+  const push = clamp((speed - motion.speed) * 1.9, -1100, 1500)
   motion.speed = clamp(motion.speed + push * seconds, 90, 2600)
   motion.x += Math.cos(motion.heading) * motion.speed * seconds
   motion.y += Math.sin(motion.heading) * motion.speed * seconds

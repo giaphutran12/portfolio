@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { CLOSES, OPENS, WAYS } from './veil-paint'
+import { CLOSES, OPENS, WAYS } from './veil-ways'
 
 describe('the veil between two scenes', () => {
   test('every scene has its own way out', () => {
