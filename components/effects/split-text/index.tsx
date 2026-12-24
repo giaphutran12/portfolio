@@ -2,61 +2,35 @@
 
 import cn from 'clsx'
 import { SplitText as GSAPSplitText } from 'gsap/SplitText'
-import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import s from './split-text.module.css'
 
-interface SplitTextProps {
-  children: React.ReactNode
-  className?: string
-  as?: 'span' | 'div' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p'
-  willAppear?: boolean
-  type?: 'lines' | 'words' | 'chars'
-  mask?: boolean
+function findDeepestElement(element: Element | null): Element | null {
+  if (!element) return null
+  const { children, childNodes } = element
+  const [onlyChild] = children
+  const isWrapper = children.length === 1 && childNodes.length === 1
+  return onlyChild && isWrapper ? findDeepestElement(onlyChild) : element
 }
 
-interface SplitTextRef {
-  getNode: () => HTMLElement | null
-  getSplitText: () => GSAPSplitText | null
-  splittedText: GSAPSplitText | null
-}
+type SplitType = 'lines' | 'words' | 'chars'
 
-export function SplitText({
-  ref,
-  children,
-  className,
-  as: Tag = 'span',
-  willAppear = false,
-  type = 'words',
-  mask = true,
-}: SplitTextProps & {
-  ref?:
-    | React.RefObject<SplitTextRef | null>
-    | ((node: SplitTextRef | null) => void)
-}) {
-  const splitRef = useRef<HTMLDivElement>(null)
+function useSplit(type: SplitType, mask: boolean) {
+  const nodeRef = useRef<HTMLDivElement>(null)
   const splittedRef = useRef<GSAPSplitText | null>(null)
   const [splittedText, setSplittedText] = useState<GSAPSplitText | null>(null)
 
   useEffect(() => {
-    function findDeepestElement(
-      element: HTMLElement | null
-    ): HTMLElement | null {
-      if (!element) return null
-
-      if (element.children.length !== element.childNodes.length) {
-        return element
-      }
-
-      if (element.children.length === 1) {
-        return findDeepestElement(element.children[0] as HTMLElement)
-      }
-
-      return element as HTMLElement
-    }
-
     splittedRef.current?.revert()
 
-    const split = GSAPSplitText.create(findDeepestElement(splitRef.current), {
+    const split = GSAPSplitText.create(findDeepestElement(nodeRef.current), {
       type,
       ...(mask && { mask: type }),
       autoSplit: true,
@@ -69,28 +43,54 @@ export function SplitText({
       },
     })
 
-    return () => {
-      split.revert()
-    }
+    return () => split.revert()
   }, [type, mask])
+
+  return { nodeRef, splittedRef, splittedText }
+}
+
+interface SplitTextRef {
+  getNode: () => HTMLElement | null
+  getSplitText: () => GSAPSplitText | null
+  splittedText: GSAPSplitText | null
+}
+
+interface SplitTextProps {
+  ref?: RefObject<SplitTextRef | null> | ((node: SplitTextRef | null) => void)
+  children: ReactNode
+  className?: string
+  as?: 'span' | 'div' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p'
+  willAppear?: boolean
+  type?: SplitType
+  mask?: boolean
+}
+
+export function SplitText({
+  ref,
+  children,
+  className,
+  as: Tag = 'span',
+  willAppear = false,
+  type = 'words',
+  mask = true,
+}: SplitTextProps) {
+  const { nodeRef, splittedRef, splittedText } = useSplit(type, mask)
 
   useImperativeHandle(
     ref,
     () => ({
       getSplitText: () => splittedRef.current,
-      getNode: () => splitRef.current,
+      getNode: () => nodeRef.current,
       splittedText,
     }),
-    [splittedText]
+    [splittedRef, nodeRef, splittedText]
   )
 
   return (
     <Tag
       className={cn(s.splitText, className)}
-      ref={splitRef}
-      style={{
-        opacity: willAppear ? 0 : 1,
-      }}
+      ref={nodeRef}
+      style={{ opacity: willAppear ? 0 : 1 }}
     >
       {children}
     </Tag>

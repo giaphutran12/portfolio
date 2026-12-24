@@ -5,45 +5,6 @@ import cn from 'clsx'
 import type { ComponentProps } from 'react'
 import s from './checkbox.module.css'
 
-type CheckboxProps = Omit<
-  ComponentProps<typeof BaseCheckbox.Root>,
-  'children'
-> & {
-  label?: string
-  className?: string
-  labelClassName?: string
-}
-
-function Checkbox({
-  label,
-  className,
-  labelClassName,
-  ...props
-}: CheckboxProps) {
-  const checkboxElement = (
-    <BaseCheckbox.Root
-      {...(cn(s.root, className) && { className: cn(s.root, className) })}
-      {...props}
-    >
-      <BaseCheckbox.Indicator {...(s.indicator && { className: s.indicator })}>
-        <CheckIcon />
-      </BaseCheckbox.Indicator>
-    </BaseCheckbox.Root>
-  )
-
-  if (!label) {
-    return checkboxElement
-  }
-
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: Base UI checkbox is wrapped in label for accessibility
-    <label className={cn(s.container, labelClassName)}>
-      {checkboxElement}
-      <span className={s.label}>{label}</span>
-    </label>
-  )
-}
-
 function CheckIcon() {
   return (
     <svg
@@ -80,6 +41,32 @@ const Indicator = ({
     {children ?? <CheckIcon />}
   </BaseCheckbox.Indicator>
 )
+
+type CheckboxProps = Omit<
+  ComponentProps<typeof BaseCheckbox.Root>,
+  'children'
+> & {
+  label?: string
+  className?: string
+  labelClassName?: string
+}
+
+function Checkbox({ label, labelClassName, ...props }: CheckboxProps) {
+  const box = (
+    <Root {...props}>
+      <Indicator />
+    </Root>
+  )
+  if (!label) return box
+
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Base UI checkbox is wrapped in label for accessibility
+    <label className={cn(s.container, labelClassName)}>
+      {box}
+      <span className={s.label}>{label}</span>
+    </label>
+  )
+}
 
 Checkbox.Root = Root
 Checkbox.Indicator = Indicator

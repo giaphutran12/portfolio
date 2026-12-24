@@ -29,14 +29,6 @@ const AccordionContext = createContext(
   {} as { isOpen: boolean; toggle: () => void; id: string }
 )
 
-function useAccordionsGroupContext() {
-  return useContext(AccordionsGroupContext)
-}
-
-function useAccordionContext() {
-  return useContext(AccordionContext)
-}
-
 function Group({ children }: PropsWithChildren) {
   const [currentId, setCurrentId] = useState<string | undefined>()
 
@@ -45,6 +37,19 @@ function Group({ children }: PropsWithChildren) {
       {children}
     </AccordionsGroupContext.Provider>
   )
+}
+
+function useOpenState(id: string, defaultOpen: boolean) {
+  const { currentId, setCurrentId } = useContext(AccordionsGroupContext)
+  const [isOpenAlone, setIsOpenAlone] = useState(defaultOpen)
+  const hasGroup = setCurrentId !== undefined
+
+  const toggle = () => {
+    if (hasGroup) setCurrentId((prev) => (prev === id ? undefined : id))
+    else setIsOpenAlone((prev) => !prev)
+  }
+
+  return { isOpen: hasGroup ? currentId === id : isOpenAlone, toggle }
 }
 
 type RootProps = {
@@ -56,30 +61,14 @@ type RootProps = {
 
 function Root({ children, className, ref, defaultOpen = false }: RootProps) {
   const id = useId()
-  const { currentId, setCurrentId } = useAccordionsGroupContext()
-
-  const hasGroup = setCurrentId !== undefined
-  const [localOpen, setLocalOpen] = useState(defaultOpen)
-
-  const isOpen = hasGroup ? currentId === id : localOpen
-
-  const toggle = () => {
-    if (hasGroup) {
-      setCurrentId((prev) => (prev === id ? undefined : id))
-    } else {
-      setLocalOpen((prev) => !prev)
-    }
-  }
-
-  useImperativeHandle(ref, () => ({
-    toggle,
-  }))
+  const { isOpen, toggle } = useOpenState(id, defaultOpen)
+  useImperativeHandle(ref, () => ({ toggle }))
 
   return (
     <AccordionContext.Provider value={{ isOpen, toggle, id }}>
       <Collapsible.Root
         open={isOpen}
-        onOpenChange={() => toggle()}
+        onOpenChange={toggle}
         className={cn(s.accordion, className)}
       >
         {typeof children === 'function' ? children({ isOpen }) : children}
@@ -112,15 +101,13 @@ function Body({
   children?: ReactNode
   className?: string
 }) {
-  const { isOpen } = useAccordionContext()
+  const { isOpen } = useContext(AccordionContext)
   const [setRectRef, entry] = useResizeObserver()
 
   return (
     <Collapsible.Panel
       className={cn(s.body, isOpen && s.isOpen)}
-      style={{
-        height: `${isOpen ? entry?.contentRect.height : 0}px`,
-      }}
+      style={{ height: `${isOpen ? entry?.contentRect.height : 0}px` }}
     >
       <div ref={setRectRef}>
         <Activity mode={isOpen ? 'visible' : 'hidden'}>

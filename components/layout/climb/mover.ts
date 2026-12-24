@@ -54,15 +54,20 @@ export class PageMover implements Mover {
     })
     this.observer = new ResizeObserver(() => this.keep())
     this.observer.observe(document.body)
+    this.listen()
+    this.note()
+    const { signal } = this.closing
+    if (document.readyState === 'complete') this.readdress()
+    else window.addEventListener('load', this.readdress, { once: true, signal })
+  }
+
+  private listen() {
     const { signal } = this.closing
     window.addEventListener('scroll', this.note, { passive: true, signal })
     window.addEventListener('keydown', this.press, { signal })
     window.addEventListener('popstate', this.comeBack, { signal })
     document.addEventListener('click', this.follow, { capture: true, signal })
     window.addEventListener('pagehide', this.leave, { signal })
-    this.note()
-    if (document.readyState === 'complete') this.readdress()
-    else window.addEventListener('load', this.readdress, { once: true, signal })
   }
 
   private turn(data: { deltaY: number; event: WheelEvent | TouchEvent }) {
@@ -74,25 +79,19 @@ export class PageMover implements Mover {
       event.preventDefault()
       return false
     }
+    return this.goTheOtherWay(data)
+  }
+
+  private goTheOtherWay(data: { deltaY: number }): boolean {
     this.aim = null
-    data.deltaY = -deltaY
+    data.deltaY = -data.deltaY
     return true
   }
 
   private drag(data: { deltaY: number }, event: TouchEvent): boolean {
-    const { finger, lenis } = this
+    const { finger } = this
     const { type, touches, target, timeStamp } = event
-    if (type === 'touchend') {
-      const glide = finger.end(timeStamp)
-      finger.isDragging = false
-      if (glide !== 0) {
-        lenis.scrollTo(lenis.targetScroll - glide, {
-          programmatic: false,
-          lerp: GLIDE,
-        })
-      }
-      return false
-    }
+    if (type === 'touchend') return this.letGo(timeStamp)
     const [touch] = touches
     if (!touch || touches.length > 1 || isInDialog(target) || isLocked()) {
       finger.begin(touch?.clientY ?? 0, timeStamp)
@@ -104,9 +103,18 @@ export class PageMover implements Mover {
     }
     finger.move(touch.clientY, timeStamp)
     if (!finger.isDragging || rollsInside(event, data.deltaY)) return false
-    this.aim = null
-    data.deltaY = -data.deltaY
-    return true
+    return this.goTheOtherWay(data)
+  }
+
+  private letGo(time: number): boolean {
+    const { lenis } = this
+    const glide = this.finger.end(time)
+    this.finger.isDragging = false
+    if (glide !== 0) {
+      const goal = lenis.targetScroll - glide
+      lenis.scrollTo(goal, { programmatic: false, lerp: GLIDE })
+    }
+    return false
   }
 
   private press = (event: KeyboardEvent) => {

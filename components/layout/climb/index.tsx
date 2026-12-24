@@ -6,30 +6,36 @@ import { CLIMB_TAKEN } from '@/lib/climb-start'
 
 const isParsed = () =>
   new Promise<void>((resolve) => {
-    if (document.readyState !== 'loading') resolve()
-    else {
-      document.addEventListener('DOMContentLoaded', () => resolve(), {
-        once: true,
-      })
-    }
+    if (document.readyState !== 'loading') return resolve()
+    document.addEventListener('DOMContentLoaded', () => resolve(), {
+      once: true,
+    })
   })
+
+async function loadMover() {
+  const [{ PageMover }] = await Promise.all([import('./mover'), isParsed()])
+  return PageMover
+}
+
+function takeOver(PageMover: Awaited<ReturnType<typeof loadMover>>) {
+  document.dispatchEvent(new Event(CLIMB_TAKEN))
+  const mover = new PageMover()
+  const giveBack = setMover(mover)
+  console.info('[climb] the page climbs')
+  return () => {
+    giveBack()
+    mover.drop()
+  }
+}
 
 export function Climb() {
   useEffect(() => {
     if (!isClimbing()) return
-    let close: (() => void) | undefined
     let isGone = false
-    Promise.all([import('./mover'), isParsed()])
-      .then(([{ PageMover }]) => {
-        if (isGone) return
-        document.dispatchEvent(new Event(CLIMB_TAKEN))
-        const mover = new PageMover()
-        const giveBack = setMover(mover)
-        close = () => {
-          giveBack()
-          mover.drop()
-        }
-        console.info('[climb] the page climbs')
+    let close: (() => void) | undefined
+    loadMover()
+      .then((PageMover) => {
+        if (!isGone) close = takeOver(PageMover)
       })
       .catch((error: unknown) => {
         const reason = error instanceof Error ? error.message : 'unknown'

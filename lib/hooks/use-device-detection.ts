@@ -7,54 +7,52 @@ import {
 } from '@/webgl/utils/gpu-detection'
 import { usePreferredReducedMotion } from './use-sync-external'
 
+const SAFARI = /^((?!chrome|android).)*safari/i
+
+const UNKNOWN_GPU: GPUCapability = {
+  hasWebGPU: false,
+  hasWebGL2: false,
+  hasWebGL1: false,
+  hasGPU: false,
+  preferredRenderer: 'none',
+  dpr: 1,
+  isLowPower: false,
+}
+
+function useBrowser() {
+  const [gpuCapability, setGpuCapability] = useState(UNKNOWN_GPU)
+  const [isSafari, setIsSafari] = useState<boolean>()
+
+  useEffect(() => {
+    setGpuCapability(detectGPUCapability())
+    setIsSafari(SAFARI.test(navigator.userAgent))
+  }, [])
+
+  return { gpuCapability, isSafari }
+}
+
 export function useDeviceDetection() {
-  const breakpoint = breakpoints.dt
-
-  const isMobile = useMediaQuery(`(max-width: ${breakpoint - 1}px)`)
-  const isDesktop = useMediaQuery(`(min-width: ${breakpoint}px)`)
+  const isMobile = useMediaQuery(`(max-width: ${breakpoints.dt - 1}px)`)
+  const isDesktop = useMediaQuery(`(min-width: ${breakpoints.dt}px)`)
   const isReducedMotion = usePreferredReducedMotion()
-
-  const [gpuCapability, setGpuCapability] = useState<GPUCapability>(() => ({
-    hasWebGPU: false,
-    hasWebGL2: false,
-    hasWebGL1: false,
-    hasGPU: false,
-    preferredRenderer: 'none',
-    dpr: 1,
-    isLowPower: false,
-  }))
-
-  const [isSafari, setIsSafari] = useState<boolean | undefined>(undefined)
-
+  const { gpuCapability, isSafari } = useBrowser()
   const isLowPowerMode = useMediaQuery(
     '(any-pointer: coarse) and (hover: none)'
   )
-
-  useEffect(() => {
-    const capability = detectGPUCapability()
-    setGpuCapability(capability)
-
-    setIsSafari(/^((?!chrome|android).)*safari/i.test(navigator.userAgent))
-  }, [])
-
+  const { hasWebGPU, hasWebGL2, hasWebGL1, dpr } = gpuCapability
   const hasGPU = gpuCapability.hasGPU && !isLowPowerMode
 
   return {
     isMobile,
     isDesktop,
-
     isReducedMotion,
-
     hasGPU,
-    hasWebGPU: gpuCapability.hasWebGPU,
-    hasWebGL: gpuCapability.hasWebGL2 || gpuCapability.hasWebGL1,
+    hasWebGPU,
+    hasWebGL: hasWebGL2 || hasWebGL1,
     gpuCapability,
-
     isWebGL: hasGPU,
-
     isLowPowerMode,
-    dpr: gpuCapability.dpr,
-
+    dpr,
     isSafari,
   }
 }

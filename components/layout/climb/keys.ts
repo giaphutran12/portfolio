@@ -9,32 +9,31 @@ export interface Press {
   altKey: boolean
 }
 
-export function strideOf(press: Press, seen: number): number | null {
-  const { key, shiftKey, metaKey, ctrlKey, altKey } = press
-  if (ctrlKey) return null
+function isShortcut({ key, shiftKey, metaKey, ctrlKey, altKey }: Press) {
   const isArrow = key === 'ArrowDown' || key === 'ArrowUp'
-  if ((metaKey || altKey) && !isArrow) return null
-  if (shiftKey && key !== ' ') return null
+  if (shiftKey && key !== ' ') return true
+  return ctrlKey || ((metaKey || altKey) && !isArrow)
+}
+
+function arrowStride({ metaKey, altKey }: Press, page: number): number {
+  if (metaKey) return Number.POSITIVE_INFINITY
+  return altKey ? page : ARROW
+}
+
+export function strideOf(press: Press, seen: number): number | null {
+  if (isShortcut(press)) return null
   const page = seen * PAGE
-  const arrow = altKey ? page : ARROW
-  switch (key) {
-    case 'ArrowDown':
-      return metaKey ? Number.POSITIVE_INFINITY : arrow
-    case 'ArrowUp':
-      return metaKey ? Number.NEGATIVE_INFINITY : -arrow
-    case 'PageDown':
-      return page
-    case 'PageUp':
-      return -page
-    case ' ':
-      return shiftKey ? -page : page
-    case 'End':
-      return Number.POSITIVE_INFINITY
-    case 'Home':
-      return Number.NEGATIVE_INFINITY
-    default:
-      return null
-  }
+  const arrow = arrowStride(press, page)
+  const strides = new Map([
+    ['ArrowDown', arrow],
+    ['ArrowUp', -arrow],
+    ['PageDown', page],
+    ['PageUp', -page],
+    [' ', press.shiftKey ? -page : page],
+    ['End', Number.POSITIVE_INFINITY],
+    ['Home', Number.NEGATIVE_INFINITY],
+  ])
+  return strides.get(press.key) ?? null
 }
 
 const TYPING =

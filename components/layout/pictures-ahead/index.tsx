@@ -1,15 +1,9 @@
 'use client'
 
 import { useEffect } from 'react'
+import { savesData } from '@/lib/hooks/use-prefetch'
 
 const AT_ONCE = 3
-
-function savesData(): boolean {
-  const { connection } = navigator as Navigator & {
-    connection?: { saveData?: boolean }
-  }
-  return connection?.saveData === true
-}
 
 const loaded = (picture: HTMLImageElement) =>
   new Promise<void>((resolve) => {
@@ -19,37 +13,41 @@ const loaded = (picture: HTMLImageElement) =>
     picture.loading = 'eager'
   })
 
+async function loadInTurn(waiting: HTMLImageElement[], signal: AbortSignal) {
+  while (!signal.aborted) {
+    const next = waiting.shift()
+    if (!next) return
+    await loaded(next)
+  }
+}
+
+async function fetchAll(signal: AbortSignal) {
+  const started = performance.now()
+  const waiting = Array.from(
+    document.querySelectorAll<HTMLImageElement>('main img[loading="lazy"]')
+  )
+  const total = waiting.length
+  await Promise.all(
+    Array.from({ length: AT_ONCE }, () => loadInTurn(waiting, signal))
+  )
+  if (signal.aborted) return
+  const took = Math.round(performance.now() - started)
+  console.info(`[pictures] ${total} fetched ahead in ${took} ms`)
+}
+
 export function PicturesAhead() {
   useEffect(() => {
     if (savesData()) {
       console.info('[pictures] data saver is on, they load as they come')
       return
     }
-    let isOver = false
-    const fetchAll = async () => {
-      const started = performance.now()
-      const waiting = Array.from(
-        document.querySelectorAll<HTMLImageElement>('main img[loading="lazy"]')
-      )
-      const total = waiting.length
-      const work = async () => {
-        while (!isOver) {
-          const next = waiting.shift()
-          if (!next) return
-          await loaded(next)
-        }
-      }
-      await Promise.all(Array.from({ length: AT_ONCE }, work))
-      if (isOver) return
-      const took = Math.round(performance.now() - started)
-      console.info(`[pictures] ${total} fetched ahead in ${took} ms`)
-    }
-    if (document.readyState === 'complete') fetchAll()
-    else window.addEventListener('load', fetchAll, { once: true })
-    return () => {
-      isOver = true
-      window.removeEventListener('load', fetchAll)
-    }
+    const gone = new AbortController()
+    const { signal } = gone
+    const start = () => fetchAll(signal)
+    if (document.readyState === 'complete') start()
+    else window.addEventListener('load', start, { once: true, signal })
+    return () => gone.abort()
   }, [])
+
   return null
 }

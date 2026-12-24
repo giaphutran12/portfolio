@@ -35,46 +35,34 @@ const generateShimmer = (w: number, h: number) => `
     <animate xlink:href="#r" attributeName="x" from="-${w}" to="${w}" dur="1s" repeatCount="indefinite"  />
   </svg>`
 
-const shouldUseBlurPlaceholder = (
-  src: NextImageProps['src'],
-  placeholder: string,
+const SHIMMER_WIDTH = 700
+
+function shimmerOf(aspectRatio: number): string {
+  const height = Math.round(SHIMMER_WIDTH / aspectRatio)
+  return `data:image/svg+xml;base64,${toBase64(generateShimmer(SHIMMER_WIDTH, height))}`
+}
+
+const isSvgFile = (src: NextImageProps['src']) =>
+  typeof src === 'string' && src.includes('.svg')
+
+interface Waiting {
+  src: NextImageProps['src']
+  placeholder: NextImageProps['placeholder']
   blurDataURL: string | undefined
-): boolean => {
-  if (!src) return false
-  const isSvg = typeof src === 'string' && src.includes('.svg')
-  return !isSvg && placeholder === 'blur' && !blurDataURL
+  aspectRatio: number | undefined
 }
 
-const generateBlurDataURL = (
-  shouldUse: boolean,
-  aspectRatio: number | undefined,
-  existingBlurDataURL: string | undefined
-): string | undefined => {
-  if (!(shouldUse && aspectRatio)) return existingBlurDataURL
-
-  const shimmerSvg = generateShimmer(700, Math.round(700 / aspectRatio))
-  return `data:image/svg+xml;base64,${toBase64(shimmerSvg)}`
-}
-
-const getFinalPlaceholder = (
-  shouldUse: boolean,
-  aspectRatio: number | undefined,
-  blurDataURL: string | undefined,
-  originalPlaceholder: NextImageProps['placeholder']
-): NextImageProps['placeholder'] => {
-  if (!shouldUse) {
-    return originalPlaceholder === 'blur' && !blurDataURL
-      ? 'empty'
-      : originalPlaceholder
+function waitingLook({ src, placeholder, blurDataURL, aspectRatio }: Waiting) {
+  if (placeholder !== 'blur' || blurDataURL) return { placeholder, blurDataURL }
+  if (isSvgFile(src) || !aspectRatio) {
+    return { placeholder: 'empty' as const, blurDataURL }
   }
-
-  return aspectRatio || blurDataURL ? 'blur' : 'empty'
+  return { placeholder, blurDataURL: shimmerOf(aspectRatio) }
 }
 
 export function Image({
   style,
   className,
-  loading,
   objectFit = 'cover',
   quality = 90,
   alt = '',
@@ -90,33 +78,14 @@ export function Image({
   ref,
   aspectRatio,
   placeholder = 'blur',
+  blurDataURL,
   preload = false,
+  loading = preload ? 'eager' : 'lazy',
   ...props
 }: ImageProps) {
-  const finalLoading = loading ?? (preload ? 'eager' : 'lazy')
-
-  const finalSizes =
-    sizes || `(max-width: ${breakpoints.dt}px) ${mobileSize}, ${desktopSize}`
-
   if (!src) return null
 
-  const isSvg = typeof src === 'string' && src.includes('.svg')
-  const shouldUsePlaceholder = shouldUseBlurPlaceholder(
-    src,
-    placeholder,
-    props.blurDataURL
-  )
-  const blurDataURL = generateBlurDataURL(
-    shouldUsePlaceholder,
-    aspectRatio,
-    props.blurDataURL
-  )
-  const finalPlaceholder = getFinalPlaceholder(
-    shouldUsePlaceholder,
-    aspectRatio,
-    props.blurDataURL,
-    placeholder
-  )
+  const waiting = waitingLook({ src, placeholder, blurDataURL, aspectRatio })
 
   return (
     <NextImage
@@ -124,7 +93,7 @@ export function Image({
       fill={!block}
       {...(width !== undefined && { width })}
       {...(height !== undefined && { height })}
-      loading={finalLoading}
+      loading={loading}
       quality={quality}
       alt={alt}
       style={{
@@ -133,13 +102,16 @@ export function Image({
         ...style,
       }}
       className={cn(className, block && s.block)}
-      sizes={finalSizes}
+      sizes={
+        sizes ||
+        `(max-width: ${breakpoints.dt}px) ${mobileSize}, ${desktopSize}`
+      }
       src={src}
-      unoptimized={unoptimized || isSvg}
+      unoptimized={unoptimized || isSvgFile(src)}
       draggable={false}
       onDragStart={(e) => e.preventDefault()}
-      {...(finalPlaceholder && { placeholder: finalPlaceholder })}
-      {...(blurDataURL && { blurDataURL })}
+      {...(waiting.placeholder && { placeholder: waiting.placeholder })}
+      {...(waiting.blurDataURL && { blurDataURL: waiting.blurDataURL })}
       preload={preload}
       {...props}
     />

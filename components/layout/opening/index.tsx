@@ -1,9 +1,10 @@
+import { KEEPS_STILL } from '@/lib/climb-start'
 import { OPENS_MS } from './climb'
 import { Count } from './count'
 import s from './opening.module.css'
 import { RING } from './ring'
 
-const START = `try{if(!sessionStorage.getItem('opened')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){var r=document.documentElement;r.dataset.opening='yes';performance.mark('opening');setTimeout(function(){if(!r.dataset.opening)return;r.dataset.opening='done';setTimeout(function(){delete r.dataset.opening},${OPENS_MS})},9000)}}catch(e){}`
+const START = `try{if(!sessionStorage.getItem('opened')&&!matchMedia('${KEEPS_STILL}').matches){var r=document.documentElement;r.dataset.opening='yes';performance.mark('opening');setTimeout(function(){if(!r.dataset.opening)return;r.dataset.opening='done';setTimeout(function(){delete r.dataset.opening},${OPENS_MS})},9000)}}catch(e){}`
 
 export function Opening() {
   return (

@@ -2,104 +2,72 @@
 
 import { type Rect, useLazyState, useWindowSize } from 'hamo'
 import { useLenis } from 'lenis/react'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { useTransform } from '@/hooks/use-transform'
 import { useOrchestra } from '@/lib/dev'
 import { useMinimap } from '@/lib/dev/minimap'
 import { clamp, mapRange } from '@/utils/math'
 
-type UseMarkerOptions = {
-  text?: string
-  color?: string
-  type?: 'start' | 'end'
-  fixed?: boolean
-  visible?: boolean
-  id?: string
+type End = 'start' | 'end'
+
+interface MarkerLook {
+  end: End
+  color: string
+  isFixed: boolean
 }
 
-function useMarker({
-  type = 'start',
-  fixed = false,
-  visible = false,
-  id = '',
-}: UseMarkerOptions = {}) {
-  const elementRef = useRef<HTMLElement | null>(null)
+const markerStyle = ({ end, color, isFixed }: MarkerLook) => `
+  position: ${isFixed ? 'fixed' : 'absolute'};
+  top: 0px;
+  left: ${isFixed ? '50%' : '10%'};
+  right: ${isFixed ? '10%' : '50%'};
+  text-align: ${isFixed ? 'left' : 'right'};
+  z-index: var(--z-preview);
+  color: ${color};
+  ${end === 'start' ? 'border-top' : 'border-bottom'}: 1px solid ${color};
+  transform: translateY(${end === 'start' ? '0%' : '-100%'});
+  font-size: 24px;
+  font-family: Arial, sans-serif;
+  text-transform: uppercase;
+  pointer-events: none;
+`
 
-  const color = type === 'start' ? 'green' : 'red'
-  const text = type === 'start' ? 'start' : 'end'
+const labelStyle = (end: End) => `
+  position: absolute;
+  padding: 8px;
+  ${end === 'start' ? 'left' : 'right'}: 0;
+`
 
-  const setElementRef = useMinimap({
-    color,
-  })
+function makeMarker(look: MarkerLook, words: string): HTMLElement {
+  const marker = document.createElement('div')
+  const label = document.createElement('div')
+  marker.style.cssText = markerStyle(look)
+  label.style.cssText = labelStyle(look.end)
+  label.innerText = words
+  marker.appendChild(label)
+  return marker
+}
 
+function useMarker(id: string, end: End, isFixed: boolean, isVisible: boolean) {
+  const color = end === 'start' ? 'green' : 'red'
+  const showOnMinimap = useMinimap({ color })
   const { minimap } = useOrchestra()
 
   useEffect(() => {
-    if (!minimap) return
-
-    if (!visible) return
-
-    const element = document.createElement('div')
-    setElementRef?.(element)
-
-    element.style.cssText = `
-        position: ${fixed ? 'fixed' : 'absolute'};
-        top: 0px;
-        left: ${fixed ? '50%' : '10%'};
-        right: ${fixed ? '10%' : '50%'};
-        text-align: ${fixed ? 'left' : 'right'};
-        z-index: var(--z-preview);
-        color: ${color};
-        
-        ${type === 'start' ? 'border-top' : 'border-bottom'}: 1px solid ${color};
-        transform: translateY(${type === 'start' ? '0%' : '-100%'});
-        font-size: 24px;
-        font-family: Arial, sans-serif;
-        text-transform: uppercase;
-      `
-
-    const innerElement = document.createElement('div')
-    innerElement.style.cssText = `
-      position: absolute;
-      padding: 8px;
-      ${type === 'start' ? 'left' : 'right'}: 0;
-    `
-    element.appendChild(innerElement)
-
-    innerElement.innerText = (fixed ? 'viewport ' : `${id} `) + text
-
-    elementRef.current = element
-    element.style.pointerEvents = 'none'
-    document.documentElement.appendChild(elementRef.current)
-
-    return () => {
-      elementRef.current?.remove()
-    }
-  }, [color, text, fixed, id, visible, type, setElementRef, minimap])
-
-  function top(value: number) {
-    if (!elementRef.current) return 0
-
-    if (type === 'start') {
-      return clamp(0, value, elementRef.current.getBoundingClientRect().height)
-    }
-
-    if (type === 'end') {
-      return clamp(
-        0,
-        value - window.innerHeight,
-        elementRef.current.getBoundingClientRect().height - window.innerHeight
-      )
-    }
-
-    return 0
-  }
-
-  return { top }
+    if (!(minimap && isVisible)) return
+    const words = `${isFixed ? 'viewport' : id} ${end}`
+    const marker = makeMarker({ end, color, isFixed }, words)
+    showOnMinimap(marker)
+    document.documentElement.appendChild(marker)
+    return () => marker.remove()
+  }, [color, end, isFixed, id, isVisible, showOnMinimap, minimap])
 }
 
-function isNumber(value: unknown): value is number {
-  return typeof value === 'number' || !Number.isNaN(value)
+function useMarkers(id: string, isVisible: boolean) {
+  useMarker(id, 'start', false, isVisible)
+  useMarker(id, 'end', false, isVisible)
+  useMarker(id, 'start', true, isVisible)
+  useMarker(id, 'end', true, isVisible)
 }
 
 type TriggerPosition = 'top' | 'center' | 'bottom' | number
@@ -125,6 +93,47 @@ export type UseScrollTriggerOptions = {
   steps?: number
 }
 
+interface Box {
+  top: number
+  center: number
+  bottom: number
+}
+
+const boxOf = (top = 0, height = 0, bottom = 0): Box => ({
+  top,
+  center: top + height * 0.5,
+  bottom,
+})
+
+function pixelsAt(position: string, box: Box): number {
+  if (position === 'top') return box.top
+  if (position === 'center') return box.center
+  if (position === 'bottom') return box.bottom
+  return Number.parseFloat(position)
+}
+
+function scrollWhere(
+  meeting: TriggerPositionCombination,
+  element: Box,
+  viewport: Box
+): number {
+  const [onElement = '', onViewport = ''] = meeting.split(' ')
+  return pixelsAt(onElement, element) - pixelsAt(onViewport, viewport)
+}
+
+const clampShare = (progress: number) => clamp(0, progress, 1)
+
+const hasEntered = (now: number, last: number) =>
+  (now >= 0 && last < 0) || (now <= 1 && last > 1)
+
+const hasLeft = (now: number, last: number) =>
+  (now < 0 && last >= 0) || (now > 1 && last <= 1)
+
+const stepsAt = (progress: number, steps: number) =>
+  Array.from({ length: steps }, (_, i) =>
+    clampShare(mapRange(i / steps, (i + 1) / steps, progress, 0, 1))
+  )
+
 export function useScrollTrigger(
   {
     rect,
@@ -133,7 +142,7 @@ export function useScrollTrigger(
     id = '',
     offset = 0,
     disabled = false,
-    markers,
+    markers = false,
     onEnter,
     onLeave,
     onProgress,
@@ -143,165 +152,53 @@ export function useScrollTrigger(
 ) {
   const getTransform = useTransform()
   const lenis = useLenis()
-
-  const elementMarkerStart = useMarker({
-    id,
-    type: 'start',
-    visible: markers ?? false,
-  })
-  const elementMarkerEnd = useMarker({
-    id,
-    type: 'end',
-    visible: markers ?? false,
-  })
-
-  const viewportMarkerStart = useMarker({
-    id,
-    type: 'start',
-    fixed: true,
-    visible: markers ?? false,
-  })
-  const viewportMarkerEnd = useMarker({
-    id,
-    type: 'end',
-    fixed: true,
-    visible: markers ?? false,
-  })
+  useMarkers(id, markers)
 
   const { height: windowHeight = 0 } = useWindowSize()
-
   const isReady = rect?.top !== undefined
+  const viewport = boxOf(0, windowHeight, windowHeight)
+  const element = boxOf(rect?.top, rect?.height, rect?.bottom)
+  const startValue = scrollWhere(start, element, viewport) + offset
+  const endValue = scrollWhere(end, element, viewport) + offset
 
-  const [elementStartKeyword, viewportStartKeyword] =
-    typeof start === 'string' ? start.split(' ') : [start]
-  const [elementEndKeyword, viewportEndKeyword] =
-    typeof end === 'string' ? end.split(' ') : [end]
-
-  let viewportStart = isNumber(viewportStartKeyword)
-    ? Number.parseFloat(viewportStartKeyword)
-    : 0
-  if (viewportStartKeyword === 'top') viewportStart = 0
-  if (viewportStartKeyword === 'center') viewportStart = windowHeight * 0.5
-  if (viewportStartKeyword === 'bottom') viewportStart = windowHeight
-
-  let viewportEnd = isNumber(viewportEndKeyword)
-    ? Number.parseFloat(viewportEndKeyword)
-    : 0
-  if (viewportEndKeyword === 'top') viewportEnd = 0
-  if (viewportEndKeyword === 'center') viewportEnd = windowHeight * 0.5
-  if (viewportEndKeyword === 'bottom') viewportEnd = windowHeight
-
-  let elementStart = isNumber(elementStartKeyword)
-    ? Number.parseFloat(elementStartKeyword)
-    : rect?.bottom || 0
-  if (elementStartKeyword === 'top') elementStart = rect?.top || 0
-  if (elementStartKeyword === 'center')
-    elementStart = (rect?.top || 0) + (rect?.height || 0) * 0.5
-  if (elementStartKeyword === 'bottom') elementStart = rect?.bottom || 0
-
-  elementStart += offset
-
-  let elementEnd = isNumber(elementEndKeyword)
-    ? Number.parseFloat(elementEndKeyword)
-    : rect?.top || 0
-  if (elementEndKeyword === 'top') elementEnd = rect?.top || 0
-  if (elementEndKeyword === 'center')
-    elementEnd = (rect?.top || 0) + (rect?.height || 0) * 0.5
-  if (elementEndKeyword === 'bottom') elementEnd = rect?.bottom || 0
-
-  elementEnd += offset
-
-  const startValue = elementStart - viewportStart
-  const endValue = elementEnd - viewportEnd
-
-  const handleProgress = useEffectEvent(
-    (progress: number, lastProgress: number) => {
+  const handleChange = useEffectEvent((progress: number, last: number) => {
+    const share = clampShare(progress)
+    if (hasEntered(progress, last)) onEnter?.({ progress: share })
+    if (share !== clampShare(last)) {
       onProgress?.({
         height: endValue - startValue,
         isActive: progress >= 0 && progress <= 1,
-        progress: clamp(0, progress, 1),
-        lastProgress: lastProgress,
-        steps: Array.from({ length: steps }).map((_, i) =>
-          clamp(0, mapRange(i / steps, (i + 1) / steps, progress, 0, 1), 1)
-        ),
+        progress: share,
+        lastProgress: last,
+        steps: stepsAt(progress, steps),
       })
     }
-  )
-
-  const handleEnter = useEffectEvent((progress: number) => {
-    onEnter?.({ progress: clamp(0, progress, 1) })
+    if (hasLeft(progress, last)) onLeave?.({ progress: share })
   })
 
-  const handleLeave = useEffectEvent((progress: number) => {
-    onLeave?.({ progress: clamp(0, progress, 1) })
-  })
-
-  // eslint-disable-next-line no-unused-vars
-  const [setProgress, _getProgress] = useLazyState<number>(
+  const [setProgress] = useLazyState<number>(
     Number.NaN,
-    (progress: number, lastProgress: number | undefined) => {
-      if (Number.isNaN(progress) || progress === undefined) return
-      if (lastProgress === undefined) return
-
-      if (
-        (progress >= 0 && lastProgress < 0) ||
-        (progress <= 1 && lastProgress > 1)
-      ) {
-        handleEnter(progress)
-      }
-
-      if (!(clamp(0, progress, 1) === clamp(0, lastProgress, 1))) {
-        handleProgress(progress, lastProgress)
-      }
-
-      if (
-        (progress < 0 && lastProgress >= 0) ||
-        (progress > 1 && lastProgress <= 1)
-      ) {
-        handleLeave(progress)
-      }
+    (progress: number, last: number | undefined) => {
+      if (Number.isNaN(progress) || last === undefined) return
+      handleChange(progress, last)
     },
     [endValue, startValue, steps]
   )
 
   const update = useEffectEvent(() => {
-    if (disabled) return
-    if (!isReady) return
-
-    let scroll: number
-
-    if (lenis) {
-      scroll = Math.floor(lenis?.scroll)
-    } else {
-      scroll = window.scrollY
-    }
-
-    const { translate } = getTransform()
-
-    if (viewportMarkerStart) viewportMarkerStart.top(viewportStart)
-
-    if (viewportMarkerEnd) viewportMarkerEnd.top(viewportEnd)
-
-    if (elementMarkerStart) elementMarkerStart.top(elementStart - translate.y)
-
-    if (elementMarkerEnd) elementMarkerEnd.top(elementEnd - translate.y)
-
-    const progress = mapRange(startValue, endValue, scroll - translate.y, 0, 1)
-
-    setProgress(progress)
+    if (disabled || !isReady) return
+    const scroll = lenis ? Math.floor(lenis.scroll) : window.scrollY
+    const seen = scroll - getTransform().translate.y
+    setProgress(mapRange(startValue, endValue, seen, 0, 1))
   })
 
   useLenis(update)
 
   useEffect(() => {
     if (lenis) return
-
     update()
     window.addEventListener('scroll', update, false)
-
-    return () => {
-      window.removeEventListener('scroll', update, false)
-    }
+    return () => window.removeEventListener('scroll', update, false)
   }, [lenis, ...deps])
 
   useTransform(update)

@@ -9,29 +9,7 @@ import {
   useEffect,
   useState,
 } from 'react'
-
-function getButtonProps(props: Record<string, unknown>) {
-  const {
-    href,
-    target,
-    rel,
-    'data-external': _dataExternal,
-    ...buttonProps
-  } = props
-  return buttonProps
-}
-
-function getDivProps(props: Record<string, unknown>) {
-  const {
-    href,
-    target,
-    rel,
-    onClick,
-    'data-external': _dataExternal,
-    ...divProps
-  } = props
-  return divProps
-}
+import { networkNow } from '@/lib/hooks/use-prefetch'
 
 type CustomLinkProps = Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
@@ -43,6 +21,43 @@ type CustomLinkProps = Omit<
     scroll?: boolean
   }
 
+function withoutLinkProps(props: Record<string, unknown>) {
+  const { target, rel, 'data-external': _dataExternal, ...rest } = props
+  return rest
+}
+
+function isOnAnotherHost(href: string): boolean {
+  try {
+    return new URL(href, window.location.href).host !== window.location.host
+  } catch {
+    return false
+  }
+}
+
+function isFastNetwork(): boolean {
+  const network = networkNow()
+  return !network || (network.effectiveType === '4g' && !network.saveData)
+}
+
+function useLinkFacts(href: string | undefined) {
+  const [shouldPrefetch, setShouldPrefetch] = useState(false)
+  const [isExternal, setIsExternal] = useState(false)
+  const [isActive, setIsActive] = useState(false)
+  const pathname = usePathname()
+
+  useEffect(() => {
+    if (href && pathname) setIsActive(pathname === href)
+  }, [href, pathname])
+
+  useEffect(() => {
+    if (!href) return
+    setIsExternal(isOnAnotherHost(href))
+    setShouldPrefetch(isFastNetwork())
+  }, [href])
+
+  return { shouldPrefetch, isExternal, isActive }
+}
+
 export function Link({
   href,
   children,
@@ -50,61 +65,19 @@ export function Link({
   scroll = false,
   ...props
 }: CustomLinkProps) {
-  const [shouldPrefetch, setShouldPrefetch] = useState(false)
-  const [isExternal, setIsExternal] = useState(false)
-  const [isActive, setIsActive] = useState(false)
-
-  const pathname = usePathname()
-
-  useEffect(() => {
-    if (href && pathname) {
-      setIsActive(pathname === href)
-    }
-  }, [href, pathname])
-
-  useEffect(() => {
-    if (!href) return
-
-    try {
-      const url = new URL(href, window.location.href)
-      setIsExternal(url.host !== window.location.host)
-    } catch {
-      setIsExternal(false)
-    }
-
-    const connection = (
-      navigator as Navigator & {
-        connection?: { effectiveType: string; saveData: boolean }
-      }
-    ).connection
-    if (connection) {
-      const { effectiveType, saveData } = connection
-      setShouldPrefetch(effectiveType === '4g' && !saveData)
-    } else {
-      setShouldPrefetch(true)
-    }
-  }, [href])
+  const { shouldPrefetch, isExternal, isActive } = useLinkFacts(href)
 
   if (!href && onClick) {
     return (
-      <button
-        onClick={(e: MouseEvent<HTMLButtonElement>) => onClick(e)}
-        type="button"
-        {...getButtonProps(props)}
-      >
+      <button onClick={onClick} type="button" {...withoutLinkProps(props)}>
         {children}
       </button>
     )
   }
 
-  if (!href) {
-    return <div {...getDivProps(props)}>{children}</div>
-  }
+  if (!href) return <div {...withoutLinkProps(props)}>{children}</div>
 
-  const isExternalSSR =
-    href.startsWith('http://') || href.startsWith('https://')
-
-  if (isExternalSSR || isExternal) {
+  if (/^https?:\/\//.test(href) || isExternal) {
     return (
       <a
         href={href}

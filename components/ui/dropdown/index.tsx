@@ -1,7 +1,13 @@
 'use client'
 
 import cn from 'clsx'
-import { Activity, useEffect, useState } from 'react'
+import {
+  Activity,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useState,
+} from 'react'
 import s from './dropdown.module.css'
 
 type DropdownProps = {
@@ -21,54 +27,53 @@ export function Dropdown({
 }: DropdownProps) {
   const [isOpened, setIsOpened] = useState(false)
   const [selected, setSelected] = useState(defaultValue)
+  const words = selected && !isOpened ? options[selected] : placeholder
 
   useEffect(() => {
-    function onClick() {
-      setIsOpened(false)
-    }
-
-    window.addEventListener('click', onClick, false)
-
-    return () => {
-      window.removeEventListener('click', onClick, false)
-    }
+    const close = () => setIsOpened(false)
+    window.addEventListener('click', close, false)
+    return () => window.removeEventListener('click', close, false)
   }, [])
+
+  const toggle = (event: MouseEvent) => {
+    event.stopPropagation()
+    setIsOpened(!isOpened)
+  }
+
+  const closeOnEscape = ({ key }: KeyboardEvent) => {
+    if (key === 'Escape') setIsOpened(false)
+  }
+
+  const select = (index: number) => {
+    setSelected(index)
+    setIsOpened(false)
+    onChange?.(index)
+  }
 
   return (
     <div className={cn(s.dropdown, isOpened && s.isOpened, className)}>
       <button
         type="button"
         className={s.trigger}
-        onClick={(e) => {
-          e.stopPropagation()
-          setIsOpened(!isOpened)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            setIsOpened(false)
-          }
-        }}
+        onClick={toggle}
+        onKeyDown={closeOnEscape}
       >
-        <span>{selected && !isOpened ? options[selected] : placeholder}</span>
+        <span>{words}</span>
       </button>
       <Activity mode={isOpened ? 'visible' : 'hidden'}>
         <div
           className={s.options}
           aria-hidden={!isOpened}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
         >
-          {options.map((value, i) => (
+          {options.map((option, index) => (
             <button
               type="button"
               className={s.option}
-              onClick={() => {
-                setSelected(i)
-                setIsOpened(false)
-                onChange?.(i)
-              }}
-              key={`option-${value}`}
+              onClick={() => select(index)}
+              key={`option-${option}`}
             >
-              {value}
+              {option}
             </button>
           ))}
         </div>

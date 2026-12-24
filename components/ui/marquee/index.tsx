@@ -8,6 +8,8 @@ import { useTempus } from 'tempus/react'
 import { modulo } from '@/utils/animation'
 import s from './marquee.module.css'
 
+const PIXELS_A_MS = 0.1
+
 function getHash(input: string) {
   let hash = 0
 
@@ -38,48 +40,28 @@ export function Marquee({
   onMouseLeave,
   ...props
 }: MarqueeProps) {
-  const [setRectRef, getEntry] = useResizeObserver({
-    lazy: true,
-  })
-
-  const id = useId()
-
-  const elementsRef = useRef<HTMLDivElement[]>([])
-  const transformRef = useRef(getHash(id) % 10000)
-  const isHovered = useRef(false)
-
+  const [setRectRef, getEntry] = useResizeObserver({ lazy: true })
   const [setIntersectionRef, intersection] = useIntersectionObserver()
-
   const lenis = useLenis()
+  const id = useId()
+  const itemsRef = useRef<HTMLDivElement[]>([])
+  const offsetRef = useRef(getHash(id) % 10000)
+  const isHoveredRef = useRef(false)
+
+  const move = (pixels: number, width: number) => {
+    offsetRef.current = modulo(offsetRef.current + pixels, width)
+    for (const item of itemsRef.current) {
+      item.style.transform = `translate3d(${-offsetRef.current}px,0,0)`
+    }
+  }
 
   useTempus((_, deltaTime) => {
-    const entry = getEntry()
-
-    if (!intersection?.isIntersecting) return
-    if (pauseOnHover && isHovered.current) return
-
-    if (!entry?.borderBoxSize[0]?.inlineSize) return
-
-    let velocity = lenis?.velocity ?? 0
-    if (!scrollVelocity) {
-      velocity = 0
-    }
-    velocity = 1 + Math.abs(velocity / 5)
-
-    const offset = deltaTime * (speed * 0.1 * velocity)
-
-    if (reversed) {
-      transformRef.current -= offset
-    } else {
-      transformRef.current += offset
-    }
-
-    const width = entry.borderBoxSize[0].inlineSize
-    transformRef.current = modulo(transformRef.current, width)
-
-    for (const node of elementsRef.current) {
-      node.style.transform = `translate3d(${-transformRef.current}px,0,0)`
-    }
+    const width = getEntry()?.borderBoxSize[0]?.inlineSize
+    const isPaused = pauseOnHover && isHoveredRef.current
+    if (!(width && intersection?.isIntersecting) || isPaused) return
+    const scrolled = scrollVelocity ? (lenis?.velocity ?? 0) : 0
+    const pace = speed * PIXELS_A_MS * (1 + Math.abs(scrolled / 5))
+    move(deltaTime * (reversed ? -pace : pace), width)
   })
 
   return (
@@ -88,29 +70,26 @@ export function Marquee({
       className={cn(className, s.marquee)}
       aria-live="off"
       aria-label="Scrolling content"
-      onMouseEnter={(e) => {
-        isHovered.current = true
-        onMouseEnter?.(e)
+      onMouseEnter={(event) => {
+        isHoveredRef.current = true
+        onMouseEnter?.(event)
       }}
-      onMouseLeave={(e) => {
-        isHovered.current = false
-        onMouseLeave?.(e)
+      onMouseLeave={(event) => {
+        isHoveredRef.current = false
+        onMouseLeave?.(event)
       }}
       {...props}
     >
-      {new Array(repeat).fill(children).map((_, i) => (
+      {Array.from({ length: repeat }, (_, i) => (
         <div
-          key={`marquee-item-${
-            // biome-ignore lint/suspicious/noArrayIndexKey: i can't come up with anything better tbh
-            i
-          }`}
+          // biome-ignore lint/suspicious/noArrayIndexKey: the copies are the same and never change places
+          key={`marquee-item-${i}`}
           className={s.inner}
           aria-hidden={i !== 0}
           data-nosnippet={i !== 0 ? '' : undefined}
           ref={(node) => {
             if (!node) return
-            elementsRef.current[i] = node
-
+            itemsRef.current[i] = node
             if (i === 0) setRectRef(node)
           }}
         >

@@ -10,6 +10,22 @@ import {
 import { slugify } from '@/utils/strings'
 import s from './progress-text.module.css'
 
+const FAINT = 0.33
+
+function defaultOnChange(node: HTMLSpanElement, value: boolean) {
+  node.style.opacity = String(value ? 1 : FAINT)
+}
+
+function wordsOf(text: string) {
+  const seen = new Map<string, number>()
+  return text.split(' ').map((word) => {
+    const slug = slugify(word) || 'word'
+    const count = seen.get(slug) ?? 0
+    seen.set(slug, count + 1)
+    return { key: `${slug}-${count}`, word }
+  })
+}
+
 type ProgressTextProps = {
   children: ReactNode
   start: UseScrollTriggerOptions['start']
@@ -18,10 +34,6 @@ type ProgressTextProps = {
   onChange?: (node: HTMLSpanElement, value: boolean) => void
   className?: string
   style?: CSSProperties
-}
-
-function defaultOnChange(node: HTMLSpanElement, value: boolean) {
-  node.style.opacity = String(value ? 1 : 0.33)
 }
 
 export function ProgressText({
@@ -34,17 +46,16 @@ export function ProgressText({
   style,
 }: ProgressTextProps) {
   const [setRectRef, rect] = useRect()
-
-  const wordsRefs = useRef<HTMLSpanElement[]>([])
+  const wordsRef = useRef<HTMLSpanElement[]>([])
 
   useScrollTrigger({
     rect,
     start,
     end,
     onProgress: ({ progress }) => {
-      wordsRefs.current.forEach((node, i) => {
-        onChange?.(node, progress > i / wordsRefs.current.length)
-      })
+      for (const [index, node] of wordsRef.current.entries()) {
+        onChange(node, progress > index / wordsRef.current.length)
+      }
     },
   })
 
@@ -53,38 +64,20 @@ export function ProgressText({
     return children
   }
 
-  const words = children.split(' ')
-  const wordOccurrences = new Map<string, number>()
-  const wordsWithKeys = words.map((word) => {
-    const slug = slugify(word) || 'word'
-    const occurrence = wordOccurrences.get(slug) ?? 0
-
-    wordOccurrences.set(slug, occurrence + 1)
-
-    return {
-      key: `${slug}-${occurrence}`,
-      word,
-    }
-  })
-
   return (
     <span
       ref={setRectRef}
       className={cn(s.progressText, className)}
-      style={{
-        '--transition': transition,
-        ...style,
-      }}
+      style={{ '--transition': transition, ...style }}
     >
-      {wordsWithKeys.map(({ key, word }, index) => (
+      {wordsOf(children).map(({ key, word }, index) => (
         <Fragment key={key}>
           <span
             className={s.word}
             ref={(node) => {
-              if (!node) return
-              wordsRefs.current[index] = node
+              if (node) wordsRef.current[index] = node
             }}
-            style={{ opacity: 0.33 }}
+            style={{ opacity: FAINT }}
           >
             {word}
           </span>{' '}

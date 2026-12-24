@@ -34,39 +34,33 @@ export function useToast() {
   return context
 }
 
-function Provider({ children }: { children: ReactNode }) {
-  return (
-    <BaseToast.Provider>
-      <ToastContextWrapper>{children}</ToastContextWrapper>
-    </BaseToast.Provider>
-  )
-}
-
 function ToastContextWrapper({ children }: { children: ReactNode }) {
   const toastManager = BaseToast.useToastManager()
 
+  const say = (title: string, type: ToastType) => {
+    toastManager.add({ title, type })
+  }
+
   const toast = Object.assign(
-    (message: string, options?: ToastOptions) => {
-      toastManager.add({
-        title: message,
-        type: options?.type ?? 'default',
-      })
-    },
+    (message: string, options?: ToastOptions) =>
+      say(message, options?.type ?? 'default'),
     {
-      success: (message: string) => {
-        toastManager.add({ title: message, type: 'success' })
-      },
-      error: (message: string) => {
-        toastManager.add({ title: message, type: 'error' })
-      },
-      info: (message: string) => {
-        toastManager.add({ title: message, type: 'info' })
-      },
+      success: (message: string) => say(message, 'success'),
+      error: (message: string) => say(message, 'error'),
+      info: (message: string) => say(message, 'info'),
     }
   )
 
   return (
     <ToastContext.Provider value={{ toast }}>{children}</ToastContext.Provider>
+  )
+}
+
+function Provider({ children }: { children: ReactNode }) {
+  return (
+    <BaseToast.Provider>
+      <ToastContextWrapper>{children}</ToastContextWrapper>
+    </BaseToast.Provider>
   )
 }
 

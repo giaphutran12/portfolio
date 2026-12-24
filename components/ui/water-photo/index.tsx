@@ -3,10 +3,65 @@
 import cn from 'clsx'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { getGraphics, onGraphics } from '@/components/effects/field/signal'
+import { playFilm } from '@/components/ui/demo-clip'
 import { Image } from '@/components/ui/image'
+import { prefersStillness } from '@/lib/climb-start'
 import s from './water-photo.module.css'
 
 const NEAR = '400px 0px'
+
+function streamOf(image: HTMLImageElement): MediaStream | undefined {
+  if (!image.naturalWidth) return undefined
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  if (!(context && 'captureStream' in canvas)) return undefined
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const stream = canvas.captureStream()
+  context.drawImage(image, 0, 0)
+  return stream
+}
+
+class PhotoFilm {
+  private stream: MediaStream | undefined
+  private isNear = false
+  private readonly watcher = new IntersectionObserver(
+    ([entry]) => {
+      this.isNear = entry?.isIntersecting === true
+      this.follow()
+    },
+    { rootMargin: NEAR }
+  )
+
+  constructor(
+    private readonly image: HTMLImageElement,
+    private readonly video: HTMLVideoElement,
+    private readonly src: string
+  ) {
+    this.watcher.observe(video)
+    image.addEventListener('load', this.follow)
+  }
+
+  end() {
+    const { watcher, image, video, stream } = this
+    watcher.disconnect()
+    image.removeEventListener('load', this.follow)
+    video.pause()
+    video.srcObject = null
+    for (const track of stream?.getTracks() ?? []) track.stop()
+  }
+
+  private readonly follow = () => {
+    if (!this.isNear) return this.video.pause()
+    if (!this.stream) this.film()
+    if (this.stream) playFilm(this.video, `[photo] ${this.src} stays dry`)
+  }
+
+  private film() {
+    this.stream = streamOf(this.image)
+    if (this.stream) this.video.srcObject = this.stream
+  }
+}
 
 interface WaterPhotoProps {
   src: string
@@ -23,52 +78,9 @@ export function WaterPhoto({ src, alt, sizes, className }: WaterPhotoProps) {
   useEffect(() => {
     const image = imageRef.current
     const video = videoRef.current
-    if (!(hasGraphics && image && video)) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let stream: MediaStream | undefined
-    let isNear = false
-
-    const film = () => {
-      if (stream || !image.naturalWidth) return
-      const canvas = document.createElement('canvas')
-      const context = canvas.getContext('2d')
-      if (!(context && 'captureStream' in canvas)) return
-      canvas.width = image.naturalWidth
-      canvas.height = image.naturalHeight
-      stream = canvas.captureStream()
-      context.drawImage(image, 0, 0)
-      video.srcObject = stream
-    }
-    const follow = () => {
-      if (!isNear) {
-        video.pause()
-        return
-      }
-      film()
-      if (!stream) return
-      video.play().catch((error: unknown) => {
-        const reason = error instanceof Error ? error.name : 'unknown'
-        if (reason !== 'AbortError') {
-          console.warn(`[photo] ${src} stays dry: ${reason}`)
-        }
-      })
-    }
-    const watcher = new IntersectionObserver(
-      ([entry]) => {
-        isNear = entry?.isIntersecting === true
-        follow()
-      },
-      { rootMargin: NEAR }
-    )
-    watcher.observe(video)
-    image.addEventListener('load', follow)
-    return () => {
-      watcher.disconnect()
-      image.removeEventListener('load', follow)
-      video.pause()
-      video.srcObject = null
-      for (const track of stream?.getTracks() ?? []) track.stop()
-    }
+    if (!(hasGraphics && image && video) || prefersStillness()) return
+    const film = new PhotoFilm(image, video, src)
+    return () => film.end()
   }, [hasGraphics, src])
 
   return (

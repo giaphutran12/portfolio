@@ -43,67 +43,88 @@ function fonts(): Promise<unknown>[] {
   )
 }
 
-export function Count() {
-  useEffect(() => {
-    const root = document.documentElement
-    const cover = document.querySelector<HTMLElement>('[data-cover]')
-    if (!(cover && root.dataset.opening === 'yes')) return
-    const startedAt = performance.getEntriesByName('opening')[0]?.startTime ?? 0
-    const ready: Ready = { fonts: 0, pictures: 0, koi: 0 }
+const isWithoutKoi = () => knowsGraphics() && !getGraphics()
+
+function rememberOpened() {
+  try {
+    sessionStorage.setItem('opened', 'yes')
+  } catch {
+    console.info('[opening] no session storage, it will show again')
+  }
+}
+
+class Counting {
+  private readonly startedAt =
+    performance.getEntriesByName('opening')[0]?.startTime ?? 0
+  private readonly ready: Ready = { fonts: 0, pictures: 0, koi: 0 }
+  private readonly forgetKoi: () => void
+  private frame = 0
+  private fading = 0
+  private shown = 0
+  private last = this.startedAt
+
+  constructor(private readonly cover: HTMLElement) {
+    const { ready } = this
     countIn(fonts(), (share) => {
       ready.fonts = share
     })
     countIn(firstPictures(), (share) => {
       ready.pictures = share
     })
-    const forgetKoi = onKoiProgress((share) => {
+    this.forgetKoi = onKoiProgress((share) => {
       ready.koi = Math.max(ready.koi, share)
     })
+    this.frame = requestAnimationFrame(this.step)
+  }
 
-    let frame = 0
-    let fading = 0
-    let shown = 0
-    let last = startedAt
+  end() {
+    cancelAnimationFrame(this.frame)
+    window.clearTimeout(this.fading)
+    this.forgetKoi()
+  }
 
-    const open = (age: number) => {
-      const late = shareOf(ready) < 0.999 ? `, waited for ${missing()}` : ''
-      console.info(`[opening] open after ${Math.round(age)} ms${late}`)
-      try {
-        sessionStorage.setItem('opened', 'yes')
-      } catch {
-        console.info('[opening] no session storage, it will show again')
-      }
-      root.dataset.opening = 'done'
-      fading = window.setTimeout(() => {
-        delete root.dataset.opening
-      }, OPENS_MS)
-    }
-    const missing = () =>
-      Object.entries(ready)
-        .filter(([, share]) => share < 1)
-        .map(([name]) => name)
-        .join(', ')
+  private readonly step = (now: number) => {
+    if (isWithoutKoi()) this.ready.koi = 1
+    this.shown = climb({
+      shown: this.shown,
+      ready: shareOf(this.ready),
+      age: now - this.startedAt,
+      step: Math.min(MOST_STEP, now - this.last),
+    })
+    this.last = now
+    this.cover.style.setProperty('--share', this.shown.toFixed(4))
+    if (this.shown >= 1) this.open(now - this.startedAt)
+    else this.frame = requestAnimationFrame(this.step)
+  }
 
-    const step = (now: number) => {
-      if (knowsGraphics() && !getGraphics()) ready.koi = 1
-      const age = now - startedAt
-      shown = climb({
-        shown,
-        ready: shareOf(ready),
-        age,
-        step: Math.min(MOST_STEP, now - last),
-      })
-      last = now
-      cover.style.setProperty('--share', shown.toFixed(4))
-      if (shown >= 1) open(age)
-      else frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(fading)
-      forgetKoi()
-    }
+  private open(age: number) {
+    const { dataset } = document.documentElement
+    console.info(
+      `[opening] open after ${Math.round(age)} ms${this.lateWords()}`
+    )
+    rememberOpened()
+    dataset.opening = 'done'
+    this.fading = window.setTimeout(() => {
+      delete dataset.opening
+    }, OPENS_MS)
+  }
+
+  private lateWords(): string {
+    if (shareOf(this.ready) >= 0.999) return ''
+    const missing = Object.entries(this.ready)
+      .filter(([, share]) => share < 1)
+      .map(([name]) => name)
+    return `, waited for ${missing.join(', ')}`
+  }
+}
+
+export function Count() {
+  useEffect(() => {
+    const cover = document.querySelector<HTMLElement>('[data-cover]')
+    const isOpening = document.documentElement.dataset.opening === 'yes'
+    if (!(cover && isOpening)) return
+    const counting = new Counting(cover)
+    return () => counting.end()
   }, [])
 
   return null

@@ -36,50 +36,35 @@ export function Fold({
   parallax = true,
   ...props
 }: FoldProps) {
-  const foldRef = useRef<HTMLDivElement | null>(null)
   const { height: windowHeight = 0 } = useWindowSize()
-  const [setRectRef, rect] = useRect({})
+  const [setRectRef, { top = 0, bottom = 0 }] = useRect({})
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const stickyRef = useRef<HTMLDivElement>(null)
 
-  const overlayRef = useRef<HTMLDivElement>(null!)
-  const stickyRef = useRef<HTMLDivElement>(null!)
+  const showProgress = (progress: number) => {
+    for (const { current } of [overlayRef, stickyRef]) {
+      current?.style.setProperty('--progress', String(progress))
+    }
+  }
 
   useScrollTrigger({
-    start: `${rect.top ?? 0} top`,
-    end: `${(rect.top ?? 0) + windowHeight} top`,
+    start: `${top} top`,
+    end: `${top + windowHeight} top`,
     disabled: disabled || type === 'bottom',
-    onProgress: ({ progress }) => {
-      if (overlayRef.current) {
-        overlayRef.current.style.setProperty('--progress', String(1 - progress))
-      }
-
-      if (stickyRef.current) {
-        stickyRef.current.style.setProperty('--progress', String(1 - progress))
-      }
-    },
+    onProgress: ({ progress }) => showProgress(1 - progress),
   })
 
   useScrollTrigger({
-    start: `${(rect.bottom ?? 0) - windowHeight} bottom`,
-    end: `${rect.bottom ?? 0} bottom`,
+    start: `${bottom - windowHeight} bottom`,
+    end: `${bottom} bottom`,
     disabled: disabled || type === 'top',
-    onProgress: ({ progress }) => {
-      if (overlayRef.current) {
-        overlayRef.current.style.setProperty('--progress', String(progress))
-      }
-
-      if (stickyRef.current) {
-        stickyRef.current.style.setProperty('--progress', String(progress))
-      }
-    },
+    onProgress: ({ progress }) => showProgress(progress),
   })
 
   return (
     <FoldContext.Provider value={true}>
       <div
-        ref={(node) => {
-          foldRef.current = node
-          setRectRef(node)
-        }}
+        ref={setRectRef}
         className={cn(
           s.fold,
           disabled && s.isDisabled,
@@ -91,7 +76,7 @@ export function Fold({
         )}
         {...props}
       >
-        <div className={cn(s.sticky)} ref={stickyRef}>
+        <div className={s.sticky} ref={stickyRef}>
           {children}
         </div>
         <div className={s.overlay} ref={overlayRef} />
