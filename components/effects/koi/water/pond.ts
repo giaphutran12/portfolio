@@ -145,7 +145,6 @@ export class Pond {
     Shader
   >
   filmPictures = new Map<Film['media'], FilmPicture>()
-  private clock = 0
 
   /** Starts all shaders. Nothing may be drawn before they are ready. */
   constructor(gl: WebGL2RenderingContext, river: River) {
@@ -225,7 +224,6 @@ export class Pond {
   ) {
     const { gl, waves, traces, size } = this
     if (!(waves && traces && this.pushes)) return
-    this.clock += 1 / 60
     this.splat(
       this.pushes,
       pushes.map(([x, y, reach, bow]) => [x, y - top, reach, 0, 0, 0, bow, 0])
@@ -264,7 +262,7 @@ export class Pond {
       size: [size.width, size.height],
       texel: [1 / old.width, 1 / old.height],
       shift: shift / size.height,
-      clock: this.clock,
+      clock: this.water.clock,
       fall: current / 60,
     })
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -419,7 +417,7 @@ export class Pond {
       top: look.top,
       ...paper,
       ...this.holes(look.floats),
-      clock: this.clock,
+      clock: this.water.clock,
       tidy: look.tidy,
       ...shadowOf(look),
     })
@@ -511,8 +509,8 @@ export class Pond {
     if (!maps) return
     const picture = this.filmPictures.get(media) ?? this.newFilm(media)
     if (!this.refresh(film, picture)) return
-    picture.since ??= this.clock
-    const yields = rise(0, PICTURE_YIELDS, this.clock - picture.since)
+    picture.since ??= this.water.clock
+    const yields = rise(0, PICTURE_YIELDS, this.water.clock - picture.since)
     const isPhoto = media instanceof HTMLImageElement
     const wide = isPhoto
       ? media.naturalWidth / media.naturalHeight
@@ -560,7 +558,7 @@ export class Pond {
       ink: this.ink,
       trace: traces[0],
       brush: this.brush,
-      clock: this.clock,
+      clock: this.water.clock,
       size: [size.width, size.height],
       ratio: size.ratio,
       top: look.top,

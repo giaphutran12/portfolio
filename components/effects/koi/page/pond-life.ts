@@ -104,10 +104,7 @@ export class PondLife {
   private traces: Trace[] = []
   private lastTrace = 0
   private rings: Ring[] = []
-  /** Ink that falls into the water in the next tick. */
-  drips: Drip[] = []
   pointer: { x: number; y: number; at: number } | null = null
-  private bands: Band[] = []
   /** The hero is at the bottom, and the reader comes to the fall from below. */
   private readonly climbs = isClimbing()
   /** With water from the very top there is a little river there already. */
@@ -369,8 +366,8 @@ export class PondLife {
   }
 
   private takeDrips(swimmers: readonly Swimmer[]): Drip[] {
-    const { drips, world } = this
-    this.drips = []
+    const { world } = this
+    const drips: Drip[] = []
     for (const crumb of world.foodPieces) {
       if (!crumb.isEaten) drips.push([crumb.x, crumb.y, 7, 0.42])
     }
@@ -445,7 +442,7 @@ export class PondLife {
       most: pond.size.height,
     })
     pond.forgetFilms(new Set(films.map(({ media }) => media)))
-    this.bands = this.findBands(top)
+    const bands = this.findBands(top)
 
     // Everything is read by now. From here on the page is only written to.
     const near: { words: Words; box: Box }[] = []
@@ -472,7 +469,7 @@ export class PondLife {
         share,
         ahead,
         floats,
-        bands: this.bands,
+        bands,
         quiet: [...quiet, ...floats, ...films],
         tidy: world.isFlying || world.isLate ? TIDY : 0,
         films,
