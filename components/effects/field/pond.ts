@@ -18,7 +18,6 @@ const CALM_FRAME_GAP_MS = 30
 /** The most steps of one frame. After a hitch the water skips ahead. */
 const MOST_STEPS = 8
 const STEPS_PER_CURRENT = 2
-/** Share of the scroll that reaches lines on the floor of the pond. */
 const SCROLL_SHARE = 0.3
 
 /** How long a finger rests before it sends a ring, and between rings. */
@@ -28,7 +27,6 @@ const REST_STRENGTH = 0.34
 const OPENING_MS = 350
 const OPENING_STRENGTH = 0.8
 
-/** Shares of the way down between which each part fades. */
 const LINES_FADE = [0.02, 0.42] as const
 const SMOKE_FADES = [0.2, 0.8] as const
 const WATER_CALMS = [0.35, 1] as const
@@ -53,7 +51,6 @@ const isAddressBar = (before: FieldSize, after: FieldSize) =>
   after.width === before.width &&
   Math.abs(after.height / before.height - 1) < 0.2
 
-/** Water with ink in it, and the gold lines on its floor. */
 export class Pond extends Field {
   readonly name = 'webgl'
   readonly programs: readonly Program[]

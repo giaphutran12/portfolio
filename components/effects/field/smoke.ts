@@ -99,10 +99,9 @@ const PRESSURE_STEPS = 14
 const SWIRL = 15
 const SLIDE = 70
 const SINK = 26
-/** Seconds until most of it is gone. */
-const CURRENT_LIFE = 1 / 1.05
-const INK_LIFE = 1 / 0.62
-const WARMTH_LIFE = 1 / 1.6
+const CURRENT_LIFE_SECONDS = 1 / 1.05
+const INK_LIFE_SECONDS = 1 / 0.62
+const WARMTH_LIFE_SECONDS = 1 / 1.6
 /** How much ink hangs in water nobody touches. */
 const TRACE = 0.1
 
@@ -213,7 +212,7 @@ export class Smoke {
   private carryCurrent(seconds: number) {
     const { velocity, scratch } = this.tanks
     const { texel } = scratch
-    const keep = leftAfter(seconds, CURRENT_LIFE)
+    const keep = leftAfter(seconds, CURRENT_LIFE_SECONDS)
     this.shaders.advect.advance(
       { velocity, texel, dt: seconds, keep },
       velocity
@@ -224,7 +223,9 @@ export class Smoke {
     const { velocity, ink, scratch } = this.tanks
     const { texel } = scratch
     const trace = TRACE * (1 - leaving)
-    const keep = [INK_LIFE, WARMTH_LIFE].map((life) => leftAfter(seconds, life))
+    const keep = [INK_LIFE_SECONDS, WARMTH_LIFE_SECONDS].map((life) =>
+      leftAfter(seconds, life)
+    )
     this.shaders.carry.advance(
       {
         velocity,

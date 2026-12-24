@@ -16,7 +16,6 @@ const SWIMMER_FRAMES_A_SECOND = 60
 const SWIMMER_MARGIN = 60
 const RING_LIFE_SECONDS = 0.7
 
-/** Everything that touches the water, shared out over the steps of a frame. */
 export class Touches {
   private rings: { at: Point; strength: number; age: number }[] = []
   private swims: Piece[] = []
@@ -43,7 +42,6 @@ export class Touches {
     this.swims = []
   }
 
-  /** The marks of the next `count` steps, one entry for each. */
   take(count: number, firstStep: number, height: number): Marks[] {
     if (count <= 0) return []
     const path = this.finger.take(count * STEP)

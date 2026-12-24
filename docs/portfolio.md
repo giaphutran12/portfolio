@@ -94,9 +94,17 @@ is no smoke in the header or the footer: Edward found it too busy.
 
 | File | What |
 |------|------|
-| `wireframe.ts` | The gold lines as cloth on springs. Scrolling shoves them, and without real graphics the pointer too. |
-| `ribbons.ts` | Draws the lines. |
-| `plain.ts` | Draws the lines without WebGL. |
+| `field.ts` | `Field`: the loop, the pointer and the scroll. It is asleep, awake or lost (the graphics card went away). |
+| `pond.ts` | `Pond`, a `Field` with a graphics card: what moves when, how strong it is on the way down, what a slow device gives up. One drop opens it, and a resting finger rings now and then. |
+| `cloth.ts` | `Cloth`, a `Field` without a graphics card: only the gold lines. |
+| `touches.ts`, `stroke.ts`, `hand.ts` | The finger, the koi and the drops as plain numbers: the path they went, cut into steps, and what each step does to the water. No canvas in here. |
+| `surface.ts`, `smoke.ts` | The water's height and slope, and the ink with the current that carries it. |
+| `light.ts` | The shader that lights both as one thing. |
+| `wireframe.ts`, `noise.ts` | The gold lines as cloth on springs. Scrolling shoves them, and without real graphics the pointer too. |
+| `brush.ts`, `ribbons.ts`, `strips.ts` | `strips.ts` draws strips of triangles. A brush mark and a gold line are two descriptions of one. Neither shows behind the navigation bar. |
+| `open-field.ts`, `worker.ts` | Pick `Pond` or `Cloth`, and pass on what the page says. |
+| `live-layer.ts`, `layer.ts`, `place.ts` | The page's side: what it tells the worker, the still picture, and where on the page the reader is. |
+| `replay.test.ts` | One visit with a fixed clock, dice and size, on a computer and a phone. Every number sent to the graphics card is summed by name. After a wanted change run it with `-u` and read the difference. |
 | `signal.ts` | Tells the koi and the opening whether this device has real graphics, and carries the koi's positions back so the lines part around them. |
 | `speed-test.ts` | Times a small drawing job. Over 14 ms, five times in a row, means no real graphics card, so no koi. Past 120 ms it does not ask twice. |
 

@@ -36,7 +36,6 @@ interface Look {
 export interface Pusher {
   x: number
   y: number
-  /** Pixels since the last frame. */
   vx: number
   vy: number
   strength: number

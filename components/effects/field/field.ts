@@ -10,7 +10,6 @@ const LONGEST_CLOCK_STEP_MS = 100
 const MOST_SCROLL = 90
 
 export interface FieldOptions {
-  /** Uses the graphics even where they are slow or only pretended. */
   canForce: boolean
   small: boolean
   seed: number
@@ -19,13 +18,10 @@ export interface FieldOptions {
 export interface Frame {
   now: number
   elapsedMs: number
-  /** The same, but short enough for one step after a hitch. */
   stepMs: number
-  /** Nobody touched it for a while. */
   isCalm: boolean
 }
 
-/** What lies behind the top of the page. Each way to draw it is a child. */
 export abstract class Field {
   abstract readonly name: string
   protected readonly finger = new Finger()
@@ -63,7 +59,6 @@ export abstract class Field {
     this.touch()
   }
 
-  /** A tap. */
   drop(_x: number, _y: number) {
     this.touch()
   }

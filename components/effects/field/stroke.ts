@@ -86,7 +86,6 @@ export class Finger {
   private path: Piece[] = []
   private way: Point | null = null
 
-  /** Every place it was since the last report: x, y, x, y, oldest first. */
   trace(places: readonly number[], now: number) {
     for (let i = 0; i + 1 < places.length; i += 2) {
       const to = { x: places[i] ?? 0, y: places[i + 1] ?? 0 }

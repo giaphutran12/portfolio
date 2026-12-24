@@ -44,7 +44,6 @@ export const KOI: Touch = {
 
 interface Motion {
   touch: Touch
-  /** Pixels a second. */
   speed: number
   clock: number
   height: number
@@ -58,7 +57,7 @@ const RIPPLES_A_SECOND = 4.4
 const DROP_RADIUS = 7
 const DROP_PUSH = 0.62
 const DROP_BEATS = 5.4
-const DROP_LIFE = 0.2
+const DROP_LIFE_SECONDS = 0.2
 /** Share of its own speed a touch gives to the water. */
 const DRAG = 0.55
 
@@ -110,7 +109,6 @@ function inkOf(run: readonly Piece[], { touch, speed }: Motion) {
   }))
 }
 
-/** The marks of one step of a touch that went along `run`. */
 export function wakeOf(run: readonly Piece[], motion: Motion): Marks {
   return {
     press: pressOf(run, motion),
@@ -126,7 +124,7 @@ export function dropMark(at: Point, age: number, strength: number): Mark {
     from: at,
     to: at,
     radius: DROP_RADIUS,
-    one: DROP_PUSH * strength * beat * leftAfter(age, DROP_LIFE),
+    one: DROP_PUSH * strength * beat * leftAfter(age, DROP_LIFE_SECONDS),
     two: age < STEP ? 0.5 * strength : 0,
     three: 1,
   }

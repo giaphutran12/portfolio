@@ -1,6 +1,5 @@
 export type Size = [width: number, height: number]
 
-/** Something to draw on. The canvas has no frame of its own. */
 export interface Area {
   frame: WebGLFramebuffer | null
   width: number
@@ -176,7 +175,6 @@ export class Target implements Area {
   }
 }
 
-/** One to read from while the other is written. */
 export class DoubleTarget {
   read: Target
   write: Target
