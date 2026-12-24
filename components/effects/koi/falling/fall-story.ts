@@ -48,44 +48,38 @@ export const ease = (share: number) => {
   return t * t * t * (t * (t * 6 - 15) + 10)
 }
 
-export const partOf = (at: number, slice: Slice) => {
-  const [start, end] = SLICES[slice]
-  return ease((at - start) / (end - start))
+export const easeBetween = (start: number, end: number, at: number) =>
+  ease((at - start) / (end - start))
+
+export const partOf = (at: number, slice: Slice) =>
+  easeBetween(...SLICES[slice], at)
+
+type Marks = readonly (readonly [at: number, value: number])[]
+
+/** How steep the values are at a mark. Level at both ends and at every turn. */
+function slopeAt(marks: Marks, k: number): number {
+  const [last, here, next] = [marks[k - 1], marks[k], marks[k + 1]]
+  if (!(last && here && next)) return 0
+  const before = (here[1] - last[1]) / (here[0] - last[0])
+  const after = (next[1] - here[1]) / (next[0] - here[0])
+  return before * after <= 0 ? 0 : (2 * before * after) / (before + after)
 }
 
 /** A value at any place between a few marks, smooth through all of them. */
-export function through(
-  marks: readonly (readonly [at: number, value: number])[],
-  at: number
-): number {
-  const [first] = marks
-  const last = marks.at(-1)
-  if (!(first && last)) return 0
-  if (at <= first[0]) return first[1]
-  if (at >= last[0]) return last[1]
-  let i = 0
-  while (i < marks.length - 2 && (marks[i + 1]?.[0] ?? 0) <= at) i++
-  const a = marks[i] ?? first
-  const b = marks[i + 1] ?? last
-  const slope = (k: number) => {
-    const p = marks[k - 1]
-    const c = marks[k]
-    const n = marks[k + 1]
-    if (!(p && c && n)) return 0
-    const before = (c[1] - p[1]) / (c[0] - p[0])
-    const after = (n[1] - c[1]) / (n[0] - c[0])
-    if (before * after <= 0) return 0
-    return (2 * before * after) / (before + after)
-  }
-  const wide = b[0] - a[0]
-  const t = (at - a[0]) / wide
+export function through(marks: Marks, at: number): number {
+  const i = marks.findLastIndex(([start]) => start <= at)
+  const [from, to] = [marks[i], marks[i + 1]]
+  if (!from) return marks[0]?.[1] ?? 0
+  if (!to) return from[1]
+  const wide = to[0] - from[0]
+  const t = (at - from[0]) / wide
   const t2 = t * t
   const t3 = t2 * t
   return (
-    (2 * t3 - 3 * t2 + 1) * a[1] +
-    (t3 - 2 * t2 + t) * wide * slope(i) +
-    (-2 * t3 + 3 * t2) * b[1] +
-    (t3 - t2) * wide * slope(i + 1)
+    (2 * t3 - 3 * t2 + 1) * from[1] +
+    (t3 - 2 * t2 + t) * wide * slopeAt(marks, i) +
+    (-2 * t3 + 3 * t2) * to[1] +
+    (t3 - t2) * wide * slopeAt(marks, i + 1)
   )
 }
 
