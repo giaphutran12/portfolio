@@ -17,11 +17,16 @@ export type Uniforms = Record<string, IUniform>
 
 export type PaintedMesh = Mesh<BufferGeometry, RawShaderMaterial>
 
+export interface PictureArea {
+  size: readonly [number, number]
+  /** The page pixel at the top edge of the picture. */
+  top: number
+}
+
 export interface Look {
   vertex: string
   fragment: string
   uniforms: Uniforms
-  /** Hair and food do not hide what is painted after them. */
   isSoft?: boolean
 }
 
@@ -33,7 +38,6 @@ export function setValues(uniforms: Uniforms, values: Record<string, unknown>) {
   }
 }
 
-/** `swell` pushes the skin out by so many pixels, for the black around it. */
 export function paintedMesh(
   shape: BufferGeometry,
   { vertex, fragment, uniforms, isSoft = false }: Look,

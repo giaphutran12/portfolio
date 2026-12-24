@@ -7,7 +7,6 @@ import { strokesShape } from './painter-shapes'
 const MOST_STROKES = 260
 const GROWN_ENOUGH = 0.02
 
-/** How the shader paints a stroke. */
 const STROKE_KIND = { lock: 0, whisker: 1, fin: 2 } as const
 
 interface Stroke {
@@ -19,7 +18,6 @@ interface Stroke {
   /** Where between the two strands a lock lies. */
   lane?: number
   long?: number
-  /** Which ray of the fin. */
   ray?: number
 }
 
@@ -33,7 +31,6 @@ export class SoftStrokes {
   readonly shape: InstancedBufferGeometry = strokesShape(MOST_STROKES)
   private count = 0
 
-  /** `firstRope` is the row where the strands of this animal begin. */
   list(body: AnimalBody, firstRope: number) {
     this.count = 0
     for (const { group, row } of body.groups()) {

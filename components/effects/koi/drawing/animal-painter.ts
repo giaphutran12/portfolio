@@ -21,6 +21,7 @@ import { NumbersBetweenTicks } from './numbers-between-ticks'
 import type { Shape } from './packed-shapes'
 import { type PaintBox, PaintedAnimal } from './painted-animal'
 import { PaintedFood } from './painted-food'
+import type { PictureArea } from './painter-materials'
 import { furShape, headShapeOf, legShapeOf, tubeShape } from './painter-shapes'
 
 const MOST_ROWS = { bones: 10, ropes: 208 } as const
@@ -54,12 +55,6 @@ class SheetForThree extends NumbersBetweenTicks {
     this.mixRows(rows, share)
     this.texture.needsUpdate = true
   }
-}
-
-export interface PictureArea {
-  size: readonly [number, number]
-  /** The page pixel at the top edge of the picture. */
-  top: number
 }
 
 function openRenderer(gl: WebGL2RenderingContext) {

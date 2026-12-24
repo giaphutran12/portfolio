@@ -48,7 +48,7 @@ export class Shader {
   readonly gl: WebGL2RenderingContext
   readonly program: WebGLProgram
   private slots: Map<string, Slot> | null = null
-  parts: WebGLShader[]
+  private readonly parts: WebGLShader[]
 
   constructor(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
     this.gl = gl
@@ -75,26 +75,33 @@ export class Shader {
   /** Reads the names of its values. Waits if the card is not done. */
   open(): Map<string, Slot> {
     if (this.slots) return this.slots
-    const { gl, program, parts } = this
+    const { gl, parts } = this
     started.get(gl)?.delete(this)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      const reasons = parts.map((part) => gl.getShaderInfoLog(part) ?? '')
-      throw new Error(
-        `shader did not link: ${gl.getProgramInfoLog(program)} ${reasons.join(' ')}`
-      )
-    }
+    this.throwIfUnlinked()
     for (const part of parts) gl.deleteShader(part)
+    this.slots = this.readSlots()
+    return this.slots
+  }
+
+  private throwIfUnlinked() {
+    const { gl, program, parts } = this
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) return
+    const reasons = parts.map((part) => gl.getShaderInfoLog(part) ?? '')
+    throw new Error(
+      `shader did not link: ${gl.getProgramInfoLog(program)} ${reasons.join(' ')}`
+    )
+  }
+
+  private readSlots() {
+    const { gl, program } = this
     const slots = new Map<string, Slot>()
     const count: number = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS)
     for (let i = 0; i < count; i++) {
       const info = gl.getActiveUniform(program, i)
       if (!info) continue
-      slots.set(info.name.replace('[0]', ''), {
-        place: gl.getUniformLocation(program, info.name),
-        type: info.type,
-      })
+      const place = gl.getUniformLocation(program, info.name)
+      slots.set(info.name.replace('[0]', ''), { place, type: info.type })
     }
-    this.slots = slots
     return slots
   }
 

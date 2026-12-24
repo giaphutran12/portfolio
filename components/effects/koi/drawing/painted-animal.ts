@@ -7,11 +7,11 @@ import {
 } from '@/components/effects/koi/body/animal-body'
 import { BONES } from '@/components/effects/koi/body/leg-skeleton'
 import { chance, mix } from '@/components/effects/koi/shared/numbers'
-import type { PictureArea } from './animal-painter'
 import * as hair from './hair-shaders'
 import {
   type Look,
   type PaintedMesh,
+  type PictureArea,
   paintedMesh,
   setValues,
   type Uniforms,
@@ -22,7 +22,6 @@ import * as skin from './skin-shaders'
 /** Black around everything, so a coil stands clear of the one behind it. */
 const OUTLINE_PX = 1.3
 
-/** What all animals share: their shapes, the brush, and the numbers of all bodies. */
 export interface PaintBox {
   tube: BufferGeometry
   head: BufferGeometry
@@ -65,7 +64,6 @@ const outlined = (shape: BufferGeometry, look: Look) => [
   paintedMesh(shape, look),
 ]
 
-/** The parts one animal is painted from. */
 export class PaintedAnimal {
   readonly meshes: readonly PaintedMesh[]
   private readonly body: AnimalBody
@@ -114,14 +112,12 @@ export class PaintedAnimal {
     for (const mesh of this.meshes) mesh.visible = false
   }
 
-  /** Takes note of the head and the legs, once a tick. */
   record(hasJumped: boolean) {
     const now = poseOf(this.body)
     this.before = hasJumped ? now : (this.now ?? now)
     this.now = now
   }
 
-  /** Lays it out between the last two ticks. `row` and `firstRope` are its places in the sheets. */
   place(
     { size, top }: PictureArea,
     { row, firstRope }: { row: number; firstRope: number },
@@ -131,7 +127,8 @@ export class PaintedAnimal {
     setValues(this.uniforms, { size, top, row })
     this.showGrowth()
     this.strokes.list(this.body, firstRope)
-    const { now, before } = this
+    const now = this.now
+    const before = this.before
     if (!(now && before)) return
     this.poseHead(before, now, share)
     for (const [i, leg] of this.legs.entries()) {

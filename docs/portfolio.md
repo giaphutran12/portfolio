@@ -180,14 +180,17 @@ All sizes are in pixels of a sheet 2688 by 1520.
 | `falling/fall-scene.ts` | One number (the scroll) in, the whole pose out, and the camera. |
 | `body/growth.ts` | What a koi has, what a dragon has, and how wide the body is along its length. |
 | `body/leg.ts`, `body/leg-skeleton.ts` | One leg mesh used four times, on joints with limits (`LIMITS`). |
-| `drawing/animal-shaders.ts` | The one brush: every shader of body, head, legs, fins and hair. Light only decides between paint and bare ground. |
-| `drawing/animal-painter.ts` | Three.js draws the animal into a picture. It shares the canvas and the graphics context with the water. |
+| `drawing/skin-shaders.ts`, `drawing/hair-shaders.ts`, `drawing/shader-parts.ts` | The one brush: every shader of body, head and legs, of fins, hair and food, and what they share. Light only decides between paint and bare ground. |
+| `drawing/animal-painter.ts` | Three.js draws the animals into a picture. It shares the canvas and the graphics context with the water. |
+| `drawing/painted-animal.ts`, `drawing/painted-food.ts` | What one animal is painted from and how its parts are posed between two ticks, and the food, which is painted last because it lies over all of them. Hair and food do not hide what is painted after them. |
+| `drawing/painter-shapes.ts`, `drawing/painter-strokes.ts`, `drawing/painter-materials.ts` | The meshes, the list of soft strokes (fins, whiskers, mane), and how a shape becomes a mesh. |
 | `drawing/packed-shapes.ts` | Packs and unpacks the baked meshes. |
 
 - The two meshes come from Blender (`lib/scripts/beast/head.glb`, `leg4.glb`).
   After a change run `bun lib/scripts/beast/bake.ts`. It writes
   `public/pond/dragon-head.bin` and `dragon-leg.bin`, 326 KB together. Every
   corner of the head also has a home on the head of the koi, so it grows out of it.
+  `lib/scripts/beast/bake.test.ts` bakes them again and compares them with the committed files.
 - `falling/fall-scene.test.ts` checks 200 steps of the scroll: one spine without gaps, length
   only by growth, the body on the path of the head, no bend tighter than 1.2 body
   widths, four legs with four claws and natural joints, no foot inside the body,

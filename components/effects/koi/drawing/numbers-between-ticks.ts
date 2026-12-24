@@ -1,10 +1,8 @@
 import type { Rows } from '@/components/effects/koi/body/animal-body'
 import { mix } from '@/components/effects/koi/shared/numbers'
 
-/** Rows of numbers for the card, four to a cell, and where they stood one tick earlier. */
 export class NumbersBetweenTicks implements Rows {
   readonly width: number
-  /** The numbers of this tick. */
   data: Float32Array<ArrayBuffer>
   readonly mixed: Float32Array<ArrayBuffer>
   private before: Float32Array<ArrayBuffer>

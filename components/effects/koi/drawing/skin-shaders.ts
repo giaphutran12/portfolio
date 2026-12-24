@@ -170,11 +170,9 @@ void main() {
   gl_Position = onCanvas(place, swell > 0.0 ? unit * 2.2 : 0.0);
 }`
 
-/** The middle of the eyes, in units of the body. */
-const EYE_AT = [1.13, -0.43, 0.42] as const
-
 export const HEAD_FRAGMENT = `
-const vec3 EYE = vec3(${EYE_AT.join(', ')});
+/** The middle of the eyes, in units of the body. */
+const vec3 EYE = vec3(1.13, -0.43, 0.42);
 in vec3 normal_;
 in vec3 fish;
 in vec3 made;

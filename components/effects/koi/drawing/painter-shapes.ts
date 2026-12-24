@@ -10,7 +10,6 @@ import type { Shape } from './packed-shapes'
 
 /** Tufts of hair on the body: hard ones on the back and the edges, soft ones between. */
 const TUFTS = { ridge: 260, edges: 760, locks: 420 } as const
-const BACK = Math.PI / 2
 
 type ColumnPlan = readonly [name: string, isShare: boolean]
 
@@ -77,7 +76,6 @@ export const tubeShape = () => gridInto(new BufferGeometry(), 300, 20, 0)
 const stripShape = (steps: number) =>
   gridInto(new InstancedBufferGeometry(), steps, 1, -1)
 
-/** Room for so many copies. Which of them are drawn is told every frame. */
 function addCopies(
   shape: InstancedBufferGeometry,
   most: number,
@@ -110,7 +108,6 @@ export function foodShape(most: number): InstancedBufferGeometry {
 }
 
 interface Tuft {
-  /** Where along the body, and where around it. */
   share: number
   turn: number
   long: number
@@ -121,12 +118,15 @@ interface Tuft {
   isSoft?: boolean
 }
 
+const aroundTheBack = (seed: number, spread: number) =>
+  Math.PI / 2 + (chance(seed) - 0.5) * spread
+
 function ridgeTuft(i: number): Tuft {
   const wild = chance(i * 1.37)
   const big = i % 3 === 0 ? 1 : 0.6
   return {
     share: 0.012 + 0.95 * ((i + wild * 0.7) / TUFTS.ridge),
-    turn: BACK + (chance(i * 4.7) - 0.5) * 0.7,
+    turn: aroundTheBack(i * 4.7, 0.7),
     long: big * mix(1.05, 1.6, chance(i * 2.9)),
     wide: mix(0.16, 0.27, wild) * (0.55 + 0.45 * big),
     sweep: mix(0.56, 0.74, chance(i * 5.3)),
@@ -155,7 +155,7 @@ function softLock(i: number): Tuft {
   const side = i % 3 === 1 ? 1 : -1
   return {
     share: 0.015 + 0.93 * ((i + wild) / TUFTS.locks),
-    turn: isEdge ? side : BACK + (chance(i * 3.9) - 0.5) * 0.9,
+    turn: isEdge ? side : aroundTheBack(i * 3.9, 0.9),
     long: mix(1.3, 2.3, chance(i * 6.7)) * (i % 3 === 2 ? 0.7 : 1),
     wide: mix(0.07, 0.13, wild),
     sweep: mix(0.8, 0.94, chance(i * 4.3)),

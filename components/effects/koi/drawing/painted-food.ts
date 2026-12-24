@@ -1,18 +1,22 @@
 import type { InstancedBufferAttribute, Texture } from 'three'
 import type { DrawnFood } from '@/components/effects/koi/shared/food'
 import { mix } from '@/components/effects/koi/shared/numbers'
-import type { PictureArea } from './animal-painter'
 import * as ink from './hair-shaders'
-import { paintedMesh, setValues, type Uniforms } from './painter-materials'
+import {
+  type PaintedMesh,
+  type PictureArea,
+  paintedMesh,
+  setValues,
+  type Uniforms,
+} from './painter-materials'
 import { foodShape } from './painter-shapes'
 
 const MOST_FOOD = 12
 
-/** Grains and pearls, between where they were and where they are. */
 export class PaintedFood {
   private readonly shape = foodShape(MOST_FOOD)
   private readonly uniforms: Uniforms
-  readonly mesh: ReturnType<typeof paintedMesh>
+  readonly mesh: PaintedMesh
   private now: readonly DrawnFood[] = []
   private before: readonly DrawnFood[] = []
 
