@@ -129,7 +129,7 @@ interface Puppet {
   before: Pose | null
 }
 
-export interface View {
+export interface PictureArea {
   size: readonly [number, number]
   /** The page pixel at the top edge of the picture. */
   top: number
@@ -436,7 +436,7 @@ export class Painter {
    * Paints between the last two ticks: at `share` 0 the one before, at 1 the
    * last one. Leaves the graphics card as if nothing had been set.
    */
-  draw(figures: readonly AnimalBody[], { size, top }: View, share = 1) {
+  draw(figures: readonly AnimalBody[], { size, top }: PictureArea, share = 1) {
     const { renderer, target, bones, ropes, puppets } = this
     if (!target) return
     for (const [figure, { meshes }] of puppets) {
@@ -474,7 +474,12 @@ export class Painter {
     renderer.resetState()
   }
 
-  private serve(size: View['size'], top: number, share: number, clock: number) {
+  private serve(
+    size: PictureArea['size'],
+    top: number,
+    share: number,
+    clock: number
+  ) {
     const { meal, mealBefore, food } = this
     const { mesh, shape, look } = food
     mesh.visible = meal.length > 0
