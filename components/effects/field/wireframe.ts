@@ -1,4 +1,4 @@
-import { Noise } from './noise'
+import { makeNoise, type Noise } from './noise'
 
 const LINE_GAP = 10
 /** On the floor of the pond: fewer lines, wound into loose knots. */
@@ -36,7 +36,7 @@ export class Wireframe {
   vertices = new Float32Array(0)
   shift = new Float32Array(0)
   time = 0
-  noise = new Noise(Math.random())
+  noise: Noise = makeNoise(Math.random())
   speed = new Float32Array(0)
   private look: { gap: number; sway: number; turns: number }
 
@@ -70,7 +70,7 @@ export class Wireframe {
         const at = point * 2
         const baseY = index * POINT_GAP - OVERSCAN
         const angle =
-          noise.perlin2(
+          noise(
             (baseX + time * 0.0125) * 0.002,
             (baseY + time * 0.005) * 0.0015
           ) * turns
