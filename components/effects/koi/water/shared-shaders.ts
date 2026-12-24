@@ -12,6 +12,20 @@ float outsideOf(vec2 place, vec2 middle, vec2 half_, float corner) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
 }`
 
+export const NEIGHBOURS = `
+vec4 besideOf(sampler2D map, vec2 at, vec2 texel) {
+  return texture(map, at - vec2(texel.x, 0.0)) + texture(map, at + vec2(texel.x, 0.0))
+    + texture(map, at - vec2(0.0, texel.y)) + texture(map, at + vec2(0.0, texel.y));
+}`
+
+export const SPREAD = `
+vec4 spreadAt(sampler2D map, vec2 at, vec2 cell, float level) {
+  return textureLod(map, at + cell * vec2(1.0, 0.4), level)
+    + textureLod(map, at + cell * vec2(-0.4, 1.0), level)
+    + textureLod(map, at + cell * vec2(-1.0, -0.4), level)
+    + textureLod(map, at + cell * vec2(0.4, -1.0), level);
+}`
+
 export const PAPER = `
 uniform vec2 bands[4];
 float paperAt(float y) {

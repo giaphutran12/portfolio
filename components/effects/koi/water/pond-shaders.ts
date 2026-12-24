@@ -1,4 +1,10 @@
-import { ON_CANVAS, PAPER, ROUND_BOX } from './shared-shaders'
+import {
+  NEIGHBOURS,
+  ON_CANVAS,
+  PAPER,
+  ROUND_BOX,
+  SPREAD,
+} from './shared-shaders'
 
 export const MOST_FLOATS = 12
 /** How far around words and films the water still keeps quiet. */
@@ -36,20 +42,16 @@ void main() {
  */
 export const WAVE = `
 in vec2 uv;
-uniform sampler2D before;
-uniform sampler2D push;
+uniform sampler2D before, push;
 uniform vec2 texel;
 uniform float shift;
 out vec4 color;
+${NEIGHBOURS}
 void main() {
   vec2 from = uv - vec2(0.0, shift);
   if (from.y < 0.0 || from.y > 1.0) { color = vec4(0.0); return; }
   vec4 here = texture(before, from);
-  vec4 l = texture(before, from - vec2(texel.x, 0.0));
-  vec4 r = texture(before, from + vec2(texel.x, 0.0));
-  vec4 b = texture(before, from - vec2(0.0, texel.y));
-  vec4 t = texture(before, from + vec2(0.0, texel.y));
-  vec2 around = 0.25 * (l.xy + r.xy + b.xy + t.xy);
+  vec2 around = 0.25 * besideOf(before, from, texel).xy;
   vec2 speed = here.zw * 0.925 + (around - here.xy) * 0.42 - here.xy * 0.017;
   speed += texture(push, uv).xy * 0.105;
   vec2 way = here.xy + speed;
@@ -63,16 +65,11 @@ void main() {
 /** Ink left in the water: carried, spread, thinned out and gone. */
 export const TRACE = `
 in vec2 uv;
-uniform sampler2D before;
-uniform sampler2D waves;
-uniform sampler2D drops;
-uniform sampler2D brush;
-uniform vec2 size;
-uniform vec2 texel;
-uniform float shift;
-uniform float clock;
-uniform float fall;
+uniform sampler2D before, waves, drops, brush;
+uniform vec2 size, texel;
+uniform float shift, clock, fall;
 out vec4 color;
+${NEIGHBOURS}
 void main() {
   vec4 wave = texture(waves, uv);
   vec2 curl = textureLod(brush, uv * size / 900.0 + vec2(clock * 0.013, clock * 0.02), 4.0).rg - 0.5;
@@ -81,8 +78,7 @@ void main() {
   vec2 from = uv - vec2(moved.x, -moved.y) / size - vec2(0.0, shift);
   if (from.y < 0.0 || from.y > 1.0) { color = vec4(0.0); return; }
   float here = texture(before, from).r;
-  float around = 0.25 * (texture(before, from + vec2(texel.x, 0.0)).r + texture(before, from - vec2(texel.x, 0.0)).r
-    + texture(before, from + vec2(0.0, texel.y)).r + texture(before, from - vec2(0.0, texel.y)).r);
+  float around = 0.25 * besideOf(before, from, texel).r;
   float ink = mix(here, around, 0.16) * 0.978 - 0.0016;
   ink = max(0.0, ink) + texture(drops, uv).z;
   color = vec4(min(ink, 1.6), 0.0, 0.0, 1.0);
@@ -159,15 +155,13 @@ const vec3 RED = vec3(0.86, 0.13, 0.08);`
 
 /** The soft shadow of the bodies on the page: its colour, and how much. */
 export const SHADE = `
+${SPREAD}
 uniform vec2 shade;
 uniform float shadeSoft;
 vec4 shadeAt(sampler2D ink, vec2 uv, vec2 size, float paper) {
   vec2 from = uv - vec2(shade.x, -shade.y) / size;
   vec2 wide = exp2(shadeSoft) * 0.9 / vec2(textureSize(ink, 0));
-  float dark = 0.25 * (textureLod(ink, from + wide * vec2(1.0, 0.4), shadeSoft).a
-    + textureLod(ink, from + wide * vec2(-0.4, 1.0), shadeSoft).a
-    + textureLod(ink, from + wide * vec2(-1.0, -0.4), shadeSoft).a
-    + textureLod(ink, from + wide * vec2(0.4, -1.0), shadeSoft).a);
+  float dark = 0.25 * spreadAt(ink, from, wide, shadeSoft).a;
   dark *= dark * (3.0 - 2.0 * dark);
   return vec4(mix(vec3(0.0), vec3(0.23, 0.17, 0.11), paper), dark * mix(0.5, 0.20, paper));
 }`
@@ -175,17 +169,11 @@ vec4 shadeAt(sampler2D ink, vec2 uv, vec2 size, float paper) {
 /** Everything together, laid over the page. */
 export const COMPOSE = `
 in vec2 uv;
-uniform sampler2D ink;
-uniform sampler2D water;
-uniform sampler2D trace;
-uniform sampler2D waves;
-uniform sampler2D quiet;
-uniform sampler2D brush;
+uniform sampler2D ink, water, trace, waves, quiet, brush;
 uniform vec2 size;
 uniform float top;
 out vec4 color;
-uniform float clock;
-uniform float tidy;
+uniform float clock, tidy;
 ${PAPER}
 ${FLOATS}
 ${INKS}

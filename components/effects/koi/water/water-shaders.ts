@@ -36,8 +36,7 @@ uniform float run;
 uniform vec2 mouth;
 uniform float strength;
 out float cover;
-flat out float seed;
-flat out float wide;
+flat out float seed, wide;
 vec2 riverAt(float back) {
   float tall = size.y * 1.8;
   float at = who.y * tall + run * mix(0.72, 1.2, who.w);
@@ -63,23 +62,20 @@ void main() {
 const STRAND_FRAGMENT = `
 ${PAINT}
 in float cover;
-flat in float seed;
-flat in float wide;
+flat in float seed, wide;
 void main() {
   float t = place.x, side = place.y;
   vec4 hair = texture(brush, vec2(t * 0.42 + seed * 5.3, side * wide * 0.0046 + seed * 3.7));
   float rim = 1.0 - smoothstep(0.55, 1.0, abs(side) + (hair.r - 0.5) * 0.7);
   float load = mix(1.0, 0.12, smoothstep(0.1, 1.0, t));
   float dry = smoothstep(0.46, 0.54, hair.r * 0.72 + load * 0.46 - (1.0 - min(cover, 1.0)) * 0.55);
-  float a = rim * dry * smoothstep(0.12, 0.20, cover - hair.r * 0.2);
-  paint(a);
+  paint(rim * dry * smoothstep(0.12, 0.20, cover - hair.r * 0.2));
 }`
 
 /** The fall: a few long strokes of a very large dry brush. */
 const FALL_VERTEX = `
 ${COPY}
-out float high;
-out float page;
+out float high, page;
 flat out vec4 own;
 flat out float half_;
 ${CAMERA}
@@ -97,13 +93,11 @@ void main() {
 
 const FALL_FRAGMENT = `
 ${PAINT}
-in float high;
-in float page;
+in float high, page;
 uniform float roof;
 flat in vec4 own;
 flat in float half_;
-uniform float clock;
-uniform float dry;
+uniform float clock, dry;
 void main() {
   float seed = own.x, load = own.z;
   float fallen = high / 92.0 - clock * own.y * 2.1;
@@ -120,19 +114,16 @@ void main() {
   float ends = smoothstep(0.0, 0.20, place.x + (hair - 0.5) * 0.30) * smoothstep(1.0, 0.90, place.x + (hair - 0.5) * 0.16);
   ends *= smoothstep(0.0, 280.0, page - roof + (hair - 0.5) * 260.0);
   float wet = load + min(edge, 0.70) * 1.35 + (surge - 0.5) * 1.5 + (gap - 0.52) * 1.5 - (1.0 - ends) * 1.7 - dry * 1.6;
-  float a = smoothstep(0.0, 0.05, wet + hair * 1.9 - 1.72);
-  paint(a);
+  paint(smoothstep(0.0, 0.05, wet + hair * 1.9 - 1.72));
 }`
 
 /** Spray at the foot: strokes flung up and out, and drops, over and over. */
 const SPRAY_VERTEX = `
 ${COPY}
-uniform float clock;
-uniform float dry;
+uniform float clock, dry;
 flat out float seed;
 out float low;
-flat out float share_;
-flat out float wide;
+flat out float share_, wide;
 ${CAMERA}
 float chance(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
 vec2 flung(vec2 from, float way, float force, float now) {
@@ -166,8 +157,7 @@ const SPRAY_FRAGMENT = `
 ${PAINT}
 flat in float seed;
 in float low;
-flat in float share_;
-flat in float wide;
+flat in float share_, wide;
 uniform float dry;
 void main() {
   float t = place.x, side = place.y;
@@ -192,8 +182,7 @@ void main() {
 const FOAM_FRAGMENT = `
 ${PAINT}
 flat in float seed;
-uniform float clock;
-uniform float dry;
+uniform float clock, dry;
 void main() {
   vec2 roll = vec2(seed * 3.0 + clock * 0.03, seed + clock * 0.09);
   float big = textureLod(brush, place * vec2(0.42, 0.14) + roll, 3.2).g;
@@ -204,8 +193,7 @@ void main() {
   under *= place.y > 0.0 ? 1.0 : mix(2.6, 0.62, smoothstep(0.36, 0.66, tongue));
   float mass = 0.86 - length(vec2(place.x, under)) + (big - 0.5) * 1.25 + (mid - 0.5) * 0.9 + (bits - 0.5) * 0.5;
   mass -= smoothstep(0.78, 1.0, max(abs(place.x), abs(place.y))) * 1.4 + dry * 1.6;
-  float a = smoothstep(0.30, 0.34, mass) * smoothstep(0.30, 0.36, mid + (big - 0.5) * 0.6 + 0.04);
-  paint(a);
+  paint(smoothstep(0.30, 0.34, mass) * smoothstep(0.30, 0.36, mid + (big - 0.5) * 0.6 + 0.04));
 }`
 
 /** Drops and strokes of wind that stand on their own. */
@@ -230,8 +218,7 @@ void main() {
   vec4 hair = texture(brush, vec2(t * 0.42 + seed * 5.0, place.y * kind.x * 0.0052 + seed));
   float taper = smoothstep(-0.05, 0.16, t) * smoothstep(1.05, 0.62, t);
   float rim = 1.0 - smoothstep(0.5, 0.9, abs(place.y) / max(taper, 0.05) + (hair.r - 0.5) * 0.8);
-  float a = rim * smoothstep(0.40, 0.48, hair.r + 0.62 - t * 0.55) * kind.z;
-  paint(a);
+  paint(rim * smoothstep(0.40, 0.48, hair.r + 0.62 - t * 0.55) * kind.z);
 }`
 
 export const STRAND = [STRAND_VERTEX, STRAND_FRAGMENT] as const

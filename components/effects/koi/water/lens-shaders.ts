@@ -42,9 +42,7 @@ vec4 onMap(vec2 spot, float z) {
 export const WRAP_VERTEX = `
 layout(location = 0) in vec2 grid;
 ${TUBE}
-out float side;
-out float half_;
-out float slide;
+out float side, half_, slide;
 out vec2 right;
 void main() {
   Spot spot = spotAt(gl_InstanceID, grid.x);
@@ -61,9 +59,7 @@ const MIDDLE = 0.7
 const CARRY = 0.42
 
 export const WRAP_FRAGMENT = `
-in float side;
-in float half_;
-in float slide;
+in float side, half_, slide;
 in vec2 right;
 out vec4 color;
 void main() {
@@ -80,9 +76,7 @@ void main() {
 export const PULL_VERTEX = `
 layout(location = 0) in vec2 grid;
 ${TUBE}
-out float off;
-out float half_;
-out float reach;
+out float off, half_, reach;
 out vec2 right;
 void main() {
   Spot spot = spotAt(gl_InstanceID, grid.x);
@@ -95,9 +89,7 @@ void main() {
 }`
 
 export const PULL_FRAGMENT = `
-in float off;
-in float half_;
-in float reach;
+in float off, half_, reach;
 in vec2 right;
 out vec4 color;
 void main() {
@@ -113,8 +105,7 @@ void main() {
 /** The page gives way at once and comes back slowly, without swinging over. */
 export const CLOSE = `
 in vec2 uv;
-uniform sampler2D before;
-uniform sampler2D aim;
+uniform sampler2D before, aim;
 uniform float shift;
 uniform vec2 pace;
 out vec4 color;
@@ -135,9 +126,7 @@ void main() {
  * be bent less than large ones and still never tear.
  */
 export const LENS = `
-uniform sampler2D wrap;
-uniform sampler2D pull;
-uniform sampler2D waves;
+uniform sampler2D wrap, pull, waves;
 /** A coarse map read as one smooth curve, so no letter shows its cells. */
 vec2 smoothAt(sampler2D map, vec2 uv) {
   vec2 cells = vec2(textureSize(map, 0));

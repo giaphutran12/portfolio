@@ -40,8 +40,13 @@ interface Uniform {
 }
 
 function uniformsOf(source: string): Uniform[] {
-  return [...source.matchAll(/uniform (\w+) (\w+)(?:\[\d+\])?;/g)]
-    .map(([, type = '', name = '']) => ({ name, type: TYPES[type] ?? type }))
+  return [...source.matchAll(/uniform (\w+) ([^;]+);/g)]
+    .flatMap(([, type = '', names = '']) =>
+      names.split(', ').map((name) => ({
+        name: name.replace(/\[\d+\]/, ''),
+        type: TYPES[type] ?? type,
+      }))
+    )
     .filter(({ name }) => source.split(new RegExp(`\\b${name}\\b`)).length > 2)
 }
 
