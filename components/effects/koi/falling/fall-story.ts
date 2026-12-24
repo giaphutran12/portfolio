@@ -1,7 +1,7 @@
 import type { Growth, LegGrowth } from '@/components/effects/koi/body/growth'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { CLIMB, FULL_UNIT } from './fall-drawing'
 import type { FallPath } from './fall-path'
-import { CLIMB, FULL_UNIT } from './fall-path'
 
 /**
  * Every change has its own slice of the scroll through the falls, 0 to 1. They

@@ -13,7 +13,8 @@ import {
   rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import { DEPTH, FallPath, FULL_UNIT, newPlace, SHEET } from './fall-path'
+import { DEPTH, FULL_UNIT, SHEET } from './fall-drawing'
+import { FallPath, newPlace } from './fall-path'
 import {
   ease,
   effortAt,
