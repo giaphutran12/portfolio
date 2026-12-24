@@ -6,7 +6,7 @@ import {
   wordsIn,
 } from '@/components/effects/koi/flying/flying-area'
 import type {
-  Course,
+  FlightCourse,
   Motion,
 } from '@/components/effects/koi/motion/flight-motion'
 import {
@@ -101,7 +101,7 @@ export class Dance {
   }
 
   /** Where he flies in this tick, and how fast. */
-  next(seconds: number, dancer: Dancer, floor: Floor): Course {
+  next(seconds: number, dancer: Dancer, floor: Floor): FlightCourse {
     this.turnTheCards(floor)
     const here = inWindow(dancer, floor.view)
     this.age += seconds
@@ -114,7 +114,7 @@ export class Dance {
         : this.chase.next(seconds, here)
     return {
       heading: dancer.heading,
-      off,
+      turnToMake: off,
       speed,
       jaw: isPosing ? POSE.jaw : JAW,
       steady: 1,
@@ -191,8 +191,8 @@ export class Dance {
 
 /** Everything in the dance is measured from the top of the window. */
 function inWindow(dancer: Dancer, view: View): Dancer {
-  const { x, y, heading, spin, speed, radius } = dancer
-  return { x, y: y - view.top, heading, spin, speed, radius }
+  const { x, y, heading, turnSpeed, speed, radius } = dancer
+  return { x, y: y - view.top, heading, turnSpeed, speed, radius }
 }
 
 /** A few spots of a line, back on the page. */

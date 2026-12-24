@@ -1,7 +1,7 @@
 import {
-  type Course,
-  fly,
+  type FlightCourse,
   type Motion,
+  stepFlight,
 } from '@/components/effects/koi/motion/flight-motion'
 
 import type { Crumb } from '@/components/effects/koi/shared/food'
@@ -227,7 +227,7 @@ export class Feeding {
   }
 
   /** The course to the next piece, or null when there is nothing to eat. */
-  course(seconds: number, table: Table): Course | null {
+  course(seconds: number, table: Table): FlightCourse | null {
     const { motion, view } = table
     const crumbs = table.crumbs.filter(
       ({ isEaten, age, y }) =>
@@ -261,9 +261,10 @@ export class Feeding {
   }
 
   /** The last word: past this it flies on, whatever it had in mind. */
-  private isTooMuch({ off = 0 }: Course): boolean {
+  private isTooMuch({ turnToMake = 0 }: FlightCourse): boolean {
     if (this.high - this.low < LAST_TURNING) return false
-    const isOn = off > 0 ? this.turned >= this.high : this.turned <= this.low
+    const isOn =
+      turnToMake > 0 ? this.turned >= this.high : this.turned <= this.low
     if (isOn) this.drop()
     return isOn
   }
@@ -304,7 +305,7 @@ export class Feeding {
     plan: Plan,
     table: Table,
     crumbs: readonly Crumb[]
-  ): Course | null {
+  ): FlightCourse | null {
     const { motion, neck, size, aside } = table
     const food = beside(middleOf(plan.crumb, crumbs, size), motion, aside)
     const far =
@@ -319,7 +320,7 @@ export class Feeding {
       : 0
     return {
       heading: course.heading,
-      off: course.off,
+      turnToMake: course.off,
       speed:
         plan.gait.speed * (mix(1, 0.8, near) + LUNGE * lunges + DASH * dash),
       radius: plan.gait.radius,
@@ -380,7 +381,7 @@ export class Feeding {
       isOn ||= course.isOn
       const was = motion.heading
       if (way.gait.price > 0 && Math.abs(was - from) > NARROW_TURN) return null
-      fly(motion, STEP, {
+      stepFlight(motion, STEP, {
         off: course.off,
         speed: way.gait.speed,
         radius: way.gait.radius,
@@ -450,9 +451,9 @@ export class Feeding {
   }
 }
 
-const straight = (motion: Motion): Course => ({
+const straight = (motion: Motion): FlightCourse => ({
   heading: motion.heading,
-  off: 0,
+  turnToMake: 0,
   speed: 340,
   steady: 1,
 })

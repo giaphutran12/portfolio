@@ -11,7 +11,7 @@ interface Head {
   x: number
   y: number
   heading: number
-  spin: number
+  turnSpeed: number
   speed: number
   /** Half the width of the head with its jaws open, in pixels. */
   half: number
@@ -63,7 +63,7 @@ export function heightOver(
       const height = spot.z + both * AIR
       if (highest === null || height > highest) highest = height
     }
-    heading += head.spin * tick
+    heading += head.turnSpeed * tick
     x += Math.cos(heading) * head.speed * tick
     y += Math.sin(heading) * head.speed * tick
   }

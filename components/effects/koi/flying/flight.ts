@@ -6,9 +6,9 @@ import {
 } from '@/components/effects/koi/body/animal-body'
 import { Bite, GAPE } from '@/components/effects/koi/eating/chewing'
 import {
-  type Course,
   FASTEST_TURN,
-  fly,
+  type FlightCourse,
+  stepFlight,
 } from '@/components/effects/koi/motion/flight-motion'
 import type { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
 import {
@@ -125,7 +125,7 @@ export class Flight {
   private over = 0
   private rising = 0
   heading = 0
-  spin = 0
+  turnSpeed = 0
   speed = 200
   roll = UPRIGHT
   private rolling = 0
@@ -213,7 +213,7 @@ export class Flight {
     this.yaw = this.animalBody.head.yaw / (Math.sin(this.face) || 1)
     this.nod = this.animalBody.head.nod
     this.lift = 0
-    this.spin = 0
+    this.turnSpeed = 0
     this.lead = 0
     this.since = 0
     this.turning = 0
@@ -263,21 +263,23 @@ export class Flight {
   private turnTo(wish: number): number {
     let off = turnBetween(this.heading, wish)
     if (Math.abs(off) > 2.5) {
-      this.turning ||= Math.sign(Math.abs(this.spin) > 0.1 ? this.spin : off)
+      this.turning ||= Math.sign(
+        Math.abs(this.turnSpeed) > 0.1 ? this.turnSpeed : off
+      )
       if (Math.sign(off) !== this.turning) off += this.turning * Math.PI * 2
     } else this.turning = 0
     return off
   }
 
-  step(seconds: number, course: Course) {
+  step(seconds: number, course: FlightCourse) {
     this.clock += seconds
     const loose = 1 - (course.steady ?? 0)
     const waver = this.waver.step(seconds) * 0.2
     const wave =
       Math.sin(this.clock * mix(1.3, 2, clamp(this.speed / 900))) * 0.26
     const sway = (waver + wave) * loose
-    fly(this, seconds, {
-      off: course.off ?? this.turnTo(course.heading + sway),
+    stepFlight(this, seconds, {
+      off: course.turnToMake ?? this.turnTo(course.heading + sway),
       speed: course.speed,
       radius: Math.max(course.radius ?? 0, this.radius),
       drive: course.drive ?? 0,
@@ -323,7 +325,7 @@ export class Flight {
     }
     /** Look straight ahead in a dive. Ease the lead out rather than
      * amplifying a quick reversal with a second turn of the head. */
-    const lead = stretch ? 0 : clamp(this.spin * 0.08, -0.2, 0.2)
+    const lead = stretch ? 0 : clamp(this.turnSpeed * 0.08, -0.2, 0.2)
     this.lead += (lead - this.lead) * Math.min(1, seconds * 10)
     this.settleFace(seconds, { jaw })
     this.leap(seconds)
@@ -347,8 +349,8 @@ export class Flight {
     const fastest = Math.min(nimble, this.speed / this.tightest)
     const wanted = clamp(off * keen, -fastest, fastest)
     const slew = nimble * seconds * 11
-    this.spin += clamp(wanted - this.spin, -slew, slew)
-    this.heading += this.spin * seconds
+    this.turnSpeed += clamp(wanted - this.turnSpeed, -slew, slew)
+    this.heading += this.turnSpeed * seconds
   }
 
   /** The tightest bend of a dive, in pixels. */
@@ -356,8 +358,8 @@ export class Flight {
     return Math.max(85, this.animalBody.halfAt(0.1) * DIVE_BEND)
   }
 
-  private ending(seconds: number, course: Partial<Course>) {
-    this.lead = clamp(this.spin * 0.08, -0.2, 0.2)
+  private ending(seconds: number, course: Partial<FlightCourse>) {
+    this.lead = clamp(this.turnSpeed * 0.08, -0.2, 0.2)
     this.settleFace(seconds, course)
     this.rollOver(seconds)
     this.leap(seconds)
@@ -386,13 +388,13 @@ export class Flight {
 
   /** Like a snake: where its way leads over its own body, the head goes higher. */
   private rollOver(seconds: number) {
-    const { animalBody, x, y, heading, spin, speed } = this
+    const { animalBody, x, y, heading, turnSpeed, speed } = this
     const height = heightOver(
       {
         x,
         y,
         heading,
-        spin,
+        turnSpeed,
         speed,
         half: Math.max(animalBody.halfAt(0.1), animalBody.unit * HEAD),
       },
@@ -418,7 +420,7 @@ export class Flight {
   /** Rolls body and head, and turns the face to where it looks. */
   private settleFace(
     seconds: number,
-    { jaw = FACE.jaw, look, hungry = 0 }: Partial<Course>
+    { jaw = FACE.jaw, look, hungry = 0 }: Partial<FlightCourse>
   ) {
     this.bank(seconds)
     this.jaw +=
@@ -534,7 +536,7 @@ export class Flight {
     const way = Math.atan2(next[1] - before[1], next[0] - before[0])
     const step = turnBetween(this.heading, way) * Math.min(1, seconds * 14)
     this.heading += step
-    this.spin += (step / Math.max(seconds, 1e-3) - this.spin) * 0.2
+    this.turnSpeed += (step / Math.max(seconds, 1e-3) - this.turnSpeed) * 0.2
     this.speed = far / Math.max(seconds, 1e-3)
     this.ending(seconds, { jaw })
     return this.riddenPx / ride.length
@@ -549,7 +551,7 @@ export class Flight {
       this.flank = Math.sign(across)
       this.flankAge = 0
     }
-    const lean = clamp(this.spin * 0.12, -0.25, 0.25)
+    const lean = clamp(this.turnSpeed * 0.12, -0.25, 0.25)
     const pull =
       (this.flank * UPRIGHT + lean - this.roll) * 9 - this.rolling * 6.4
     this.rolling = clamp(
@@ -710,7 +712,7 @@ export class Flight {
       jaw: this.jaw,
       spread: 0.4,
       steer: 0,
-      pace: clamp(0.3 + Math.abs(this.spin) * 0.25 + speed / 2400),
+      pace: clamp(0.3 + Math.abs(this.turnSpeed) * 0.25 + speed / 2400),
       rush: clamp(speed / 1000, 0.25, 1),
       tuck: stretch,
       wind: 1,

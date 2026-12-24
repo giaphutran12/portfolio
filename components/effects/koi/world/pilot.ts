@@ -5,7 +5,7 @@ import type { Room } from '@/components/effects/koi/flying/empty-space'
 import { DIVE_TURN, type Flight } from '@/components/effects/koi/flying/flight'
 import { Brushwork } from '@/components/effects/koi/flying/roaming-path'
 import type { Dive } from '@/components/effects/koi/flying/scroll-dive'
-import type { Course } from '@/components/effects/koi/motion/flight-motion'
+import type { FlightCourse } from '@/components/effects/koi/motion/flight-motion'
 import { WindowLag } from '@/components/effects/koi/motion/window-lag'
 import type { Box } from '@/components/effects/koi/shared/box'
 import { TICK } from '@/components/effects/koi/shared/clock'
@@ -294,7 +294,7 @@ export class Pilot {
       eager: 9,
       acceleration: this.acceleration,
       stretch: 0,
-      side: Math.sign(flight.spin) || 1,
+      side: Math.sign(flight.turnSpeed) || 1,
       jaw: 0.4,
     })
     this.glide += (cruise - this.glide) * 0.2
@@ -374,7 +374,7 @@ export class Pilot {
   }
 
   /** Over the page: food first, else long curves through the window. */
-  private roam(): Course {
+  private roam(): FlightCourse {
     const { flight, sky } = this
     const { view, pace, gaze } = sky
     const food = this.snap()
@@ -447,7 +447,7 @@ export class Pilot {
   }
 
   /** From outside he turns to the middle of the window. */
-  private comeBack(speed: number): Course {
+  private comeBack(speed: number): FlightCourse {
     const { flight, sky } = this
     const { view } = sky
     const x = view.width / 2 - flight.x
@@ -489,7 +489,7 @@ export class Pilot {
   }
 
   /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
-  private snap(): Course | null {
+  private snap(): FlightCourse | null {
     const { flight, feeding, sky } = this
     const { meal, view, mainAnimal, pace } = sky
     const { mouth, maw, heading } = flight

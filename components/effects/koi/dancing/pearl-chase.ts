@@ -1,4 +1,7 @@
-import { fly, type Motion } from '@/components/effects/koi/motion/flight-motion'
+import {
+  type Motion,
+  stepFlight,
+} from '@/components/effects/koi/motion/flight-motion'
 
 import {
   clamp,
@@ -124,7 +127,7 @@ export class Chase {
     let sum = 0
     for (let time = 0; time < seconds && !thought.isOver; time += step) {
       const { off, speed } = thought.next(step, motion)
-      fly(motion, step, { off, speed, radius })
+      stepFlight(motion, step, { off, speed, radius })
       if (thought.isNear(motion, 1.2)) sum += motion.speed * step
       if (!isInside(motion)) sum -= OUTSIDE * step
     }

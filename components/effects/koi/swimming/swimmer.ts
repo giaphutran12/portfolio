@@ -61,7 +61,7 @@ export interface Pool {
 }
 
 /** An order that replaces the fish's own wishes for a moment. */
-export interface Order {
+export interface SwimCourse {
   heading: number
   /** Speed through the water, pixels a second. */
   speed: number
@@ -101,7 +101,7 @@ export class Swimmer {
   private aim = -Math.PI / 2
   private goalHeading = -Math.PI / 2
   heading = -Math.PI / 2
-  private spin = 0
+  private turnSpeed = 0
   private bend = 0
   private rate = 0.8
   private power = 0.6
@@ -113,8 +113,8 @@ export class Swimmer {
   station: Point
   noticed = 0
   private burst = 0
-  private wish: Order = { heading: -Math.PI / 2, speed: 100 }
-  order: Order | null = null
+  private wish: SwimCourse = { heading: -Math.PI / 2, speed: 100 }
+  order: SwimCourse | null = null
   /** Set for the frame in which it takes a crumb. */
   ate: Crumb | null = null
   /** Tired fish let go and are carried off. */
@@ -187,7 +187,7 @@ export class Swimmer {
     this.aim = heading
     this.goalHeading = heading
     this.bend = 0
-    this.spin = 0
+    this.turnSpeed = 0
     this.rate = clamp(speed / (this.length * 0.85), 0.6, 4)
     this.power = 0.8
     swimmingBody.rhythm.settle(0.95, this.power)
@@ -231,7 +231,7 @@ export class Swimmer {
     this.aim = this.heading
     this.goalHeading = this.heading
     this.bend = 0
-    this.spin = 0
+    this.turnSpeed = 0
     this.power = 0.8
     this.hidden = 0
   }
@@ -251,10 +251,10 @@ export class Swimmer {
     const step = turnBetween(this.heading, now) * Math.min(1, seconds * 11)
     this.heading += step
     const rate = step / seconds
-    this.spin += (rate - this.spin) * Math.min(1, seconds * 14)
+    this.turnSpeed += (rate - this.turnSpeed) * Math.min(1, seconds * 14)
   }
 
-  private decide(seconds: number, pool: Pool): Order {
+  private decide(seconds: number, pool: Pool): SwimCourse {
     const { character } = this
     this.noticeRush(seconds, pool)
     if (this.startle > 0) return this.kick(seconds)
@@ -295,7 +295,7 @@ export class Swimmer {
   }
 
   /** Quiet water: curved, unhurried, a few beats and a long coast. */
-  private roam(seconds: number, pool: Pool): Order {
+  private roam(seconds: number, pool: Pool): SwimCourse {
     const { character, dice, length } = this
     this.moodLeft -= seconds
     if (this.moodLeft < 0) {
@@ -328,7 +328,7 @@ export class Swimmer {
   }
 
   /** It stays behind when the others go on, and slips out at the side. */
-  private leave({ view }: Pool): Order {
+  private leave({ view }: Pool): SwimCourse {
     const isLeft = this.nose.x < view.width / 2
     const heading = isLeft ? Math.PI - 0.2 : 0.2
     this.aim += turnBetween(this.aim, heading) * 0.02
@@ -378,7 +378,7 @@ export class Swimmer {
     { view, pace }: Pool,
     flow: Flow,
     goal: Point | null = null
-  ): Order {
+  ): SwimCourse {
     const { station, length, character } = this
     const { x, y } = this.middle
     const sx = clamp(station.x + this.drift.step(seconds), 0.05, 0.95)
@@ -432,7 +432,7 @@ export class Swimmer {
   }
 
   /** Sees food ahead sooner than behind, and swims to where it will be. */
-  private hunt(seconds: number, pool: Pool): Order | null {
+  private hunt(seconds: number, pool: Pool): SwimCourse | null {
     const { crumbs, river, view } = pool
     const { character, length } = this
     const nose = this.nose
@@ -504,7 +504,7 @@ export class Swimmer {
   }
 
   /** Curl, kick, glide. */
-  private kick(seconds: number): Order {
+  private kick(seconds: number): SwimCourse {
     this.startle -= seconds
     const isCurling = this.startle > 0.38
     if (this.startle <= 0) {
@@ -519,7 +519,7 @@ export class Swimmer {
     }
   }
 
-  private swim(seconds: number, wish: Order, { river }: Pool) {
+  private swim(seconds: number, wish: SwimCourse, { river }: Pool) {
     const { length, swimmingBody, character } = this
     if (Math.abs(length - swimmingBody.build.length) > 0.4) {
       swimmingBody.reshape({ length, skull: this.skull, dragon: 0 })
@@ -532,7 +532,7 @@ export class Swimmer {
     const sharp = clamp((Math.abs(off) - 0.7) / 0.9)
     const tightest = (isCurling ? 3.6 : mix(2, 3.4, sharp)) / length
     const wanted = clamp(
-      (-off * 4.4 + this.spin * 0.42) / length,
+      (-off * 4.4 + this.turnSpeed * 0.42) / length,
       -tightest,
       tightest
     )
@@ -564,7 +564,7 @@ export class Swimmer {
       depth: character.depth,
       legs: 0,
       fins:
-        clamp(off * 1.7 - this.spin * 0.4, -1, 1) *
+        clamp(off * 1.7 - this.turnSpeed * 0.4, -1, 1) *
         Math.max(length, 240) *
         (isCurling ? 5 : 3 * (wish.might ?? 1)),
       might: wish.might ?? 1,

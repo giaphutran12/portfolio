@@ -102,7 +102,7 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
         step: last ? Math.hypot(head.x - last.x, head.y - last.y) : 0,
         length: lengthOf(animalBody.spine),
         heading: flight.heading,
-        spin: flight.spin,
+        spin: flight.turnSpeed,
         speed: flight.speed,
         isDiving: dive.isOn,
         at: storyProgress,
