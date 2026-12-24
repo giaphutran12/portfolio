@@ -1,102 +1,85 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { everyFrame, keepFitted } from './canvas'
 import s from './details.module.css'
-import { FLOORS } from './fallen'
+import { FLOORS, type Floor } from './fallen'
 import { petalFall } from './falling'
-import { petalPainter } from './petal-paint'
+import { PetalPainter } from './petal-paint'
 import { prefersStillness, shapeNow } from './screen'
 
 /** The floor and the air are pictures of at most so many pixels across. */
-const SHARPEST = 2
-const WIDEST = 2048
-const LONGEST_TICK = 0.05
+const SIZE = { sharpest: 2, widest: 2048 } as const
 /** With reduced motion nothing falls, and so many petals simply lie there. */
-const CALM = 90
+const CALM_PETALS = Array.from({ length: 90 }, (_, petal) => petal)
 
 /** One for the whole visit: what fell still lies there when the scene is back. */
 const fall = petalFall()
 
 const floorNow = () => FLOORS[shapeNow()]
 
-/** Puts the petals on two canvases, one over the other: the floor and the air. */
-function petalStage(
-  floorCanvas: HTMLCanvasElement,
-  airCanvas: HTMLCanvasElement
-) {
-  const floorPainter = petalPainter(floorCanvas)
-  const airPainter = petalPainter(airCanvas)
-  if (!(floorPainter && airPainter)) {
+/** The petals on two canvases, one over the other: the floor and the air. */
+class PetalStage {
+  private readonly isCalm = prefersStillness()
+  private readonly stopFitting: () => void
+
+  private constructor(
+    private readonly ground: PetalPainter,
+    private readonly air: PetalPainter
+  ) {
+    const { canvas } = ground
+    this.stopFitting = keepFitted(
+      [canvas, air.canvas],
+      canvas,
+      SIZE,
+      this.drawAll
+    )
+    canvas.addEventListener('contextrestored', this.drawAll)
+  }
+
+  static on(ground: HTMLCanvasElement, air: HTMLCanvasElement) {
+    const [below, above] = [PetalPainter.on(ground), PetalPainter.on(air)]
+    if (below && above) return new PetalStage(below, above)
     console.warn('footer: no canvas here, no petals fall')
     return null
   }
-  const isCalm = prefersStillness()
 
-  const drawAir = () => {
-    const floor = floorNow()
-    airPainter.clear()
-    for (const { petal, since, lasts } of fall.air) {
-      airPainter.falling(petal, since / lasts, floor)
-    }
+  /** Lets them fall until what it returns is called. */
+  run() {
+    if (this.isCalm) return undefined
+    return everyFrame((seconds) => {
+      const floor = floorNow()
+      const landed = fall.pass(seconds, floor.inAir)
+      this.drawLying(landed, floor)
+      this.drawAir(floor)
+    })
   }
 
-  const drawAll = () => {
+  end() {
+    const { ground, air } = this
+    this.stopFitting()
+    ground.canvas.removeEventListener('contextrestored', this.drawAll)
+    ground.canvas.width = 0
+    air.canvas.width = 0
+  }
+
+  private readonly drawAll = () => {
     const floor = floorNow()
-    floorPainter.clear()
-    const lying = isCalm
-      ? Array.from({ length: CALM }, (_, i) => i)
-      : fall.lying
-    for (const petal of lying) floorPainter.lying(petal, floor)
-    if (!isCalm) drawAir()
+    this.ground.clear()
+    this.drawLying(this.isCalm ? CALM_PETALS : fall.lying, floor)
+    if (!this.isCalm) this.drawAir(floor)
     console.info(`footer: ${fall.lying.size} petals on the floor`)
   }
 
-  /** A canvas that changes its size is empty, so it is filled again at once. */
-  const fit = () => {
-    const { clientWidth, clientHeight } = floorCanvas
-    if (!(clientWidth && clientHeight)) return
-    const sharp = Math.min(
-      window.devicePixelRatio,
-      SHARPEST,
-      WIDEST / clientWidth
-    )
-    const width = Math.round(clientWidth * sharp)
-    const height = Math.round(clientHeight * sharp)
-    if (floorCanvas.width === width && floorCanvas.height === height) return
-    for (const canvas of [floorCanvas, airCanvas]) {
-      canvas.width = width
-      canvas.height = height
-    }
-    drawAll()
+  private drawLying(petals: Iterable<number>, floor: Floor) {
+    for (const petal of petals) this.ground.draw(petal, 1, floor)
   }
-  const resizer = new ResizeObserver(fit)
-  resizer.observe(floorCanvas)
-  floorCanvas.addEventListener('contextrestored', drawAll)
 
-  return {
-    /** Lets them fall until what it returns is called. */
-    run() {
-      if (isCalm) return undefined
-      let last = performance.now()
-      const tick = (now: number) => {
-        frame = requestAnimationFrame(tick)
-        const seconds = Math.min((now - last) / 1000, LONGEST_TICK)
-        last = now
-        const floor = floorNow()
-        for (const petal of fall.pass(Math.max(0, seconds), floor.inAir)) {
-          floorPainter.lying(petal, floor)
-        }
-        drawAir()
-      }
-      let frame = requestAnimationFrame(tick)
-      return () => cancelAnimationFrame(frame)
-    },
-    end() {
-      resizer.disconnect()
-      floorCanvas.removeEventListener('contextrestored', drawAll)
-      floorCanvas.width = 0
-      airCanvas.width = 0
-    },
+  private drawAir(floor: Floor) {
+    this.air.clear()
+    for (const { petal, since, lasts } of fall.air) {
+      this.air.draw(petal, since / lasts, floor)
+    }
   }
 }
 
@@ -107,11 +90,11 @@ function petalStage(
 export function Petals({ isFalling }: { isFalling: boolean }) {
   const floorRef = useRef<HTMLCanvasElement>(null)
   const airRef = useRef<HTMLCanvasElement>(null)
-  const stageRef = useRef<ReturnType<typeof petalStage>>(null)
+  const stageRef = useRef<PetalStage>(null)
 
   useEffect(() => {
     if (!(floorRef.current && airRef.current)) return
-    const stage = petalStage(floorRef.current, airRef.current)
+    const stage = PetalStage.on(floorRef.current, airRef.current)
     stageRef.current = stage
     return () => {
       stage?.end()

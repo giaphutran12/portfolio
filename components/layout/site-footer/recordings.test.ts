@@ -6,7 +6,7 @@ import { FLOORS, placeOf } from './fallen'
 import { petalFall } from './falling'
 import { flagPainter } from './flag-paint'
 import { flightOf } from './flight'
-import { petalPainter } from './petal-paint'
+import { PetalPainter } from './petal-paint'
 
 const FRAME = 1 / 60
 const TONES = {
@@ -258,11 +258,11 @@ describe.each([DESKTOP, PHONE])('on a $screen', (screen) => {
 
   test('the petals are drawn with the same strokes', () => {
     const { canvas, strokes } = recordingPen(screen.petals)
-    const painter = petalPainter(canvas)
+    const painter = PetalPainter.on(canvas)
     const floor = FLOORS[screen.shape]
     for (let petal = 0; petal < 60; petal++) {
-      painter?.falling(petal, petal / 60, floor)
-      painter?.lying(petal, floor)
+      painter?.draw(petal, petal / 60, floor)
+      painter?.draw(petal, 1, floor)
     }
     expect({
       first: rounded(strokes.slice(0, 32)),

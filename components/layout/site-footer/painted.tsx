@@ -8,16 +8,16 @@ import { tonesOf } from './tones'
 
 interface Painting {
   painterOn: (canvas: HTMLCanvasElement) => Painter | null
-  sharpest?: number
+  sharpest: number
   /** With reduced motion there is one calm picture instead of none. */
-  hasCalm?: boolean
+  hasCalm: boolean
 }
 
 /** Paints in the holder until what it returns is called. */
 function paintIn(
   holder: HTMLElement,
   picture: Element,
-  { painterOn, sharpest = 2, hasCalm = false }: Painting
+  { painterOn, sharpest, hasCalm }: Painting
 ): (() => void) | undefined {
   const isCalm = prefersStillness()
   if (isCalm && !hasCalm) return undefined
@@ -66,10 +66,12 @@ function paintIn(
  */
 export function Painted({
   className,
-  ...painting
-}: Painting & { className: string | undefined }) {
+  painterOn,
+  sharpest = 2,
+  hasCalm = false,
+}: Pick<Painting, 'painterOn'> &
+  Partial<Painting> & { className: string | undefined }) {
   const holderRef = useRef<HTMLDivElement>(null)
-  const { painterOn, sharpest, hasCalm } = painting
 
   useEffect(() => {
     const holder = holderRef.current
