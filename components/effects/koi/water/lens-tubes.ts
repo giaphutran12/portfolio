@@ -4,7 +4,6 @@ import type {
 } from '@/components/effects/koi/body/animal-body'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
-import { blend } from '@/components/effects/koi/shared/vectors'
 
 export const SPOTS = 96
 export const ROWS = 2
@@ -108,8 +107,12 @@ function legSpots(
   const joints = jointsOf(shape)
   return spotsAlong(SPOTS, (way) => {
     const { from, to, share } = neighbours(joints, way * (joints.length - 1))
-    const [x, y, z] = blend(from.at, to.at, share)
-    return { x, y, z, half: mix(from.thick, to.thick, share) * half }
+    return {
+      x: mix(from.at[0], to.at[0], share),
+      y: mix(from.at[1], to.at[1], share),
+      z: mix(from.at[2], to.at[2], share),
+      half: mix(from.thick, to.thick, share) * half,
+    }
   })
 }
 
