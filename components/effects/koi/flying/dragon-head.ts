@@ -24,6 +24,8 @@ const AT_HOME = { yaw: 0.24, nod: 0.3, lift: 0 } as const
 /** The head rolls over faster than the body: nobody looks at its top for long. */
 export const FASTEST_FACE = 3.5
 const FACE_PULL = 60
+/** Quickest he rolls in the dance, body and head as one, in radians a second. */
+export const DANCE_ROLL = 9
 /** So far his head goes back with his jaws wide open, in radians. */
 const THROWS_BACK = 0.42
 /** And it nods no faster than this, food or not. */
@@ -90,7 +92,8 @@ export class DragonHead {
     carrier: Carrier,
     course: Partial<FlightCourse>
   ): Lump | null | undefined {
-    this.rollToReader(seconds, carrier)
+    if (course.roll === undefined) this.rollToReader(seconds, carrier)
+    else this.rollWithBody(seconds, carrier)
     const lump = this.moveJaw(seconds, course)
     this.chewing.throwHead(seconds)
     this.aim(seconds, carrier, course)
@@ -102,6 +105,11 @@ export class DragonHead {
     this.leapPx += this.chewing.leap(seconds, leapUnitPx)
     this.reachPx += this.chewing.reach(seconds)
     this.reachPx = easeToward(this.reachPx, 0, 3, seconds)
+  }
+
+  private rollWithBody(seconds: number, { roll }: Carrier) {
+    this.roll = danceRollToward(this.roll, roll, seconds)
+    this.rollSpeed = 0
   }
 
   /** Homeward the head lies as the body does, as on the track. */
@@ -150,6 +158,13 @@ export class DragonHead {
     this.lift = easeToward(this.lift, held.lift, 3, seconds)
   }
 }
+
+export const danceRollToward = (roll: number, wanted: number, seconds: number) =>
+  stepToward(
+    roll,
+    easeToward(roll, wanted, 14, seconds),
+    DANCE_ROLL * seconds
+  )
 
 /** How far the face looks into a bend, in radians. */
 export const bendLead = (turnSpeed: number) =>

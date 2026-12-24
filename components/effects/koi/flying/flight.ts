@@ -24,10 +24,10 @@ import {
 import { makeDice, Wander } from '@/components/effects/koi/shared/random'
 import type { Vec3 } from '@/components/effects/koi/shared/vectors'
 import { BodyCrossing, heightOver } from './body-crossing'
-import { bendLead, DragonHead } from './dragon-head'
+import { bendLead, danceRollToward, DragonHead } from './dragon-head'
 import { FlownTrack, STRIDE_PX, type TrackPoint } from './flown-track'
 
-export { FASTEST_FACE } from './dragon-head'
+export { DANCE_ROLL, FASTEST_FACE } from './dragon-head'
 
 const LOOK_PX = 14
 /** Quickest it rolls over its back to the other side. */
@@ -69,8 +69,8 @@ const flyingPerspective = (share: number) => mix(1, 0.36, rise(0.04, 1, share))
 
 /**
  * The dragon in the air. The neck flies, and the whole body lies where it flew.
- * It never flips: it turns only so fast, always the shorter way, and it rolls to
- * its other side slowly, over its back.
+ * Outside of the dance it never flips: it turns only so fast, always the shorter
+ * way, and it rolls to its other side slowly, over its back.
  */
 export class Flight {
   readonly animalBody: AnimalBody
@@ -204,16 +204,24 @@ export class Flight {
     this.moveHead(seconds, { jaw })
   }
 
+  startPath() {
+    this.riddenPx = 0
+  }
+
   /** Follows a designed path at its own speed. Returns the share behind it. */
   follow(
     seconds: number,
     path: SmoothPath,
     {
       speed,
-      jaw,
       nimble,
       eager,
-    }: { speed: number; jaw: number; nimble: number; eager: number }
+      ...course
+    }: Partial<FlightCourse> & {
+      speed: number
+      nimble: number
+      eager: number
+    }
   ): number {
     this.clock += seconds
     this.leaveDive(seconds)
@@ -230,10 +238,10 @@ export class Flight {
     this.y = at[1]
     this.z = at[2]
     const way = Math.atan2(next[1] - before[1], next[0] - before[0])
-    const turn = turnBetween(this.heading, way) * Math.min(1, seconds * 14)
+    const turn = turnBetween(this.heading, way) * Math.min(1, seconds * 40)
     this.heading += turn
     this.turnSpeed += (turn / seconds - this.turnSpeed) * 0.2
-    this.finishTick(seconds, { jaw })
+    this.finishTick(seconds, course)
     return this.riddenPx / path.length
   }
 
@@ -309,7 +317,8 @@ export class Flight {
 
   /** Rolls body and head, and turns the face to where it looks. */
   private moveHead(seconds: number, course: Partial<FlightCourse>) {
-    this.rollUpright(seconds)
+    if (course.roll === undefined) this.rollUpright(seconds)
+    else this.rollWithDance(seconds, course.roll)
     const lump = this.head.step(seconds, this, course)
     if (lump !== undefined) this.animalBody.lump = lump
     this.head.strike(seconds, this.animalBody.unit * this.backSide)
@@ -325,6 +334,19 @@ export class Flight {
     this.tailTipBlend = clamp(
       this.tailTipBlend + (isOnFallPath ? -seconds / 0.7 : seconds / 1.5)
     )
+  }
+
+  /** The shorter way to the roll of the dance, and never more than one turn. */
+  private rollWithDance(seconds: number, wanted: number) {
+    const nearest = this.roll + turnBetween(this.roll, wanted)
+    this.roll = danceRollToward(this.roll, nearest, seconds)
+    this.rollSpeed = 0
+    this.backSide = Math.sign(Math.sin(wanted)) || 1
+    if (Math.abs(this.roll) < Math.PI) return
+    const turn = -Math.sign(this.roll) * Math.PI * 2
+    this.roll += turn
+    this.head.roll += turn
+    this.flownTrack.shiftRoll(turn)
   }
 
   /** Back up: it rolls over slowly when it has flown the other way a while. */
@@ -354,13 +376,27 @@ export class Flight {
       ? 0
       : Math.max(0, heightOver(this, flownTrack.points, animalBody) - z)
     this.crossing.rise(seconds, wanted, isOnFallPath)
+    if (!this.isGoingHome) this.sinkAsOne(seconds)
+  }
+
+  /** Loop over loop he would climb for ever, so all of him sinks together. */
+  private sinkAsOne(seconds: number) {
+    const { flownTrack, crossing, animalBody } = this
+    const lowest = Math.min(
+      crossing.height,
+      flownTrack.lowestWithin(animalBody.length)
+    )
+    if (lowest <= 0) return
+    const by = lowest * Math.min(1, seconds * 3)
+    crossing.height -= by
+    flownTrack.shiftHeight(-by)
   }
 
   // --------------------------------------------------------------- way home
 
   /** Starts along the way home, where `scale` is the size of the animal. */
   startWayHome(scale: number) {
-    this.riddenPx = 0
+    this.startPath()
     this.flownTrack.takePerspectiveOf(this.animalBody.spine, this.spans)
     this.isGoingHome = true
     this.flightSizeBlend = 0

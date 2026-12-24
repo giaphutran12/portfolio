@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
+import { isDancing } from '@/components/effects/koi/behaviour-lock/dance-show'
 import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
-import { FASTEST_FACE } from '@/components/effects/koi/flying/flight'
+import {
+  DANCE_ROLL,
+  FASTEST_FACE,
+} from '@/components/effects/koi/flying/flight'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 import { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
 import {
@@ -633,11 +637,14 @@ describe('the face on the way down', () => {
         /** Tipped farther than this, the brow hides both eyes. */
         spell = up[2] > 0.45 ? spell + TICK : 0
         expect(spell).toBeLessThan(0.36)
-        expect(up[2]).toBeGreaterThan(-0.6)
+        if (pace > 0) expect(up[2]).toBeGreaterThan(-0.6)
         ticks += 1
         if (Math.abs(side[2]) > 0.6) shown += 1
         const now = animalBody.spine[0]?.roll ?? 0
-        expect(Math.abs(now - roll)).toBeLessThan(FASTEST_FACE * TICK * 1.01)
+        const fastest = pace === 0 ? DANCE_ROLL : FASTEST_FACE
+        expect(Math.abs(turnBetween(roll, now))).toBeLessThan(
+          fastest * TICK * 1.01
+        )
         roll = now
       }
     )
@@ -672,11 +679,14 @@ describe('feeding', () => {
     let last: number[] | null = null
     let lastRoll = world.isFlying ? flight.roll : 0
     let lastHeading = base
+    let sinceDance = 0
     for (let time = 0; time < seconds; time += TICK) {
       world.tick(view.top + (world.isFlying ? SPAN.travel : 0))
       const { ahead, up } = animalBody.head.frame
       const now = [...ahead, ...up]
-      if (last && !world.takeJump()) {
+      sinceDance = isDancing(world) ? 0 : sinceDance + TICK
+      const isCounted = !world.isFlying || sinceDance > 0.5
+      if (last && isCounted && !world.takeJump()) {
         const dot = (from: number) =>
           (last?.[from] ?? 0) * (now[from] ?? 0) +
           (last?.[from + 1] ?? 0) * (now[from + 1] ?? 0) +

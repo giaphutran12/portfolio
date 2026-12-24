@@ -14,6 +14,8 @@ export interface FlightCourse {
   look?: { x: number; y: number }
   /** 1 when that is food within reach: then the whole face turns to it. */
   hungry?: number
+  /** How far he is rolled around his own length, in a move of the dance. */
+  roll?: number
   /** The turn still to make, when it must go round on one side. */
   turnToMake?: number
   /** The circle it turns on, in pixels, if not the smallest. */

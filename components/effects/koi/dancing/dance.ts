@@ -1,264 +1,296 @@
 import type { EmptySpace } from '@/components/effects/koi/flying/empty-space'
+import type { Flight } from '@/components/effects/koi/flying/flight'
 import {
   type AreaClaims,
-  type FlyingArea,
   flyingAreaFor,
   lastWordsInWindow,
 } from '@/components/effects/koi/flying/flying-area'
-import type {
-  FlightCourse,
-  Motion,
-} from '@/components/effects/koi/motion/flight-motion'
+import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
+import {
+  type Pose,
+  shortestTurnPath,
+} from '@/components/effects/koi/motion/shortest-turn-path'
+import { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
 import {
   clamp,
+  mix,
   type Point,
-  turnBetween,
+  rise,
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 import type { WindowView } from '@/components/effects/koi/shared/window-view'
-import { FINALE, type Move, SHOW, type Spot } from './dance-moves'
-import { Chase, steering } from './pearl-chase'
-import { PearlLine } from './pearl-path'
+import {
+  FIGURES,
+  FLIPS,
+  type Move,
+  ROUND_AND_ACROSS,
+  spotsOf,
+} from './dance-moves'
 
-/** After so many moves he holds a pose. */
-const MOVES_IN_A_ROW = 2
-/** The pose: slow, in an easy bend, with his jaws open. He never stops. */
-const POSE = { seconds: 1.3, speed: 0.65, turn: 1.3, jaw: 0.75 } as const
-/** He poses so far above or below the last words, and never over them. */
-const BESIDE_WORDS = 0.32
-const OFF_WORDS = 0.14
-/** Against his usual speed: the least he flies in a move. */
-const LEAST_SPEED = 1.05
-/** And how fast he comes round to a new figure, in ones a second. */
-const ROUND_SPEED = 1.2
+/** Quickest he turns in the dance, in radians a second: a loop in 1.2 seconds. */
+export const DANCE_TURN = 5.4
+/** Quickest he flies, in halves of the shorter side of his ground a second. */
+const TOP_SPEED = 4
+const BEND_PX = 80
+/** He falls through the low part of a move so much faster, and climbs slower. */
+const FALLS = 0.2
+/** The side of his body that the reader sees, back to the inside of the bend. */
+const BANKS = 1.42
 const JAW = 0.45
-/** No move lasts longer, however it goes. */
-const LONGEST = 12
-/** He may join a figure at its start, or so far along. */
-const ENTRIES = [0, 0.12, 0.24, 0.36] as const
-/** How much he heeds the words on the page, and how much is chance. */
-const HEEDS = 900
+/** How many ways into a move he looks at. */
+const WAYS_TO_TRY = 16
+/** Against one pixel of the way there: a pixel out of the window, words he covers, and chance. */
+const HEEDS_EDGE = 4
+const HEEDS_WORDS = 900
 const CHANCE = 260
-
-/** Who dances: his flight, and the smallest circle he can fly. */
-export interface Dancer extends Motion {
-  radius: number
-}
 
 /** Where he dances. All of it comes from the page. */
 export interface Floor extends AreaClaims {
   view: WindowView
   emptySpace: EmptySpace
-  /** His usual speed on this screen. */
-  cruise: number
+  /** Where the reader points. */
+  gaze: Point | null
 }
 
-interface Way {
-  along: number
-  across: number
-  isBack: boolean
+interface Line {
+  move: Move
+  path: SmoothPath
+  /** The share of the path after which the move itself begins. */
+  from: number
+  one: number
+  cost: number
 }
-
-/** A figure can be drawn from four sides, and from either end. */
-const WAYS: readonly Way[] = [1, -1].flatMap((along) =>
-  [1, -1].flatMap((across) =>
-    [false, true].map((isBack) => ({ along, across, isBack }))
-  )
-)
 
 /**
- * The dance of the dragon while nobody scrolls. A pearl draws one figure after
- * the other and he runs after it: two moves at full speed, a beat of stillness,
- * and off again. The moves are dealt like cards, so no two rounds are the same.
+ * The dance of the dragon while nobody scrolls. One drawn line leads from where
+ * he is through the next move, and he flies along it: a flip, a figure, a flip.
+ * Round the last words he flies laps, and right across them.
  */
 export class Dance {
   private readonly dice: Dice
-  private cards: Move[] = []
-  /** The last words are near, and he goes all out. */
-  private isFinale = false
-  private move: Move | null = null
-  private chase: Chase | null = null
-  /** Seconds in this move. */
-  private age = 0
-  private danced = 0
-  /** Seconds of the pose that are left. */
-  private posing = 0
+  private readonly flips: readonly Move[]
+  private readonly figures: readonly Move[]
+  private dealt = 0
+  private line: Line | null = null
+  private share = 0
+  private isRoundWords = false
+  /** 1 with his back to the inside of a bend to the right. */
+  private bankSide = 1
 
   constructor(dice: Dice) {
     this.dice = dice
+    this.flips = shuffled(FLIPS, dice)
+    this.figures = shuffled(FIGURES, dice)
   }
 
-  /** What he dances right now. */
   get name(): string {
-    return this.move?.name ?? ''
+    return this.line?.move.name ?? ''
   }
 
-  /** The reader does something else. The next dance begins with a new move. */
+  get isOn(): boolean {
+    return this.line !== null
+  }
+
   stop() {
-    this.chase = null
-    this.posing = 0
-    this.danced = 0
+    this.line = null
   }
 
-  /** Where he flies in this tick, and how fast. */
-  next(seconds: number, dancer: Dancer, floor: Floor): FlightCourse {
-    this.turnTheCards(floor)
-    const here = inWindow(dancer, floor.view)
-    this.age += seconds
-    this.posing -= seconds
-    if (this.posing <= 0 && this.isDone) this.goOn(here, floor)
-    const isPosing = this.posing > 0
-    const { off, speed } =
-      isPosing || !this.chase
-        ? pose(here, floor)
-        : this.chase.next(seconds, here)
+  /** The window moved, and the line in it. */
+  shift(along: number) {
+    this.line?.path.shift(0, along)
+  }
+
+  /** One tick of the dance, no faster than `most` pixels a second. */
+  perform(
+    seconds: number,
+    flight: Flight,
+    floor: Floor,
+    most = Number.POSITIVE_INFINITY
+  ) {
+    this.noticeTheWords(floor)
+    if (!this.line || this.isOver(this.line, flight.speed * seconds)) {
+      this.line = this.nextLine(flight, floor)
+      this.share = 0
+      flight.startPath()
+    }
+    const { path, one } = this.line
+    this.share = flight.follow(seconds, path, {
+      speed:
+        this.fallAt(flight, floor) *
+        Math.min(
+          most,
+          TOP_SPEED * one,
+          this.bendAhead(this.line, flight.speed)
+        ),
+      eager: 3,
+      jaw: JAW,
+      nimble: (DANCE_TURN * 1.3) / FASTEST_TURN,
+      roll: this.rollOn(this.line, flight.turnSpeed),
+      ...(floor.gaze ? { look: floor.gaze } : {}),
+    })
+  }
+
+  /** How fast he can fly round the next bends, in pixels a second. */
+  private bendAhead({ path }: Line, speed: number): number {
+    const at = this.share * path.length
+    const turns = [0, 0.1, 0.2, 0.3].map((seconds) =>
+      path.turnAt(at + seconds * speed, BEND_PX)
+    )
+    return (DANCE_TURN * BEND_PX) / Math.max(1e-3, ...turns)
+  }
+
+  private isOver({ path }: Line, stepPx: number): boolean {
+    return (1 - this.share) * path.length < stepPx
+  }
+
+  private noticeTheWords(floor: Floor) {
+    const isRoundWords = lastWordsInWindow(floor, floor.view) !== null
+    if (isRoundWords !== this.isRoundWords) this.stop()
+    this.isRoundWords = isRoundWords
+  }
+
+  private fallAt({ y }: Flight, { view }: Floor): number {
+    const depth = clamp((y - view.top) / view.height)
+    return mix(1 - FALLS, 1 + FALLS, depth)
+  }
+
+  /** As a plane in a loop: his back keeps to the inside of the bend. */
+  private rollOn({ move, from }: Line, turnSpeed: number): number {
+    const { rolls = 0 } = move
+    const done = rolls * rise(from, 1, this.share)
+    if (done === 0 && Math.abs(turnSpeed) > 1) {
+      this.bankSide = Math.sign(turnSpeed)
+    }
+    return this.bankSide * (BANKS + done * Math.PI * 2)
+  }
+
+  /** The shortest way into the next move that leaves the words free. */
+  private nextLine(flight: Flight, floor: Floor): Line {
+    const move = this.isRoundWords ? ROUND_AND_ACROSS : this.deal()
+    const lines = Array.from({ length: WAYS_TO_TRY }, (_, i) =>
+      this.lineInto(move, i, flight, floor)
+    )
+    return lines.reduce((best, line) => (line.cost < best.cost ? line : best))
+  }
+
+  private lineInto(
+    move: Move,
+    way: number,
+    flight: Flight,
+    floor: Floor
+  ): Line {
+    const { view, emptySpace } = floor
+    const area = flyingAreaFor(floor, view)
+    const wide = view.width * area.wide
+    const high = view.height * area.high
+    const one = Math.min(wide, high) / 2
+    const centre = {
+      x: view.width * area.x,
+      y: view.top + view.height * area.y,
+    }
+    const jitter = this.isRoundWords ? 0 : 1
+    const spots = laidOut(spotsOf(move), {
+      one,
+      wide,
+      high,
+      centre,
+      along: way % 2 === 0 ? 1 : -1,
+      across: way % 4 < 2 ? 1 : -1,
+      aside: {
+        x: jitter * (this.dice() - 0.5),
+        y: jitter * (this.dice() - 0.5),
+      },
+    })
+    const start = poseAt(spots)
+    const radius = Math.max(one / 2, flight.speed / DANCE_TURN)
+    const there = shortestTurnPath(flight, start, radius)
+    const flat = [...there.map(([x, y]) => ({ x, y })), ...spots]
+    const path = new SmoothPath([
+      flight.spot,
+      ...flat.map(
+        ({ x, y }, i): Vec => [x, y, flight.z * (1 - (i + 1) / flat.length)]
+      ),
+    ])
+    const own = one * lengthOf(spotsOf(move))
+    const outside =
+      flat.filter(
+        ({ x, y }) =>
+          Math.abs(x - centre.x) > wide / 2 || Math.abs(y - centre.y) > high / 2
+      ).length / flat.length
     return {
-      heading: dancer.heading,
-      turnToMake: off,
-      speed,
-      jaw: isPosing ? POSE.jaw : JAW,
-      steady: 1,
+      move,
+      path,
+      one,
+      from: clamp(1 - own / path.length),
+      cost:
+        path.length -
+        own +
+        outside * path.length * HEEDS_EDGE +
+        emptySpace.costAlong(spots) * HEEDS_WORDS +
+        this.dice() * CHANCE,
     }
   }
 
-  private get isDone(): boolean {
-    return !this.chase || this.chase.isOver || this.age > LONGEST
-  }
-
-  /** The move is over: a pose, or the next one. */
-  private goOn(here: Dancer, floor: Floor) {
-    if (this.danced >= MOVES_IN_A_ROW && hasRoom(here, floor)) {
-      this.danced = 0
-      this.posing = POSE.seconds
-      return
-    }
-    this.danced += 1
-    this.age = 0
-    this.move = this.deal()
-    this.chase = this.fallInto(this.move, here, floor)
-  }
-
-  /** He thinks the figure through from every side, and takes the best. */
-  private fallInto(move: Move, here: Dancer, floor: Floor): Chase | null {
-    const { view, emptySpace, cruise } = floor
-    const ground = flyingAreaFor(floor, view)
-    const one = halfWidth(ground, view)
-    const speeds = {
-      least: cruise * LEAST_SPEED,
-      most: one * move.speed,
-      round: Math.max(cruise, one * ROUND_SPEED),
-    }
-    let best: Chase | null = null
-    let most = Number.NEGATIVE_INFINITY
-    for (const way of WAYS) {
-      const line = new PearlLine(laidOut(move, way, { ground, view }))
-      const words = emptySpace.costAlong(onPage(line, view)) * HEEDS
-      for (const share of ENTRIES) {
-        const chase = new Chase(line, share * line.length, speeds)
-        const promise =
-          chase.promise(here, here.radius, (spot) => isInside(spot, view)) -
-          words +
-          this.dice() * CHANCE
-        if (promise <= most) continue
-        most = promise
-        best = chase
-      }
-    }
-    return best
-  }
-
-  /** At the last words he plays with other cards. */
-  private turnTheCards(floor: Floor) {
-    const isFinale = lastWordsInWindow(floor, floor.view) !== null
-    if (isFinale === this.isFinale) return
-    this.isFinale = isFinale
-    this.cards = []
-    this.stop()
-  }
-
+  /** A flip follows a figure, and a figure a flip. */
   private deal(): Move {
-    if (this.cards.length === 0) {
-      this.cards = [...(this.isFinale ? FINALE : SHOW)]
-        .map((move) => ({ move, at: this.dice() }))
-        .toSorted((a, b) => a.at - b.at)
-        .map(({ move }) => move)
-    }
-    const next = this.cards.findIndex((move) => move !== this.move)
-    const [move] = this.cards.splice(Math.max(0, next), 1)
-    return move ?? (SHOW[0] as Move)
+    const cards = this.dealt % 2 === 0 ? this.flips : this.figures
+    const card = Math.floor(this.dealt / 2) % cards.length
+    this.dealt += 1
+    return cards[card] ?? FLIPS[0]
   }
 }
 
-/** Everything in the dance is measured from the top of the window. */
-function inWindow(dancer: Dancer, view: WindowView): Dancer {
-  const { x, y, heading, turnSpeed, speed, radius } = dancer
-  return { x, y: y - view.top, heading, turnSpeed, speed, radius }
+/** His own order of the moves, another in every life. */
+const shuffled = (moves: readonly Move[], dice: Dice): Move[] =>
+  moves
+    .map((move) => ({ move, at: dice() }))
+    .toSorted((a, b) => a.at - b.at)
+    .map(({ move }) => move)
+
+function lengthOf(spots: readonly Point[]): number {
+  return spots.reduce((sum, { x, y }, i) => {
+    const last = spots[i - 1] ?? { x, y }
+    return sum + Math.hypot(x - last.x, y - last.y)
+  }, 0)
 }
 
-/** A few spots of a line, back on the page. */
-const onPage = ({ spots }: PearlLine, view: WindowView): Point[] =>
-  spots
-    .filter((_, i) => i % 8 === 0)
-    .map(({ x, y }) => ({ x, y: y + view.top }))
-
-const isInside = ({ x, y }: Point, view: WindowView) =>
-  x > 0 && x < view.width && y > 0 && y < view.height
-
-/** Where he will be once he has slowed down for a pose. */
-const slowedDown = ({ x, y, heading, speed }: Dancer): Point => ({
-  x: x + Math.cos(heading) * speed * 0.35,
-  y: y + Math.sin(heading) * speed * 0.35,
-})
-
-/** He poses inside the window, and never over the last words. */
-function hasRoom(here: Dancer, floor: Floor): boolean {
-  const { view } = floor
-  const there = slowedDown(here)
-  if (!(isInside(here, view) && isInside(there, view))) return false
-  const words = lastWordsInWindow(floor, view)
-  return !words || Math.abs(there.y / view.height - words.y) > OFF_WORDS
+function poseAt(spots: readonly Point[]): Pose {
+  const [first = { x: 0, y: 0 }, next = first] = spots
+  return { ...first, heading: Math.atan2(next.y - first.y, next.x - first.x) }
 }
 
-/** Slowly toward a free place, with his weight still in it. */
-function pose(here: Dancer, floor: Floor) {
-  const { view, cruise } = floor
-  const words = lastWordsInWindow(floor, view)
-  const side = words && slowedDown(here).y < words.y * view.height ? -1 : 1
-  const ground = flyingAreaFor(floor, view)
-  const down = words ? words.y + side * BESIDE_WORDS : ground.y
-  const way = Math.atan2(
-    view.height * down - here.y,
-    view.width * ground.x - here.x
-  )
-  const off = turnBetween(here.heading, way)
-  return steering(here, {
-    turn: clamp(off * 2, -POSE.turn, POSE.turn),
-    wanted: cruise * POSE.speed,
-  })
-}
-
-/** Half of the shorter side of his ground, which the moves are measured in. */
-const halfWidth = ({ wide, high }: FlyingArea, view: WindowView) =>
-  Math.min(view.width * wide, view.height * high) / 2
-
-/** A move on this ground, in pixels: turned upright where the ground is. */
+/** A move on his ground, in pixels: turned upright where it is too wide. */
 function laidOut(
-  move: Move,
-  way: Way,
-  { ground, view }: { ground: FlyingArea; view: WindowView }
-): Point[] {
-  const one = halfWidth(ground, view)
-  const wide = (view.width * ground.wide) / 2
-  const high = (view.height * ground.high) / 2
-  const isTall = high > wide
-  const place = ([along, across]: Spot): Point => {
-    const a = along * way.along * one
-    const b = across * way.across * one
-    return {
-      x: view.width * ground.x + (isTall ? b : a),
-      y: view.height * ground.y + (isTall ? a : b),
-    }
+  spots: readonly Point[],
+  ground: {
+    one: number
+    wide: number
+    high: number
+    centre: Point
+    along: number
+    across: number
+    aside: Point
   }
-  const spots = move.spots(Math.max(wide, high) / one).map(place)
-  return way.isBack ? spots.toReversed() : spots
+): Point[] {
+  const { one, along, across, centre, aside } = ground
+  const xs = spots.map(({ x }) => x)
+  const ys = spots.map(({ y }) => y)
+  const [left, right] = [Math.min(...xs), Math.max(...xs)]
+  const [top, low] = [Math.min(...ys), Math.max(...ys)]
+  const long = (right - left) * one
+  const short = (low - top) * one
+  const isUpright = long > ground.wide && ground.high > ground.wide
+  const [wide, high] = isUpright ? [short, long] : [long, short]
+  const middle = {
+    x: centre.x + aside.x * Math.max(0, ground.wide - wide),
+    y: centre.y + aside.y * Math.max(0, ground.high - high),
+  }
+  return spots.map(({ x, y }) => {
+    const a = (x - (left + right) / 2) * one * along
+    const b = (y - (top + low) / 2) * one * across
+    return isUpright
+      ? { x: middle.x + b, y: middle.y + a }
+      : { x: middle.x + a, y: middle.y + b }
+  })
 }

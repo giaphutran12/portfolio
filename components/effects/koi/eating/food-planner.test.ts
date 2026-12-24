@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { isDancing } from '@/components/effects/koi/behaviour-lock/dance-show'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,
@@ -104,7 +105,7 @@ function minuteOf(seed: number, drops: Drops) {
     const same = now.reduce((sum, v, i) => sum + v * (ahead[i] ?? 0), 0)
     /** What he holds in his teeth he shakes, faster than he ever turns. */
     const calm = world.meal.mouthfuls.length > 0 ? 0.6 : 1
-    if (!world.takeJump()) {
+    if (!(world.takeJump() || isDancing(world))) {
       seen.flip = Math.max(
         seen.flip,
         Math.acos(Math.min(1, same)) * DEGREES * calm

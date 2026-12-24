@@ -1,20 +1,22 @@
 import { describe, expect, test } from 'bun:test'
+import {
+  watchRest,
+  watchWords,
+} from '@/components/effects/koi/behaviour-lock/dance-show'
+import { COMPUTER, PHONE } from '@/components/effects/koi/behaviour-lock/page'
 import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
 import { crosses } from '@/components/effects/koi/eating/food-planner'
 import { makeDragonRig } from '@/components/effects/koi/falling/fall-scene'
-import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
-import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 
 import { TICK } from '@/components/effects/koi/shared/clock'
 import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import { makeDice } from '@/components/effects/koi/shared/random'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
-import { Dance } from './dance'
-import { FINALE, SHOW } from './dance-moves'
+import { DANCE_TURN, type Dance } from './dance'
+import { FIGURES, FLIPS, ROUND_AND_ACROSS, spotsOf } from './dance-moves'
 
 const TOP = 40_000
 const beast = makeDragonRig()
@@ -49,6 +51,9 @@ function dancing(screen: Screen, { seed = 4, atWords = false } = {}) {
   return world
 }
 
+const danceOf = (world: World): Dance =>
+  (world as unknown as { pilot: { dance: Dance } }).pilot.dance
+
 /** Length of the smallest loop the body makes with itself, in pixels. */
 function smallestLoop(line: readonly Point[]): number {
   const spots = line.filter((_, i) => i % 4 === 0)
@@ -66,45 +71,73 @@ function smallestLoop(line: readonly Point[]): number {
 }
 
 describe('the moves', () => {
-  test('every figure stays on its ground, on any window', () => {
-    for (const long of [1, 1.78, 2.17]) {
-      for (const { spots } of [...SHOW, ...FINALE]) {
-        for (const [along, across] of spots(long)) {
-          expect(Math.abs(along)).toBeLessThan(long + 0.45)
-          expect(Math.abs(across)).toBeLessThan(1)
-        }
-      }
+  test('on any window a move is no larger than his ground', () => {
+    for (const move of [...FLIPS, ...FIGURES, ROUND_AND_ACROSS]) {
+      const spots = spotsOf(move)
+      const sizeOf = (values: readonly number[]) =>
+        Math.max(...values) - Math.min(...values)
+      const sides = [
+        sizeOf(spots.map(({ x }) => x)),
+        sizeOf(spots.map(({ y }) => y)),
+      ]
+      expect(Math.min(...sides)).toBeLessThan(2)
+      expect(Math.max(...sides)).toBeLessThan(3.8)
     }
   })
 
-  test('they are dealt anew every round, and never twice in a row', () => {
+  test('round the words he ends where he began, so lap follows lap', () => {
+    const spots = spotsOf(ROUND_AND_ACROSS)
+    const first = spots[0] ?? { x: 0, y: 0 }
+    const last = spots.at(-1) ?? first
+    expect(Math.hypot(last.x - first.x, last.y - first.y)).toBeLessThan(0.01)
+  })
+
+  test('a flip and a figure by turns, and no life is like another', () => {
     const dealt = (seed: number) => {
-      const dance = new Dance(makeDice(seed))
-      const view = { width: 1440, height: 810, top: 0 }
-      const floor = {
-        view,
-        emptySpace: new EmptySpace(),
-        lastWords: null,
-        people: null,
-        cruise: 330,
-      }
+      const world = dancing(SCREENS[0], { seed })
       const names: string[] = []
-      const dancer = { x: 700, y: 400, heading: 0, turnSpeed: 0, speed: 330 }
-      for (let i = 0; i < SHOW.length * 4; i++) {
-        dance.stop()
-        dance.next(TICK, { ...dancer, radius: 130 }, floor)
-        names.push(dance.name)
+      for (let i = 0; i < 40 / TICK; i++) {
+        world.tick(TOP)
+        const { name } = danceOf(world)
+        if (name !== names.at(-1)) names.push(name)
       }
       return names
     }
+    const flips = FLIPS.map(({ name }) => name)
     const names = dealt(4)
-    expect(new Set(names).size).toBe(SHOW.length)
-    expect(names.some((name, i) => name === names[i - 1])).toBe(false)
-    const round = (i: number) => names.slice(i, i + SHOW.length).join()
-    expect(round(0)).not.toBe(round(SHOW.length))
+    expect(new Set(names).size).toBe(FLIPS.length + FIGURES.length)
+    for (const [i, name] of names.slice(1).entries()) {
+      expect(flips.includes(name)).toBe(!flips.includes(names[i] ?? ''))
+    }
     expect(dealt(4)).toEqual(names)
     expect(dealt(5)).not.toEqual(names)
   })
+})
+
+describe.each([
+  ['a computer', COMPUTER],
+  ['a phone', PHONE],
+] as const)('what a reader sees on %s', (_name, screen) => {
+  test.each([
+    4, 9, 13,
+  ])('life %d: at rest a move follows a move, and he flips over', (seed) => {
+    const show = watchRest(screen, seed)
+    expect(show.fewestMoves).toBeGreaterThanOrEqual(3)
+    expect(show.fewestFlips).toBeGreaterThanOrEqual(3)
+    expect(show.lengthsPerSecond).toBeGreaterThan(0.42)
+    expect(show.cruisingShare).toBeLessThan(0.12)
+  }, 60_000)
+
+  test.each([
+    4, 9, 13,
+  ])('life %d: at the last words fast laps, and across them again and again', (seed) => {
+    const show = watchWords(screen, seed)
+    expect(show.secondsPerLap).toBeGreaterThan(1.3)
+    expect(show.secondsPerLap).toBeLessThan(2.3)
+    expect(show.fewestLaps).toBeGreaterThanOrEqual(2)
+    expect(show.fewestCrossings).toBeGreaterThanOrEqual(4)
+    expect(show.longestWaitSeconds).toBeLessThan(4)
+  }, 60_000)
 })
 
 describe.each([
@@ -131,7 +164,7 @@ describe.each([
           const turn = turnBetween(last, flight.heading)
           last = flight.heading
           turned[turn < 0 ? 'left' : 'right'] += Math.abs(turn)
-          expect(Math.abs(turn)).toBeLessThan(FASTEST_TURN * TICK + 1e-6)
+          expect(Math.abs(turn)).toBeLessThan(DANCE_TURN * 1.35 * TICK)
           const isIn = mainAnimal.animalBody.spine.some(
             ({ x, y }) =>
               x > 0 &&
@@ -145,10 +178,11 @@ describe.each([
             loop = Math.min(loop, smallestLoop(mainAnimal.animalBody.spine))
         }
         const fastest = Math.max(...speeds)
-        /** He crosses the window in two seconds, and he never stops. */
         expect(fastest).toBeGreaterThan(Math.max(view.width, view.height) * 0.6)
         expect(Math.min(...speeds)).toBeGreaterThan(130)
-        expect(Math.min(...speeds)).toBeLessThan(fastest * 0.5)
+        if (!atWords) {
+          expect(Math.min(...speeds)).toBeLessThan(fastest * 0.6)
+        }
         expect(Math.min(turned.left, turned.right)).toBeGreaterThan(Math.PI)
         expect(loop).toBeGreaterThan(740 * (mainAnimal.animalBody.unit / 38.5))
       }
@@ -212,9 +246,9 @@ test.each([
   for (let i = 0; i < 90; i++) {
     world.tick(topAt(world, i))
     expect(Math.abs(turnBetween(heading, flight.heading))).toBeLessThan(
-      FASTEST_TURN * TICK + 1e-6
+      DANCE_TURN * 1.35 * TICK
     )
-    expect(Math.abs(flight.speed - speed)).toBeLessThan(40)
+    expect(Math.abs(flight.speed - speed)).toBeLessThan(70)
     ;({ heading, speed } = flight)
   }
   expect(world.activity).toBe('fly')

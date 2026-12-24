@@ -92,6 +92,19 @@ export class FlownTrack {
     }
   }
 
+  shiftRoll(by: number) {
+    for (const point of this.points) point.roll += by
+  }
+
+  shiftHeight(by: number) {
+    for (const point of this.points) point.z += by
+  }
+
+  lowestWithin(far: number): number {
+    const laid = this.points.slice(0, Math.ceil(far / STRIDE_PX))
+    return Math.min(...laid.map(({ z }) => z))
+  }
+
   scalePerspective(by: number) {
     for (const point of this.points) point.perspective *= by
   }
