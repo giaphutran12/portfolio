@@ -1,6 +1,6 @@
 /* One small thing that moves on each still drawing. Places are percent of the
    drawing: the tall one first, then the wide one. All of it waits while nobody
-   looks (data-seen), and none of it is there with reduced motion. */
+   looks (data-seen), and none of it moves with reduced motion. */
 
 .flag,
 .dust,
@@ -19,14 +19,13 @@
 .halo,
 .shutter,
 .glint,
-.petals > div,
 .motes > * {
   position: absolute;
   animation-play-state: paused;
 }
 
 [data-seen] :is(.halo, .shutter, .glint),
-[data-seen] :is(.petals, .motes) > div {
+[data-seen] .motes > div {
   animation-play-state: running;
 }
 
@@ -60,14 +59,14 @@
   animation: spark 7s ease-in-out 2s infinite;
 }
 
-/* Around the cross: petals land among those that lie there, and stay. The box
-   is the whole floor, see fallen.ts. */
+/* Around the cross: petals fall, land and stay. The box is the floor and the
+   air over it, see FLOORS in fallen.ts. */
 
 .petals {
-  top: 76.7%;
+  top: 43%;
   left: 0;
   width: 100%;
-  height: 23.3%;
+  height: 57%;
 }
 
 .petals > canvas {
@@ -75,33 +74,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-}
-
-.petals > div {
-  --drop: 62vw;
-  --drift: 9vw;
-  aspect-ratio: 1.667;
-  opacity: 0;
-  rotate: var(--turn);
-  /* A round of `lie` ends when the petal has landed, and one of `fall` when it
-     is gone from above the same petal on the floor. */
-  animation:
-    fall var(--pace) linear var(--late) infinite,
-    lie var(--pace) linear calc(var(--late) - var(--pace) * 0.2) infinite;
-}
-
-/* Paper with an ink line, a dark curled edge, and the dark of the room on it */
-.petals svg {
-  display: block;
-  width: 100%;
-  overflow: visible;
-  fill: var(--color-background);
-}
-
-.petals path:first-child {
-  fill: var(--color-paper);
-  stroke: var(--color-background);
-  paint-order: stroke;
 }
 
 /* The parley: a candle behind the one lit window. The halo lights the drawn
@@ -181,13 +153,8 @@
   }
 
   .petals {
-    top: 64.6%;
-    height: 35.4%;
-  }
-
-  .petals > div {
-    --drop: 24vw;
-    --drift: 4vw;
+    top: 10%;
+    height: 90%;
   }
 
   .halo {
@@ -219,53 +186,8 @@
   .halo,
   .shutter,
   .glint,
-  .petals,
   .motes {
     display: none;
-  }
-}
-
-@keyframes fall {
-  0% {
-    opacity: 0;
-    transform: rotate3d(1, 0.4, 0.6, -415deg);
-    translate: calc(-50% + var(--drift) * var(--side)) calc(-50% - var(--drop));
-  }
-
-  12% {
-    opacity: 1;
-  }
-
-  25% {
-    transform: rotate3d(1, 0.4, 0.6, -245deg);
-    translate: calc(-50% - var(--drift) * var(--side) * 0.4)
-      calc(-50% - var(--drop) * 0.68);
-  }
-
-  50% {
-    transform: rotate3d(1, 0.4, 0.6, -85deg);
-    translate: calc(-50% + var(--drift) * var(--side) * 0.55)
-      calc(-50% - var(--drop) * 0.32);
-  }
-
-  72%,
-  100% {
-    transform: rotate3d(1, 0.4, 0.6, 0deg);
-    translate: -50% -50%;
-  }
-
-  92% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes lie {
-  to {
-    visibility: visible;
   }
 }
 

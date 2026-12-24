@@ -1,7 +1,13 @@
 /** The open floor around the cross, on the wide drawing or the tall one. */
-interface Floor {
-  /** So many petals and the floor is full. */
+export interface Floor {
+  /** So many places, and the floor is full. PETALS can be shared out evenly. */
   most: number
+  /** So many petals are in the air at once. */
+  inAir: number
+  /** The petals fall from so high, in widths of the floor. */
+  drop: number
+  /** The floor begins at this share of the box, and ends with it. */
+  horizon: number
   /** Width of a petal at the far end and up front, in widths of the floor. */
   far: number
   front: number
@@ -16,10 +22,13 @@ interface Floor {
   wall: { deep: number; steep: number }
 }
 
-/** The box is `.petals` in details.module.css. */
+/** The box is `.petals` in details.module.css: the floor and the air over it. */
 export const FLOORS: Record<'wide' | 'tall', Floor> = {
   wide: {
     most: 3400,
+    inAir: 90,
+    drop: 0.3,
+    horizon: 0.6067,
     far: 0.0036,
     front: 0.0125,
     begins: 0.08,
@@ -30,6 +39,9 @@ export const FLOORS: Record<'wide' | 'tall', Floor> = {
   },
   tall: {
     most: 1700,
+    inAir: 45,
+    drop: 0.6,
+    horizon: 0.5912,
     far: 0.0085,
     front: 0.031,
     begins: 0.08,
@@ -40,8 +52,12 @@ export const FLOORS: Record<'wide' | 'tall', Floor> = {
   },
 }
 
-/** After this long the floor is full. */
-const FULL_AFTER = 3600
+/**
+ * There are so many different petals. After the last one the first falls again,
+ * onto the very place where it lies: nothing under it changes or shows.
+ */
+export const PETALS = 3400
+
 const TRIES = 24
 const DIMMEST = 0.2
 /** The pile thins out toward the far end of the floor, over so much of it. */
@@ -86,7 +102,7 @@ export interface Fallen {
 }
 
 /** A number of its own for every petal and every use, from 0 to 1. */
-function chance(petal: number, use: number): number {
+export function chance(petal: number, use: number): number {
   const wave = Math.sin(petal * 12.9898 + use * 78.233) * 43758.5453
   return wave - Math.floor(wave)
 }
@@ -95,7 +111,8 @@ function chance(petal: number, use: number): number {
  * Where a petal comes to lie. The same petal always lies in the same place, so
  * nobody has to remember any of them: their number is enough.
  */
-export function placeOf(petal: number, floor: Floor): Fallen {
+export function placeOf(anyPetal: number, floor: Floor): Fallen {
+  const petal = anyPetal % floor.most
   const { far, front, begins, light, spread, man, wall } = floor
   let x = light.x
   let y = 1
@@ -130,19 +147,4 @@ export function placeOf(petal: number, floor: Floor): Fallen {
     shape: Math.floor(chance(petal, 143) * SHAPES.length),
     light: DIMMEST + (1 - DIMMEST) * Math.exp(-(away ** 2.6)),
   }
-}
-
-/** Petals fall as long as the page is open, whether anybody looks or not. */
-let fallen = 0
-
-/** How many lie there by now. */
-export function countFallen(seconds: number, { most }: Floor): number {
-  fallen = Math.max(fallen, Math.floor((seconds / FULL_AFTER) * most))
-  return fallen
-}
-
-/** The next one to fall. */
-export function nextPetal(): number {
-  fallen += 1
-  return fallen - 1
 }

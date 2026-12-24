@@ -36,6 +36,11 @@
   opacity: 1;
 }
 
+/* Long enough to see the floor fill with petals. */
+.picture[data-scene="around"] {
+  --stay: 60s;
+}
+
 /* Under the veil they change places at once. */
 .stage[data-veiled] .picture {
   transition: none;
