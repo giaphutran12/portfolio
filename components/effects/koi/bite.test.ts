@@ -101,11 +101,12 @@ test('with his catch he leaps, shakes it, and lands on his way again', () => {
   let shaken = 0
   let aside = 0
   for (let time = 0; time < 1.8; time += TICK) {
-    const { x, y, heading, speed } = flight
     world.tick(TOP)
-    const dx = flight.x - x - Math.cos(heading) * speed * TICK
-    const dy = flight.y - y - Math.sin(heading) * speed * TICK
-    aside += dy * Math.cos(heading) - dx * Math.sin(heading)
+    const [head] = figure.line
+    const { x, y, heading } = flight
+    const dx = (head?.x ?? 0) - x
+    const dy = (head?.y ?? 0) - y
+    aside = dy * Math.cos(heading) - dx * Math.sin(heading)
     high = Math.max(high, Math.abs(aside))
     shaken = Math.max(shaken, Math.abs(figure.head.yaw - calm))
   }
@@ -113,6 +114,36 @@ test('with his catch he leaps, shakes it, and lands on his way again', () => {
   expect(shaken).toBeGreaterThan(0.2)
   expect(Math.abs(aside)).toBeLessThan(figure.unit)
 })
+
+test('the head leaps, and the body behind it does not go through that', () => {
+  const world = flying()
+  const { flight, leader } = world
+  const { line, unit } = leader.figure
+  for (let i = 0; i < 5; i++) world.feed(720, world.view.top + 400)
+  let head = 0
+  let body = 0
+  for (let time = 0; time < 40 && flight.bite.eaten < 5; time += TICK) {
+    const was = line.map(({ x, y }) => ({ x, y }))
+    world.tick(TOP)
+    for (const [i, most] of [
+      [0, 'head'],
+      [80, 'body'],
+    ] as const) {
+      const from = was[i]
+      const to = line[i]
+      const next = line[i + 1]
+      if (!(from && to && next)) continue
+      const way = Math.atan2(to.y - next.y, to.x - next.x)
+      const aside = Math.abs(
+        (to.y - from.y) * Math.cos(way) - (to.x - from.x) * Math.sin(way)
+      )
+      if (most === 'head') head = Math.max(head, aside)
+      else body = Math.max(body, aside)
+    }
+  }
+  expect(head).toBeGreaterThan(unit * 0.08)
+  expect(body).toBeLessThan(unit * 0.05)
+}, 60_000)
 
 describe('five pearls', () => {
   for (const [name, far] of [
