@@ -8,22 +8,19 @@ import { drawStill } from './still-layer'
 
 /** Waits for the first paint and a quiet moment before drawing anything. */
 function whenQuiet(run: () => void) {
-  let cancel = () => undefined as undefined
+  const gone = new AbortController()
+  const runUnlessGone = () => {
+    if (!gone.signal.aborted) run()
+  }
   const wait = () => {
     if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(run, { timeout: 1500 })
-      cancel = () => void window.cancelIdleCallback(id)
-    } else {
-      const id = setTimeout(run, 200)
-      cancel = () => void clearTimeout(id)
-    }
+      window.requestIdleCallback(runUnlessGone, { timeout: 1500 })
+    } else setTimeout(runUnlessGone, 200)
   }
   if (document.readyState === 'complete') wait()
-  else window.addEventListener('load', wait, { once: true })
-  return () => {
-    window.removeEventListener('load', wait)
-    cancel()
-  }
+  else
+    window.addEventListener('load', wait, { once: true, signal: gone.signal })
+  return () => gone.abort()
 }
 
 const isStill = () =>

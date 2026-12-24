@@ -54,22 +54,15 @@ export class Strips {
 
   private describeInputs() {
     const { gl, shape } = this
-    const { BYTES_PER_ELEMENT } = Float32Array
-    const stride = shape.floatsPerStrip * BYTES_PER_ELEMENT
-    const inputBytes = shape.floatsPerInput * BYTES_PER_ELEMENT
+    const { inputs, floatsPerInput: floats, floatsPerStrip } = shape
+    const { BYTES_PER_ELEMENT: bytes } = Float32Array
+    const stride = floatsPerStrip * bytes
     gl.bindVertexArray(this.inputs)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    for (let input = 0; input < shape.inputs; input++) {
-      const at = input * inputBytes
+    for (let input = 0; input < inputs; input++) {
+      const at = input * floats * bytes
       gl.enableVertexAttribArray(input)
-      gl.vertexAttribPointer(
-        input,
-        shape.floatsPerInput,
-        gl.FLOAT,
-        false,
-        stride,
-        at
-      )
+      gl.vertexAttribPointer(input, floats, gl.FLOAT, false, stride, at)
       gl.vertexAttribDivisor(input, 1)
     }
     gl.bindVertexArray(null)

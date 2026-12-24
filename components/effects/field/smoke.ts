@@ -192,10 +192,10 @@ export class Smoke {
     const { shaders, tanks } = this
     const { velocity, scratch } = tanks
     const { texel } = scratch
-    shaders.curl.fill({ velocity: velocity.read, texel }, scratch)
+    shaders.curl.fill({ velocity, texel }, scratch)
     shaders.swirl.advance(
       {
-        velocity: velocity.read,
+        velocity,
         curl: scratch,
         surface,
         texel,
@@ -212,24 +212,21 @@ export class Smoke {
     const { shaders, tanks } = this
     const { velocity, pressure, scratch } = tanks
     const { texel } = scratch
-    shaders.divergence.fill({ velocity: velocity.read, texel }, scratch)
+    shaders.divergence.fill({ velocity, texel }, scratch)
     for (let step = 0; step < PRESSURE_STEPS; step++) {
       shaders.pressure.advance(
-        { pressure: pressure.read, divergence: scratch, texel },
+        { pressure, divergence: scratch, texel },
         pressure
       )
     }
-    shaders.project.advance(
-      { pressure: pressure.read, velocity: velocity.read, texel },
-      velocity
-    )
+    shaders.project.advance({ pressure, velocity, texel }, velocity)
   }
 
   private carryCurrent(seconds: number) {
     const { velocity } = this.tanks
     this.shaders.advect.advance(
       {
-        velocity: velocity.read,
+        velocity,
         texel: velocity.read.texel,
         dt: seconds,
         keep: leftAfter(seconds, CURRENT_LIFE),
@@ -242,8 +239,8 @@ export class Smoke {
     const { velocity, ink } = this.tanks
     this.shaders.carry.advance(
       {
-        velocity: velocity.read,
-        ink: ink.read,
+        velocity,
+        ink,
         texel: velocity.read.texel,
         size: this.size,
         keep: [leftAfter(seconds, INK_LIFE), leftAfter(seconds, WARMTH_LIFE)],

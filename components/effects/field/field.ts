@@ -9,6 +9,13 @@ const LONGEST_STEP_MS = 50
 const LONGEST_CLOCK_STEP_MS = 100
 const MOST_SCROLL = 90
 
+export interface FieldOptions {
+  /** Uses the graphics even where they are slow or only pretended. */
+  canForce: boolean
+  small: boolean
+  seed: number
+}
+
 export interface Frame {
   now: number
   elapsedMs: number

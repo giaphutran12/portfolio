@@ -2,20 +2,8 @@
 
 import { lerp } from '@/utils/math'
 
-const SLOPES = [
-  [1, 1],
-  [-1, 1],
-  [1, -1],
-  [-1, -1],
-  [1, 0],
-  [-1, 0],
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-  [0, 1],
-  [0, -1],
-] as const
+const SLOPES_X = [1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0]
+const SLOPES_Y = [1, 1, -1, -1, 0, 0, 0, 0, 1, -1, 1, -1]
 
 const SHUFFLED = [
   151, 160, 137, 91, 90, 15, 131, 13, 201, 95, 96, 53, 194, 233, 7, 225, 140,
@@ -50,8 +38,9 @@ export function makeNoise(seed: number): Noise {
   const shuffled = shuffle(seed)
   const at = (place: number) => shuffled[place & 255] ?? 0
   const pullOf = (cellX: number, cellY: number, x: number, y: number) => {
-    const [slopeX, slopeY] = SLOPES[at(cellX + at(cellY)) % 12] ?? SLOPES[0]
-    return slopeX * (x - cellX) + slopeY * (y - cellY)
+    const slope = at(cellX + at(cellY)) % SLOPES_X.length
+    const across = (SLOPES_X[slope] ?? 0) * (x - cellX)
+    return across + (SLOPES_Y[slope] ?? 0) * (y - cellY)
   }
   return (x, y) => {
     const cellX = Math.floor(x)

@@ -1,5 +1,5 @@
 import { Cloth, SOFTWARE_DRAWING } from './cloth'
-import type { Field } from './field'
+import type { Field, FieldOptions } from './field'
 import { Pond } from './pond'
 import { bestOf, isFastEnough, timeGraphics, whenReady } from './speed-test'
 
@@ -10,13 +10,6 @@ const GRAPHICS: WebGLContextAttributes = {
   depth: false,
   stencil: false,
   powerPreference: 'high-performance',
-}
-
-interface FieldOptions {
-  /** Uses the graphics even where they are slow or only pretended. */
-  canForce: boolean
-  small: boolean
-  seed: number
 }
 
 function getGl(canvas: OffscreenCanvas, isPicky: boolean) {
@@ -38,11 +31,7 @@ async function hasFastGraphics() {
 
 async function openPond(gl: WebGL2RenderingContext, options: FieldOptions) {
   const began = performance.now()
-  const pond = new Pond(gl, {
-    seed: options.seed,
-    isSmall: options.small,
-    isJudged: !options.canForce,
-  })
+  const pond = new Pond(gl, options)
   await whenReady(pond.programs)
   const took = (performance.now() - began).toFixed(0)
   console.info(`[field] the water was ready after ${took} ms`)

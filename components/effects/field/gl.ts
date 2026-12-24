@@ -10,7 +10,7 @@ export interface Area {
 /** Two numbers per cell, or four. */
 export type Cells = 'pair' | 'four'
 
-export type Values = Record<string, number | number[] | Target>
+export type Values = Record<string, number | number[] | Target | DoubleTarget>
 
 /** COMPLETION_STATUS_KHR, from KHR_parallel_shader_compile. */
 const COMPLETION_STATUS = 0x91b1
@@ -108,7 +108,8 @@ export class Program {
     const { gl } = this
     gl.useProgram(this.program)
     let unit = 0
-    for (const [name, value] of Object.entries(values)) {
+    for (const [name, given] of Object.entries(values)) {
+      const value = given instanceof DoubleTarget ? given.read : given
       if (!this.places.has(name)) {
         this.places.set(name, gl.getUniformLocation(this.program, name))
       }
@@ -172,15 +173,10 @@ export class Target implements Area {
 
   private clear() {
     const { gl, texture } = this
-    const { FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D } = gl
-    gl.bindFramebuffer(FRAMEBUFFER, this.frame)
-    gl.framebufferTexture2D(
-      FRAMEBUFFER,
-      COLOR_ATTACHMENT0,
-      TEXTURE_2D,
-      texture,
-      0
-    )
+    const place = gl.FRAMEBUFFER
+    const spot = gl.COLOR_ATTACHMENT0
+    gl.bindFramebuffer(place, this.frame)
+    gl.framebufferTexture2D(place, spot, gl.TEXTURE_2D, texture, 0)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
   }

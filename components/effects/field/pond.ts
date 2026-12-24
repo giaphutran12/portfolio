@@ -1,5 +1,5 @@
 import type { Mark } from './brush'
-import { Field, type Frame } from './field'
+import { Field, type FieldOptions, type Frame } from './field'
 import { type Area, fullScreen, type Program, type Size } from './gl'
 import type { Marks } from './hand'
 import { LIGHT } from './light'
@@ -48,12 +48,6 @@ const LEVELS = [
   { ratio: 0.7, inkRows: 128, isSimple: true },
 ] as const
 
-interface PondOptions {
-  seed: number
-  isSmall: boolean
-  isJudged: boolean
-}
-
 /** A phone's address bar comes and goes. That must not empty the pond. */
 const isAddressBar = (before: FieldSize, after: FieldSize) =>
   after.width === before.width &&
@@ -79,11 +73,14 @@ export class Pond extends Field {
   private level: number
   private trial: { frames: number; ms: number } | null
 
-  constructor(gl: WebGL2RenderingContext, options: PondOptions) {
-    super(new Wireframe(POND_LINES, options.seed))
+  constructor(
+    gl: WebGL2RenderingContext,
+    { seed, small, canForce }: FieldOptions
+  ) {
+    super(new Wireframe(POND_LINES, seed))
     this.gl = gl
-    this.level = options.isSmall ? 1 : 0
-    this.trial = options.isJudged ? { frames: 0, ms: 0 } : null
+    this.level = small ? 1 : 0
+    this.trial = canForce ? null : { frames: 0, ms: 0 }
     this.surface = new Surface(gl, this.area, this.detail.isSimple)
     this.smoke = new Smoke(gl, this.area, this.detail.inkRows)
     this.light = fullScreen(gl, LIGHT)
