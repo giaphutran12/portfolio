@@ -1,10 +1,10 @@
-import { Painter } from '@/components/effects/koi/beast/painter'
 import { makeBeast, Scene } from '@/components/effects/koi/beast/scene'
-import { unpackShape } from '@/components/effects/koi/beast/shapes'
 import { Figure } from '@/components/effects/koi/body/animal-body'
 import { DRAGON } from '@/components/effects/koi/body/growth'
-import { makeBrush, SCREEN } from '@/components/effects/koi/brush'
-import { Shader } from '@/components/effects/koi/graphics'
+import { Painter } from '@/components/effects/koi/drawing/animal-painter'
+import { makeBrush, SCREEN } from '@/components/effects/koi/drawing/brush'
+import { Shader } from '@/components/effects/koi/drawing/graphics'
+import { unpackShape } from '@/components/effects/koi/drawing/packed-shapes'
 
 /** Draws the animal alone, at any place in its story, for looking at it. */
 const canvas = document.querySelector('canvas')

@@ -1,5 +1,8 @@
 import { gzipSync } from 'node:zlib'
-import { packShape, type Shape } from '@/components/effects/koi/beast/shapes'
+import {
+  packShape,
+  type Shape,
+} from '@/components/effects/koi/drawing/packed-shapes'
 import { readGlb } from './glb'
 import { bakeHead } from './head'
 import { bakeLeg } from './leg'

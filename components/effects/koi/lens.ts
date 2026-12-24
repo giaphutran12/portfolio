@@ -1,5 +1,5 @@
 import type { Figure } from './body/animal-body'
-import { SCREEN } from './brush'
+import { SCREEN } from './drawing/brush'
 import {
   dropSurface,
   type Mesh,
@@ -9,7 +9,7 @@ import {
   Sheet,
   type Surface,
   sendCopies,
-} from './graphics'
+} from './drawing/graphics'
 import * as shaders from './lens-shaders'
 import { ROWS, SPOTS, type Tubes, writeTubes } from './lens-tubes'
 

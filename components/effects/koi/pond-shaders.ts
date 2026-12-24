@@ -1,4 +1,4 @@
-import { SCREEN } from './brush'
+import { SCREEN } from './drawing/brush'
 import { PAPER } from './water-shaders'
 
 export { SCREEN }

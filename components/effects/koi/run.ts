@@ -1,7 +1,12 @@
 import { openBeast } from './beast/scene'
-import { type Shape, unpackShape } from './beast/shapes'
-import { brushShader, paintBrush } from './brush'
-import { breathe, cardAnswers, cardIsIdle, shadersReady } from './graphics'
+import { brushShader, paintBrush } from './drawing/brush'
+import {
+  breathe,
+  cardAnswers,
+  cardIsIdle,
+  shadersReady,
+} from './drawing/graphics'
+import { type Shape, unpackShape } from './drawing/packed-shapes'
 import { PondLife, sizeCanvas } from './life'
 import { awaitLoaderKoi } from './loader-koi'
 import { noteProgress } from './progress'
@@ -47,7 +52,7 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
     return () => undefined
   }
   const loading = Promise.all(SHAPES.map(loadShape))
-  const { Painter } = await import('./beast/painter')
+  const { Painter } = await import('./drawing/animal-painter')
   noteProgress('code')
   const [head, leg] = await loading
   noteProgress('shapes')

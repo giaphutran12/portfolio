@@ -1,6 +1,6 @@
-import type { Painter } from './beast/painter'
 import type { Figure } from './body/animal-body'
-import { brushSurface } from './brush'
+import type { Painter } from './drawing/animal-painter'
+import { brushSurface } from './drawing/brush'
 import {
   dropSurface,
   type Mesh,
@@ -10,7 +10,7 @@ import {
   type Surface,
   sendCopies,
   type Texture,
-} from './graphics'
+} from './drawing/graphics'
 import { Lens } from './lens'
 import * as shaders from './pond-shaders'
 import * as prints from './print-shaders'

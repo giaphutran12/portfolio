@@ -5,7 +5,7 @@ import {
   Shader,
   type Surface,
   sendCopies,
-} from './graphics'
+} from './drawing/graphics'
 import type { River } from './river'
 import { chance, mix } from './shared/numbers'
 import { type Dice, makeDice } from './shared/random'

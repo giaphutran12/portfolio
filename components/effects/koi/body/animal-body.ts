@@ -1,4 +1,4 @@
-import type { Vec } from '@/components/effects/koi/sculpt/clay'
+import type { Vec } from '@/components/effects/koi/drawing/sculpt/clay'
 import {
   dot,
   type Frame,

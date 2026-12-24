@@ -1,4 +1,4 @@
-import type { Vec } from './sculpt/clay'
+import type { Vec } from './drawing/sculpt/clay'
 import { clamp, mix, turnBetween } from './shared/numbers'
 
 const STEPS = 26

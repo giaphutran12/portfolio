@@ -1,8 +1,8 @@
 import type { Scene } from './beast/scene'
+import type { Vec } from './drawing/sculpt/clay'
 import type { Flight } from './flight'
 import { roundWay } from './homeward'
 import { Ride } from './ride'
-import type { Vec } from './sculpt/clay'
 import { clamp, mix, rise } from './shared/numbers'
 import { TICK } from './shared/water-effects'
 
