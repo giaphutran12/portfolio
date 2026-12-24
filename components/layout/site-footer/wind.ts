@@ -62,7 +62,7 @@ export class Wind {
   }
 
   private rise() {
-    const { dice } = this
+    const dice = this.dice
     const force = throwIn(dice, [0.55, 1.05], 0.8)
     this.gusts.push({
       front: STARTS_AT,
