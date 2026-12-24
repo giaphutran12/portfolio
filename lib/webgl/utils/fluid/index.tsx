@@ -61,8 +61,22 @@ function usePointerSplats(fluid: Fluid, { width, height }: ScreenSize) {
   }, [fluid, width, height])
 }
 
-export function useFluidSim() {
+function useFluidControls(fluid: Fluid) {
   const sheet = useCurrentSheet()
+
+  useTheatre(sheet, 'fluid simulation', CONTROLS, {
+    onValuesChange: ({ density, velocity, pressure, curl, radius }) => {
+      fluid.curlStrength = curl
+      fluid.densityDissipation = density
+      fluid.velocityDissipation = velocity
+      fluid.pressureDissipation = pressure
+      fluid.radius = radius
+    },
+    deps: [fluid],
+  })
+}
+
+export function useFluidSim() {
   const gl = useThree((state) => state.gl)
   const size = useThree((state) => state.size)
 
@@ -83,16 +97,7 @@ export function useFluidSim() {
     fluid.splatMaterial.uniforms.uAspect!.value = size.width / size.height
   }, [size, fluid])
 
-  useTheatre(sheet, 'fluid simulation', CONTROLS, {
-    onValuesChange: ({ density, velocity, pressure, curl, radius }) => {
-      fluid.curlStrength = curl
-      fluid.densityDissipation = density
-      fluid.velocityDissipation = velocity
-      fluid.pressureDissipation = pressure
-      fluid.radius = radius
-    },
-    deps: [fluid],
-  })
+  useFluidControls(fluid)
 
   useFrame(() => {
     fluid.update()

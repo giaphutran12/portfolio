@@ -13,6 +13,27 @@ const FORM_CLASSES = {
 
 let isScriptLoaded = false
 
+type HubspotForm = {
+  formId: string
+  target: string
+  onSubmit?: (() => void) | undefined
+}
+
+function openForm({ formId, target, onSubmit }: HubspotForm) {
+  const portalId = process.env.NEXT_PUBLIC_HUBSPOT_PORTAL_ID
+  if (!(window.hbspt && isScriptLoaded && portalId)) return false
+
+  window.hbspt.forms.create({
+    portalId,
+    formId,
+    target: `#${target}`,
+    ...FORM_CLASSES,
+    onFormReady: () => console.log(`Form ${formId} ready in target ${target}`),
+    ...(onSubmit && { onFormSubmitted: onSubmit }),
+  })
+  return true
+}
+
 type EmbedHubspotFormProps = {
   strategy?: ScriptProps['strategy']
   formId: string
@@ -31,20 +52,8 @@ export function EmbedHubspotForm({
   const formCreatedRef = useRef(false)
 
   function createForm() {
-    const portalId = process.env.NEXT_PUBLIC_HUBSPOT_PORTAL_ID
     if (formCreatedRef.current) return
-    if (!(window.hbspt && isScriptLoaded && portalId)) return
-
-    formCreatedRef.current = true
-    window.hbspt.forms.create({
-      portalId,
-      formId,
-      target: `#${target}`,
-      ...FORM_CLASSES,
-      onFormReady: () =>
-        console.log(`Form ${formId} ready in target ${target}`),
-      ...(onSubmit && { onFormSubmitted: onSubmit }),
-    })
+    formCreatedRef.current = openForm({ formId, target, onSubmit })
   }
 
   function handleScriptLoad() {

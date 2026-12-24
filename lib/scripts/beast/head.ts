@@ -256,6 +256,9 @@ export function bakeHead(raw: RawMesh): Shape {
   const baked = order.map((corner) =>
     bakeCorner(points[corner] ?? ORIGIN, antlers.has(corner))
   )
+  const light = order.map((corner) => [
+    asByte((openness[corner] ?? 1) * shadeOfCut(points[corner] ?? ORIGIN, cut)),
+  ])
   const pick = (part: 'koi' | 'root' | 'reach') =>
     baked.map((corner) => corner[part])
   const finalSkins = order.map((corner, i) => [
@@ -271,13 +274,7 @@ export function bakeHead(raw: RawMesh): Shape {
       shortColumn(pick('reach'), HEAD_SCALE),
       wholeColumn(baked.map(({ koiSkin }) => koiSkin)),
       wholeColumn(finalSkins),
-      wholeColumn(
-        order.map((corner) => [
-          asByte(
-            (openness[corner] ?? 1) * shadeOfCut(points[corner] ?? ORIGIN, cut)
-          ),
-        ])
-      ),
+      wholeColumn(light),
     ],
   }
 }

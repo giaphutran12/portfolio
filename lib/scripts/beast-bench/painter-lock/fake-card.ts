@@ -59,50 +59,58 @@ const uniformsOf = ({ sources }: FakeProgram) => [
 const isNumbers = (value: unknown): value is Numbers =>
   ArrayBuffer.isView(value) || Array.isArray(value)
 
-export function openFakeCard() {
-  const calls: CardCall[] = []
-  const constants = new Map<string, number>()
-  const page: FakeVertexArray = { buffers: new Map() }
-  let vertexArray = page
-  let buffer: unknown = null
-  let program: FakeProgram | null = null
-  const contents = new Map<unknown, unknown>()
+class FakeCard {
+  readonly calls: CardCall[] = []
+  private readonly constants = new Map<string, number>()
+  private readonly contents = new Map<unknown, unknown>()
+  private readonly page: FakeVertexArray = { buffers: new Map() }
+  private vertexArray = this.page
+  private buffer: unknown = null
+  private program: FakeProgram | null = null
 
-  const constant = (name: string) => {
-    const known = constants.get(name)
-    if (known !== undefined) return known
-    constants.set(name, 100_000 + constants.size)
-    return 100_000 + constants.size - 1
+  private constant(name: string) {
+    const code = this.constants.get(name) ?? 100_000 + this.constants.size
+    this.constants.set(name, code)
+    return code
   }
-  const noteDraw = (corners: number, copies: number) => {
-    if (!program) throw new Error('drew without a program')
-    const names = declared('in', vertexPart(program))
+
+  private noteDraw(corners: number, copies: number) {
+    if (!this.program) throw new Error('drew without a program')
+
+    const names = declared('in', vertexPart(this.program))
     const numbers: CardCall['numbers'] = { counts: [corners, copies] }
-    for (const [name, value] of program.values) {
+    for (const [name, value] of this.program.values) {
       if (isNumbers(value)) numbers[name] = digest(value)
       else if (typeof value === 'number') numbers[name] = [round(value)]
     }
     for (const [i, { name }] of names.entries()) {
-      const content = contents.get(vertexArray.buffers.get(i))
+      const content = this.contents.get(this.vertexArray.buffers.get(i))
       if (isNumbers(content)) numbers[`in ${name}`] = digest(content)
     }
-    calls.push({ what: `draw ${names.map(({ name }) => name)}`, numbers })
-  }
-  const noteTexture = (...given: unknown[]) => {
-    const sent = given.find((value) => value instanceof Float32Array)
-    if (sent) calls.push({ what: 'numbers', numbers: { sent: digest(sent) } })
-  }
-  const setUniform = (place: { name: string } | null, ...given: unknown[]) => {
-    const value = given.at(-1)
-    if (place) {
-      program?.values.set(
-        place.name,
-        isNumbers(value) ? Array.from(value) : value
-      )
-    }
+    this.calls.push({ what: `draw ${names.map(({ name }) => name)}`, numbers })
   }
 
-  const methods: Record<string, unknown> = {
+  private noteTexture = (...given: unknown[]) => {
+    const sent = given.find((value) => value instanceof Float32Array)
+    if (!sent) return
+
+    this.calls.push({ what: 'numbers', numbers: { sent: digest(sent) } })
+  }
+
+  private setUniform = (
+    place: { name: string } | null,
+    ...given: unknown[]
+  ) => {
+    if (!place) return
+
+    const value = given.at(-1)
+    this.program?.values.set(
+      place.name,
+      isNumbers(value) ? Array.from(value) : value
+    )
+  }
+
+  private readonly methods: Record<string, unknown> = {
     canvas: {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -114,10 +122,11 @@ export function openFakeCard() {
     isContextLost: () => false,
     getShaderPrecisionFormat: () => ({ precision: 23 }),
     getParameter: (name: number) => {
-      if (name === constant('VERSION')) return 'WebGL 2.0'
-      if (name === constant('SCISSOR_BOX')) return [0, 0, 1, 1]
-      if (name === constant('VIEWPORT')) return [0, 0, 1, 1]
-      return 4096
+      if (name === this.constant('VERSION')) return 'WebGL 2.0'
+      const isBox = ['SCISSOR_BOX', 'VIEWPORT'].some(
+        (box) => name === this.constant(box)
+      )
+      return isBox ? [0, 0, 1, 1] : 4096
     },
     createProgram: (): FakeProgram => ({ sources: '', values: new Map() }),
     createShader: () => ({ source: '' }),
@@ -128,11 +137,12 @@ export function openFakeCard() {
       into.sources += `${source}\0`
     },
     useProgram: (used: FakeProgram | null) => {
-      program = used
+      this.program = used
     },
     getProgramParameter: (asked: FakeProgram, name: number) => {
-      if (name === constant('ACTIVE_UNIFORMS')) return uniformsOf(asked).length
-      if (name === constant('ACTIVE_ATTRIBUTES'))
+      if (name === this.constant('ACTIVE_UNIFORMS'))
+        return uniformsOf(asked).length
+      if (name === this.constant('ACTIVE_ATTRIBUTES'))
         return declared('in', vertexPart(asked)).length
       return true
     },
@@ -146,40 +156,49 @@ export function openFakeCard() {
     }),
     createVertexArray: (): FakeVertexArray => ({ buffers: new Map() }),
     bindVertexArray: (bound: FakeVertexArray | null) => {
-      vertexArray = bound ?? page
+      this.vertexArray = bound ?? this.page
     },
     bindBuffer: (_: number, bound: unknown) => {
-      buffer = bound
+      this.buffer = bound
     },
-    bufferData: (_: number, data: unknown) => contents.set(buffer, data),
+    bufferData: (_: number, data: unknown) =>
+      this.contents.set(this.buffer, data),
     bufferSubData: (_: number, _at: number, data: unknown) =>
-      contents.set(buffer, data),
+      this.contents.set(this.buffer, data),
     vertexAttribPointer: (place: number) =>
-      vertexArray.buffers.set(place, buffer),
-    texImage2D: noteTexture,
-    texSubImage2D: noteTexture,
+      this.vertexArray.buffers.set(place, this.buffer),
+    texImage2D: this.noteTexture,
+    texSubImage2D: this.noteTexture,
     drawArrays: (_: number, _first: number, corners: number) =>
-      noteDraw(corners, 1),
-    drawElements: (_: number, corners: number) => noteDraw(corners, 1),
+      this.noteDraw(corners, 1),
+    drawElements: (_: number, corners: number) => this.noteDraw(corners, 1),
     drawElementsInstanced: (
       _: number,
       corners: number,
       _type: number,
       _first: number,
       copies: number
-    ) => noteDraw(corners, copies),
+    ) => this.noteDraw(corners, copies),
   }
 
-  const gl = new Proxy(methods, {
-    get(own, name) {
-      if (typeof name !== 'string') return undefined
-      if (name in own) return own[name]
-      if (/^[A-Z]/.test(name)) return constant(name)
-      if (name.startsWith('uniform')) return setUniform
-      if (name.startsWith('create')) return () => ({})
-      return () => undefined
-    },
-    has: () => true,
-  }) as unknown as WebGL2RenderingContext
-  return { gl, takeCalls: () => calls.splice(0) }
+  private answer(name: string) {
+    if (name in this.methods) return this.methods[name]
+    if (/^[A-Z]/.test(name)) return this.constant(name)
+    if (name.startsWith('uniform')) return this.setUniform
+    if (name.startsWith('create')) return () => ({})
+    return () => undefined
+  }
+
+  asContext() {
+    return new Proxy(this.methods, {
+      get: (_, name) =>
+        typeof name === 'string' ? this.answer(name) : undefined,
+      has: () => true,
+    }) as unknown as WebGL2RenderingContext
+  }
+}
+
+export function openFakeCard() {
+  const card = new FakeCard()
+  return { gl: card.asContext(), takeCalls: () => card.calls.splice(0) }
 }

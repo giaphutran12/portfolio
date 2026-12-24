@@ -31,6 +31,34 @@ const RendererBadge = ({ type }: { type: RendererType }) => (
   </div>
 )
 
+type RendererChoice = {
+  alpha: boolean
+  postprocessing: boolean
+  forceWebGL: boolean
+  dpr: number
+}
+
+function useRenderer(choice: RendererChoice) {
+  const { alpha, postprocessing, forceWebGL, dpr } = choice
+  const [type, setType] = useState<RendererType | null>(null)
+
+  const openRenderer = async (canvas: HTMLCanvasElement) => {
+    const opened = await createRenderer({
+      canvas,
+      alpha,
+      antialias: !postprocessing && dpr < 2,
+      powerPreference: 'high-performance',
+      stencil: !postprocessing,
+      depth: !postprocessing,
+      forceWebGL,
+    })
+    setType(opened.type)
+    return opened.renderer
+  }
+
+  return { type, openRenderer }
+}
+
 type GlobalCanvasProps = {
   render?: boolean
   postprocessing?: boolean
@@ -48,8 +76,13 @@ export function GlobalCanvas({
 }: GlobalCanvasProps) {
   const { isActivated, isActive, getWebGLTunnel, getDOMTunnel } =
     useWebGLStore()
-  const [rendererType, setRendererType] = useState<RendererType | null>(null)
   const { hasGPU, dpr } = detectGPUCapability()
+  const { type, openRenderer } = useRenderer({
+    alpha,
+    postprocessing,
+    forceWebGL,
+    dpr,
+  })
 
   if (!isActivated) return null
 
@@ -58,20 +91,6 @@ export function GlobalCanvas({
       console.info('🎮 No GPU detected. WebGL/WebGPU canvas disabled.')
     }
     return null
-  }
-
-  const openRenderer = async (canvas: HTMLCanvasElement) => {
-    const { renderer, type } = await createRenderer({
-      canvas,
-      alpha,
-      antialias: !postprocessing && dpr < 2,
-      powerPreference: 'high-performance',
-      stencil: !postprocessing,
-      depth: !postprocessing,
-      forceWebGL,
-    })
-    setRendererType(type)
-    return renderer
   }
 
   const WebGLTunnel = getWebGLTunnel()
@@ -101,7 +120,7 @@ export function GlobalCanvas({
         />
       </Canvas>
       <DOMTunnel.Out />
-      {isDevelopment && rendererType && <RendererBadge type={rendererType} />}
+      {isDevelopment && type && <RendererBadge type={type} />}
     </div>
   )
 }

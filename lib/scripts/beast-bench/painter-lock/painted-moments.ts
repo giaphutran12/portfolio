@@ -57,45 +57,71 @@ const foodAfter = (movedPx: number): DrawnFood[] => [
   { x: 300, y: 150 + movedPx, size: 6, seed: 0.7, kind: 'grain' },
 ]
 
-export async function paintMoments(): Promise<Record<string, CardCall[]>> {
+type Size = readonly [number, number]
+type Moments = Record<string, CardCall[]>
+
+const makeDragon = () => {
+  const { fallPath, seats, legs } = makeDragonRig()
+  const dragon = new AnimalBody(3.4, 1.12, { legs, seats })
+  return { dragon, scene: new FallScene(fallPath, dragon) }
+}
+
+function paintStory(
+  painter: Painter,
+  { dragon, scene }: ReturnType<typeof makeDragon>,
+  size: Size,
+  story: number
+) {
+  scene.shot = scene.shotAt(story)
+  dragon.settle()
+  for (let tick = 0; tick < 20; tick++) {
+    scene.pose(story, TICK_SECONDS, { top: 0 })
+  }
+  painter.record([dragon], true, [])
+  painter.draw([dragon], { size, top: 0 }, 1)
+}
+
+function paintFlight(painter: Painter, dragon: AnimalBody, size: Size) {
+  const [width, height] = size
+  const koi = new AnimalBody(7.1, 0.7)
+  const animals = [dragon, koi]
+  const layBoth = (seconds: number) => {
+    layInFlight(dragon, [width * 0.7, height * 0.4], seconds)
+    layInFlight(koi, [width * 0.4, height * 0.7], seconds)
+  }
+
+  dragon.growth = { ...DRAGON }
+  dragon.scale = width / 1100 + 0.2
+  layBoth(0)
+  for (const body of animals) {
+    body.settle()
+    for (let tick = 0; tick < 20; tick++) moveSoftParts(body)
+  }
+  painter.record(animals, true, foodAfter(0))
+
+  layBoth(0.3)
+  for (const body of animals) moveSoftParts(body)
+  painter.record(animals, false, foodAfter(12))
+  painter.draw(animals, { size, top: 40 }, 0.4)
+}
+
+export async function paintMoments(): Promise<Moments> {
   const shapes = { head: await loadShape('head'), leg: await loadShape('leg') }
-  const painted: Record<string, CardCall[]> = {}
+  const painted: Moments = {}
+
   for (const [name, size] of Object.entries(WINDOWS)) {
     const [width, height] = size
     const { gl, takeCalls } = openFakeCard()
     const painter = new Painter(gl, makeBrush(gl).texture, shapes)
-    const { fallPath, seats, legs } = makeDragonRig()
-    const dragon = new AnimalBody(3.4, 1.12, { legs, seats })
-    const scene = new FallScene(fallPath, dragon)
+    const rig = makeDragon()
     painter.resize(width, height, 4)
-    scene.planCamera(width, height)
+    rig.scene.planCamera(width, height)
+
     for (const story of STORY_MOMENTS) {
-      scene.shot = scene.shotAt(story)
-      dragon.settle()
-      for (let tick = 0; tick < 20; tick++) {
-        scene.pose(story, TICK_SECONDS, { top: 0 })
-      }
-      painter.record([dragon], true, [])
-      painter.draw([dragon], { size, top: 0 }, 1)
+      paintStory(painter, rig, size, story)
       painted[`${name}, story ${story}`] = takeCalls()
     }
-
-    const koi = new AnimalBody(7.1, 0.7)
-    const animals = [dragon, koi]
-    dragon.growth = { ...DRAGON }
-    dragon.scale = width / 1100 + 0.2
-    layInFlight(dragon, [width * 0.7, height * 0.4], 0)
-    layInFlight(koi, [width * 0.4, height * 0.7], 0)
-    for (const body of animals) {
-      body.settle()
-      for (let tick = 0; tick < 20; tick++) moveSoftParts(body)
-    }
-    painter.record(animals, true, foodAfter(0))
-    layInFlight(dragon, [width * 0.7, height * 0.4], 0.3)
-    layInFlight(koi, [width * 0.4, height * 0.7], 0.3)
-    for (const body of animals) moveSoftParts(body)
-    painter.record(animals, false, foodAfter(12))
-    painter.draw(animals, { size, top: 40 }, 0.4)
+    paintFlight(painter, rig.dragon, size)
     painted[`${name}, in flight with a koi and food`] = takeCalls()
   }
   return painted
