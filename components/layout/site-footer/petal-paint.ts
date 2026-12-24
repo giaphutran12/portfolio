@@ -12,23 +12,15 @@ export class PetalPainter {
     curl: new Path2D(curl),
   }))
 
-  private constructor(
-    readonly canvas: HTMLCanvasElement,
-    private readonly pen: CanvasRenderingContext2D,
-    private readonly paper: string,
-    private readonly ink: string
-  ) {}
+  readonly canvas: HTMLCanvasElement
+  private readonly paper: string
+  private readonly ink: string
 
-  static on(canvas: HTMLCanvasElement): PetalPainter | null {
-    const pen = canvas.getContext('2d')
-    if (!pen) return null
-    const style = getComputedStyle(canvas)
-    return new PetalPainter(
-      canvas,
-      pen,
-      style.getPropertyValue('--color-paper'),
-      style.getPropertyValue('--color-background')
-    )
+  constructor(private readonly pen: CanvasRenderingContext2D) {
+    this.canvas = pen.canvas
+    const style = getComputedStyle(pen.canvas)
+    this.paper = style.getPropertyValue('--color-paper')
+    this.ink = style.getPropertyValue('--color-background')
   }
 
   /**

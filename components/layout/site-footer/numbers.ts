@@ -22,16 +22,7 @@ export function noiseBetween(
   const column = Math.floor(x)
   const row = Math.floor(y)
   const across = ease(x - column)
-  const right = column + 1
-  const above = mix(
-    cornerAt(column, row, layer),
-    cornerAt(right, row, layer),
-    across
-  )
-  const below = mix(
-    cornerAt(column, row + 1, layer),
-    cornerAt(right, row + 1, layer),
-    across
-  )
-  return mix(above, below, ease(y - row))
+  const along = (r: number) =>
+    mix(cornerAt(column, r, layer), cornerAt(column + 1, r, layer), across)
+  return mix(along(row), along(row + 1), ease(y - row))
 }

@@ -65,7 +65,8 @@ interface Thread {
 }
 
 export const at = (across: number, down: number) => down * ACROSS + across
-const startOf = (across: number, down: number) => at(across, down) * NUMBERS
+export const startOf = (across: number, down: number) =>
+  at(across, down) * NUMBERS
 
 export function eachPoint(
   wide: number,

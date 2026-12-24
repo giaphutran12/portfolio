@@ -58,9 +58,7 @@ export const decodeDrawings = (scene: number) => {
 export function firstScene(): number {
   try {
     const saved = Number(localStorage.getItem(NEXT_VISIT_KEY))
-    return Number.isInteger(saved) && saved >= 0 && saved < SCENES.length
-      ? saved
-      : 0
+    return SCENES[saved] ? saved : 0
   } catch {
     return 0
   }

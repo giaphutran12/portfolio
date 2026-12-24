@@ -24,19 +24,12 @@ class PetalStage {
   private readonly isCalm = prefersStillness()
   private readonly stopFitting: () => void
 
-  private constructor(
+  constructor(
     private readonly ground: PetalPainter,
     private readonly air: PetalPainter
   ) {
     this.stopFitting = onResize(ground.canvas, () => this.fit())
     ground.canvas.addEventListener('contextrestored', this.drawAll)
-  }
-
-  static on(ground: HTMLCanvasElement, air: HTMLCanvasElement) {
-    const [below, above] = [PetalPainter.on(ground), PetalPainter.on(air)]
-    if (below && above) return new PetalStage(below, above)
-    console.warn('footer: no canvas here, no petals fall')
-    return null
   }
 
   /** Lets them fall until what it returns is called. */
@@ -94,11 +87,19 @@ export function Petals({ isFalling }: { isFalling: boolean }) {
   const stageRef = useRef<PetalStage>(null)
 
   useEffect(() => {
-    if (!(floorRef.current && airRef.current)) return
-    const stage = PetalStage.on(floorRef.current, airRef.current)
+    const ground = floorRef.current?.getContext('2d')
+    const air = airRef.current?.getContext('2d')
+    if (!(ground && air)) {
+      console.warn('footer: no canvas here, no petals fall')
+      return
+    }
+    const stage = new PetalStage(
+      new PetalPainter(ground),
+      new PetalPainter(air)
+    )
     stageRef.current = stage
     return () => {
-      stage?.end()
+      stage.end()
       stageRef.current = null
     }
   }, [])

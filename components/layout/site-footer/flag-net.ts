@@ -1,12 +1,12 @@
 import {
   ACROSS,
-  at,
   type Cloth,
   CORD,
   DOWN,
   eachPoint,
   LENGTH,
   RING,
+  startOf,
   TIED,
 } from './cloth'
 import { LOOKS_UP } from './flag-shader'
@@ -93,8 +93,7 @@ export class FlagNet {
   follow(cloth: Cloth) {
     smooth(cloth.points, this.points)
     smooth(cloth.normals, this.normals)
-    const knotAt = (down: number) =>
-      pointAt(cloth.points, at(0, down) * NUMBERS)
+    const knotAt = (down: number) => pointAt(cloth.points, startOf(0, down))
     const cords = [
       ...TIED.map((down) => tieAt(knotAt(down))),
       slackCordAt(knotAt(DOWN - 1)),

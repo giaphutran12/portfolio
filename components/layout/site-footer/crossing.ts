@@ -3,16 +3,10 @@ import { type Shape, shapeNow } from './screen'
 import { type Spot, veilOn } from './veil-paint'
 import { CLOSES, OPENS, type Way } from './veil-ways'
 
-interface Passage {
-  /** The spot the eye goes to, in shares of the drawing. */
-  focus: Readonly<Record<Shape, Spot>>
-  /** How close it comes before the veil has closed. */
-  zoom: number
-}
+const at = (x: number, y: number): Spot => [x / 100, y / 100]
 
-const at = (x: number, y: number): Spot => ({ x: x / 100, y: y / 100 })
-
-const PASSAGES: Record<Way, Passage> = {
+/** The spot the eye goes to, in shares of the drawing, and how close it comes. */
+const PASSAGES: Record<Way, { focus: Record<Shape, Spot>; zoom: number }> = {
   /** The flame of the lamp. */
   chess: { focus: { tall: at(57, 75.6), wide: at(29.6, 71.5) }, zoom: 9 },
   /** The lit window. */
@@ -41,21 +35,19 @@ const COMES_TO_REST = {
 const MOST_PIXELS = { tall: 600_000, wide: 1_200_000 } as const
 const LONGEST_TICK_SECONDS = 0.1
 
-interface Shot {
-  box: HTMLElement
-  spot: Spot
-}
+type Shot = NonNullable<ReturnType<typeof shotOf>>
 
-function shotOf(stage: HTMLElement, way: Way): Shot | null {
+function shotOf(stage: HTMLElement, way: Way) {
   const drawing = stage.querySelector(`[data-scene="${way}"]`)
   const box = drawing?.parentElement
   if (!(drawing && box)) return null
-  const focus = PASSAGES[way].focus[shapeNow()]
+  const [across, down] = PASSAGES[way].focus[shapeNow()]
   const seen = drawing.getBoundingClientRect()
   const whole = stage.getBoundingClientRect()
-  const x = (seen.left + seen.width * focus.x - whole.left) / whole.width
-  const y = (seen.top + seen.height * focus.y - whole.top) / whole.height
-  return { box, spot: { x, y } }
+  const x = (seen.left + seen.width * across - whole.left) / whole.width
+  const y = (seen.top + seen.height * down - whole.top) / whole.height
+  const spot: Spot = [x, y]
+  return { box, spot }
 }
 
 const percent = (share: number) => `${(share * 100).toFixed(2)}%`
@@ -66,8 +58,8 @@ function zoom(
   transform: string[],
   timing: KeyframeAnimationOptions
 ): Animation {
-  const left = spot.x * stage.clientWidth - box.offsetLeft
-  const top = spot.y * stage.clientHeight - box.offsetTop
+  const left = spot[0] * stage.clientWidth - box.offsetLeft
+  const top = spot[1] * stage.clientHeight - box.offsetTop
   box.style.transformOrigin = `${percent(left / box.offsetWidth)} ${percent(top / box.offsetHeight)}`
   const move = box.animate({ transform }, { ...timing, fill: 'both' })
   move.pause()

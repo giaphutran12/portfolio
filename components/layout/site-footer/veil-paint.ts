@@ -80,10 +80,7 @@ void main() {
   color = vec4(paint * cover * (1.0 - light * 0.5) + shine, min(1.0, cover + light));
 }`
 
-export interface Spot {
-  x: number
-  y: number
-}
+export type Spot = readonly [x: number, y: number]
 
 /** Spots are shares of the stage. Null where the browser has no WebGL: the scenes fade into each other. */
 export function veilOn(
@@ -96,11 +93,7 @@ export function veilOn(
   if (!brush) return null
   const { gl } = brush
   brush.feed({ corner: 2 })(SQUARE)
-  brush.set({
-    size: [canvas.width, canvas.height],
-    from: [from.x, from.y],
-    to: [to.x, to.y],
-  })
+  brush.set({ size: [canvas.width, canvas.height], from, to })
   /** The way into the flame, or the window, is seen before it is covered. */
   const late = way === 'chess' || way === 'parley' ? 0.46 : 0.25
   return {

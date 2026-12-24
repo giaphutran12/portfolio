@@ -48,7 +48,6 @@ function Motes() {
   )
 }
 
-/** What moves on each still drawing. The petals are in petals.tsx. */
 export const DETAILS = {
   chess: (
     <>

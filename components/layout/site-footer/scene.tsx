@@ -26,7 +26,7 @@ import {
 const LOAD_AHEAD = '1200px 0px'
 
 interface Show {
-  phase: 'far' | 'resting' | 'crossing' | 'uncovering' | 'faded'
+  phase: 'far' | 'loading' | 'resting' | 'crossing' | 'uncovering' | 'faded'
   scene: number
 }
 
@@ -38,9 +38,9 @@ function comingIn({ phase, scene }: Show): number | null {
 
 function loadedIn({ phase, scene }: Show): readonly number[] {
   if (phase === 'far') return []
-  if (phase === 'resting') return [scene]
   if (phase === 'crossing') return [scene, after(scene)]
-  return [before(scene), scene]
+  if (phase === 'uncovering' || phase === 'faded') return [before(scene), scene]
+  return [scene]
 }
 
 function watchView(
@@ -59,8 +59,6 @@ function watchView(
 export function Scene() {
   const stageRef = useRef<HTMLDivElement>(null)
   const [show, setShow] = useState<Show>({ phase: 'far', scene: 0 })
-  /** The first drawing is there. Every later one is decoded before it comes. */
-  const [isDrawn, setIsDrawn] = useState(false)
   const [isSeen, setIsSeen] = useState(false)
   const isNear = show.phase !== 'far'
   const coming = comingIn(show)
@@ -71,9 +69,12 @@ export function Scene() {
     return watchView(stage, { rootMargin: LOAD_AHEAD }, (isInView) => {
       if (!isInView) return
       const first = firstScene()
-      setShow({ phase: 'resting', scene: first })
+      setShow({ phase: 'loading', scene: first })
       decodeDrawings(first).then(
-        () => setIsDrawn(true),
+        () =>
+          setShow((now) =>
+            now.phase === 'loading' ? { ...now, phase: 'resting' } : now
+          ),
         () => console.warn(`footer: ${sceneAt(first).file} did not load`)
       )
     })
@@ -90,18 +91,15 @@ export function Scene() {
   }, [isSeen, show.scene])
 
   /** The slow move over a picture has ended: the next one may come. */
-  const turn = async () => {
+  const turn = () => {
     const next = after(show.scene)
-    try {
-      await decodeDrawings(next)
-    } catch {
-      console.warn(
-        `footer: ${sceneAt(next).file} did not load, the scene stays`
-      )
-      return
-    }
-    setIsDrawn(true)
-    setShow({ phase: 'crossing', scene: show.scene })
+    decodeDrawings(next).then(
+      () => setShow({ phase: 'crossing', scene: show.scene }),
+      () =>
+        console.warn(
+          `footer: ${sceneAt(next).file} did not load, the scene stays`
+        )
+    )
   }
 
   useEffect(() => {
@@ -138,7 +136,11 @@ export function Scene() {
             key={scene}
             scene={scene}
             isShown={isShown}
-            petals={isDrawn && <Petals isFalling={isSeen && isShown} />}
+            petals={
+              show.phase !== 'loading' && (
+                <Petals isFalling={isSeen && isShown} />
+              )
+            }
             onMoveEnd={isShown && coming === null ? turn : undefined}
           />
         )

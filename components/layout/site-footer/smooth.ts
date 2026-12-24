@@ -36,7 +36,6 @@ const blendsOf = (count: number): Blend[] =>
 
 interface Net {
   points: Float32Array
-  /** From one line to the next, and from point to point on it. */
   line: number
   point: number
 }

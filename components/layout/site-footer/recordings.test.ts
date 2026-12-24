@@ -135,6 +135,7 @@ function recordingCanvas(size: { width: number; height: number }) {
     {},
     {
       get: (_, key: string) => {
+        if (key === 'canvas') return size
         if (known[key]) return known[key]
         if (key.startsWith('uniform')) {
           return (name: string, ...values: (number | number[])[]) => {
@@ -160,6 +161,7 @@ function recordingPen(size: { width: number; height: number }) {
   let moves: number[] = []
   const pen = new Proxy(settings, {
     get: (_, key: string) => {
+      if (key === 'canvas') return size
       if (key === 'stroke' || key === 'fill') {
         const { globalAlpha, lineWidth } = settings
         return () =>
@@ -171,8 +173,7 @@ function recordingPen(size: { width: number; height: number }) {
       }
     },
   })
-  const canvas = { ...size, getContext: () => pen }
-  return { canvas: canvas as unknown as HTMLCanvasElement, strokes }
+  return { pen: pen as unknown as CanvasRenderingContext2D, strokes }
 }
 
 const globals = globalThis as Record<string, unknown>
@@ -255,12 +256,12 @@ describe.each([DESKTOP, PHONE])('on a $screen', (screen) => {
   })
 
   test('the petals are drawn with the same strokes', () => {
-    const { canvas, strokes } = recordingPen(screen.petals)
-    const painter = PetalPainter.on(canvas)
+    const { pen, strokes } = recordingPen(screen.petals)
+    const painter = new PetalPainter(pen)
     const floor = FLOORS[screen.shape]
     for (let petal = 0; petal < 60; petal++) {
-      painter?.draw(petal, petal / 60, floor)
-      painter?.draw(petal, 1, floor)
+      painter.draw(petal, petal / 60, floor)
+      painter.draw(petal, 1, floor)
     }
     expect({
       first: rounded(strokes.slice(0, 32)),

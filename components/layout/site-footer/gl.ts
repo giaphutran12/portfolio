@@ -39,25 +39,6 @@ function compile(gl: WebGL2RenderingContext, kind: number, source: string) {
   return shader
 }
 
-function programOf(
-  gl: WebGL2RenderingContext,
-  name: string,
-  vertex: string,
-  fragment: string
-): WebGLProgram | null {
-  const program = gl.createProgram()
-  const parts = [
-    compile(gl, gl.VERTEX_SHADER, vertex),
-    compile(gl, gl.FRAGMENT_SHADER, fragment),
-  ]
-  for (const part of parts) if (part) gl.attachShader(program, part)
-  gl.linkProgram(program)
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program
-  const why = parts.map((part) => part && gl.getShaderInfoLog(part)).join(' ')
-  console.warn(`footer: no ${name}, ${why || gl.getProgramInfoLog(program)}`)
-  return null
-}
-
 export class Brush {
   private constructor(
     readonly gl: WebGL2RenderingContext,
@@ -76,8 +57,19 @@ export class Brush {
     antialias = true
   ): Brush | null {
     const gl = canvas.getContext('webgl2', { antialias })
-    const program = gl && programOf(gl, name, vertex, fragment)
-    return gl && program && new Brush(gl, program)
+    if (!gl) return null
+    const program = gl.createProgram()
+    const parts = [
+      compile(gl, gl.VERTEX_SHADER, vertex),
+      compile(gl, gl.FRAGMENT_SHADER, fragment),
+    ]
+    for (const part of parts) if (part) gl.attachShader(program, part)
+    gl.linkProgram(program)
+    if (gl.getProgramParameter(program, gl.LINK_STATUS))
+      return new Brush(gl, program)
+    const why = parts.map((part) => part && gl.getShaderInfoLog(part)).join(' ')
+    console.warn(`footer: no ${name}, ${why || gl.getProgramInfoLog(program)}`)
+    return null
   }
 
   feed(sizes: Readonly<Record<string, number>>, isPerCopy = false) {

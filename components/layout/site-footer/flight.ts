@@ -35,13 +35,10 @@ function fallenBy(share: number): number {
 
 /** A turn in space around a leaning axis, as the eye sees it. */
 function turned(angle: number, petal: number): Flight['lean'] {
-  const [x, y, z] = [
-    1,
-    0.8 * chance(petal, 'axisY'),
-    0.9 * chance(petal, 'axisZ'),
-  ]
-  const long = Math.hypot(x, y, z)
-  const [nx, ny, nz] = [x / long, y / long, z / long]
+  const y = 0.8 * chance(petal, 'axisY')
+  const z = 0.9 * chance(petal, 'axisZ')
+  const long = Math.hypot(1, y, z)
+  const [nx, ny, nz] = [1 / long, y / long, z / long]
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
   return [
