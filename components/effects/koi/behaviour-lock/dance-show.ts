@@ -161,6 +161,63 @@ class Stretch {
   }
 }
 
+class RestWatch {
+  readonly turning = new Stretch()
+  readonly onTheLeft = new Stretch()
+  readonly headOut = new Stretch()
+  readonly gone = new Stretch()
+  readonly overKing = new Stretch()
+  readonly hiddenShow = new Stretch()
+  readonly showOverKing = new Stretch()
+  readonly entrances: string[] = []
+  private readonly king: Box
+  private readonly window: Box
+  private heading: number
+
+  constructor(
+    private readonly world: World,
+    private readonly screen: Screen,
+    private readonly hasKing: boolean
+  ) {
+    this.king = kingIn(world, screen)
+    this.window = { left: 0, top: world.view.top, ...screen }
+    this.heading = world.flight.heading
+  }
+
+  note() {
+    const { world, screen, window } = this
+    const { flight, mainAnimal } = world
+    this.turning.note(this.hasTurned())
+    this.onTheLeft.note(flight.x < screen.width / 2)
+    this.gone.note(!mainAnimal.animalBody.spine.some((at) => isIn(at, window)))
+    this.noteHead()
+    this.noteShow()
+  }
+
+  private hasTurned(): boolean {
+    const { heading } = this.world.flight
+    const turned = Math.abs(turnBetween(this.heading, heading))
+    this.heading = heading
+    return turned / TICK > TURNS
+  }
+
+  private noteHead() {
+    const { flight, view } = this.world
+    const isOut = !isIn(flight, this.window)
+    const isBack = !isOut && this.headOut.now * TICK >= AWAY_SECONDS
+    if (isBack) this.entrances.push(sideOf(flight, view))
+    this.headOut.note(isOut)
+  }
+
+  private noteShow() {
+    const { world } = this
+    const isOverKing = this.hasKing && isIn(world.flight, this.king)
+    this.overKing.note(isOverKing)
+    this.hiddenShow.note(isShowing(world) && isHeadHidden(world))
+    this.showOverKing.note(isShowing(world) && isOverKing)
+  }
+}
+
 export function watchRest(
   screen: Screen,
   seed: number,
@@ -168,50 +225,24 @@ export function watchRest(
   seconds = 120
 ): RestShow {
   const world = openDance(screen, seed, place)
-  const { flight, mainAnimal, view } = world
-  const king = kingIn(world, screen)
-  const hasKing = place === 'in the last picture'
-  const window = { left: 0, top: view.top, ...screen }
+  const watch = new RestWatch(world, screen, place === 'in the last picture')
   const noteMove = movesOf(world)
-  const turning = new Stretch()
-  const onTheLeft = new Stretch()
-  const headOut = new Stretch()
-  const gone = new Stretch()
-  const overKing = new Stretch()
-  const hiddenShow = new Stretch()
-  const showOverKing = new Stretch()
-  const entrances: string[] = []
   const ticks = Math.round(seconds / TICK)
-  let { heading } = flight
   for (let i = 0; i < ticks; i++) {
     tickAtRest(world)
     noteMove()
-    const isTurning =
-      Math.abs(turnBetween(heading, flight.heading)) / TICK > TURNS
-    heading = flight.heading
-    const isOverKing = hasKing && isIn(flight, king)
-    turning.note(isTurning)
-    onTheLeft.note(flight.x < screen.width / 2)
-    const isOut = !isIn(flight, window)
-    if (!isOut && headOut.now * TICK >= AWAY_SECONDS) {
-      entrances.push(sideOf(flight, view))
-    }
-    headOut.note(isOut)
-    gone.note(!mainAnimal.animalBody.spine.some((at) => isIn(at, window)))
-    overKing.note(isOverKing)
-    hiddenShow.note(isShowing(world) && isHeadHidden(world))
-    showOverKing.note(isShowing(world) && isOverKing)
+    watch.note()
   }
   return {
     moves: noteMove(),
-    turningShare: turning.ticks / ticks,
-    leftShare: onTheLeft.ticks / ticks,
-    headOutShare: headOut.ticks / ticks,
-    longestGoneSeconds: gone.longestSeconds,
-    longestPassSeconds: overKing.longestSeconds,
-    hiddenShowTicks: hiddenShow.ticks,
-    showOverKingTicks: showOverKing.ticks,
-    entrances,
+    turningShare: watch.turning.ticks / ticks,
+    leftShare: watch.onTheLeft.ticks / ticks,
+    headOutShare: watch.headOut.ticks / ticks,
+    longestGoneSeconds: watch.gone.longestSeconds,
+    longestPassSeconds: watch.overKing.longestSeconds,
+    hiddenShowTicks: watch.hiddenShow.ticks,
+    showOverKingTicks: watch.showOverKing.ticks,
+    entrances: watch.entrances,
   }
 }
 
