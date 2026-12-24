@@ -129,7 +129,6 @@ export class Cloth {
     }
     for (const down of TIED) this.isFree[at(0, down)] = 0
     this.before.set(this.now)
-    this.show()
   }
 
   private lay(across: number, down: number) {
@@ -147,7 +146,6 @@ export class Cloth {
       for (let k = 0; k < 24; k++) this.step()
       yield
     }
-    this.show()
   }
 
   /** Goes on with that. True once it hangs as it should. */
@@ -238,11 +236,11 @@ export class Cloth {
 
   /** The last word: no thread is longer than linen goes, counted from the pole. */
   private holdLength() {
-    const { now, isFree } = this
+    const { now } = this
     const most = (LENGTH / (ACROSS - 1)) * MOST_STRETCH
     for (let point = 0; point < POINTS - 1; point++) {
       const next = point + 1
-      if (next % ACROSS === 0 || !isFree[next]) continue
+      if (next % ACROSS === 0) continue
       const i = point * NUMBERS
       const k = next * NUMBERS
       const x = (now[k] as number) - (now[i] as number)
