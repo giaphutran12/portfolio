@@ -4,12 +4,23 @@ import type { Group as ThreeGroup } from 'three'
 import { useCurrentSheet } from '.'
 import { useTheatre } from './hooks/use-theatre'
 
+type Triple = [number, number, number]
+
+const nudgeable = (value: number) =>
+  types.number(value, { nudgeMultiplier: 0.01 })
+
+const axes = ([x, y, z]: Triple) => ({
+  x: nudgeable(x),
+  y: nudgeable(y),
+  z: nudgeable(z),
+})
+
 type GroupProps = {
   children: React.ReactNode
   theatreKey: string
-  position?: [number, number, number]
-  rotation?: [number, number, number]
-  scale?: [number, number, number]
+  position?: Triple
+  rotation?: Triple
+  scale?: Triple
 }
 
 export function Group({
@@ -20,44 +31,26 @@ export function Group({
   scale = [1, 1, 1],
 }: GroupProps) {
   const groupRef = useRef<ThreeGroup>(null!)
-
   const sheet = useCurrentSheet()
+  const config = {
+    position: axes(position),
+    rotation: axes(rotation),
+    scale: axes(scale),
+    visible: true,
+  }
 
-  useTheatre(
-    sheet,
-    theatreKey,
-    {
-      position: {
-        x: types.number(position[0], { nudgeMultiplier: 0.01 }),
-        y: types.number(position[1], { nudgeMultiplier: 0.01 }),
-        z: types.number(position[2], { nudgeMultiplier: 0.01 }),
-      },
-      rotation: {
-        x: types.number(rotation[0], { nudgeMultiplier: 0.01 }),
-        y: types.number(rotation[1], { nudgeMultiplier: 0.01 }),
-        z: types.number(rotation[2], { nudgeMultiplier: 0.01 }),
-      },
-      scale: {
-        x: types.number(scale[0], { nudgeMultiplier: 0.01 }),
-        y: types.number(scale[1], { nudgeMultiplier: 0.01 }),
-        z: types.number(scale[2], { nudgeMultiplier: 0.01 }),
-      },
-      visible: true,
+  useTheatre(sheet, theatreKey, config, {
+    onValuesChange: ({ position, rotation, scale, visible }) => {
+      const group = groupRef.current
+      if (!group) return
+
+      group.visible = visible
+      group.position.set(position.x, position.y, position.z)
+      group.rotation.set(rotation.x, rotation.y, rotation.z)
+      group.scale.set(scale.x, scale.y, scale.z)
+      group.updateMatrix()
     },
-    {
-      onValuesChange: ({ position, rotation, scale, visible }) => {
-        if (!groupRef.current) return
-
-        groupRef.current.visible = visible
-
-        groupRef.current.position.set(position.x, position.y, position.z)
-        groupRef.current.rotation.set(rotation.x, rotation.y, rotation.z)
-        groupRef.current.scale.set(scale.x, scale.y, scale.z)
-
-        groupRef.current.updateMatrix()
-      },
-    }
-  )
+  })
 
   return (
     <group matrixAutoUpdate={false} ref={groupRef}>

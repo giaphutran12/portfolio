@@ -1,6 +1,19 @@
 import type { Config } from '../config'
 import { formatObject, scalingCalc } from './utils'
 
+type Screen = 'mobile' | 'desktop'
+type Sizes = Record<string, Record<Screen, number>>
+
+const sizeLines = (sizes: Sizes, screen: Screen, joiner?: string) =>
+  formatObject(
+    sizes,
+    ([name, size]) =>
+      name === 'columns'
+        ? `--columns: ${size[screen]};`
+        : `--${name}: ${scalingCalc(size[screen])};`,
+    joiner
+  )
+
 export function generateRoot({
   breakpoints,
   colors,
@@ -28,13 +41,9 @@ export function generateRoot({
 	--device-width: ${screens.mobile.width};
 	--device-height: ${screens.mobile.height};
 	
-	${formatObject(layout, ([name, { mobile }]) => {
-    if (name === 'columns') return `--columns: ${mobile};`
-
-    return `--${name}: ${scalingCalc(mobile)};`
-  })}
+	${sizeLines(layout, 'mobile')}
 	
-	${formatObject(customSizes, ([name, { mobile }]) => `--${name}: ${scalingCalc(mobile)};`)}
+	${sizeLines(customSizes, 'mobile')}
 
 	--layout-width: calc(100vw - (2 * var(--safe)));
 	--column-width: calc((var(--layout-width) - (var(--columns) - 1) * var(--gap)) / var(--columns));
@@ -49,17 +58,9 @@ export function generateRoot({
     --device-width: ${screens.desktop.width};
     --device-height: ${screens.desktop.height};
 
-    ${formatObject(
-      layout,
-      ([name, { desktop }]) => {
-        if (name === 'columns') return `--columns: ${desktop};`
+    ${sizeLines(layout, 'desktop', '\n\t\t')}
 
-        return `--${name}: ${scalingCalc(desktop)};`
-      },
-      '\n\t\t'
-    )}
-
-    ${formatObject(customSizes, ([name, { desktop }]) => `--${name}: ${scalingCalc(desktop)};`, '\n\t\t')}
+    ${sizeLines(customSizes, 'desktop', '\n\t\t')}
 	}
 }
   `

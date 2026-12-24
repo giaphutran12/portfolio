@@ -3,8 +3,8 @@
 import { cookies, headers } from 'next/headers'
 import { z } from 'zod'
 import type { FormState } from '@/components/ui/form/types'
-import { rateLimit, rateLimiters } from '@/lib/utils/rate-limit'
-import { emailSchema } from '@/utils/validation'
+import { rateLimitCaller, rateLimiters } from '@/lib/utils/rate-limit'
+import { emailSchema, fieldErrorsOf } from '@/utils/validation'
 import { shopifyFetch } from '../index'
 import {
   customerAccessTokenCreateMutation,
@@ -27,82 +27,107 @@ const createCustomerSchema = z.object({
     .min(8, { error: 'Password must be at least 8 characters' }),
 })
 
+type CustomerErrors = Array<{ message: string }>
+
+interface AccessToken {
+  accessToken: string
+  expiresAt: string
+}
+
+const UNEXPECTED: FormState = {
+  status: 500,
+  message: 'An unexpected error occurred. Please try again.',
+}
+
+const tooMany = (attempts: string, seconds: number): FormState => ({
+  status: 429,
+  message: `Too many ${attempts} attempts. Please try again in ${seconds} seconds.`,
+})
+
+const invalid = (error: z.ZodError): FormState => ({
+  status: 400,
+  message: 'Invalid input',
+  fieldErrors: fieldErrorsOf(error),
+})
+
+const rejected = ([error]: CustomerErrors): FormState => ({
+  status: 400,
+  message: error?.message ?? 'Unknown error',
+})
+
+const readAccessToken = async () =>
+  (await cookies()).get('customerAccessToken')?.value
+
+async function rememberCustomer({ accessToken, expiresAt }: AccessToken) {
+  const jar = await cookies()
+  jar.set('customerAccessToken', accessToken, {
+    expires: new Date(expiresAt),
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+  })
+}
+
+async function requestAccessToken(input: z.infer<typeof loginSchema>) {
+  const { body } = await shopifyFetch<{
+    customerAccessTokenCreate: {
+      customerAccessToken: AccessToken | null
+      customerUserErrors: CustomerErrors
+    }
+  }>({
+    query: customerAccessTokenCreateMutation,
+    variables: { input },
+    cache: 'no-store',
+  })
+  return body.data.customerAccessTokenCreate
+}
+
+async function requestCustomer(input: z.infer<typeof createCustomerSchema>) {
+  const { body } = await shopifyFetch<{
+    customerCreate: { customer: unknown; customerUserErrors: CustomerErrors }
+  }>({
+    query: customerCreateMutation,
+    variables: { input },
+    cache: 'no-store',
+  })
+  return body.data.customerCreate
+}
+
 export async function LoginCustomerAction(
   _prevState: FormState | null,
   formData: FormData
 ): Promise<FormState> {
-  const headersList = await headers()
-  const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
-  const rateLimitResult = rateLimit(`login:${ip}`, rateLimiters.strict)
+  const caller = await headers()
+  const limit = rateLimitCaller('login', caller, rateLimiters.strict)
+  if (!limit.success) return tooMany('login', limit.resetIn)
 
-  if (!rateLimitResult.success) {
-    return {
-      status: 429,
-      message: `Too many login attempts. Please try again in ${rateLimitResult.resetIn} seconds.`,
-    }
-  }
-
-  const parsed = loginSchema.safeParse({
+  const { data, error } = loginSchema.safeParse({
     email: formData.get('email'),
     password: formData.get('password'),
   })
-
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {}
-    for (const issue of parsed.error.issues) {
-      const path = issue.path.join('.')
-      if (path && !fieldErrors[path]) {
-        fieldErrors[path] = issue.message
-      }
-    }
-    return { status: 400, message: 'Invalid input', fieldErrors }
-  }
-
-  const { email, password } = parsed.data
+  if (error) return invalid(error)
 
   try {
-    const res = await shopifyFetch<{
-      customerAccessTokenCreate: {
-        customerAccessToken: { accessToken: string; expiresAt: string } | null
-        customerUserErrors: Array<{ message: string }>
-      }
-    }>({
-      query: customerAccessTokenCreateMutation,
-      variables: {
-        input: {
-          email,
-          password,
-        },
-      },
+    const { customerAccessToken, customerUserErrors } =
+      await requestAccessToken(data)
+    if (customerUserErrors.length) return rejected(customerUserErrors)
+
+    if (customerAccessToken) await rememberCustomer(customerAccessToken)
+    return { status: 200, message: 'Login successful' }
+  } catch {
+    return UNEXPECTED
+  }
+}
+
+async function revokeAccessToken(customerAccessToken: string) {
+  try {
+    await shopifyFetch({
+      query: customerAccessTokenDeleteMutation,
+      variables: { customerAccessToken },
       cache: 'no-store',
     })
-
-    const { customerAccessToken, customerUserErrors } =
-      res.body.data.customerAccessTokenCreate
-
-    if (customerUserErrors.length) {
-      return {
-        status: 400,
-        message: customerUserErrors[0]?.message ?? 'Unknown error',
-      }
-    }
-
-    if (customerAccessToken) {
-      const _cookies = await cookies()
-      _cookies.set('customerAccessToken', customerAccessToken.accessToken, {
-        expires: new Date(customerAccessToken.expiresAt),
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-      })
-    }
-
-    return { status: 200, message: 'Login successful' }
-  } catch (_error) {
-    return {
-      status: 500,
-      message: 'An unexpected error occurred. Please try again.',
-    }
+  } catch (error) {
+    console.error('Error during logout:', error)
   }
 }
 
@@ -110,22 +135,11 @@ export async function LogoutCustomerAction(
   _prevState: FormState | null,
   _formData: FormData
 ): Promise<FormState> {
-  const _cookies = await cookies()
-  const customerAccessToken = _cookies.get('customerAccessToken')?.value
-
+  const customerAccessToken = await readAccessToken()
   if (customerAccessToken) {
-    try {
-      await shopifyFetch({
-        query: customerAccessTokenDeleteMutation,
-        variables: {
-          customerAccessToken,
-        },
-        cache: 'no-store',
-      })
-    } catch (error) {
-      console.error('Error during logout:', error)
-    }
-    _cookies.delete('customerAccessToken')
+    await revokeAccessToken(customerAccessToken)
+    const jar = await cookies()
+    jar.delete('customerAccessToken')
   }
 
   return { status: 200, message: 'Logged out successfully' }
@@ -135,96 +149,43 @@ export async function CreateCustomerAction(
   _prevState: FormState | null,
   formData: FormData
 ): Promise<FormState> {
-  const headersList = await headers()
-  const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
-  const rateLimitResult = rateLimit(`register:${ip}`, rateLimiters.standard)
+  const caller = await headers()
+  const limit = rateLimitCaller('register', caller, rateLimiters.standard)
+  if (!limit.success) return tooMany('registration', limit.resetIn)
 
-  if (!rateLimitResult.success) {
-    return {
-      status: 429,
-      message: `Too many registration attempts. Please try again in ${rateLimitResult.resetIn} seconds.`,
-    }
-  }
-
-  const parsed = createCustomerSchema.safeParse({
+  const { data, error } = createCustomerSchema.safeParse({
     firstName: formData.get('firstName'),
     lastName: formData.get('lastName'),
     email: formData.get('email'),
     password: formData.get('password'),
   })
-
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {}
-    for (const issue of parsed.error.issues) {
-      const path = issue.path.join('.')
-      if (path && !fieldErrors[path]) {
-        fieldErrors[path] = issue.message
-      }
-    }
-    return { status: 400, message: 'Invalid input', fieldErrors }
-  }
-
-  const { firstName, lastName, email, password } = parsed.data
+  if (error) return invalid(error)
 
   try {
-    const res = await shopifyFetch<{
-      customerCreate: {
-        customer: unknown
-        customerUserErrors: Array<{ message: string }>
-      }
-    }>({
-      query: customerCreateMutation,
-      variables: {
-        input: {
-          firstName,
-          lastName,
-          email,
-          password,
-        },
-      },
-      cache: 'no-store',
-    })
-
-    const { customer, customerUserErrors } = res.body.data.customerCreate
-
-    if (customerUserErrors.length) {
-      return {
-        status: 400,
-        message: customerUserErrors[0]?.message ?? 'Unknown error',
-      }
-    }
+    const { customer, customerUserErrors } = await requestCustomer(data)
+    if (customerUserErrors.length) return rejected(customerUserErrors)
 
     return {
       status: 200,
       message: 'Account created successfully',
       data: customer,
     }
-  } catch (_error) {
-    return {
-      status: 500,
-      message: 'An unexpected error occurred. Please try again.',
-    }
+  } catch {
+    return UNEXPECTED
   }
 }
 
 export async function getCustomer(): Promise<unknown> {
-  const _cookies = await cookies()
-  const customerAccessToken = _cookies.get('customerAccessToken')?.value
-
-  if (!customerAccessToken) {
-    return null
-  }
+  const customerAccessToken = await readAccessToken()
+  if (!customerAccessToken) return null
 
   try {
-    const res = await shopifyFetch<{ customer: unknown }>({
+    const { body } = await shopifyFetch<{ customer: unknown }>({
       query: getCustomerQuery,
-      variables: {
-        customerAccessToken,
-      },
+      variables: { customerAccessToken },
       cache: 'no-store',
     })
-
-    return res.body.data.customer
+    return body.data.customer
   } catch (error) {
     console.error('Error fetching customer data:', error)
     return null

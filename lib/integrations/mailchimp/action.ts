@@ -2,7 +2,7 @@
 
 import { headers } from 'next/headers'
 import type { FormState } from '@/components/ui/form/types'
-import { rateLimit, rateLimiters } from '@/lib/utils/rate-limit'
+import { rateLimitCaller, rateLimiters } from '@/lib/utils/rate-limit'
 import { fetchWithTimeout } from '@/utils/fetch'
 import { emailSchema } from '@/utils/validation'
 import { validateFormWithTurnstile } from './turnstile'
@@ -67,57 +67,53 @@ async function makeMailchimpRequest(
   })
 }
 
-export async function addContactToMailchimp(
-  contactData: ContactData
-): Promise<{ success: boolean; error?: string }> {
+async function addMember(
+  audienceId: string,
+  { email, firstName = '', lastName = '' }: SubscriptionData,
+  tag: string
+) {
+  return makeMailchimpRequest(`/lists/${audienceId}/members`, {
+    method: 'POST',
+    body: JSON.stringify({
+      email_address: email,
+      status: 'subscribed',
+      merge_fields: { FNAME: firstName, LNAME: lastName },
+      tags: [tag],
+    }),
+  })
+}
+
+async function reasonOf(response: Response, fallback: string) {
+  const { detail } = (await response.json()) as MailchimpErrorResponse
+  return detail || fallback
+}
+
+type MailchimpResult = { success: boolean; error?: string }
+
+export async function addContactToMailchimp({
+  name,
+  email,
+  subject,
+  message,
+}: ContactData): Promise<MailchimpResult> {
   try {
     const { audienceId } = getMailchimpConfig()
+    const [firstName = '', ...rest] = name.trim().split(' ')
+    const member = { email, firstName, lastName: rest.join(' ') }
 
-    const nameParts = contactData.name.trim().split(' ')
-    const firstName = nameParts[0] || ''
-    const lastName = nameParts.slice(1).join(' ') || ''
-
-    const subscriberData = {
-      email_address: contactData.email,
-      status: 'subscribed',
-      merge_fields: {
-        FNAME: firstName,
-        LNAME: lastName,
-      },
-      tags: ['contact-form'],
+    const response = await addMember(audienceId, member, 'contact-form')
+    if (!response.ok) {
+      const error = await reasonOf(response, 'Failed to add contact')
+      return { success: false, error }
     }
 
-    const response = await makeMailchimpRequest(
-      `/lists/${audienceId}/members`,
-      {
-        method: 'POST',
-        body: JSON.stringify(subscriberData),
-      }
-    )
-
-    if (response.ok) {
-      const data = (await response.json()) as { id: string }
-      const subscriberId = data.id
-
-      const noteData = {
-        note: `Contact form submission - Subject: ${contactData.subject}\n\nMessage: ${contactData.message}`,
-      }
-
-      await makeMailchimpRequest(
-        `/lists/${audienceId}/members/${subscriberId}/notes`,
-        {
-          method: 'POST',
-          body: JSON.stringify(noteData),
-        }
-      )
-
-      return { success: true }
-    }
-    const errorData = (await response.json()) as MailchimpErrorResponse
-    return {
-      success: false,
-      error: errorData.detail || 'Failed to add contact',
-    }
+    const { id } = (await response.json()) as { id: string }
+    const note = `Contact form submission - Subject: ${subject}\n\nMessage: ${message}`
+    await makeMailchimpRequest(`/lists/${audienceId}/members/${id}/notes`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    })
+    return { success: true }
   } catch (error) {
     console.error('Mailchimp contact error:', error)
     return { success: false, error: 'Network error occurred' }
@@ -125,199 +121,113 @@ export async function addContactToMailchimp(
 }
 
 async function addSubscriberToMailchimp(
-  subscriptionData: SubscriptionData
-): Promise<{ success: boolean; error?: string }> {
+  subscriber: SubscriptionData
+): Promise<MailchimpResult> {
   try {
     const { audienceId } = getMailchimpConfig()
+    const response = await addMember(audienceId, subscriber, 'newsletter')
+    if (response.ok) return { success: true }
 
-    const subscriberData = {
-      email_address: subscriptionData.email,
-      status: 'subscribed',
-      merge_fields: {
-        FNAME: subscriptionData.firstName || '',
-        LNAME: subscriptionData.lastName || '',
-      },
-      tags: ['newsletter'],
-    }
-
-    const response = await makeMailchimpRequest(
-      `/lists/${audienceId}/members`,
-      {
-        method: 'POST',
-        body: JSON.stringify(subscriberData),
-      }
-    )
-
-    if (response.ok) {
-      return { success: true }
-    }
-
-    const errorData = (await response.json()) as MailchimpErrorResponse
-    console.error(
-      'Mailchimp subscription error:',
-      errorData.detail || 'Failed to subscribe'
-    )
-    return { success: false, error: errorData.detail || 'Failed to subscribe' }
+    const error = await reasonOf(response, 'Failed to subscribe')
+    console.error('Mailchimp subscription error:', error)
+    return { success: false, error }
   } catch (error) {
     console.error('Mailchimp subscription error:', error)
     return { success: false, error: 'Network error occurred' }
   }
 }
 
+async function refusalOf(action: string): Promise<FormState | null> {
+  const caller = await headers()
+  if (rateLimitCaller(action, caller, rateLimiters.standard).success) {
+    return null
+  }
+  return { status: 429, message: 'rate_limit_exceeded_' }
+}
+
+const textOf = (formData: FormData, field: string) =>
+  formData.get(field)?.toString() || ''
+
+async function findMistakes(
+  formData: FormData,
+  required: { email: string } & Record<string, string>
+): Promise<FormState | null> {
+  const { errors } = await validateFormWithTurnstile(formData)
+  const turnstile = errors.at(-1)
+  const missing = Object.keys(required).filter(
+    (field) => !required[field]?.trim()
+  )
+  const { email } = required
+  const isBadEmail = email && !emailSchema.safeParse(email).success
+
+  const fieldErrors: Record<string, string> = {
+    ...(turnstile && { turnstile }),
+    ...Object.fromEntries(
+      missing.map((field) => [field, `${field}_required_`])
+    ),
+    ...(isBadEmail && { email: 'invalid_email_format_' }),
+  }
+  if (Object.keys(fieldErrors).length === 0) return null
+
+  return { status: 400, message: 'invalid_input_', fieldErrors }
+}
+
 export async function mailchimpContactAction(
   _initialState: FormState,
   formData: FormData
 ): Promise<FormState> {
-  const headersList = await headers()
-  const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
-  const rateLimitResult = rateLimit(
-    `mailchimp-contact:${ip}`,
-    rateLimiters.standard
-  )
+  const refusal = await refusalOf('mailchimp-contact')
+  if (refusal) return refusal
 
-  if (!rateLimitResult.success) {
-    return {
-      status: 429,
-      message: 'rate_limit_exceeded_',
-    }
+  const contact = {
+    name: textOf(formData, 'name'),
+    email: textOf(formData, 'email'),
+    subject: textOf(formData, 'subject'),
+    message: textOf(formData, 'message'),
   }
+  const mistakes = await findMistakes(formData, contact)
+  if (mistakes) return mistakes
 
-  const rawData = {
-    name: formData.get('name')?.toString() || '',
-    email: formData.get('email')?.toString() || '',
-    subject: formData.get('subject')?.toString() || '',
-    message: formData.get('message')?.toString() || '',
-  }
-
-  const fieldErrors: Record<string, string> = {}
-
-  const turnstileValidation = await validateFormWithTurnstile(formData)
-  if (!turnstileValidation.isValid) {
-    for (const error of turnstileValidation.errors) {
-      fieldErrors.turnstile = error
-    }
-  }
-
-  if (!rawData.name.trim()) {
-    fieldErrors.name = 'name_required_'
-  }
-
-  if (!rawData.email.trim()) {
-    fieldErrors.email = 'email_required_'
-  }
-
-  if (!rawData.subject.trim()) {
-    fieldErrors.subject = 'subject_required_'
-  }
-
-  if (!rawData.message.trim()) {
-    fieldErrors.message = 'message_required_'
-  }
-
-  if (rawData.email && !emailSchema.safeParse(rawData.email).success) {
-    fieldErrors.email = 'invalid_email_format_'
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
-    return {
-      status: 400,
-      message: 'invalid_input_',
-      fieldErrors,
-    }
-  }
-
-  const result = await addContactToMailchimp(rawData)
-
-  if (!result.success) {
-    return {
-      status: 500,
-      message: 'submission_failed_',
-      fieldErrors: { submit: 'submission_failed_' },
-    }
-  }
+  const { success } = await addContactToMailchimp(contact)
+  if (success) return { status: 200, message: 'message_sent_' }
 
   return {
-    status: 200,
-    message: 'message_sent_',
+    status: 500,
+    message: 'submission_failed_',
+    fieldErrors: { submit: 'submission_failed_' },
   }
 }
+
+const isAlreadyMember = (error: string) =>
+  error.includes('already') || error.includes('Member Exists')
+
+const isRefusedEmail = (error: string) =>
+  error.includes('fake') || error.includes('invalid')
 
 export async function mailchimpSubscriptionAction(
   _initialState: FormState,
   formData: FormData
 ): Promise<FormState> {
-  const headersList = await headers()
-  const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
-  const rateLimitResult = rateLimit(
-    `mailchimp-subscribe:${ip}`,
-    rateLimiters.standard
-  )
+  const refusal = await refusalOf('mailchimp-subscribe')
+  if (refusal) return refusal
 
-  if (!rateLimitResult.success) {
-    return {
-      status: 429,
-      message: 'rate_limit_exceeded_',
-    }
+  const email = textOf(formData, 'email')
+  const mistakes = await findMistakes(formData, { email })
+  if (mistakes) return mistakes
+
+  const { success, error = '' } = await addSubscriberToMailchimp({
+    email,
+    firstName: textOf(formData, 'firstName'),
+    lastName: textOf(formData, 'lastName'),
+  })
+  if (success) return { status: 200, message: 'subscription_successful_' }
+  if (isAlreadyMember(error)) {
+    return { status: 200, message: 'already_subscribed_' }
   }
 
-  const email = formData.get('email')?.toString() || ''
-  const firstName = formData.get('firstName')?.toString() || ''
-  const lastName = formData.get('lastName')?.toString() || ''
-
-  const fieldErrors: Record<string, string> = {}
-
-  const turnstileValidation = await validateFormWithTurnstile(formData)
-  if (!turnstileValidation.isValid) {
-    for (const error of turnstileValidation.errors) {
-      fieldErrors.turnstile = error
-    }
-  }
-
-  if (!email.trim()) {
-    fieldErrors.email = 'email_required_'
-  }
-
-  if (email && !emailSchema.safeParse(email).success) {
-    fieldErrors.email = 'invalid_email_format_'
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
-    return {
-      status: 400,
-      message: 'invalid_input_',
-      fieldErrors,
-    }
-  }
-
-  const result = await addSubscriberToMailchimp({ email, firstName, lastName })
-
-  if (!result.success) {
-    if (
-      result.error?.includes('already') ||
-      result.error?.includes('Member Exists') ||
-      result.error?.includes('is already a list member')
-    ) {
-      return {
-        status: 200,
-        message: 'already_subscribed_',
-      }
-    }
-
-    let errorMessage = 'subscription_failed_'
-    if (result.error?.includes('fake') || result.error?.includes('invalid')) {
-      errorMessage = 'invalid_email_'
-    }
-
-    console.error('Mailchimp subscription failed:', result.error)
-
-    return {
-      status: 500,
-      message: errorMessage,
-    }
-  }
-
+  console.error('Mailchimp subscription failed:', error)
   return {
-    status: 200,
-    message: 'subscription_successful_',
+    status: 500,
+    message: isRefusedEmail(error) ? 'invalid_email_' : 'subscription_failed_',
   }
 }

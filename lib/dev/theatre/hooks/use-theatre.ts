@@ -20,7 +20,7 @@ export function useTheatreObject(
   useEffect(() => {
     if (!sheet) return
 
-    setObject(sheet?.object(theatreKey, config, { reconfigure: true }))
+    setObject(sheet.object(theatreKey, config, { reconfigure: true }))
 
     return () => {
       sheet.detachObject(theatreKey)
@@ -56,30 +56,25 @@ export function useTheatre<Config extends UnknownShorthandCompoundProps>(
   const getLazyValues = useCallback(() => lazyValues.current, [])
 
   useEffect(() => {
-    if (object) {
-      return object.onValuesChange((values) => {
-        lazyValues.current = values
-        if (!lazy) setValues(values)
+    if (!object) return
 
-        onValuesChangeRef.current?.(values as TheatrePropsToValues<Config>)
-      })
-    }
+    return object.onValuesChange((values) => {
+      lazyValues.current = values
+      if (!lazy) setValues(values)
 
-    return undefined
+      onValuesChangeRef.current?.(values as TheatrePropsToValues<Config>)
+    })
   }, [object, lazy, ...deps])
 
   const studio = useStudio()
 
   const set = useCallback(
     (values: NonNullable<typeof object>['props']) => {
-      if (studio && object) {
-        studio.transaction(({ set }) => {
-          set(object.props, {
-            ...object.value,
-            ...values,
-          })
-        })
-      }
+      if (!(studio && object)) return
+
+      studio.transaction(({ set }) =>
+        set(object.props, { ...object.value, ...values })
+      )
     },
     [studio, object]
   )

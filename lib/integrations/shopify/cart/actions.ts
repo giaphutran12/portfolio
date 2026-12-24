@@ -3,7 +3,7 @@
 import { revalidateTag } from 'next/cache'
 import { cookies, headers } from 'next/headers'
 import { z } from 'zod'
-import { rateLimit, rateLimiters } from '@/lib/utils/rate-limit'
+import { rateLimitCaller, rateLimiters } from '@/lib/utils/rate-limit'
 import { TAGS } from '../constants'
 import {
   addToCart,
@@ -12,7 +12,7 @@ import {
   removeFromCart,
   updateCart,
 } from '../index'
-import type { AddItemPayload, Cart, CartData } from '../types'
+import type { AddItemPayload, Cart } from '../types'
 
 const addItemSchema = z.object({
   variantId: z.string().min(1, { error: 'Product variant ID is required' }),
@@ -24,47 +24,64 @@ const updateQuantitySchema = z.object({
   quantity: z.number().int().min(0).max(99),
 })
 
+const TOO_MANY_REQUESTS = 'Too many requests. Please try again later.'
+
+const CART_COOKIE_SECONDS = 60 * 60 * 24 * 30
+
+async function readCartId() {
+  const jar = await cookies()
+  return jar.get('cartId')?.value
+}
+
+async function startCart() {
+  const { id = '' } = await createCart()
+  const jar = await cookies()
+  jar.set('cartId', id, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: CART_COOKIE_SECONDS,
+  })
+  return id
+}
+
+async function isRateLimited(action: string) {
+  const caller = await headers()
+  return !rateLimitCaller(action, caller, rateLimiters.standard).success
+}
+
+async function changeLine(
+  cartId: string,
+  merchandiseId: string,
+  change: (lineId: string) => Promise<Cart>
+) {
+  const cart = await getCart(cartId)
+  if (!cart) return 'Error fetching cart'
+
+  const line = cart.lines.find(
+    ({ merchandise }) => merchandise.id === merchandiseId
+  )
+  if (!line?.id) return 'Item not found in cart'
+
+  await change(line.id)
+  revalidateTag(TAGS.cart, {})
+  return undefined
+}
+
 export async function removeItem(
   _prevState: unknown,
   merchandiseId: string
 ): Promise<string | undefined> {
-  const _cookies = await cookies()
-  const cartId = _cookies.get('cartId')?.value
-
-  if (!cartId) {
-    return 'Missing cart ID'
-  }
-
-  const headersList = await headers()
-  const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
-  const rateLimitResult = rateLimit(`cart-remove:${ip}`, rateLimiters.standard)
-  if (!rateLimitResult.success) {
-    return 'Too many requests. Please try again later.'
-  }
-
-  if (!merchandiseId) {
-    return 'Merchandise ID is required'
-  }
+  const cartId = await readCartId()
+  if (!cartId) return 'Missing cart ID'
+  if (await isRateLimited('cart-remove')) return TOO_MANY_REQUESTS
+  if (!merchandiseId) return 'Merchandise ID is required'
 
   try {
-    const cart = (await getCart(cartId)) as CartData | undefined
-
-    if (!cart) {
-      return 'Error fetching cart'
-    }
-
-    const lineItem = cart.lines.find(
-      (line) => line.merchandise.id === merchandiseId
+    return await changeLine(cartId, merchandiseId, (lineId) =>
+      removeFromCart(cartId, [lineId])
     )
-
-    if (lineItem?.id) {
-      await removeFromCart(cartId, [lineItem.id])
-      revalidateTag(TAGS.cart, {})
-      return undefined
-    }
-
-    return 'Item not found in cart'
-  } catch (_e) {
+  } catch {
     return 'Error removing item from cart'
   }
 }
@@ -73,41 +90,19 @@ export async function addItem(
   _prevState: unknown,
   { variantId, quantity = 1 }: AddItemPayload
 ): Promise<string> {
-  const _cookies = await cookies()
-  let cartId = _cookies.get('cartId')?.value
-  let cart: unknown
+  const cartId = (await readCartId()) || (await startCart())
+  if (await isRateLimited('cart-add')) return TOO_MANY_REQUESTS
 
-  if (!cartId) {
-    cart = await createCart()
-    cartId = (cart as { id: string }).id
-    _cookies.set('cartId', cartId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 30,
-    })
-  }
-
-  const headersList = await headers()
-  const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
-  const rateLimitResult = rateLimit(`cart-add:${ip}`, rateLimiters.standard)
-  if (!rateLimitResult.success) {
-    return 'Too many requests. Please try again later.'
-  }
-
-  const parsed = addItemSchema.safeParse({ variantId, quantity })
-  if (!parsed.success) {
-    return parsed.error.issues[0]?.message ?? 'Invalid input'
-  }
+  const { data, error } = addItemSchema.safeParse({ variantId, quantity })
+  if (error) return error.issues[0]?.message ?? 'Invalid input'
 
   try {
     await addToCart(cartId, [
-      { merchandiseId: parsed.data.variantId, quantity: parsed.data.quantity },
+      { merchandiseId: data.variantId, quantity: data.quantity },
     ])
     revalidateTag(TAGS.cart, {})
-
     return 'success'
-  } catch (_e) {
+  } catch {
     return 'Error adding item to cart'
   }
 }
@@ -119,65 +114,23 @@ export async function updateItemQuantity(
     quantity: 0,
   }
 ): Promise<string | undefined> {
-  const _cookies = await cookies()
-  const cartId = _cookies.get('cartId')?.value
+  const cartId = await readCartId()
+  if (!cartId) return 'Missing cart ID'
+  if (await isRateLimited('cart-update')) return TOO_MANY_REQUESTS
 
-  if (!cartId) {
-    return 'Missing cart ID'
-  }
-
-  const headersList = await headers()
-  const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 'unknown'
-  const rateLimitResult = rateLimit(`cart-update:${ip}`, rateLimiters.standard)
-  if (!rateLimitResult.success) {
-    return 'Too many requests. Please try again later.'
-  }
-
-  const parsed = updateQuantitySchema.safeParse(payload)
-  if (!parsed.success) {
-    return parsed.error.issues[0]?.message ?? 'Invalid input'
-  }
+  const { data, error } = updateQuantitySchema.safeParse(payload)
+  if (error) return error.issues[0]?.message ?? 'Invalid input'
 
   try {
-    const cart = (await getCart(cartId)) as CartData | undefined
-
-    if (!cart) {
-      return 'Error fetching cart'
-    }
-
-    const { merchandiseId, quantity } = parsed.data
-
-    const lineItem = cart.lines.find(
-      (line) => line.merchandise.id === merchandiseId
+    return await changeLine(cartId, data.merchandiseId, (id) =>
+      updateCart(cartId, [{ id, ...data }])
     )
-
-    if (!lineItem?.id) {
-      return 'Item not found in cart'
-    }
-
-    await updateCart(cartId, [
-      {
-        id: lineItem.id,
-        merchandiseId,
-        quantity,
-      },
-    ])
-    revalidateTag(TAGS.cart, {})
-    return undefined
-  } catch (_e) {
+  } catch {
     return 'Error updating item quantity'
   }
 }
 
 export async function fetchCart(): Promise<Cart | undefined> {
-  const _cookies = await cookies()
-  const cartId = _cookies.get('cartId')?.value
-
-  let cart: Cart | undefined
-
-  if (cartId) {
-    cart = await getCart(cartId)
-  }
-
-  return cart
+  const cartId = await readCartId()
+  return cartId ? getCart(cartId) : undefined
 }

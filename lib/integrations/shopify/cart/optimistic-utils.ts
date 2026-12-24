@@ -10,21 +10,16 @@ type CartLine = Pick<
   'id' | 'quantity' | 'cost' | 'merchandise'
 >
 
+export type UpdateType = 'plus' | 'minus' | 'delete'
+
 interface UpdateItemAction {
   type: 'UPDATE_ITEM'
-  payload: {
-    merchandiseId: string
-    updateType: 'plus' | 'minus' | 'delete'
-  }
+  payload: { merchandiseId: string; updateType: UpdateType }
 }
 
 interface AddItemAction {
   type: 'ADD_ITEM'
-  payload: {
-    variant: ProductVariant
-    product: Product
-    quantity: number
-  }
+  payload: { variant: ProductVariant; product: Product; quantity: number }
 }
 
 export type CartAction = UpdateItemAction | AddItemAction
@@ -33,14 +28,11 @@ export function cartReconciler(
   state: Cart | undefined,
   action: CartAction
 ): Cart {
-  const currentCart = state || createEmptyCart()
-  const reconcilingAction = reconcilingActions[action.type]
+  const cart = state || createEmptyCart()
 
-  if (reconcilingAction) {
-    return reconcilingAction(currentCart, action)
-  }
-
-  return currentCart
+  if (action.type === 'UPDATE_ITEM') return updateItem(cart, action.payload)
+  if (action.type === 'ADD_ITEM') return addItem(cart, action.payload)
+  return cart
 }
 
 function createEmptyCart(): Cart {
@@ -56,93 +48,65 @@ function createEmptyCart(): Cart {
   }
 }
 
-const reconcilingActions: Record<
-  string,
-  (state: Cart, action: CartAction) => Cart
-> = {
-  UPDATE_ITEM: (state, action) => updateItem(state, action as UpdateItemAction),
-  ADD_ITEM: (state, action) => addItem(state, action as AddItemAction),
-}
-
-function updateItem(state: Cart, action: UpdateItemAction): Cart {
-  const { merchandiseId, updateType } = action.payload
-  const updatedLines = state.lines
-    .map((item) =>
-      item.merchandise.id === merchandiseId
-        ? updateCartItem(item, updateType)
-        : item
-    )
-    .filter(Boolean) as CartLine[]
-
-  if (isEmptyArray(updatedLines)) {
-    return {
-      ...state,
-      lines: [],
-      totalQuantity: 0,
-      cost: {
-        ...state.cost,
-        totalAmount: { ...state.cost.totalAmount, amount: '0' },
-      },
-    }
-  }
-
-  return { ...state, ...updateCartTotals(updatedLines), lines: updatedLines }
-}
-
-function addItem(state: Cart, action: AddItemAction): Cart {
-  const { variant, product, quantity } = action.payload
-  const existingItem = state.lines.find(
-    (item) => item.merchandise.id === variant.id
-  )
-  const updatedItem = createOrUpdateCartItem(
-    existingItem,
-    variant,
-    product,
-    quantity
-  )
-
-  const updatedLines = existingItem
-    ? state.lines.map((item) =>
-        item.merchandise.id === variant.id ? updatedItem : item
-      )
-    : [...state.lines, updatedItem]
-
+function emptied(cart: Cart): Cart {
   return {
-    ...state,
-    ...updateCartTotals(updatedLines),
-    lines: updatedLines,
-  }
-}
-
-const quantityAction: Record<'minus' | 'plus', number> = {
-  minus: -1,
-  plus: 1,
-}
-
-function updateCartItem(
-  item: CartLine,
-  updateType: 'plus' | 'minus' | 'delete'
-): CartLine | null {
-  if (updateType === 'delete') return null
-
-  const newQuantity = Math.max(1, item.quantity + quantityAction[updateType])
-
-  const singleItemAmount = Number(item.cost.totalAmount.amount) / item.quantity
-  const newTotalAmount = calculateItemCost(
-    newQuantity,
-    singleItemAmount.toString()
-  )
-
-  return {
-    ...item,
-    quantity: newQuantity,
+    ...cart,
+    lines: [],
+    totalQuantity: 0,
     cost: {
-      ...item.cost,
-      totalAmount: {
-        ...item.cost.totalAmount,
-        amount: newTotalAmount,
-      },
+      ...cart.cost,
+      totalAmount: { ...cart.cost.totalAmount, amount: '0' },
     },
+  }
+}
+
+function updateItem(
+  cart: Cart,
+  { merchandiseId, updateType }: UpdateItemAction['payload']
+): Cart {
+  const isTarget = (line: CartLine) => line.merchandise.id === merchandiseId
+  const lines =
+    updateType === 'delete'
+      ? cart.lines.filter((line) => !isTarget(line))
+      : cart.lines.map((line) =>
+          isTarget(line) ? changeQuantity(line, updateType) : line
+        )
+
+  if (isEmptyArray(lines)) return emptied(cart)
+  return { ...cart, ...updateCartTotals(lines), lines }
+}
+
+function addItem(
+  cart: Cart,
+  { variant, product, quantity }: AddItemAction['payload']
+): Cart {
+  const isSame = (line: CartLine) => line.merchandise.id === variant.id
+  const existing = cart.lines.find(isSame)
+  const added = createOrUpdateCartItem(existing, variant, product, quantity)
+  const lines = existing
+    ? cart.lines.map((line) => (isSame(line) ? added : line))
+    : [...cart.lines, added]
+
+  return { ...cart, ...updateCartTotals(lines), lines }
+}
+
+const QUANTITY_STEPS = { minus: -1, plus: 1 }
+
+export const nextQuantity = (
+  quantity: number,
+  step: keyof typeof QUANTITY_STEPS
+) => Math.max(1, quantity + QUANTITY_STEPS[step])
+
+function changeQuantity(line: CartLine, step: 'plus' | 'minus'): CartLine {
+  const { totalAmount } = line.cost
+  const quantity = nextQuantity(line.quantity, step)
+  const unitPrice = (Number(totalAmount.amount) / line.quantity).toString()
+  const amount = calculateItemCost(quantity, unitPrice)
+
+  return {
+    ...line,
+    quantity,
+    cost: { ...line.cost, totalAmount: { ...totalAmount, amount } },
   }
 }
 
@@ -152,18 +116,16 @@ function createOrUpdateCartItem(
   product: Product,
   newQuantity: number
 ): CartLine {
-  const quantity = existingItem
-    ? existingItem.quantity + newQuantity
-    : newQuantity
-  const totalAmount = calculateItemCost(quantity, variant.price.amount)
+  const quantity = (existingItem?.quantity ?? 0) + newQuantity
+  const { amount, currencyCode } = variant.price
 
   return {
     ...(existingItem?.id && { id: existingItem.id }),
     quantity,
     cost: {
       totalAmount: {
-        amount: totalAmount,
-        currencyCode: variant.price.currencyCode,
+        amount: calculateItemCost(quantity, amount),
+        currencyCode,
       },
     },
     merchandise: {

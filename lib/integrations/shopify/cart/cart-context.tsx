@@ -5,7 +5,7 @@ import { createContext, useContext, useOptimistic } from 'react'
 import type { StandardContext } from '@/utils/context'
 import type { Cart } from '../types'
 import { CartModal } from './modal'
-import type { CartAction } from './optimistic-utils'
+import type { CartAction, UpdateType } from './optimistic-utils'
 import { cartReconciler } from './optimistic-utils'
 
 export interface CartState {
@@ -13,10 +13,7 @@ export interface CartState {
 }
 
 export interface CartActions {
-  updateCartItem: (
-    merchandiseId: string,
-    updateType: 'plus' | 'minus' | 'delete'
-  ) => void
+  updateCartItem: (merchandiseId: string, updateType: UpdateType) => void
   addCartItem: (variant: unknown, product: unknown, quantity?: number) => void
 }
 
@@ -30,18 +27,7 @@ export type CartContextStandard = StandardContext<
   CartMeta
 >
 
-export interface CartContextType {
-  cart?: Cart | undefined
-  updateCartItem: (
-    merchandiseId: string,
-    updateType: 'plus' | 'minus' | 'delete'
-  ) => void
-  addCartItem: (variant: unknown, product: unknown, quantity?: number) => void
-  totalQuantity: () => number
-}
-
-interface CartProviderProps {
-  children: ReactNode
+export interface CartContextType extends CartActions, CartMeta {
   cart?: Cart | undefined
 }
 
@@ -64,16 +50,18 @@ export function useCartContextLegacy(): CartContextType {
   }
 }
 
+interface CartProviderProps {
+  children: ReactNode
+  cart?: Cart | undefined
+}
+
 export function CartProvider({ children, cart }: CartProviderProps) {
   const [optimisticCart, updateOptimisticCart] = useOptimistic(
     cart,
     cartReconciler
   )
 
-  function updateCartItem(
-    merchandiseId: string,
-    updateType: 'plus' | 'minus' | 'delete'
-  ) {
+  function updateCartItem(merchandiseId: string, updateType: UpdateType) {
     updateOptimisticCart({
       type: 'UPDATE_ITEM',
       payload: { merchandiseId, updateType },
@@ -94,16 +82,9 @@ export function CartProvider({ children, cart }: CartProviderProps) {
   }
 
   const contextValue: CartContextStandard = {
-    state: {
-      cart: optimisticCart,
-    },
-    actions: {
-      updateCartItem,
-      addCartItem,
-    },
-    meta: {
-      totalQuantity,
-    },
+    state: { cart: optimisticCart },
+    actions: { updateCartItem, addCartItem },
+    meta: { totalQuantity },
   }
 
   return (
