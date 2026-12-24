@@ -104,7 +104,10 @@ vec4 petals(vec2 p, float seed, float density, float soft) {
   float edge = length(vec2(q.x + notch, bend / wide));
   float shape = 1.0 - smoothstep(0.92 - soft, 1.0 + soft * 0.4, edge);
   float light = mix(0.46, 0.86, tilt) + 0.2 * q.x - 0.24 * bend;
-  return vec4(vec3(0.82, 0.73, 0.59) * clamp(light, 0.2, 1.0), shape);
+  /** The ink line of the drawings runs around it, softer the nearer it flies. */
+  float line = smoothstep(0.8 - soft, 0.84 + soft * 0.3, edge);
+  vec3 paper = vec3(0.82, 0.73, 0.59) * clamp(light, 0.2, 1.0);
+  return vec4(mix(paper, vec3(0.03, 0.025, 0.02), line), shape);
 }
 
 void main() {
