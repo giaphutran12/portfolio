@@ -21,6 +21,20 @@ const GULP = { after: 0.34, lasts: 1.1, start: 0.02, end: 0.26 } as const
 const swell = (time: number, from: number, to: number) =>
   Math.sin(clamp((time - from) / (to - from)) * Math.PI) ** 2
 
+function slamsOf(isLast: boolean, great: number): number[] {
+  const { chomps, each } = isLast
+    ? {
+        chomps: FEAST.chomps + Math.round(FEAST.more * great),
+        each: FEAST.each,
+      }
+    : HOP
+  const first = isLast ? SHAKE.to + each : SLAM + each
+  const slams = [SLAM]
+  for (let i = 0; i < chomps; i++) slams.push(first + i * each)
+  if (isLast) slams.push(first + (chomps - 1) * each + TOSS.lasts)
+  return slams
+}
+
 class Mouthful {
   age: number
   readonly isLast: boolean
@@ -36,16 +50,7 @@ class Mouthful {
     this.isLast = isLast
     this.great = isLast ? great : 0
     this.high = isLast ? FEAST.high + FEAST.higher * great : HOP.high
-    const { chomps, each } = isLast
-      ? {
-          chomps: FEAST.chomps + Math.round(FEAST.more * great),
-          each: FEAST.each,
-        }
-      : HOP
-    const first = isLast ? SHAKE.to + each : SLAM + each
-    this.slams = [SLAM]
-    for (let i = 0; i < chomps; i++) this.slams.push(first + i * each)
-    if (isLast) this.slams.push(first + (chomps - 1) * each + TOSS.lasts)
+    this.slams = slamsOf(isLast, great)
     this.gone = this.slams.at(-1) ?? SLAM
   }
 
@@ -91,11 +96,11 @@ class Mouthful {
     const shut = slam === gone ? 0 : HOLD
     if (next === 0) return mix(shut, GAPE, rise(slam, 0, age))
     const opens = slam - (this.isLast && slam === gone ? TOSS.lasts : HOP.each)
-    const wide = Math.min(
+    if (age < opens) return HOLD
+    return Math.min(
       mix(HOLD, GAPE, rise(opens, opens + 0.09, age)),
       mix(shut, GAPE, rise(slam, slam - SLAM, age))
     )
-    return age < opens ? HOLD : wide
   }
 
   private get chewing(): number {
@@ -185,6 +190,13 @@ export class Chewing {
     const { now, swallowed } = this
     const lump = this.swallow(seconds)
     if (!now) return swallowed === null ? null : { jaw, lump }
+    this.bite(now, seconds)
+    const isReadyForMore = now.isGone && this.waiting === 0 && hungry >= 0.1
+    if (isReadyForMore) return { jaw, lump }
+    return { jaw: easeToward(jaw, now.jaw, FOLLOWS, seconds), lump }
+  }
+
+  private bite(now: Mouthful, seconds: number) {
     const was = now.age
     now.age += seconds
     for (const slam of now.slams) {
@@ -194,12 +206,9 @@ export class Chewing {
       this.eaten += 1
       if (now.isLast || this.swallowed === null) this.swallowed = 0
     }
-    if (now.isOver) {
-      this.now = null
-      if (this.waiting > 0) this.next(-OPENS)
-    }
-    if (now.isGone && this.waiting === 0 && hungry >= 0.1) return { jaw, lump }
-    return { jaw: easeToward(jaw, now.jaw, FOLLOWS, seconds), lump }
+    if (!now.isOver) return
+    this.now = null
+    if (this.waiting > 0) this.next(-OPENS)
   }
 
   private swallow(seconds: number): Lump | null {

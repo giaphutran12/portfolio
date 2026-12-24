@@ -20,6 +20,16 @@ const BITTEN = 0.74
 const LEAST_LEFT = 0.4
 const TUCKED = 7
 
+const isAfloat = ({ isEaten }: FoodPiece) => !isEaten
+
+const drawn = ({ x, y, seed, kind }: FoodPiece, size: number): DrawnFood => ({
+  x,
+  y,
+  seed,
+  kind,
+  size,
+})
+
 export class Meal {
   foodPieces: FoodPiece[] = []
   bites = 0
@@ -36,7 +46,7 @@ export class Meal {
   }
 
   drop({ x, y }: Point, kind: FoodPiece['kind']) {
-    this.foodPieces = this.foodPieces.filter(({ isEaten }) => !isEaten)
+    this.foodPieces = this.foodPieces.filter(isAfloat)
     if (this.foodPieces.length >= MOST_PIECES) this.foodPieces.shift()
     this.foodPieces.push({
       x,
@@ -101,20 +111,27 @@ export class Meal {
   }
 
   chew(jaws: Point, chewing: Chewing) {
-    const { mouthfuls } = this
     const gone = chewing.eaten - this.eaten
-    if (gone > 0) {
-      const force = 1 + chewing.great
-      this.splashAt(jaws, [12 * force, 260 * force, 6], 1.6 * force)
-      mouthfuls.splice(0, gone)
-    } else if (chewing.slams > this.slams) {
-      this.splashAt(jaws, [9, 240, 5], 0.8)
-      const [first] = mouthfuls
-      if (first) first.left = Math.max(LEAST_LEFT, first.left * BITTEN)
-    }
+    if (gone > 0) this.swallow(gone, jaws, 1 + chewing.great)
+    else if (chewing.slams > this.slams) this.crush(jaws)
     this.eaten = chewing.eaten
     this.slams = chewing.slams
     if (!chewing.isFull) this.mouthfuls = []
+    this.holdIn(jaws)
+  }
+
+  private swallow(gone: number, jaws: Point, force: number) {
+    this.splashAt(jaws, [12 * force, 260 * force, 6], 1.6 * force)
+    this.mouthfuls.splice(0, gone)
+  }
+
+  private crush(jaws: Point) {
+    this.splashAt(jaws, [9, 240, 5], 0.8)
+    const [first] = this.mouthfuls
+    if (first) first.left = Math.max(LEAST_LEFT, first.left * BITTEN)
+  }
+
+  private holdIn(jaws: Point) {
     for (const [i, one] of this.mouthfuls.entries()) {
       one.age += TICK
       const share = clamp(one.age / 0.12)
@@ -134,24 +151,19 @@ export class Meal {
   }
 
   served({ unit, fit }: { unit: number; fit: number }): DrawnFood[] {
-    const pearl = Math.max(9, unit * 0.38)
-    const grain = 5 * Math.max(0.8, fit)
-    const { mouthfuls } = this
-    const whole = (kind: FoodPiece['kind']) =>
-      kind === 'pearl' ? pearl : grain
-    const drawn = ({ x, y, seed, kind }: FoodPiece, share: number) => ({
-      x,
-      y,
-      seed,
-      kind,
-      size: whole(kind) * share,
-    })
+    const whole = {
+      pearl: Math.max(9, unit * 0.38),
+      grain: 5 * Math.max(0.8, fit),
+    }
+    const caughtShare = (age: number) => mix(1, CAUGHT, rise(0, 0.12, age))
     return [
       ...this.foodPieces
-        .filter(({ isEaten }) => !isEaten)
-        .map((piece) => drawn(piece, rise(0, 0.22, piece.age))),
-      ...mouthfuls.map((piece) =>
-        drawn(piece, mix(1, CAUGHT, rise(0, 0.12, piece.age)) * piece.left)
+        .filter(isAfloat)
+        .map((piece) =>
+          drawn(piece, whole[piece.kind] * rise(0, 0.22, piece.age))
+        ),
+      ...this.mouthfuls.map((piece) =>
+        drawn(piece, whole[piece.kind] * (caughtShare(piece.age) * piece.left))
       ),
     ]
   }
