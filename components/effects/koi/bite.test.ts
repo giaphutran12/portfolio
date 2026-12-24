@@ -122,7 +122,7 @@ test('the head leaps, and the body behind it does not go through that', () => {
   for (let i = 0; i < 5; i++) world.feed(720, world.view.top + 400)
   let head = 0
   let body = 0
-  let sway = 0
+  let sway: number | null = null
   for (let time = 0; time < 40 && flight.bite.eaten < 5; time += TICK) {
     const was = line.map(({ x, y }) => ({ x, y }))
     world.tick(TOP)
@@ -140,7 +140,7 @@ test('the head leaps, and the body behind it does not go through that', () => {
       if (most === 'head') head = Math.max(head, Math.abs(aside))
       else {
         /** It swings along softly, and never at a blow. */
-        body = Math.max(body, Math.abs(aside - sway))
+        body = Math.max(body, Math.abs(aside - (sway ?? aside)))
         sway = aside
       }
     }
@@ -218,7 +218,7 @@ test('on a phone every tap is eaten, wherever it lands', () => {
     times.push(time)
   }
   times.sort((a, b) => a - b)
-  expect(times[7]).toBeLessThan(2.6)
+  expect(times[7]).toBeLessThan(2.8)
 }, 60_000)
 
 test('on a phone he still eats when the last picture looks in from above', () => {

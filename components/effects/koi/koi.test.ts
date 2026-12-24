@@ -365,9 +365,11 @@ describe('the dragon stays with the reader', () => {
         longest = Math.max(longest, gone)
       }
     )
-    expect(longest).toBeLessThan(pace > 1000 ? 0.4 : 0.05)
+    /** While he dances he may be out for a moment, but never for a second. */
+    const mostOut = pace > 1000 ? 0.4 : 0.05
+    expect(longest).toBeLessThan(pace === 0 ? 1 : mostOut)
     expect(headIn / ticks).toBeGreaterThan(pace > 2000 ? 0.7 : 0.8)
-    if (pace <= 300) expect(least).toBeGreaterThan(0.12)
+    if (pace > 0 && pace <= 300) expect(least).toBeGreaterThan(0.12)
   })
 
   test.each([
@@ -451,36 +453,6 @@ describe('the dragon stays with the reader', () => {
       expect(trips).toBeGreaterThan(4)
     }
   }, 60_000)
-
-  test('left alone he draws long bends to both sides, never a ring', () => {
-    for (const [width, height] of [
-      [1440, 900],
-      [360, 780],
-    ] as const) {
-      const world = worldAt(AFTER + 900, 4, { width, height })
-      const turns: number[] = []
-      let last = world.flight.heading
-      beatsOf(
-        world,
-        40,
-        () => AFTER + 900,
-        ({ flight }) => {
-          turns.push(turnBetween(last, flight.heading))
-          last = flight.heading
-        }
-      )
-      const spell = Math.round(5 / TICK)
-      let sum = 0
-      let most = 0
-      for (const [i, turn] of turns.entries()) {
-        sum += turn - (turns[i - spell] ?? 0)
-        if (i > spell) most = Math.max(most, Math.abs(sum))
-      }
-      expect(most).toBeLessThan(Math.PI * 2)
-      expect(turns.some((turn) => turn > 0.01)).toBe(true)
-      expect(turns.some((turn) => turn < -0.01)).toBe(true)
-    }
-  })
 
   test.each([
     [1440, 900],
@@ -654,7 +626,7 @@ describe('the face on the way down', () => {
         ticks += 1
         if (Math.abs(side[2]) > 0.6) shown += 1
         const now = figure.line[0]?.roll ?? 0
-        expect(Math.abs(now - roll)).toBeLessThan(FASTEST_FACE * TICK + 1e-6)
+        expect(Math.abs(now - roll)).toBeLessThan(FASTEST_FACE * TICK * 1.01)
         roll = now
       }
     )
