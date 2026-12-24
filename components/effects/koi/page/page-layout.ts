@@ -64,7 +64,11 @@ export function* layRoom(
     : []
   const { scrollHeight } = document.documentElement
   yield
-  yield* world.room.lay(width, scrollHeight, [...words, ...rest, ...crowd])
+  yield* world.emptySpace.lay(width, scrollHeight, [
+    ...words,
+    ...rest,
+    ...crowd,
+  ])
 }
 
 /** Where the river runs, where the fall is, and where the last picture stands. */

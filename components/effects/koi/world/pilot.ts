@@ -1,10 +1,10 @@
 import { Dance } from '@/components/effects/koi/dancing/dance'
 import { FoodPlanner } from '@/components/effects/koi/eating/food-planner'
 import type { Meal } from '@/components/effects/koi/eating/meal'
-import type { Room } from '@/components/effects/koi/flying/empty-space'
+import type { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import { DIVE_TURN, type Flight } from '@/components/effects/koi/flying/flight'
-import { Brushwork } from '@/components/effects/koi/flying/roaming-path'
-import type { Dive } from '@/components/effects/koi/flying/scroll-dive'
+import { RoamingPath } from '@/components/effects/koi/flying/roaming-path'
+import type { ScrollDive } from '@/components/effects/koi/flying/scroll-dive'
 import type { FlightCourse } from '@/components/effects/koi/motion/flight-motion'
 import { WindowLag } from '@/components/effects/koi/motion/window-lag'
 import type { Box } from '@/components/effects/koi/shared/box'
@@ -65,9 +65,9 @@ const DOWN = Math.PI / 2
 /** What he sees from up there: the page, the reader and the food. */
 export interface Sky {
   readonly view: View
-  readonly room: Room
+  readonly emptySpace: EmptySpace
   readonly mainAnimal: Swimmer
-  readonly dive: Dive
+  readonly dive: ScrollDive
   readonly meal: Meal
   readonly stage: Stage
   readonly dice: Dice
@@ -91,7 +91,7 @@ export class Pilot {
   private readonly sky: Sky
   private readonly flight: Flight
   private readonly foodPlanner = new FoodPlanner()
-  private readonly brushwork = new Brushwork()
+  private readonly roamingPath = new RoamingPath()
   private readonly dance: Dance
   private readonly air = new WindowLag()
   /** One inward stroke after the dive, before joining the eight again. */
@@ -133,12 +133,12 @@ export class Pilot {
   /** He comes in over the edge, where the page is empty. */
   comeIn(isUp: boolean) {
     const { flight, sky } = this
-    const { view, room, dice } = sky
+    const { view, emptySpace, dice } = sky
     const y = isUp ? view.top + view.height + 40 : view.top - 40
     const inside = isUp ? -1 : 1
     const spots = Array.from({ length: 9 }, (_, i) => {
       const x = view.width * mix(0.1, 0.9, i / 8)
-      const cost = room.along([
+      const cost = emptySpace.costAlong([
         { x, y },
         { x, y: y + inside * view.height * 0.5 },
       ])
@@ -196,10 +196,10 @@ export class Pilot {
   private plunge() {
     const { flight, sky } = this
     const { dive, view, moved } = sky
-    const { way, power } = dive
+    const { direction, power } = dive
     if (!this.wasDiving) {
       this.wasDiving = true
-      this.glide = Math.sin(flight.heading) * way * flight.speed
+      this.glide = Math.sin(flight.heading) * direction * flight.speed
     }
     this.exit = null
     if (!this.diving) this.peak = 0
@@ -211,7 +211,7 @@ export class Pilot {
       sky.mainAnimal.animalBody.length *
       1.15 *
       (1 - rise(0.53, 0.8, this.diving))
-    const ahead = clamp(Math.sin(flight.heading) * way)
+    const ahead = clamp(Math.sin(flight.heading) * direction)
     const inward = flight.x < view.width / 2 ? 1 : -1
     const wanted = mix(
       flight.tightest * DIVE_TURN,
@@ -220,7 +220,7 @@ export class Pilot {
     )
     const lean = this.leanIn()
     flight.plunge(TICK, {
-      heading: way * (DOWN - lean),
+      heading: direction * (DOWN - lean),
       speed: wanted,
       nimble: DIVE_TURN,
       keen: 14,
@@ -235,10 +235,10 @@ export class Pilot {
       jaw: 0.25,
     })
     this.follow(moved)
-    const fast = Math.sin(flight.heading) * way * flight.speed
+    const fast = Math.sin(flight.heading) * direction * flight.speed
     /** Where it would be if the air took back all of this tick. */
-    const place = flight.y - way * Math.max(0, fast) * TICK
-    const left = (view.top + dive.placeIn(view.height) - place) * way
+    const place = flight.y - direction * Math.max(0, fast) * TICK
+    const left = (view.top + dive.placeIn(view.height) - place) * direction
     this.glide += (clamp(left * 9, -500, 3600) - this.glide) * 0.5
     const slip = Math.max(0, fast - this.glide) * TICK
     if (slip > 0) {
@@ -279,9 +279,9 @@ export class Pilot {
       this.exit = {
         left: 3.5,
         x: view.width * (flight.x < view.width / 2 ? 0.95 : 0.05),
-        y: view.top + view.height * (0.5 - dive.way * 0.22),
+        y: view.top + view.height * (0.5 - dive.direction * 0.22),
       }
-      this.brushwork.rejoin()
+      this.roamingPath.rejoin()
     }
     this.follow(moved)
     const cruise = CRUISE * Math.max(0.7, sky.fit)
@@ -391,9 +391,9 @@ export class Pilot {
     }
     if (isDancing) {
       this.exit = null
-      this.brushwork.rejoin()
-      const { room, words, people } = sky
-      const floor = { view, room, words, people, cruise }
+      this.roamingPath.rejoin()
+      const { emptySpace, words, people } = sky
+      const floor = { view, room: emptySpace, words, people, cruise }
       return { ...this.dance.next(TICK, flight, floor), ...look }
     }
     this.dance.stop()
@@ -405,7 +405,7 @@ export class Pilot {
       const dy = this.exit.y - flight.y
       if (this.exit.left > 0 && Math.hypot(dx, dy) > radius * 0.8) {
         return {
-          heading: sky.room.steer(
+          heading: sky.emptySpace.steer(
             flight,
             Math.atan2(dy, dx),
             flight.speed / radius
@@ -420,18 +420,19 @@ export class Pilot {
     if (flight.chewing.isFull) {
       return { heading: this.stay(), speed: cruise * SAVOURS, steady: 1 }
     }
-    const goal = this.brushwork.ahead(flight, view, TICK, sky)
+    const goal = this.roamingPath.ahead(flight, view, TICK, sky)
     const wish = Math.atan2(goal.y - flight.y, goal.x - flight.x)
     const vx = Math.cos(wish)
     const vy = Math.sin(wish) + clamp(pace / 2400, -0.35, 0.35)
     return {
-      heading: sky.room.steer(
+      heading: sky.emptySpace.steer(
         flight,
         Math.atan2(vy, vx),
         flight.speed / flight.radius
       ),
       steady: 0.6,
-      speed: cruise * this.brushwork.tempo + Math.min(90, Math.abs(pace) * 0.1),
+      speed:
+        cruise * this.roamingPath.tempo + Math.min(90, Math.abs(pace) * 0.1),
       ...look,
     }
   }

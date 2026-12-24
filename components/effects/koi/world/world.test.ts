@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { Room } from '@/components/effects/koi/flying/empty-space'
+import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import { FASTEST_FACE } from '@/components/effects/koi/flying/flight'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 import { SmoothPath } from '@/components/effects/koi/motion/smooth-path'
@@ -205,17 +205,17 @@ describe('the empty parts of the page', () => {
   })
 
   test('words cost, empty paper does not, pictures only a little', () => {
-    const room = new Room()
+    const room = new EmptySpace()
     const picture = { ...words(700, 0, 300, 400), isPicture: true }
     for (const _ of room.lay(1400, 1000, [words(100, 100, 300, 60), picture]));
-    expect(room.at(200, 130)).toBe(1)
-    expect(room.at(500, 600)).toBe(0)
-    expect(room.at(800, 200)).toBeGreaterThan(0)
-    expect(room.at(800, 200)).toBeLessThan(0.3)
+    expect(room.costAt(200, 130)).toBe(1)
+    expect(room.costAt(500, 600)).toBe(0)
+    expect(room.costAt(800, 200)).toBeGreaterThan(0)
+    expect(room.costAt(800, 200)).toBeLessThan(0.3)
   })
 
   test('it flies round a paragraph instead of over it', () => {
-    const room = new Room()
+    const room = new EmptySpace()
     for (const _ of room.lay(1400, 1400, [words(500, 500, 400, 260)]));
     const spot = { x: 700, y: 120, heading: Math.PI / 2, speed: 400 }
     let onWords = 0
@@ -226,7 +226,7 @@ describe('the empty parts of the page', () => {
       spot.heading += Math.max(-3 * TICK, Math.min(3 * TICK, turn))
       spot.x += Math.cos(spot.heading) * spot.speed * TICK
       spot.y += Math.sin(spot.heading) * spot.speed * TICK
-      if (room.at(spot.x, spot.y) === 1) onWords += TICK
+      if (room.costAt(spot.x, spot.y) === 1) onWords += TICK
     }
     expect(spot.y).toBeGreaterThan(1000)
     expect(onWords).toBeLessThan(0.15)

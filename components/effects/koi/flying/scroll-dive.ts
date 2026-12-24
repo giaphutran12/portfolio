@@ -22,23 +22,23 @@ const ROOF = 172
  * Tells when the page runs so fast that the dragon has to dive along, and which
  * way. It only knows how far the window moved.
  */
-export class Dive {
+export class ScrollDive {
   /** How fast the page runs, noticed quickly. Pixels a second. */
-  gust = 0
+  pageSpeed = 0
   /** 1 down, -1 up. */
-  way: 1 | -1 = 1
+  direction: 1 | -1 = 1
   isOn = false
   /** Seconds left of the braking after it. */
   braking = 0
 
   sense(moved: number, seconds: number) {
     const speed = clamp(moved / seconds, -FASTEST, FASTEST)
-    const isMore = speed * this.gust < 0 || Math.abs(speed) > this.speed
-    this.gust += (speed - this.gust) * (isMore ? NOTICES : FORGETS)
+    const isMore = speed * this.pageSpeed < 0 || Math.abs(speed) > this.speed
+    this.pageSpeed += (speed - this.pageSpeed) * (isMore ? NOTICES : FORGETS)
     this.braking = Math.max(0, this.braking - seconds)
-    const isTurned = this.gust * this.way < 0
+    const isTurned = this.pageSpeed * this.direction < 0
     if (this.speed > STARTS || (this.isOn && isTurned && this.speed > STOPS)) {
-      this.way = this.gust > 0 ? 1 : -1
+      this.direction = this.pageSpeed > 0 ? 1 : -1
       this.isOn = true
       this.braking = 0
     } else if (this.isOn && this.speed < STOPS) {
@@ -48,7 +48,7 @@ export class Dive {
   }
 
   get speed() {
-    return Math.abs(this.gust)
+    return Math.abs(this.pageSpeed)
   }
 
   /** 0 a slow dive, 1 the fastest. */
@@ -62,9 +62,11 @@ export class Dive {
 
   /** The height in the window where the head wants to be. */
   placeIn(height: number): number {
-    const [from, to] = this.way > 0 ? LOW : HIGH
+    const [from, to] = this.direction > 0 ? LOW : HIGH
     const place = height * mix(from, to, this.power)
-    return this.way > 0 ? place : Math.max(place, Math.min(ROOF, height * 0.39))
+    return this.direction > 0
+      ? place
+      : Math.max(place, Math.min(ROOF, height * 0.39))
   }
 
   /** Nothing of the dive is left, for another way of moving. */

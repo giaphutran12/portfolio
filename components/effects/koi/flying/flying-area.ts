@@ -14,7 +14,7 @@ const LEAST_PEOPLE = 0.18
 const LEAST_GROUND = 0.34
 
 /** What calls for another place in the window than its middle. */
-export interface Calls {
+export interface AreaClaims {
   /** The last words, by their middle: he dances round them. */
   words: Point | null
   /** People of a picture, whom he leaves in peace. */
@@ -22,7 +22,7 @@ export interface Calls {
 }
 
 /** The part of the window he flies in, in shares of the window. */
-export interface Ground {
+export interface FlyingArea {
   x: number
   y: number
   wide: number
@@ -31,10 +31,19 @@ export interface Ground {
   flat: number
 }
 
-export const WHOLE: Ground = { x: 0.5, y: MIDDLE, wide: 1, high: 1, flat: 0 }
+export const WHOLE_WINDOW: FlyingArea = {
+  x: 0.5,
+  y: MIDDLE,
+  wide: 1,
+  high: 1,
+  flat: 0,
+}
 
 /** The last words in shares of the window, while they are well inside it. */
-export function wordsIn({ words }: Calls, view: View): Point | null {
+export function lastWordsInWindow(
+  { words }: AreaClaims,
+  view: View
+): Point | null {
   if (!words) return null
   const y = (words.y - view.top) / view.height
   const isNear = y > NEAR_WORDS[0] && y < NEAR_WORDS[1]
@@ -42,20 +51,25 @@ export function wordsIn({ words }: Calls, view: View): Point | null {
 }
 
 /** Where he may fly now: round the words, beside the people, or anywhere. */
-export function groundFor(calls: Calls, view: View): Ground {
-  const words = wordsIn(calls, view)
-  if (words) return { ...WHOLE, ...words }
+export function flyingAreaFor(calls: AreaClaims, view: View): FlyingArea {
+  const words = lastWordsInWindow(calls, view)
+  if (words) return { ...WHOLE_WINDOW, ...words }
   const { people } = calls
-  if (!people) return WHOLE
+  if (!people) return WHOLE_WINDOW
   const top = clamp((people.top - view.top) / view.height)
   const low = clamp((people.top + people.height - view.top) / view.height)
-  if (low - top < LEAST_PEOPLE) return WHOLE
+  if (low - top < LEAST_PEOPLE) return WHOLE_WINDOW
   const right = (people.left + people.width) / view.width
   if (right < 0.9) {
     const wide = Math.max(LEAST_GROUND, 1 - right)
-    return { ...WHOLE, x: 1 - wide / 2, wide }
+    return { ...WHOLE_WINDOW, x: 1 - wide / 2, wide }
   }
   const high = Math.max(LEAST_GROUND, top, 1 - low)
   const middle = high / 2 - LIFTED
-  return { ...WHOLE, y: top >= 1 - low ? middle : 1 - middle, high, flat: 1 }
+  return {
+    ...WHOLE_WINDOW,
+    y: top >= 1 - low ? middle : 1 - middle,
+    high,
+    flat: 1,
+  }
 }

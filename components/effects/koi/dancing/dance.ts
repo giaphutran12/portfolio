@@ -1,9 +1,9 @@
-import type { Room } from '@/components/effects/koi/flying/empty-space'
+import type { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import {
-  type Calls,
-  type Ground,
-  groundFor,
-  wordsIn,
+  type AreaClaims,
+  type FlyingArea,
+  flyingAreaFor,
+  lastWordsInWindow,
 } from '@/components/effects/koi/flying/flying-area'
 import type {
   FlightCourse,
@@ -46,9 +46,9 @@ export interface Dancer extends Motion {
 }
 
 /** Where he dances. All of it comes from the page. */
-export interface Floor extends Calls {
+export interface Floor extends AreaClaims {
   view: View
-  room: Room
+  emptySpace: EmptySpace
   /** His usual speed on this screen. */
   cruise: number
 }
@@ -140,8 +140,8 @@ export class Dance {
 
   /** He thinks the figure through from every side, and takes the best. */
   private fallInto(move: Move, here: Dancer, floor: Floor): Chase | null {
-    const { view, room, cruise } = floor
-    const ground = groundFor(floor, view)
+    const { view, emptySpace, cruise } = floor
+    const ground = flyingAreaFor(floor, view)
     const one = halfWidth(ground, view)
     const speeds = {
       least: cruise * LEAST_SPEED,
@@ -152,7 +152,7 @@ export class Dance {
     let most = Number.NEGATIVE_INFINITY
     for (const way of WAYS) {
       const line = new PearlLine(laidOut(move, way, { ground, view }))
-      const words = room.along(onPage(line, view)) * HEEDS
+      const words = emptySpace.costAlong(onPage(line, view)) * HEEDS
       for (const share of ENTRIES) {
         const chase = new Chase(line, share * line.length, speeds)
         const promise =
@@ -169,7 +169,7 @@ export class Dance {
 
   /** At the last words he plays with other cards. */
   private turnTheCards(floor: Floor) {
-    const isFinale = wordsIn(floor, floor.view) !== null
+    const isFinale = lastWordsInWindow(floor, floor.view) !== null
     if (isFinale === this.isFinale) return
     this.isFinale = isFinale
     this.cards = []
@@ -215,16 +215,16 @@ function hasRoom(here: Dancer, floor: Floor): boolean {
   const { view } = floor
   const there = slowedDown(here)
   if (!(isInside(here, view) && isInside(there, view))) return false
-  const words = wordsIn(floor, view)
+  const words = lastWordsInWindow(floor, view)
   return !words || Math.abs(there.y / view.height - words.y) > OFF_WORDS
 }
 
 /** Slowly toward a free place, with his weight still in it. */
 function pose(here: Dancer, floor: Floor) {
   const { view, cruise } = floor
-  const words = wordsIn(floor, view)
+  const words = lastWordsInWindow(floor, view)
   const side = words && slowedDown(here).y < words.y * view.height ? -1 : 1
-  const ground = groundFor(floor, view)
+  const ground = flyingAreaFor(floor, view)
   const down = words ? words.y + side * BESIDE_WORDS : ground.y
   const way = Math.atan2(
     view.height * down - here.y,
@@ -238,14 +238,14 @@ function pose(here: Dancer, floor: Floor) {
 }
 
 /** Half of the shorter side of his ground, which the moves are measured in. */
-const halfWidth = ({ wide, high }: Ground, view: View) =>
+const halfWidth = ({ wide, high }: FlyingArea, view: View) =>
   Math.min(view.width * wide, view.height * high) / 2
 
 /** A move on this ground, in pixels: turned upright where the ground is. */
 function laidOut(
   move: Move,
   way: Way,
-  { ground, view }: { ground: Ground; view: View }
+  { ground, view }: { ground: FlyingArea; view: View }
 ): Point[] {
   const one = halfWidth(ground, view)
   const wide = (view.width * ground.wide) / 2

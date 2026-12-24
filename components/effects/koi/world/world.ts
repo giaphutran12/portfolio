@@ -8,9 +8,9 @@ import {
 } from '@/components/effects/koi/falling/fall-scene'
 import { limitStoryStep } from '@/components/effects/koi/falling/story-step'
 import { WayHome } from '@/components/effects/koi/falling/way-home'
-import { Room } from '@/components/effects/koi/flying/empty-space'
+import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import { Flight } from '@/components/effects/koi/flying/flight'
-import { Dive } from '@/components/effects/koi/flying/scroll-dive'
+import { ScrollDive } from '@/components/effects/koi/flying/scroll-dive'
 import {
   MOST_SLIP_PX,
   WindowLag,
@@ -105,7 +105,7 @@ const AT_REST = { x: 0.62, y: 0.6 } as const
 export class World {
   readonly river = new River()
   /** Where the page is empty. */
-  readonly room = new Room()
+  readonly emptySpace = new EmptySpace()
   /** The one animal. It is never exchanged for another. */
   readonly mainAnimal: Swimmer
   readonly fallScene: FallScene
@@ -138,7 +138,7 @@ export class World {
   /** How far the water moved with the reader in this tick. */
   carried = 0
   /** Whether the page runs so fast that the dragon dives along with it. */
-  readonly dive = new Dive()
+  readonly dive = new ScrollDive()
   /** How far the window moved in this tick, in the water. */
   moved = 0
   private readonly water = new WindowLag()

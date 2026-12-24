@@ -65,7 +65,7 @@ function paragraphsDownThePage({ width }: Screen): (Box & {
 function layPage(world: World, screen: Screen) {
   const { width, height } = screen
   world.fallScene.planCamera(width, height)
-  for (const _ of world.room.lay(
+  for (const _ of world.emptySpace.lay(
     width,
     PAGE_HEIGHT_PX,
     paragraphsDownThePage(screen)

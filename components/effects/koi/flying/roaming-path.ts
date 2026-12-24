@@ -6,7 +6,12 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import type { View } from '@/components/effects/koi/shared/window-view'
 
-import { type Calls, type Ground, groundFor, WHOLE } from './flying-area'
+import {
+  type AreaClaims,
+  type FlyingArea,
+  flyingAreaFor,
+  WHOLE_WINDOW,
+} from './flying-area'
 
 /**
  * How the flight fills the window: shares of its width and height. The loops
@@ -38,10 +43,10 @@ interface Flyer extends Point {
  * on a tall window, with one loop larger than the other. A bend to one side is
  * always followed by one to the other, so it never flies a ring.
  */
-export class Brushwork {
+export class RoamingPath {
   private along: number | null = null
   private clock = 0
-  private readonly field: Ground = { ...WHOLE }
+  private readonly field: FlyingArea = { ...WHOLE_WINDOW }
 
   /** The spot of the line at an angle of the whole figure. */
   private spotAt(angle: number, view: View): Point {
@@ -104,9 +109,9 @@ export class Brushwork {
   }
 
   /** Its line moves over there slowly, so the flight never breaks. */
-  private moveField(calls: Calls, view: View, seconds: number) {
+  private moveField(calls: AreaClaims, view: View, seconds: number) {
     const { field } = this
-    const wanted = groundFor(calls, view)
+    const wanted = flyingAreaFor(calls, view)
     const share = Math.min(1, seconds * 1.6)
     for (const side of ['x', 'y', 'wide', 'high', 'flat'] as const) {
       field[side] += (wanted[side] - field[side]) * share
@@ -118,7 +123,7 @@ export class Brushwork {
     flyer: Flyer,
     view: View,
     seconds: number,
-    calls: Calls = { words: null, people: null }
+    calls: AreaClaims = { words: null, people: null }
   ): Point {
     this.clock += seconds
     this.moveField(calls, view, seconds)

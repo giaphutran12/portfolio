@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
 import { crosses } from '@/components/effects/koi/eating/food-planner'
 import { makeDragonRig } from '@/components/effects/koi/falling/fall-scene'
-import { Room } from '@/components/effects/koi/flying/empty-space'
+import { EmptySpace } from '@/components/effects/koi/flying/empty-space'
 import { FASTEST_TURN } from '@/components/effects/koi/motion/flight-motion'
 
 import { TICK } from '@/components/effects/koi/shared/clock'
@@ -82,7 +82,7 @@ describe('the moves', () => {
       const view = { width: 1440, height: 810, top: 0 }
       const floor = {
         view,
-        room: new Room(),
+        room: new EmptySpace(),
         words: null,
         people: null,
         cruise: 330,

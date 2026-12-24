@@ -6,7 +6,7 @@ import {
 import type { View } from '@/components/effects/koi/shared/window-view'
 
 /** Something on the page that people came to read or see, in page pixels. */
-export interface Taken {
+export interface OccupiedBox {
   left: number
   top: number
   width: number
@@ -49,7 +49,7 @@ function beyond({ width, height, top }: View, x: number, y: number): number {
 }
 
 /** Knows which parts of the page are empty, and how to stay in them. */
-export class Room {
+export class EmptySpace {
   private cells = new Float32Array(0)
   private wide = 0
   private high = 0
@@ -59,7 +59,7 @@ export class Room {
   *lay(
     width: number,
     height: number,
-    taken: readonly Taken[]
+    taken: readonly OccupiedBox[]
   ): Generator<void> {
     this.wide = Math.ceil(width / CELL)
     this.high = Math.ceil(height / CELL)
@@ -70,7 +70,7 @@ export class Room {
     }
   }
 
-  private mark({ left, top, width, height, isPicture, isPeople }: Taken) {
+  private mark({ left, top, width, height, isPicture, isPeople }: OccupiedBox) {
     const reach = isPicture ? 0 : SHY
     const from = (value: number) => Math.max(0, Math.floor(value / CELL))
     const right = Math.min(this.wide - 1, from(left + width + reach))
@@ -93,7 +93,7 @@ export class Room {
   }
 
   /** 0 is empty paper, 1 is on top of words. */
-  at(x: number, y: number): number {
+  costAt(x: number, y: number): number {
     const i = Math.floor(x / CELL)
     const j = Math.floor(y / CELL)
     if (i < 0 || i >= this.wide) return OUTSIDE_COST
@@ -101,7 +101,7 @@ export class Room {
   }
 
   /** What it costs to fly along a line of spots. */
-  along(spots: readonly Point[]): number {
+  costAlong(spots: readonly Point[]): number {
     let sum = 0
     let count = 0
     for (let i = 1; i < spots.length; i++) {
@@ -113,7 +113,7 @@ export class Room {
       )
       for (let step = 0; step < steps; step++) {
         const share = step / steps
-        sum += this.at(
+        sum += this.costAt(
           from.x + (to.x - from.x) * share,
           from.y + (to.y - from.y) * share
         )
@@ -147,7 +147,7 @@ export class Room {
         x += Math.cos(heading) * step
         y += Math.sin(heading) * step
         const worst = Math.max(
-          this.at(x, y),
+          this.costAt(x, y),
           view
             ? beyond(
                 view,
