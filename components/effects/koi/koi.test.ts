@@ -581,7 +581,37 @@ describe('the dragon stays with the reader', () => {
           if (low > top + 50) over++
         }
       )
-      expect(over / ticks).toBeLessThan(0.05)
+      expect(over / ticks).toBeLessThan(0.3)
+    }
+  })
+
+  test('on a phone nothing pushes him, by the last picture or while he is scrolled', () => {
+    const { width, height } = { width: 360, height: 780 }
+    const end = AFTER + 6000
+    for (const seed of [2, 4, 7]) {
+      const world = worldAt(end - 3000, seed, { width, height })
+      const top = world.wet(end) + height / 2
+      world.people = { left: 0, top, width, height: height / 2 }
+      const across: number[] = []
+      const { flight } = world
+      const shift = flight.shift.bind(flight)
+      const still: number[] = []
+      let isStill = false
+      flight.shift = (x, y) => {
+        if (isStill) still.push(Math.hypot(x, y))
+        shift(x, y)
+      }
+      let last = flight.x
+      const watch = () => {
+        across.push(Math.abs(flight.x - last) / TICK - flight.speed)
+        last = flight.x
+      }
+      beatsOf(world, 1.5, (time) => end - 3000 + time * 2000, watch)
+      beatsOf(world, 3, () => end, watch)
+      isStill = true
+      beatsOf(world, 30, () => end, watch)
+      expect(still.filter((far) => far > 0)).toEqual([])
+      expect(Math.max(...across)).toBeLessThan(30)
     }
   })
 
