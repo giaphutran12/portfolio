@@ -89,9 +89,7 @@ function withHead(
   if (at > 0.95) return shot
   const unit = unitAt(at)
   const head = fallPath.read(headDistanceAt(fallPath, at) + unit * 0.8)
-  const room =
-    unit * head.perspective * rise(0.28, 0.42, at) * 1.1 +
-    unit * head.perspective * 1.7
+  const room = unit * head.perspective * (1.7 + 1.1 * rise(0.28, 0.42, at))
   const halfX = view.width / 2 / shot.zoom - room
   const halfY = view.height / 2 / shot.zoom - room
   const header = HEADER / shot.zoom

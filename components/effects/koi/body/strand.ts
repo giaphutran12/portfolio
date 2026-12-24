@@ -10,7 +10,7 @@ import {
   type Vec,
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
-import { carried } from './along-line'
+import { carryPoint } from './along-line'
 import type { WindField } from './wind'
 
 /**
@@ -64,8 +64,12 @@ const HAND_BACK = 0.86
 
 const spotOf = ({ x, y, z }: Knot): Vec => [x, y, z]
 
-const moveTo = (knot: Knot, [x, y, z]: Vec, last = spotOf(knot)) =>
-  Object.assign(knot, { x, y, z, last })
+function moveTo(knot: Knot, [x, y, z]: Vec, last = spotOf(knot)) {
+  knot.x = x
+  knot.y = y
+  knot.z = z
+  knot.last = last
+}
 
 function atReach(from: Vec, to: Vec, reach: number): Vec {
   const away = take(to, from)
@@ -175,8 +179,10 @@ export class Strand {
   /** Moves everything at once, size and place, without shaking it. */
   carry(by: number, dx: number, dy: number) {
     for (const knot of this.knots) {
-      const last = carried(knot.last, by, dx, dy)
-      moveTo(knot, carried(spotOf(knot), by, dx, dy), last)
+      const [x, y, z] = knot.last
+      knot.last = [x * by + dx, y * by + dy, z * by]
+      carryPoint(knot, by, dx, dy)
+      knot.z *= by
     }
   }
 }

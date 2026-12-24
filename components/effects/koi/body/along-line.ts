@@ -1,10 +1,5 @@
 import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
-import {
-  dot,
-  size,
-  type Vec,
-  type Vec3,
-} from '@/components/effects/koi/shared/vectors'
+import { dot, size, type Vec3 } from '@/components/effects/koi/shared/vectors'
 
 /** The row before a share of a line, and how far it is on to the next. */
 export function rowBefore(count: number, share: number): [number, number] {
@@ -12,6 +7,20 @@ export function rowBefore(count: number, share: number): [number, number] {
   const i = Math.min(count - 2, Math.floor(place))
   return [i, place - i]
 }
+
+/** From `b` to `c`, smooth through `a` and `d` on either side. */
+export const spline = (
+  a: number,
+  b: number,
+  c: number,
+  d: number,
+  share: number
+) =>
+  0.5 *
+  (2 * b +
+    (c - a) * share +
+    (2 * a - 5 * b + 4 * c - d) * share * share +
+    (3 * b - a - 3 * c + d) * share * share * share)
 
 /** A smooth way from row `i` to the next that also respects their neighbours. */
 export function splineAlong<Row>(
@@ -21,18 +30,12 @@ export function splineAlong<Row>(
   read: (row: Row) => number
 ): number {
   const valueAt = (k: number) => read(rows[clamp(k, 0, rows.length - 1)] as Row)
-  const [a, b, c, d] = [
+  return spline(
     valueAt(i - 1),
     valueAt(i),
     valueAt(i + 1),
     valueAt(i + 2),
-  ]
-  return (
-    0.5 *
-    (2 * b +
-      (c - a) * share +
-      (2 * a - 5 * b + 4 * c - d) * share * share +
-      (3 * b - a - 3 * c + d) * share * share * share)
+    share
   )
 }
 
@@ -52,9 +55,6 @@ export function carryPoint(point: Point, by: number, dx: number, dy: number) {
   point.x = point.x * by + dx
   point.y = point.y * by + dy
 }
-
-export const carried = ([x, y, z]: Vec, by: number, dx: number, dy: number) =>
-  [x * by + dx, y * by + dy, z * by] as const
 
 interface Spot extends Point {
   z: number

@@ -1,5 +1,5 @@
-import { mix, rise } from '@/components/effects/koi/shared/numbers'
-import { rowBefore, splineAlong } from './along-line'
+import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { spline } from './along-line'
 
 /** How grown one leg is. */
 export interface LegGrowth {
@@ -86,11 +86,12 @@ export const DRAGON: Growth = {
 }
 
 const read = (table: readonly number[], share: number) => {
-  const [i, toNext] = rowBefore(table.length, share)
-  return Math.max(
-    0,
-    splineAlong(table, i, toNext, (value) => value)
-  )
+  const place = clamp(share) * (table.length - 1)
+  const i = Math.min(table.length - 2, Math.floor(place))
+  const b = table[i] ?? 0
+  const c = table[i + 1] ?? 0
+  const a = i > 0 ? (table[i - 1] ?? 0) : b
+  return Math.max(0, spline(a, b, c, table[i + 2] ?? c, place - i))
 }
 
 /** Half width and half depth of a koi along its body, in units. */

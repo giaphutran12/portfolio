@@ -44,6 +44,8 @@ export class WindField {
   private sky: WindowArea = { width: 1, height: 1, top: 0 }
   private u = new Float32Array(0)
   private v = new Float32Array(0)
+  private inside: readonly number[] = []
+  private wellInside: readonly number[] = []
   private last: Point[] = []
   time = 0
 
@@ -60,6 +62,8 @@ export class WindField {
     const { x, y } = this.wind(0.5)
     this.u = new Float32Array(size).fill(x)
     this.v = new Float32Array(size).fill(y)
+    this.inside = this.cellsInside(1)
+    this.wellInside = this.cellsInside(2)
     this.last = []
   }
 
@@ -114,12 +118,14 @@ export class WindField {
     return mix(mix(a, b, s), mix(c, d, s), t)
   }
 
-  /** Visits every cell that is so many cells away from the edge. */
-  private eachInside(margin: number, visit: (at: number) => void) {
+  /** The index of every cell that is so many cells away from the edge. */
+  private cellsInside(margin: number): number[] {
     const { wide, high } = this
+    const cells: number[] = []
     for (let j = margin; j < high - margin; j++) {
-      for (let i = margin; i < wide - margin; i++) visit(j * wide + i)
+      for (let i = margin; i < wide - margin; i++) cells.push(j * wide + i)
     }
+    return cells
   }
 
   /** The air in a cell takes up a share of another speed. */
@@ -146,18 +152,18 @@ export class WindField {
   private turn(seconds: number) {
     const { wide, u, v } = this
     const spin = new Float32Array(u.length)
-    this.eachInside(1, (at) => {
+    for (const at of this.inside) {
       spin[at] = slope(v, at, 1) - slope(u, at, wide)
-    })
+    }
     const strength = (at: number) => Math.abs(spin[at] ?? 0)
-    this.eachInside(2, (at) => {
+    for (const at of this.wellInside) {
       const dx = strength(at + 1) - strength(at - 1)
       const dy = strength(at + wide) - strength(at - wide)
       const size = Math.hypot(dx, dy) + 1e-4
       const push = ((spin[at] ?? 0) * SWIRL * seconds) / size
       u[at] = clamp((u[at] ?? 0) + dy * push, -FASTEST, FASTEST)
       v[at] = clamp((v[at] ?? 0) - dx * push, -FASTEST, FASTEST)
-    })
+    }
   }
 
   /** Where a body is, the air moves as it does. */
@@ -187,19 +193,19 @@ export class WindField {
     const { wide, u, v } = this
     const press = new Float32Array(u.length)
     for (let round = 0; round < ROUNDS; round++) {
-      this.eachInside(1, (at) => {
+      for (const at of this.inside) {
         const around =
           (press[at - 1] ?? 0) +
           (press[at + 1] ?? 0) +
           (press[at - wide] ?? 0) +
           (press[at + wide] ?? 0)
         press[at] = (around - slope(u, at, 1) - slope(v, at, wide)) / 4
-      })
+      }
     }
-    this.eachInside(1, (at) => {
+    for (const at of this.inside) {
       u[at] = (u[at] ?? 0) - slope(press, at, 1)
       v[at] = (v[at] ?? 0) - slope(press, at, wide)
-    })
+    }
   }
 
   /** The air carries its own motion along. */

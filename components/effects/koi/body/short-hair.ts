@@ -22,12 +22,8 @@ export class ShortHair {
   private readonly lateHead: Point = { x: 0, y: 0 }
 
   constructor(places: number) {
-    this.leans = Array.from({ length: places }, () => ({
-      at: 0,
-      pace: 0,
-      x: 0,
-      y: 0,
-    }))
+    const upright = { at: 0, pace: 0, x: 0, y: 0 }
+    this.leans = Array.from({ length: places }, () => ({ ...upright }))
   }
 
   follow(seconds: number, body: AnimalBody, wind: number) {

@@ -1,8 +1,4 @@
-import {
-  type Growth,
-  KOI,
-  type LegGrowth,
-} from '@/components/effects/koi/body/growth'
+import { type Growth, KOI } from '@/components/effects/koi/body/growth'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import { CLIMB, FULL_UNIT } from './fall-drawing'
 import type { FallPath } from './fall-path'
@@ -196,15 +192,11 @@ export const koiSizeAt = (size: number, at: number) =>
 export const thicknessAt = (size: number, at: number) =>
   size ** (partOf(at, 'longer') - partOf(at, 'fed') + partOf(at, 'leave'))
 
-const legAt = (at: number): LegGrowth => ({
-  grown: through(LEGS_GROW, at),
-  claws: through(LEGS_GROW, at),
-  loose: 1 - partOf(at, 'settle') + partOf(at, 'leave'),
-})
-
 /** Everything about the animal but its line, at a place in the story. */
 export function growthAt(rail: FallPath, at: number): Growth {
-  const leg = legAt(at)
+  const grown = through(LEGS_GROW, at)
+  const loose = 1 - partOf(at, 'settle') + partOf(at, 'leave')
+  const leg = { grown, claws: grown, loose }
   return {
     unit: KOI.unit,
     length: lengthAt(rail, at),

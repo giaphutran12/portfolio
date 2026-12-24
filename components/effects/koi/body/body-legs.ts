@@ -90,7 +90,9 @@ export function gapToSkin(
     if (!skin) continue
     const half = halves[i] ?? 0
     for (const [x, y, z] of spots) {
-      const [dx, dy, dz] = [x - skin.x, y - skin.y, z - skin.z]
+      const dx = x - skin.x
+      const dy = y - skin.y
+      const dz = z - skin.z
       const here = Math.sqrt(dx * dx + dy * dy + dz * dz) - half
       if (here >= gap) continue
       gap = here
@@ -142,21 +144,15 @@ export class BodyLegs {
     const share = this.body.seatOf(i)
     const hold = this.body.holdAt(share)
     const seat = seatOf(hold, leg.plan.flank)
-    const stance = this.rowingStance(leg, i, loose, rowing)
+    const rowed = this.rowingStance(leg, i, loose, rowing)
+    const stance = flattened(rowed, seat, loose)
     const half = mix(hold.half, this.commonHalf, clamp(loose))
     const held = {
       ...legGrowth,
       grip: loose * (0.3 + 0.3 * Math.sin(this.stroke + i * 1.9)),
       scale: half / leg.home,
     }
-    return {
-      leg,
-      hold,
-      seat,
-      stance: flattened(stance, seat, loose),
-      held,
-      share,
-    }
+    return { leg, hold, seat, stance, held, share }
   }
 
   private rowingStance(

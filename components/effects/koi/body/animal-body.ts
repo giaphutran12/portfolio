@@ -13,7 +13,6 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import { add, type Vec } from '@/components/effects/koi/shared/vectors'
 import {
-  carried,
   carryPoint,
   rowBefore,
   splineAlong,
@@ -250,9 +249,10 @@ export class AnimalBody {
 
   /** How big it looks there, by distance and by how it is filled out. */
   private bulkAt(share: number): number {
-    const [i, toNext] = rowBefore(SPINE_POINTS, share)
-    const { [i]: spot, [i + 1]: next } = this.spine
-    return mix(this.bulkOf(spot), this.bulkOf(next), toNext)
+    const { spine } = this
+    const place = clamp(share) * (SPINE_POINTS - 1)
+    const i = Math.min(SPINE_POINTS - 2, Math.floor(place))
+    return mix(this.bulkOf(spine[i]), this.bulkOf(spine[i + 1]), place - i)
   }
 
   frameAt(share: number): Frame {
@@ -393,7 +393,8 @@ export class AnimalBody {
       for (const strand of strands) strand.carry(by, dx, dy)
     }
     const { frame } = this.head
-    this.head.frame = { ...frame, at: carried(frame.at, by, dx, dy) }
+    const [x, y, z] = frame.at
+    this.head.frame = { ...frame, at: [x * by + dx, y * by + dy, z * by] }
   }
 
   shift(dx: number, dy: number) {
