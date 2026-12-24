@@ -33,7 +33,7 @@ const HEAVY = 3.4
 /** A leap lifts the head, and the neck comes along, up to this share. */
 const LEAPS = 0.24
 /** So long until the body hangs loose, after the coil of the fall. */
-const LOOSENS = 5
+const LOOSENS = 6.5
 /** From here back the tail swings, widest at its tip, in units of the body. */
 const LASHES = 0.4
 const LASH = 1.5
