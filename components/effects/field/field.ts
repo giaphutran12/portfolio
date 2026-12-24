@@ -1,198 +1,64 @@
-import { fullScreen, type Program, type Size } from './gl'
-import type { Marks } from './hand'
-import { LIGHT } from './light'
+import { clamp } from '@/utils/math'
 import type { FieldSize, SwimmerSpot } from './messages'
-import { rise } from './numbers'
-import { paintPlain, SOFTWARE_DRAWING } from './plain'
-import { RIBBONS } from './ribbons'
-import { Smoke } from './smoke'
-import { bestOf, isFastEnough, timeGraphics, whenReady } from './speed-test'
-import { Strips } from './strips'
 import { Finger } from './stroke'
-import { STEP, Surface } from './surface'
-import { Touches } from './touches'
-import { CLOTH_LINES, POND_LINES, Wireframe } from './wireframe'
+import type { Wireframe } from './wireframe'
 
-const PLAIN_FRAME_GAP = 28
-/** Nothing moves: half the frames, and only the ink still drifts. */
-const CALM_FRAME_GAP = 30
-/** How long the water stays busy after the last touch. */
+/** How long the field stays busy after the last touch. */
 const RESTLESS_MS = 3600
-const SLOW_FRAME_MS = 26
-const FRAMES_TO_JUDGE = 90
-/** The most steps of one frame. After a hitch the water skips ahead. */
-const MOST_STEPS = 8
-const STEPS_PER_CURRENT = 2
-/** Milliseconds a finger rests before it sends a ring, and between rings. */
-const REST_MS = 1500
-const REST_GAP_MS = 3400
-const OPENING_MS = 350
-/** Share of the way down at which the last gold line has faded. */
-const LINES_GONE = 0.42
-/** The water alone is soft, so it needs few pixels. */
-const BODY_RATIO = 0.75
-/** How strong the water is behind the rest of the page. */
-const BODY_WATER = 0.6
+const LONGEST_STEP_MS = 50
+const LONGEST_CLOCK_STEP_MS = 100
+const MOST_SCROLL = 90
 
-/** What a slow device gives up, one row after the other. */
-const LEVELS = [
-  { ratio: 2, ink: 512, isSimple: false },
-  { ratio: 1, ink: 384, isSimple: false },
-  { ratio: 1, ink: 192, isSimple: true },
-  { ratio: 0.7, ink: 128, isSimple: true },
-] as const
-
-interface Pond {
-  name: 'webgl'
-  gl: WebGL2RenderingContext
-  surface: Surface
-  smoke: Smoke
-  light: Program
-  ribbons: Strips
+export interface Frame {
+  now: number
+  elapsedMs: number
+  /** The same, but short enough for one step after a hitch. */
+  stepMs: number
+  /** Nobody touched it for a while. */
+  isCalm: boolean
 }
 
-type Renderer =
-  | { name: 'plain'; context: OffscreenCanvasRenderingContext2D }
-  | Pond
-
-async function getHardwareGl(canvas: OffscreenCanvas, canForce: boolean) {
-  const options: WebGLContextAttributes = {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    powerPreference: 'high-performance',
-    failIfMajorPerformanceCaveat: !canForce,
-  }
-  if (!canForce) {
-    const probe = new OffscreenCanvas(1, 1).getContext('webgl2', options)
-    if (!probe?.getExtension('EXT_color_buffer_float')) return null
-    const milliseconds = await bestOf(() => timeGraphics(probe))
-    probe.getExtension('WEBGL_lose_context')?.loseContext()
-    console.info(`[field] graphics test took ${milliseconds.toFixed(1)} ms`)
-    if (!isFastEnough(milliseconds)) return null
-  }
-  const gl = canvas.getContext('webgl2', options)
-  return gl?.getExtension('EXT_color_buffer_float') ? gl : null
-}
-
-async function pickRenderer(
-  canvas: OffscreenCanvas,
-  canForce: boolean
-): Promise<Renderer | null> {
-  const gl = await getHardwareGl(canvas, canForce)
-  if (gl) {
-    const began = performance.now()
-    const pond: Pond = {
-      name: 'webgl',
-      gl,
-      surface: new Surface(gl, [1, 1], false),
-      smoke: new Smoke(gl, [1, 1], LEVELS[0].ink),
-      light: fullScreen(gl, LIGHT),
-      ribbons: new Strips(gl, RIBBONS),
-    }
-    await whenReady([
-      ...pond.surface.programs,
-      ...pond.smoke.programs,
-      pond.light,
-      pond.ribbons.program,
-    ])
-    const took = (performance.now() - began).toFixed(0)
-    console.info(`[field] the water was ready after ${took} ms`)
-    return pond
-  }
-  const context = canvas.getContext('2d', SOFTWARE_DRAWING)
-  return context ? { name: 'plain', context } : null
-}
-
-/** The pond behind the top of the page. Lives in the worker. */
-export class Field {
-  readonly name: string
-  private wireframe: Wireframe
-  private renderer: Renderer
-  private size: FieldSize = { width: 1, height: 1, ratio: 1, bar: 0 }
-  private finger = new Finger()
-  private touches = new Touches()
-  judged: { frames: number; ms: number } | null = null
-  private scrolled = 0
+/** What lies behind the top of the page. Each way to draw it is a child. */
+export abstract class Field {
+  abstract readonly name: string
+  protected readonly finger = new Finger()
+  protected readonly wireframe: Wireframe
+  protected size: FieldSize = { width: 1, height: 1, ratio: 1, bar: 0 }
   /** 0 at the top of the page, 1 where only the koi's water is left. */
-  private leaving = 0
+  protected leaving = 0
+  protected clock = 0
+  protected touchedAt = Number.NEGATIVE_INFINITY
+  private state: 'asleep' | 'awake' | 'lost' = 'asleep'
+  private scrolled = 0
   private frame = 0
   private last = 0
-  private clock = 0
-  private owed = 0
-  private steps = 0
-  /** Marks waiting for the next step of the current. */
-  private stirs: Marks['stir'] = []
-  private inks: Marks['ink'] = []
-  private touchedAt = Number.NEGATIVE_INFINITY
-  private rungAt = Number.NEGATIVE_INFINITY
-  private hasOpened = false
-  private level = 0
-  private isLost = false
-  private isVisible = true
 
-  private constructor(renderer: Renderer, small: boolean, canForce: boolean) {
-    this.renderer = renderer
-    this.name = renderer.name
-    this.wireframe = new Wireframe(
-      renderer.name === 'webgl' ? POND_LINES : CLOTH_LINES,
-      Math.random()
-    )
-    if (small) this.level = 1
-    if (!canForce) this.judged = { frames: 0, ms: 0 }
-    if (renderer.name === 'webgl') {
-      renderer.gl.canvas.addEventListener('webglcontextlost', () => {
-        console.warn('[field] the graphics card went away, the water stops')
-        this.isLost = true
-        this.stop()
-      })
-    }
+  constructor(wireframe: Wireframe) {
+    this.wireframe = wireframe
   }
 
-  static async on(
-    canvas: OffscreenCanvas,
-    { canForce, small }: { canForce: boolean; small: boolean }
-  ): Promise<Field | null> {
-    const renderer = await pickRenderer(canvas, canForce)
-    return renderer && new Field(renderer, small, canForce)
-  }
+  protected abstract fit(before: FieldSize): void
+  protected abstract isTooSoon(frame: Frame): boolean
+  protected abstract draw(frame: Frame): void
+  protected abstract paint(): void
 
   resize(size: FieldSize) {
     const before = this.size
     this.size = size
-    const { renderer } = this
     this.wireframe.resize(size.width, size.height)
-    if (renderer.name === 'plain') {
-      const { context } = renderer
-      context.canvas.width = Math.round(size.width * size.ratio)
-      context.canvas.height = Math.round(size.height * size.ratio)
-      context.setTransform(size.ratio, 0, 0, size.ratio, 0, 0)
-    } else {
-      // A phone's address bar comes and goes. That must not empty the pond.
-      const isSmallChange =
-        size.width === before.width &&
-        Math.abs(size.height / before.height - 1) < 0.2
-      this.setSharpness()
-      if (!isSmallChange) this.pour()
-    }
+    this.fit(before)
     this.paint()
   }
 
   /** The pointer moved: x, y, x, y, oldest first. */
   trace(places: readonly number[]) {
-    const now = performance.now()
-    this.finger.trace(places, now)
-    this.rungAt = now
-    this.wake()
+    this.finger.trace(places, performance.now())
+    this.touch()
   }
 
-  /** A tap: one drop. */
-  drop(x: number, y: number) {
-    this.touches.ring({ x, y }, 1)
-    this.rungAt = performance.now()
-    this.wake()
+  /** A tap. */
+  drop(_x: number, _y: number) {
+    this.touch()
   }
 
   leave() {
@@ -201,210 +67,60 @@ export class Field {
 
   scroll(by: number) {
     this.scrolled += by
-    this.wake()
+    this.touch()
   }
 
-  /** Koi make the same wakes as a finger, only smaller. */
   setSwimmers(swimmers: readonly SwimmerSpot[]) {
-    this.touches.swim(swimmers, this.size.height)
-    if (swimmers.length > 0) this.wake()
+    if (swimmers.length > 0) this.touch()
   }
 
   /** Below the top only the water is left, without smoke or lines. */
   setMood(leaving: number, isVisible: boolean) {
     this.leaving = leaving
-    this.isVisible = isVisible
-    this.setSharpness(false)
-    if (isVisible) this.start()
-    else this.stop()
+    if (isVisible) this.wakeUp()
+    else this.fallAsleep()
   }
 
-  private wake() {
+  protected touch() {
     this.touchedAt = performance.now()
-    if (this.isVisible) this.start()
   }
 
-  private start() {
-    if (this.frame || this.isLost) return
+  protected takeScroll() {
+    const scrolled = clamp(-MOST_SCROLL, this.scrolled, MOST_SCROLL)
+    this.scrolled = 0
+    return scrolled
+  }
+
+  protected giveUp() {
+    this.fallAsleep()
+    this.state = 'lost'
+  }
+
+  private wakeUp() {
+    if (this.state !== 'asleep') return
+    this.state = 'awake'
     this.last = performance.now()
     this.frame = requestAnimationFrame(this.tick)
   }
 
-  private stop() {
+  private fallAsleep() {
+    if (this.state !== 'awake') return
+    this.state = 'asleep'
     cancelAnimationFrame(this.frame)
-    this.frame = 0
-    this.touches.forgetSwims()
-  }
-
-  private setSharpness(isForced = true) {
-    const { renderer, size } = this
-    if (renderer.name !== 'webgl') return
-    const most = LEVELS[this.level]?.ratio ?? 1
-    const sharpest = this.leaving < LINES_GONE ? 2 : BODY_RATIO
-    const ratio = Math.min(size.ratio, most, sharpest)
-    const width = Math.round(size.width * ratio)
-    if (renderer.gl.canvas.width === width && !isForced) return
-    renderer.gl.canvas.width = width
-    renderer.gl.canvas.height = Math.round(size.height * ratio)
-  }
-
-  /** Fills the pond anew, for this size and what the device can carry. */
-  private pour() {
-    const { renderer, size } = this
-    const level = LEVELS[this.level]
-    if (renderer.name !== 'webgl' || !level) return
-    const area: Size = [size.width, size.height]
-    renderer.surface.refill(area, level.isSimple)
-    renderer.smoke.refill(area, level.ink)
-    renderer.surface.measure(this.clock, 1)
   }
 
   private tick = (now: number) => {
     this.frame = requestAnimationFrame(this.tick)
-    const elapsed = now - this.last
-    const isPlain = this.renderer.name === 'plain'
-    const isCalm = now - this.touchedAt > RESTLESS_MS
-    if (isPlain && elapsed < PLAIN_FRAME_GAP) return
-    if (!isPlain && isCalm && elapsed < CALM_FRAME_GAP) return
+    const elapsedMs = now - this.last
+    const frame = {
+      now,
+      elapsedMs,
+      stepMs: Math.min(elapsedMs, LONGEST_STEP_MS),
+      isCalm: now - this.touchedAt > RESTLESS_MS,
+    }
+    if (this.isTooSoon(frame)) return
     this.last = now
-    this.clock += Math.min(elapsed, 100) / 1000
-
-    if (isPlain || this.leaving < LINES_GONE) {
-      this.wireframe.step(
-        Math.min(elapsed, 50),
-        isPlain ? this.plainPusher() : null,
-        Math.max(-90, Math.min(90, this.scrolled)) * (isPlain ? 1 : 0.3)
-      )
-    }
-    this.scrolled = 0
-    if (this.renderer.name === 'webgl') {
-      this.ring(now)
-      if (isCalm) this.rest(this.renderer, elapsed)
-      else this.flow(this.renderer, elapsed)
-    }
-    this.paint()
-    if (!isCalm) this.judge(elapsed)
-  }
-
-  /** Without graphics the finger pushes the lines themselves, as cloth. */
-  private plainPusher() {
-    const { finger } = this
-    const path = finger.take(1 / 60)
-    const from = path[0]?.from
-    if (!finger.at) return null
-    const vx = from ? finger.at.x - from.x : 0
-    const vy = from ? finger.at.y - from.y : 0
-    const isFresh = performance.now() - this.touchedAt < 1200
-    return { ...finger.at, vx, vy, strength: isFresh ? 1 : 0.35 }
-  }
-
-  /** One soft drop opens the pond, and a resting finger rings now and then. */
-  private ring(now: number) {
-    const { width, height } = this.size
-    if (!this.hasOpened && this.clock * 1000 > OPENING_MS) {
-      this.hasOpened = true
-      this.touches.ring({ x: width * 0.3, y: height * 0.76 }, 0.8)
-      this.wake()
-    }
-    const { at, movedAt } = this.finger
-    if (!at || now - movedAt < REST_MS) return
-    if (now - this.rungAt < REST_GAP_MS && this.rungAt > movedAt) return
-    this.rungAt = now
-    this.touches.ring(at, 0.34)
-    this.wake()
-  }
-
-  /** Still water: the ink drifts, the swell goes by, nothing is simulated. */
-  private rest({ surface, smoke }: Pond, elapsed: number) {
-    this.owed = 0
-    smoke.drift(Math.min(elapsed, 50) / 1000, this.clock, this.leaving)
-    surface.measure(this.clock, 1)
-  }
-
-  private flow({ surface, smoke }: Pond, elapsed: number) {
-    this.owed = Math.min(this.owed + elapsed / 1000, MOST_STEPS * STEP)
-    const count = Math.floor(this.owed / STEP + 1e-3)
-    this.owed = Math.max(0, this.owed - count * STEP)
-    const taken = this.touches.take(count, {
-      finger: this.finger,
-      firstStep: this.steps,
-      height: this.size.height,
-    })
-    for (const marks of taken) this.step(surface, smoke, marks)
-    surface.measure(this.clock, this.owed / STEP)
-  }
-
-  /** The ink feels the slope of the last frame, so it is measured once. */
-  private step(surface: Surface, smoke: Smoke, { press, stir, ink }: Marks) {
-    surface.step(press, smoke.current)
-    this.stirs.push(...stir)
-    this.inks.push(...ink)
-    this.steps += 1
-    if (this.steps % STEPS_PER_CURRENT !== 0) return
-    smoke.stir(this.stirs, this.inks)
-    this.stirs = []
-    this.inks = []
-    const seconds = STEP * STEPS_PER_CURRENT
-    smoke.step(seconds, this.clock, surface.look, this.leaving)
-  }
-
-  private paint() {
-    const { renderer, wireframe, size, leaving } = this
-    if (renderer.name === 'plain') {
-      paintPlain(renderer.context, wireframe)
-      return
-    }
-    const { gl, light, ribbons } = renderer
-    const { look: surface } = renderer.surface
-    const { ink } = renderer.smoke
-    const view: [number, number] = [size.width, size.height]
-    const { bar } = size
-    const canvas = {
-      frame: null,
-      width: gl.canvas.width,
-      height: gl.canvas.height,
-    }
-    light.fill(
-      {
-        surface,
-        ink,
-        size: view,
-        cells: [surface.width, surface.height],
-        bar,
-        water: 1 - (1 - BODY_WATER) * rise(0.35, 1, leaving),
-        smoke: 1 - rise(0.2, 0.8, leaving),
-      },
-      canvas
-    )
-    const strength = 1 - rise(0.02, LINES_GONE, leaving)
-    if (strength <= 0) return
-    const ratio = gl.canvas.width / size.width
-    ribbons.draw(
-      { surface, ink, size: view, ratio, bar, strength },
-      wireframe.vertices,
-      canvas
-    )
-  }
-
-  /** Gives up sharpness, then detail, on a device that cannot keep up. */
-  private judge(elapsed: number) {
-    const { judged, renderer } = this
-    if (!judged || renderer.name !== 'webgl' || elapsed > 250) return
-    judged.frames += 1
-    judged.ms += elapsed
-    if (judged.frames < FRAMES_TO_JUDGE) return
-
-    const mean = judged.ms / judged.frames
-    const isSlow = mean > SLOW_FRAME_MS && this.level < LEVELS.length - 1
-    this.judged = isSlow ? { frames: 0, ms: 0 } : null
-    const took = `${mean.toFixed(1)} ms a frame`
-    if (!isSlow) {
-      console.info(`[field] ${took}, detail stays at level ${this.level}`)
-      return
-    }
-    this.level += 1
-    console.info(`[field] ${took}, detail now level ${this.level}`)
-    this.setSharpness()
-    this.pour()
+    this.clock += Math.min(elapsedMs, LONGEST_CLOCK_STEP_MS) / 1000
+    this.draw(frame)
   }
 }

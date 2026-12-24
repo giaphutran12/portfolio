@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { journey } from '@/lib/climb'
+import { Cloth, SOFTWARE_DRAWING } from './cloth'
 import s from './field.module.css'
 import type {
   FieldMessage,
@@ -9,9 +10,7 @@ import type {
   FieldSize,
   SwimmerSpot,
 } from './messages'
-import { paintPlain, SOFTWARE_DRAWING } from './plain'
 import { announce, SWIMMERS_EVENT } from './signal'
-import { CLOTH_LINES, Wireframe } from './wireframe'
 
 /** Smoke and lines are gone after this share of a screen. */
 const GONE_AFTER = 1.05
@@ -85,19 +84,11 @@ function drawStill(layer: HTMLElement) {
     console.warn('[field] no canvas here, the background stays flat')
     return () => canvas.remove()
   }
-  const wireframe = new Wireframe(CLOTH_LINES, Math.random())
-  const draw = () => {
-    const { width, height, ratio } = sizeOf(layer)
-    canvas.width = width * ratio
-    canvas.height = height * ratio
-    context.setTransform(ratio, 0, 0, ratio, 0, 0)
-    wireframe.resize(width, height)
-    paintPlain(context, wireframe)
-  }
+  const cloth = new Cloth(context, Math.random())
   const settle = () => {
     layer.style.opacity = plainOpacity()
   }
-  const observer = new ResizeObserver(draw)
+  const observer = new ResizeObserver(() => cloth.resize(sizeOf(layer)))
   observer.observe(layer)
   settle()
   window.addEventListener('scroll', settle, { passive: true })

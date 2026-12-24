@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
-import { Field } from './field'
 import type { FieldSize } from './messages'
+import { openField } from './open-field'
 
 const FRAME_MS = 1000 / 60
 const QUICK_FRAME_MS = 1000 / 144
@@ -186,7 +186,11 @@ const open = async (
   nextFrame = null
   ledger = new Ledger()
   const canvas = new OffscreenCanvas(1, 1)
-  const field = await Field.on(canvas, { canForce: !isJudged, small: isSmall })
+  const field = await openField(canvas, {
+    canForce: !isJudged,
+    small: isSmall,
+    seed: 0.42,
+  })
   if (!field) throw new Error('the field did not open')
   field.setMood(0, true)
   field.resize(size)

@@ -1,5 +1,6 @@
-import { Field } from './field'
+import type { Field } from './field'
 import type { FieldMessage, FieldReport } from './messages'
+import { openField } from './open-field'
 
 type Start = Extract<FieldMessage, { type: 'start' }>
 
@@ -20,7 +21,8 @@ function tell(data: FieldMessage) {
 
 async function start(message: Start) {
   try {
-    field = await Field.on(message.canvas, message)
+    const { canvas, canForce, small } = message
+    field = await openField(canvas, { canForce, small, seed: Math.random() })
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : 'unknown'
     console.warn(`[field] the water did not start: ${reason}`)
