@@ -67,29 +67,33 @@ const PROJECT_ALIASES: Record<string, readonly string[]> = {
   'stocktwits-clone': ['stocktwits', 'stolk', 'stock', 'stocks'],
 }
 
-function projectNote(project: Project): Note {
-  const readme = readmeFacts.find(({ slug }) => slug === project.slug)
+const readmeOf = ({ slug }: Project) =>
+  readmeFacts.find((readme) => readme.slug === slug)
+
+function projectText(project: Project): string {
+  const readme = readmeOf(project)
   const lines = [project.summary, ...project.details].map(toPlainText)
   if (project.date) lines.push(`Date: ${project.date}.`)
   if (project.links.length === 0) lines.push('It has no public link.')
   if (readme) lines.push('From the README:', ...readme.facts)
-
-  const links = project.links.map((link) => ({
-    label: project.name,
-    href: link.href,
-  }))
-  if (readme && !links.some(({ href }) => href === readme.source)) {
-    links.push({ label: `${project.name} code`, href: readme.source })
-  }
-
-  return {
-    id: project.slug,
-    title: project.name,
-    aliases: PROJECT_ALIASES[project.slug] ?? [],
-    text: lines.join(' '),
-    links,
-  }
+  return lines.join(' ')
 }
+
+function projectLinks(project: Project): ContentLink[] {
+  const { name, links } = project
+  const source = readmeOf(project)?.source
+  const named = links.map(({ href }) => ({ label: name, href }))
+  if (!source || named.some(({ href }) => href === source)) return named
+  return [...named, { label: `${name} code`, href: source }]
+}
+
+const projectNote = (project: Project): Note => ({
+  id: project.slug,
+  title: project.name,
+  aliases: PROJECT_ALIASES[project.slug] ?? [],
+  text: projectText(project),
+  links: projectLinks(project),
+})
 
 const EMPLOYER_ALIASES: Record<string, readonly string[]> = {
   'Build Launch Iterate': [
@@ -289,11 +293,10 @@ function noteById(id: string): Note[] {
   return notes.filter((note) => note.id === id)
 }
 
-export function pickNotes(question: string, previousQuestion = ''): Note[] {
+function bestNotes(question: string, previousQuestion: string): Note[] {
   const asked = [...new Set(wordsIn(question))]
   const earlier = [...new Set(wordsIn(previousQuestion))]
-
-  const ranked = notes
+  return notes
     .map((note) => ({
       note,
       score: scoreNote(note, asked) * 3 + scoreNote(note, earlier),
@@ -302,14 +305,13 @@ export function pickNotes(question: string, previousQuestion = ''): Note[] {
     .sort((a, b) => b.score - a.score)
     .slice(0, MOST_NOTES)
     .map(({ note }) => note)
+}
 
-  const needsOverview = ranked.length === 0 || asksForAnOpinion(question)
-  const picked = needsOverview
-    ? [
-        ...ranked,
-        ...leadProjects.flatMap(({ slug }) => noteById(slug)),
-        ...noteById('Build Launch Iterate'),
-      ]
-    : ranked
-  return [...new Set([...picked, contactNote])]
+export function pickNotes(question: string, previousQuestion = ''): Note[] {
+  const best = bestNotes(question, previousQuestion)
+  const needsOverview = best.length === 0 || asksForAnOpinion(question)
+  const overview = needsOverview
+    ? [...leadProjects.map(({ slug }) => slug), 'Build Launch Iterate']
+    : []
+  return [...new Set([...best, ...overview.flatMap(noteById), contactNote])]
 }

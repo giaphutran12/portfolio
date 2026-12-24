@@ -18,48 +18,46 @@ const requestSchema = z
   .refine(({ messages }) => messages.at(-1)?.role === 'user')
 
 const TEXT = { 'Content-Type': 'text/plain; charset=utf-8' } as const
+const LONGEST = { user: LONGEST_QUESTION, assistant: LONGEST_REPLY } as const
+
+function tooManyQuestions(resetIn: number) {
+  console.warn('[chat] rate limit reached')
+  return new Response('That is a lot of questions. Try again in a minute.', {
+    status: 429,
+    headers: { ...TEXT, 'Retry-After': String(resetIn) },
+  })
+}
+
+const refused = (error: string) => NextResponse.json({ error }, { status: 400 })
+
+function tooLong() {
+  return new Response(
+    `That is too long for a dragon. Keep it under ${LONGEST_QUESTION} characters.`,
+    { status: 413, headers: TEXT }
+  )
+}
 
 export async function POST(request: Request) {
   const limit = rateLimit(`chat:${getClientIP(request)}`, rateLimiters.standard)
-  if (!limit.success) {
-    console.warn('[chat] rate limit reached')
-    return new Response('That is a lot of questions. Try again in a minute.', {
-      status: 429,
-      headers: { ...TEXT, 'Retry-After': String(limit.resetIn) },
-    })
-  }
+  if (!limit.success) return tooManyQuestions(limit.resetIn)
 
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
-  }
+  const body: unknown = await request.json().catch(() => undefined)
+  if (body === undefined) return refused('Invalid JSON')
 
   const parsed = requestSchema.safeParse(body)
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
-  }
+  if (!parsed.success) return refused('Invalid request body')
 
   const { messages } = parsed.data
-  if ((messages.at(-1)?.content.length ?? 0) > LONGEST_QUESTION) {
-    return new Response(
-      `That is too long for a dragon. Keep it under ${LONGEST_QUESTION} characters.`,
-      { status: 413, headers: TEXT }
-    )
-  }
+  const question = messages.at(-1)?.content ?? ''
+  if (question.length > LONGEST_QUESTION) return tooLong()
 
   const reply = await answer(
     messages.map(({ role, content }) => ({
       role,
-      content: content.slice(
-        0,
-        role === 'user' ? LONGEST_QUESTION : LONGEST_REPLY
-      ),
+      content: content.slice(0, LONGEST[role]),
     }))
   )
-  return new Response(reply ?? ASLEEP, {
-    status: reply === null ? 503 : 200,
-    headers: TEXT,
-  })
+  if (reply === null)
+    return new Response(ASLEEP, { status: 503, headers: TEXT })
+  return new Response(reply, { status: 200, headers: TEXT })
 }

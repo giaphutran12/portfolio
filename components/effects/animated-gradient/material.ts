@@ -8,6 +8,81 @@ import type { Flowmap } from '@/webgl/utils/flowmaps/flowmap-sim'
 import type { Fluid } from '@/webgl/utils/fluid/fluid-sim'
 import { NOISE } from '@/webgl/utils/noise'
 
+const MAIN = 'void main() {'
+const UV_CHUNK = '#include <uv_vertex>'
+const DIFFUSE = 'vec4 diffuseColor = vec4( diffuse, opacity );'
+
+const VERTEX_HEAD = `uniform vec2 uAspect;
+      
+      void main() {`
+
+const VERTEX_UV = `
+      #include <uv_vertex>
+      vUv += (uAspect - 1.) * 0.5;
+      vUv /= uAspect;
+      `
+
+const FRAGMENT_HEAD = `
+      ${NOISE.FBM_3D(2)}
+
+      uniform vec2 uAspect;
+      uniform float uColorAmplitude;
+      uniform float uColorFrequency;
+      uniform float uAmplitude;
+      uniform float uFrequency;
+      uniform vec2 uResolution;
+      uniform float uTime;
+      uniform sampler2D uColorsTexture;
+      uniform float uOffset;
+      uniform float uQuantize;
+      uniform sampler2D uFlowmap;
+      uniform float uDpr;
+      
+      void main() {`
+
+const FRAGMENT_COLOR = `
+      vec2 fragCoord = gl_FragCoord.xy;
+
+      vec2 screenUV = fragCoord / (uResolution.xy * uDpr);
+      screenUV += (uAspect - 1.) * 0.5;
+      screenUV /= uAspect;
+
+      # ifdef USE_FLOWMAP
+        vec4 flow = texture2D(uFlowmap, fragCoord / (uResolution.xy * uDpr));
+        flow *= 0.14;
+
+        screenUV += flow.rg;
+      # endif
+
+      float noiseColor = fbm(vec3(screenUV * uColorFrequency, (uTime + uOffset + 1000.)));
+      noiseColor *= uColorAmplitude;
+      noiseColor = clamp(noiseColor, 0., 1.);
+
+      vec3 color = texture2D(uColorsTexture, vec2(0.,noiseColor)).rgb;
+
+      float noiseAlpha = fbm(vec3(screenUV * uFrequency, uTime + uOffset));
+      noiseAlpha *= uAmplitude;
+      noiseAlpha = clamp(noiseAlpha, 0., 1.);
+
+      #ifdef USE_RADIAL
+        float radialGradient = 1. - distance(vUv, vec2(0.5)) * 2.;
+        radialGradient = smoothstep(0., 1., radialGradient);
+        radialGradient = clamp(radialGradient, 0., 1.);
+        noiseAlpha *= radialGradient;
+      #endif
+
+      float alpha = noiseAlpha;
+
+      if(uQuantize > 0.) {
+        alpha = ceil(alpha * uQuantize) / uQuantize;
+      }
+      
+      alpha = alpha - rand(fragCoord) * 0.05;
+
+      vec4 diffuseColor = vec4( color, alpha );
+
+      `
+
 export class AnimatedGradientMaterial extends MeshBasicMaterial {
   private uniforms: {
     uTime: { value: number }
@@ -80,98 +155,14 @@ export class AnimatedGradientMaterial extends MeshBasicMaterial {
   }
 
   override onBeforeCompile(parameters: WebGLProgramParametersWithUniforms) {
-    parameters.uniforms = {
-      ...parameters.uniforms,
-      ...this.uniforms,
-    }
-
-    parameters.defines = {
-      ...parameters.defines,
-      ...this.defines,
-    }
-
-    parameters.vertexShader = parameters.vertexShader.replace(
-      'void main() {',
-      `uniform vec2 uAspect;
-      
-      void main() {`
-    )
-
-    parameters.vertexShader = parameters.vertexShader.replace(
-      '#include <uv_vertex>',
-      `
-      #include <uv_vertex>
-      vUv += (uAspect - 1.) * 0.5;
-      vUv /= uAspect;
-      `
-    )
-
-    parameters.fragmentShader = parameters.fragmentShader.replace(
-      'void main() {',
-      `
-      ${NOISE.FBM_3D(2)}
-
-      uniform vec2 uAspect;
-      uniform float uColorAmplitude;
-      uniform float uColorFrequency;
-      uniform float uAmplitude;
-      uniform float uFrequency;
-      uniform vec2 uResolution;
-      uniform float uTime;
-      uniform sampler2D uColorsTexture;
-      uniform float uOffset;
-      uniform float uQuantize;
-      uniform sampler2D uFlowmap;
-      uniform float uDpr;
-      
-      void main() {`
-    )
-
-    parameters.fragmentShader = parameters.fragmentShader.replace(
-      'vec4 diffuseColor = vec4( diffuse, opacity );',
-      `
-      vec2 fragCoord = gl_FragCoord.xy;
-
-      vec2 screenUV = fragCoord / (uResolution.xy * uDpr);
-      screenUV += (uAspect - 1.) * 0.5;
-      screenUV /= uAspect;
-
-      # ifdef USE_FLOWMAP
-        vec4 flow = texture2D(uFlowmap, fragCoord / (uResolution.xy * uDpr));
-        flow *= 0.14;
-
-        screenUV += flow.rg;
-      # endif
-
-      float noiseColor = fbm(vec3(screenUV * uColorFrequency, (uTime + uOffset + 1000.)));
-      noiseColor *= uColorAmplitude;
-      noiseColor = clamp(noiseColor, 0., 1.);
-
-      vec3 color = texture2D(uColorsTexture, vec2(0.,noiseColor)).rgb;
-
-      float noiseAlpha = fbm(vec3(screenUV * uFrequency, uTime + uOffset));
-      noiseAlpha *= uAmplitude;
-      noiseAlpha = clamp(noiseAlpha, 0., 1.);
-
-      #ifdef USE_RADIAL
-        float radialGradient = 1. - distance(vUv, vec2(0.5)) * 2.;
-        radialGradient = smoothstep(0., 1., radialGradient);
-        radialGradient = clamp(radialGradient, 0., 1.);
-        noiseAlpha *= radialGradient;
-      #endif
-
-      float alpha = noiseAlpha;
-
-      if(uQuantize > 0.) {
-        alpha = ceil(alpha * uQuantize) / uQuantize;
-      }
-      
-      alpha = alpha - rand(fragCoord) * 0.05;
-
-      vec4 diffuseColor = vec4( color, alpha );
-
-      `
-    )
+    parameters.uniforms = { ...parameters.uniforms, ...this.uniforms }
+    parameters.defines = { ...parameters.defines, ...this.defines }
+    parameters.vertexShader = parameters.vertexShader
+      .replace(MAIN, VERTEX_HEAD)
+      .replace(UV_CHUNK, VERTEX_UV)
+    parameters.fragmentShader = parameters.fragmentShader
+      .replace(MAIN, FRAGMENT_HEAD)
+      .replace(DIFFUSE, FRAGMENT_COLOR)
   }
 
   get dpr() {

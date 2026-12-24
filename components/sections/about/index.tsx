@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Image } from '@/components/ui/image'
 import {
   about,
@@ -7,6 +8,20 @@ import {
   skills,
 } from '@/lib/content/portfolio'
 import s from './about.module.css'
+
+interface FactProps {
+  title: string
+  children: ReactNode
+}
+
+function Fact({ title, children }: FactProps) {
+  return (
+    <div>
+      <dt>{title}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
 
 export function About() {
   return (
@@ -31,24 +46,12 @@ export function About() {
         <figcaption>{hackathonPhoto.caption}</figcaption>
       </figure>
       <dl className={s.facts}>
-        <div>
-          <dt>Languages</dt>
-          <dd>{skills.languages.join(', ')}</dd>
-        </div>
-        <div>
-          <dt>Software</dt>
-          <dd>{skills.software.join(', ')}</dd>
-        </div>
-        <div>
-          <dt>{education.school}</dt>
-          <dd>
-            {education.credential}. {education.date}. {education.honours}.
-          </dd>
-        </div>
-        <div>
-          <dt>LinkedIn</dt>
-          <dd>{linkedInReach}</dd>
-        </div>
+        <Fact title="Languages">{skills.languages.join(', ')}</Fact>
+        <Fact title="Software">{skills.software.join(', ')}</Fact>
+        <Fact title={education.school}>
+          {education.credential}. {education.date}. {education.honours}.
+        </Fact>
+        <Fact title="LinkedIn">{linkedInReach}</Fact>
       </dl>
     </section>
   )

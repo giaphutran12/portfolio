@@ -18,7 +18,7 @@ The build picks the first one it finds for each project (`lib/content/demos.ts`)
    small from `public/project-videos`. The page adds a sound button.
 3. `currentPicture`: a still.
 
-`components/ui/demo-clip` shows the poster first, asks for the video within 500px
+`components/ui/demo-clip` shows the poster first, asks for the video within 1200px
 of the screen, plays it at 40% visible and pauses it out of view. Reduced motion
 or data saver: the poster only.
 
@@ -375,7 +375,7 @@ the fallen cross upright, and Baldwin raising his hand.
 | `index.tsx` | The links and the copyright line. Server rendered. |
 | `scene.tsx` | Loads the drawing 1200 px ahead. Over 32 seconds (60 with the petals) the view moves slowly closer while the drawing goes from `black` through `night`, which is blue, to `gold`, then the next one comes in through a veil. It waits while nobody looks. A later visit opens on the next scene. One `Show` says where it stands: far, loading, resting, crossing, uncovering or faded. |
 | `scenes.ts` | The five scenes in their order, their pictures, and which one a visit opens on. |
-| `painted.tsx`, `canvas.ts`, `tones.ts`, `screen.ts` | What every canvas here shares: one clock for each picture (`everyFrame`), one way to fit a canvas to its box, the ink and paper of the picture as its light is now, wide or tall, and reduced motion. |
+| `painted.tsx`, `canvas.ts`, `tones.ts`, `screen.ts` | What every canvas here shares: one clock for each picture (`everyFrame`), one way to fit a canvas to its box, the ink and paper of the picture as its light is now, and wide or tall. |
 | `crossing.ts`, `veil-paint.ts`, `veil-ways.ts` | From one scene into the next, each in its own way: into the flame and out of the dust, into the window and out among petals, behind a cloak, through the light of the cross, and from the glint on the mask to the lamp. `PASSAGES` holds the spot the eye goes to on each drawing. `veil-ways.ts` has one shader for each way, `veil-paint.ts` the part they share. One clock. Without WebGL the scenes fade. |
 | `scene.module.css` | The window on the drawing, and the slow move and the light over it. |
 | `details.tsx`, `details.module.css` | What moves on each still, placed in percent of the drawing: the flame of the lamp and its light, the flag and a spark on the mask, dust in gusts and the candle in the castle window, motes in the light. Code, not film. One version for every screen: only the place on the drawing differs between the wide and the tall one. |

@@ -140,26 +140,20 @@ export function SubmitButton({
   ...props
 }: SubmitButtonProps) {
   const { isReady, isPending, formState } = useFormContext().state
-  const [buttonText, setButtonText] = useState(defaultText)
   const isSuccess = formState?.status === 200
   const isError = hasFailed(formState)
   const isDisabled = !isReady || isPending
+  const [buttonText, setButtonText] = useState(defaultText)
 
-  useEffect(() => {
-    if (isSuccess) setButtonText(successText)
-    else if (isError) setButtonText(errorText)
-    else if (isPending) setButtonText(pendingText)
-    else setButtonText(children?.toString() ?? defaultText)
-  }, [
-    isPending,
-    isSuccess,
-    isError,
-    successText,
-    errorText,
-    pendingText,
-    defaultText,
-    children,
-  ])
+  const textNow = () => {
+    if (isSuccess) return successText
+    if (isError) return errorText
+    if (isPending) return pendingText
+    return children?.toString() ?? defaultText
+  }
+  const nextText = textNow()
+
+  useEffect(() => setButtonText(nextText), [nextText])
 
   return (
     <button

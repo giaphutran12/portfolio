@@ -125,6 +125,30 @@ function PauseButton({ name, isPaused, onClick }: PauseButtonProps) {
   )
 }
 
+function useFilm(name: string, isInView: boolean) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [isPaused, setIsPaused] = useState(false)
+  const [isLoud, setIsLoud] = useState(false)
+
+  useEffect(() => {
+    const player = videoRef.current
+    if (!player) return
+    if (isInView && !isPaused)
+      playFilm(player, `[demo] ${name} did not autoplay`)
+    else player.pause()
+  }, [isInView, isPaused, name])
+
+  const togglePause = () => setIsPaused(!isPaused)
+
+  const toggleSound = () => {
+    if (videoRef.current) videoRef.current.muted = isLoud
+    setIsLoud(!isLoud)
+    setIsPaused(false)
+  }
+
+  return { videoRef, isPaused, isLoud, togglePause, toggleSound }
+}
+
 interface PlayerProps {
   name: string
   video: string
@@ -144,24 +168,11 @@ function Player({
   isCompact,
   onStage,
 }: PlayerProps) {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const [isPaused, setIsPaused] = useState(false)
-  const [isLoud, setIsLoud] = useState(false)
+  const { videoRef, isPaused, isLoud, togglePause, toggleSound } = useFilm(
+    name,
+    isInView
+  )
   const isShowing = stage === 'showing'
-
-  useEffect(() => {
-    const player = videoRef.current
-    if (!player) return
-    if (isInView && !isPaused)
-      playFilm(player, `[demo] ${name} did not autoplay`)
-    else player.pause()
-  }, [isInView, isPaused, name])
-
-  const toggleSound = () => {
-    if (videoRef.current) videoRef.current.muted = isLoud
-    setIsLoud(!isLoud)
-    setIsPaused(false)
-  }
 
   const showStill = () => {
     console.warn(`[demo] ${name} clip failed to load, showing a still`)
@@ -193,11 +204,7 @@ function Player({
               onClick={toggleSound}
             />
           )}
-          <PauseButton
-            name={name}
-            isPaused={isPaused}
-            onClick={() => setIsPaused(!isPaused)}
-          />
+          <PauseButton name={name} isPaused={isPaused} onClick={togglePause} />
         </div>
       )}
     </>

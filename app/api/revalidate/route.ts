@@ -3,39 +3,39 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { parseBody } from 'next-sanity/webhook'
 import { getClientIP, rateLimit, rateLimiters } from '@/lib/utils/rate-limit'
 
-export async function POST(request: NextRequest) {
-  const ip = getClientIP(request)
-  const rateLimitResult = rateLimit(`revalidate:${ip}`, rateLimiters.standard)
+interface ChangedDocument {
+  _type: string
+  slug?: { current: string }
+}
 
-  if (!rateLimitResult.success) {
+function revalidateDocument({ _type, slug }: ChangedDocument) {
+  revalidateTag(_type, {})
+  if (slug?.current) revalidateTag(`${_type}:${slug.current}`, {})
+}
+
+export async function POST(request: NextRequest) {
+  const limit = rateLimit(
+    `revalidate:${getClientIP(request)}`,
+    rateLimiters.standard
+  )
+  if (!limit.success) {
     return new Response('Too many requests', {
       status: 429,
-      headers: {
-        'Retry-After': String(rateLimitResult.resetIn),
-      },
+      headers: { 'Retry-After': String(limit.resetIn) },
     })
   }
 
   try {
-    const { body, isValidSignature } = await parseBody<{
-      _type: string
-      slug?: { current: string }
-    }>(request, process.env.SANITY_REVALIDATE_SECRET)
-
+    const { body, isValidSignature } = await parseBody<ChangedDocument>(
+      request,
+      process.env.SANITY_REVALIDATE_SECRET
+    )
     if (!isValidSignature) {
       return new Response('Invalid signature', { status: 401 })
     }
+    if (!body?._type) return new Response('Bad Request', { status: 400 })
 
-    if (!body?._type) {
-      return new Response('Bad Request', { status: 400 })
-    }
-
-    revalidateTag(body._type, {})
-
-    if (body.slug?.current) {
-      revalidateTag(`${body._type}:${body.slug.current}`, {})
-    }
-
+    revalidateDocument(body)
     return NextResponse.json({
       status: 200,
       revalidated: true,
