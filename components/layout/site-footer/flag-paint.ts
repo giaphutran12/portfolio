@@ -10,6 +10,19 @@ export interface Hang {
   height: number
 }
 
+function netFeeder(brush: Brush) {
+  const { gl } = brush
+  const feedPoints = brush.feed({ point: 3 })
+  const feedNormals = brush.feed({ normal: 3 })
+  brush.feed({ place: 3 })(flatPlaces())
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, CORNERS, gl.STATIC_DRAW)
+  return ({ points, normals }: FlagNet) => {
+    feedPoints(points)
+    feedNormals(normals)
+  }
+}
+
 /** The flag of Jerusalem in the wind. `hang` is asked again for every picture. */
 export function flagPainter(
   canvas: HTMLCanvasElement,
@@ -20,16 +33,11 @@ export function flagPainter(
   const { gl } = brush
   const cloth = new Cloth()
   const net = new FlagNet()
-  const feedPoints = brush.feed({ point: 3 })
-  const feedNormals = brush.feed({ normal: 3 })
-  brush.feed({ place: 3 })(flatPlaces())
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, CORNERS, gl.STATIC_DRAW)
+  const feed = netFeeder(brush)
   gl.enable(gl.DEPTH_TEST)
 
   const paint = (tones: Tones) => {
-    feedPoints(net.points)
-    feedNormals(net.normals)
+    feed(net)
     const { x, y, height } = hang()
     const tall = canvas.height
     brush.clear()

@@ -14,6 +14,31 @@ interface Painting {
   hasCalm?: boolean
 }
 
+function keepPainting(
+  canvas: HTMLCanvasElement,
+  painter: Painter,
+  holder: HTMLElement,
+  picture: Element,
+  sharpest: number,
+  isCalm: boolean
+): () => void {
+  /** A canvas that changes its size is empty, also while nobody looks. */
+  let isEmpty = true
+  const isMoving = () => !isCalm && picture.closest('[data-seen]') !== null
+  const stopFitting = onResize(holder, () => {
+    if (fitCanvas(canvas, holder, sharpest)) isEmpty = true
+  })
+  const stopClock = everyFrame((seconds) => {
+    if (!(isEmpty || isMoving())) return
+    if (painter.draw(isCalm ? 0 : seconds, tonesOf(picture))) isEmpty = false
+  })
+  return () => {
+    stopClock()
+    stopFitting()
+    canvas.remove()
+  }
+}
+
 function paintIn(
   holder: HTMLElement,
   picture: Element,
@@ -30,22 +55,7 @@ function paintIn(
     return undefined
   }
   holder.append(canvas)
-
-  /** A canvas that changes its size is empty, also while nobody looks. */
-  let isEmpty = true
-  const isMoving = () => !isCalm && picture.closest('[data-seen]') !== null
-  const stopFitting = onResize(holder, () => {
-    if (fitCanvas(canvas, holder, sharpest)) isEmpty = true
-  })
-  const stopClock = everyFrame((seconds) => {
-    if (!(isEmpty || isMoving())) return
-    if (painter.draw(isCalm ? 0 : seconds, tonesOf(picture))) isEmpty = false
-  })
-  const stop = () => {
-    stopClock()
-    stopFitting()
-    canvas.remove()
-  }
+  const stop = keepPainting(canvas, painter, holder, picture, sharpest, isCalm)
   const giveUp = () => {
     console.warn('footer: WebGL is gone, the drawing stands still')
     stop()

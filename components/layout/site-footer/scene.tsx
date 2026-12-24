@@ -2,7 +2,10 @@
 
 import {
   type CSSProperties,
+  type Dispatch,
   type ReactNode,
+  type RefObject,
+  type SetStateAction,
   useEffect,
   useRef,
   useState,
@@ -56,8 +59,51 @@ function watchView(
   return () => watcher.disconnect()
 }
 
-export function Scene() {
-  const stageRef = useRef<HTMLDivElement>(null)
+type SetShow = Dispatch<SetStateAction<Show>>
+
+function openAhead(stage: Element, setShow: SetShow) {
+  return watchView(stage, { rootMargin: LOAD_AHEAD }, (isInView) => {
+    if (!isInView) return
+    const first = firstScene()
+    setShow({ phase: 'loading', scene: first })
+    decodeDrawings(first).then(
+      () =>
+        setShow((now) =>
+          now.phase === 'loading' ? { ...now, phase: 'resting' } : now
+        ),
+      () => console.warn(`footer: ${sceneAt(first).file} did not load`)
+    )
+  })
+}
+
+function leave(scene: number, setShow: SetShow) {
+  const next = after(scene)
+  decodeDrawings(next).then(
+    () => setShow({ phase: 'crossing', scene }),
+    () =>
+      console.warn(
+        `footer: ${sceneAt(next).file} did not load, the scene stays`
+      )
+  )
+}
+
+function bringIn(stage: HTMLElement, coming: number, setShow: SetShow) {
+  const stop = crossOver(
+    stage,
+    sceneAt(before(coming)).file,
+    sceneAt(coming).file,
+    () => setShow({ phase: 'uncovering', scene: coming }),
+    () => setShow({ phase: 'resting', scene: coming })
+  )
+  if (stop) return stop
+  console.info('footer: no veil here, the scenes fade')
+  const frame = requestAnimationFrame(() =>
+    setShow({ phase: 'faded', scene: coming })
+  )
+  return () => cancelAnimationFrame(frame)
+}
+
+function useShow(stageRef: RefObject<HTMLDivElement | null>) {
   const [show, setShow] = useState<Show>({ phase: 'far', scene: 0 })
   const [isSeen, setIsSeen] = useState(false)
   const isNear = show.phase !== 'far'
@@ -65,61 +111,29 @@ export function Scene() {
 
   useEffect(() => {
     const stage = stageRef.current
-    if (!stage || isNear) return
-    return watchView(stage, { rootMargin: LOAD_AHEAD }, (isInView) => {
-      if (!isInView) return
-      const first = firstScene()
-      setShow({ phase: 'loading', scene: first })
-      decodeDrawings(first).then(
-        () =>
-          setShow((now) =>
-            now.phase === 'loading' ? { ...now, phase: 'resting' } : now
-          ),
-        () => console.warn(`footer: ${sceneAt(first).file} did not load`)
-      )
-    })
-  }, [isNear])
-
-  useEffect(() => {
-    const stage = stageRef.current
-    if (!(stage && isNear)) return
+    if (!stage) return
+    if (!isNear) return openAhead(stage, setShow)
     return watchView(stage, { threshold: 0.4 }, setIsSeen)
-  }, [isNear])
+  }, [stageRef, isNear])
 
   useEffect(() => {
     if (isSeen) rememberNext(show.scene)
   }, [isSeen, show.scene])
 
-  /** The slow move over a picture has ended: the next one may come. */
-  const turn = () => {
-    const next = after(show.scene)
-    decodeDrawings(next).then(
-      () => setShow({ phase: 'crossing', scene: show.scene }),
-      () =>
-        console.warn(
-          `footer: ${sceneAt(next).file} did not load, the scene stays`
-        )
-    )
-  }
-
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || coming === null) return
-    const stop = crossOver(
-      stage,
-      sceneAt(before(coming)).file,
-      sceneAt(coming).file,
-      () => setShow({ phase: 'uncovering', scene: coming }),
-      () => setShow({ phase: 'resting', scene: coming })
-    )
-    if (stop) return stop
-    console.info('footer: no veil here, the scenes fade')
-    const frame = requestAnimationFrame(() =>
-      setShow({ phase: 'faded', scene: coming })
-    )
-    return () => cancelAnimationFrame(frame)
-  }, [coming])
+    return bringIn(stage, coming, setShow)
+  }, [stageRef, coming])
 
+  /** The slow move over a picture has ended: the next one may come. */
+  const turn = coming === null ? () => leave(show.scene, setShow) : undefined
+  return { show, isNear, isSeen, turn }
+}
+
+export function Scene() {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const { show, isNear, isSeen, turn } = useShow(stageRef)
   return (
     <div
       ref={stageRef}
@@ -141,7 +155,7 @@ export function Scene() {
                 <Petals isFalling={isSeen && isShown} />
               )
             }
-            onMoveEnd={isShown && coming === null ? turn : undefined}
+            onMoveEnd={isShown ? turn : undefined}
           />
         )
       })}

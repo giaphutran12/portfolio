@@ -66,6 +66,13 @@ function zoom(
   return move
 }
 
+function canvasOver(stage: HTMLElement): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  const pixels = stage.clientWidth * stage.clientHeight
+  fitCanvas(canvas, stage, Math.sqrt(MOST_PIXELS[shapeNow()] / pixels))
+  return canvas
+}
+
 /**
  * Goes from one scene into the next: the eye moves to one spot of the drawing,
  * a veil comes out of it, and as it clears the next scene is there.
@@ -81,20 +88,14 @@ export function crossOver(
 ): (() => void) | null {
   const [from, to] = [shotOf(stage, leaving), shotOf(stage, arriving)]
   if (!(from && to)) return null
-  const canvas = document.createElement('canvas')
-  const pixels = stage.clientWidth * stage.clientHeight
-  fitCanvas(canvas, stage, Math.sqrt(MOST_PIXELS[shapeNow()] / pixels))
+  const canvas = canvasOver(stage)
   const veil = veilOn(canvas, leaving, from.spot, to.spot)
   if (!veil) return null
   stage.append(canvas)
   stage.dataset.veiled = 'true'
+  const closer = `scale(${PASSAGES[leaving].zoom})`
   const moves = [
-    zoom(
-      stage,
-      from,
-      ['none', `scale(${PASSAGES[leaving].zoom})`],
-      COMES_CLOSER
-    ),
+    zoom(stage, from, ['none', closer], COMES_CLOSER),
     zoom(stage, to, [`scale(${STARTS_AT})`, 'none'], COMES_TO_REST),
   ]
 
