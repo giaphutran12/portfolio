@@ -38,6 +38,15 @@ interface Uniform {
   type: string
 }
 
+interface Program {
+  uniforms: Uniform[]
+  source: string
+}
+
+interface Drawn {
+  copies?: Buffer
+}
+
 function uniformsOf(source: string): Uniform[] {
   return [...source.matchAll(/uniform (\w+) ([^;]+);/g)]
     .flatMap(([, type = '', names = '']) =>
@@ -49,106 +58,129 @@ function uniformsOf(source: string): Uniform[] {
     .filter(({ name }) => source.split(new RegExp(`\\b${name}\\b`)).length > 2)
 }
 
-export function fakeCard() {
-  const told = new Map<string, Sums>()
-  let program: { uniforms: Uniform[]; source: string } | null = null
-  let values: Sums = new Map()
-  let buffer: Buffer = { data: new Float32Array(0) }
-  let mesh: { copies?: Buffer } = {}
-  let area = ''
-  let blending = ''
+class CardState {
+  buffer: Buffer = { data: new Float32Array(0) }
+  mesh: Drawn = {}
+  area = ''
+  blending = ''
+  values: Sums = new Map()
+  private program: Program | null = null
+  private readonly told = new Map<string, Sums>()
 
-  const note = (what: string, sums: Iterable<readonly [string, number]>) => {
-    const known = told.get(what) ?? new Map()
+  use(program: Program) {
+    this.program = program
+    this.values = new Map()
+  }
+
+  set = (name: string | null, value: Iterable<number>) => {
+    if (name) this.values.set(name, weigh(value))
+  }
+
+  note(what: string, sums: Iterable<readonly [string, number]>) {
+    const known: Sums = this.told.get(what) ?? new Map()
     for (const [name, value] of sums) {
       known.set(name, (known.get(name) ?? 0) + value)
     }
-    told.set(what, known)
-  }
-  const what = () => {
-    const samplers = (program?.uniforms ?? [])
-      .filter(({ type }) => type === 'SAMPLER_2D')
-      .map(({ name }) => name)
-    return `${samplers.sort().join(' ') || 'nothing'} on ${area}`
-  }
-  const set = (name: string | null, value: Iterable<number>) => {
-    if (name) values.set(name, weigh(value))
+    this.told.set(what, known)
   }
 
+  get what(): string {
+    const samplers = (this.program?.uniforms ?? [])
+      .filter(({ type }) => type === 'SAMPLER_2D')
+      .map(({ name }) => name)
+    return `${samplers.sort().join(' ') || 'nothing'} on ${this.area}`
+  }
+
+  takeNotes(): string[] {
+    const lines = [...this.told].map(([title, sums]) => {
+      const list = [...sums].map(([name, sum]) => `${name} ${rounded(sum)}`)
+      return `${title}: ${list.sort().join(', ')}`
+    })
+    this.told.clear()
+    return lines.sort()
+  }
+}
+
+const programCalls = (state: CardState) => ({
+  createProgram: () => ({ source: '', uniforms: [] }),
+  createShader: () => ({ source: '' }),
+  shaderSource: (shader: { source: string }, source: string) => {
+    shader.source = source
+  },
+  attachShader: (made: Program, shader: { source: string }) => {
+    made.source += shader.source
+    const all = uniformsOf(made.source)
+    made.uniforms = [...new Map(all.map((one) => [one.name, one])).values()]
+  },
+  getProgramParameter: (made: Program, ask: string) =>
+    ask === 'ACTIVE_UNIFORMS' ? made.uniforms.length : true,
+  getActiveUniform: (made: Program, i: number) => made.uniforms[i],
+  getUniformLocation: (_: unknown, name: string) => name,
+  useProgram: (used: Program) => state.use(used),
+  uniform1f: (name: string, value: number) => state.set(name, [value]),
+  uniform1fv: state.set,
+  uniform2fv: state.set,
+  uniform3fv: state.set,
+  uniform4fv: state.set,
+})
+
+const bufferCalls = (state: CardState) => ({
+  createBuffer: () => ({ data: new Float32Array(0) }),
+  bindBuffer: (_: unknown, bound: Buffer) => {
+    state.buffer = bound
+  },
+  bufferData: (_: unknown, data: Float32Array) => {
+    state.buffer.data = data.slice()
+  },
+  createVertexArray: () => ({}),
+  bindVertexArray: (bound: Drawn | null) => {
+    state.mesh = bound ?? {}
+  },
+  vertexAttribPointer: () => {
+    state.mesh.copies = state.buffer
+  },
+  texSubImage2D: (...sent: unknown[]) => {
+    const [, , , , width, rows] = sent as number[]
+    const data = sent.at(-2) as Float32Array
+    const cells = (width ?? 0) * (rows ?? 0) * 4
+    state.note('a sheet of numbers', [['sum', weigh(data.subarray(0, cells))]])
+  },
+})
+
+function noteCopies(state: CardState, count: number) {
+  const { what, values, mesh } = state
+  const isTube = what.startsWith('tubes')
+  const isCalm = state.blending === 'MAX'
+  const copies = mesh.copies?.data ?? new Float32Array(0)
+  state.note(`copies of ${isCalm ? 'calm' : what}`, [
+    ['times', 1],
+    ['copies', count],
+    ...values,
+    ['places', isTube ? 0 : weigh(columns(copies, 0, 4))],
+    ['looks', isTube || isCalm ? 0 : weigh(columns(copies, 4, 8))],
+  ])
+}
+
+const drawCalls = (state: CardState) => ({
+  viewport: (_: number, __: number, width: number, height: number) => {
+    state.area = `${width}x${height}`
+  },
+  blendEquation: (how: string) => {
+    state.blending = how
+  },
+  drawArrays: () => state.note(state.what, [['times', 1], ...state.values]),
+  drawArraysInstanced: (...sent: unknown[]) =>
+    noteCopies(state, sent[3] as number),
+})
+
+export function fakeCard() {
+  const state = new CardState()
   const known: Record<string, unknown> = {
     canvas: { width: 1, height: 1 },
     getExtension: () => null,
-    createProgram: () => ({ source: '', uniforms: [] }),
-    createShader: () => ({ source: '' }),
-    shaderSource: (shader: { source: string }, source: string) => {
-      shader.source = source
-    },
-    attachShader: (
-      made: { source: string; uniforms: Uniform[] },
-      shader: { source: string }
-    ) => {
-      made.source += shader.source
-      const all = uniformsOf(made.source)
-      made.uniforms = [...new Map(all.map((one) => [one.name, one])).values()]
-    },
-    getProgramParameter: (made: { uniforms: Uniform[] }, ask: string) =>
-      ask === 'ACTIVE_UNIFORMS' ? made.uniforms.length : true,
-    getActiveUniform: (made: { uniforms: Uniform[] }, i: number) =>
-      made.uniforms[i],
-    getUniformLocation: (_: unknown, name: string) => name,
-    useProgram: (used: { source: string; uniforms: Uniform[] }) => {
-      program = used
-      values = new Map()
-    },
-    uniform1f: (name: string, value: number) => set(name, [value]),
-    uniform1fv: set,
-    uniform2fv: set,
-    uniform3fv: set,
-    uniform4fv: set,
-    viewport: (_: number, __: number, width: number, height: number) => {
-      area = `${width}x${height}`
-    },
-    blendEquation: (how: string) => {
-      blending = how
-    },
-    createBuffer: () => ({ data: new Float32Array(0) }),
-    bindBuffer: (_: unknown, bound: Buffer) => {
-      buffer = bound
-    },
-    bufferData: (_: unknown, data: Float32Array) => {
-      buffer.data = data.slice()
-    },
-    createVertexArray: () => ({}),
-    bindVertexArray: (bound: { copies?: Buffer } | null) => {
-      mesh = bound ?? {}
-    },
-    vertexAttribPointer: () => {
-      mesh.copies = buffer
-    },
-    texSubImage2D: (...sent: unknown[]) => {
-      const [, , , , width, rows] = sent as number[]
-      const data = sent.at(-2) as Float32Array
-      const cells = (width ?? 0) * (rows ?? 0) * 4
-      note('a sheet of numbers', [['sum', weigh(data.subarray(0, cells))]])
-    },
-    drawArrays: () => note(what(), [['times', 1], ...values]),
-    drawArraysInstanced: (
-      _: unknown,
-      __: number,
-      ___: number,
-      count: number
-    ) => {
-      const isTube = what().startsWith('tubes')
-      const isCalm = blending === 'MAX'
-      const copies = mesh.copies?.data ?? new Float32Array(0)
-      note(`copies of ${isCalm ? 'calm' : what()}`, [
-        ['times', 1],
-        ['copies', count],
-        ...values,
-        ['places', isTube ? 0 : weigh(columns(copies, 0, 4))],
-        ['looks', isTube || isCalm ? 0 : weigh(columns(copies, 4, 8))],
-      ])
-    },
+    ...programCalls(state),
+    ...bufferCalls(state),
+    ...drawCalls(state),
   }
   const card = new Proxy(known, {
     get: (all, name: string) => {
@@ -157,13 +189,6 @@ export function fakeCard() {
     },
   }) as unknown as WebGL2RenderingContext
 
-  const takeNotes = () => {
-    const lines = [...told].map(([title, sums]) => {
-      const list = [...sums].map(([name, sum]) => `${name} ${rounded(sum)}`)
-      return `${title}: ${list.sort().join(', ')}`
-    })
-    told.clear()
-    return lines.sort()
-  }
+  const takeNotes = () => state.takeNotes()
   return { card, takeNotes }
 }

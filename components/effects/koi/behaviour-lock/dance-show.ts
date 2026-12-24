@@ -1,6 +1,8 @@
 import { TICK } from '@/components/effects/koi/shared/clock'
-import type { Point } from '@/components/effects/koi/shared/numbers'
-import { turnBetween } from '@/components/effects/koi/shared/numbers'
+import {
+  type Point,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
 import { World } from '@/components/effects/koi/world/world'
 import { COMPUTER, PHONE, type Screen } from './page'
 
@@ -36,20 +38,18 @@ export interface WordsShow {
   longestWaitSeconds: number
 }
 
+const SILENT = {
+  splash: () => undefined,
+  ring: () => undefined,
+  streak: () => undefined,
+}
+
 export function openDance(screen: Screen, seed: number, atWords: boolean) {
   const { width, height } = screen
-  const silent = {
-    splash: () => undefined,
-    ring: () => undefined,
-    streak: () => undefined,
-  }
   const view = { width, height, top: TOP_PX }
-  const world = new World(view, silent, { seed, most: 0 })
-  world.river.lay({
-    width,
-    height: 100_000,
-    fall: { top: 1000, bottom: 1000 + height },
-  })
+  const world = new World(view, SILENT, { seed, most: 0 })
+  const fall = { top: 1000, bottom: 1000 + height }
+  world.river.lay({ width, height: 100_000, fall })
   world.fallScene.planCamera(width, height)
   world.fallStretch = { start: 1000, travel: 2000 }
   world.start(TOP_PX)
@@ -71,13 +71,15 @@ function backUp({ flight }: World): number {
   return -Math.sin(flight.roll) * Math.cos(flight.heading)
 }
 
-function watch(world: World, seconds: number): Moment[] {
-  const { flight, mainAnimal } = world
-  const { spine } = mainAnimal.animalBody
-  const bodyPx = spine.reduce((sum, { x, y }, i) => {
-    const last = spine[i - 1] ?? { x, y }
+const lengthPxOf = (line: readonly Point[]) =>
+  line.reduce((sum, { x, y }, i) => {
+    const last = line[i - 1] ?? { x, y }
     return sum + Math.hypot(x - last.x, y - last.y)
   }, 0)
+
+function watch(world: World, seconds: number): Moment[] {
+  const { flight, mainAnimal } = world
+  const bodyPx = lengthPxOf(mainAnimal.animalBody.spine)
   const headings: number[] = []
   let last = flight.heading
   let turned = 0
@@ -143,6 +145,65 @@ export function watchRest(
   }
 }
 
+const isWithin = ({ x, y }: Point, half: Point) =>
+  Math.abs(x) < half.x && Math.abs(y) < half.y
+
+const wentThrough = (entry: Point, exit: Point, half: Point) =>
+  entry.x * exit.x < 0 ||
+  (entry.y * exit.y < 0 && Math.abs(entry.y - exit.y) >= half.y)
+
+class LapCount {
+  readonly laps: number[] = []
+  readonly lapEnds: number[] = []
+  readonly crossings: number[] = []
+  private readonly half: Point
+  private angle: number
+  private wound = 0
+  private since = 0
+  private entry: Point | null = null
+
+  constructor(half: Point, from: Point) {
+    this.half = half
+    this.angle = Math.atan2(from.y, from.x)
+  }
+
+  note(tick: number, at: Point) {
+    const isOver = isWithin(at, this.half)
+    this.wind(tick, at, isOver)
+    if (isOver) this.entry ??= at
+    else this.leaveWords(tick, at)
+  }
+
+  private wind(tick: number, at: Point, isOver: boolean) {
+    const angle = Math.atan2(at.y, at.x)
+    const by = turnBetween(this.angle, angle)
+    this.angle = angle
+    if (isOver || by * this.wound < 0) this.unwind(tick)
+    else this.wound += by
+    if (Math.abs(this.wound) < Math.PI * 2) return
+    this.laps.push(tick * TICK - this.since)
+    this.lapEnds.push(tick)
+    this.unwind(tick)
+  }
+
+  private unwind(tick: number) {
+    this.wound = 0
+    this.since = tick * TICK
+  }
+
+  private leaveWords(tick: number, at: Point) {
+    const { entry, half, crossings } = this
+    if (entry && wentThrough(entry, at, half)) crossings.push(tick)
+    this.entry = null
+  }
+}
+
+function longestWait(marks: readonly number[], ticks: number): number {
+  const stops = [0, ...marks, ticks]
+  const waits = stops.slice(1).map((at, i) => (at - (stops[i] ?? 0)) * TICK)
+  return Math.max(...waits)
+}
+
 export function watchWords(
   screen: Screen,
   seed: number,
@@ -151,53 +212,21 @@ export function watchWords(
   const world = openDance(screen, seed, true)
   const { flight, lastWords } = world
   const words = lastWords ?? { x: 0, y: 0 }
+  const fromWords = () => ({ x: flight.x - words.x, y: flight.y - words.y })
   const half = HALF_WORDS.get(screen) ?? { x: 0, y: 0 }
-  const angleOf = () => Math.atan2(flight.y - words.y, flight.x - words.x)
-  const laps: number[] = []
-  const lapEnds: number[] = []
-  const crossings: number[] = []
-  let wound = 0
-  let since = 0
-  let angle = angleOf()
-  let entry: Point | null = null
-  const ticks = Math.round(seconds / TICK)
-  for (let i = 0; i < ticks; i++) {
+  const count = new LapCount(half, fromWords())
+  const ticks = Array.from({ length: Math.round(seconds / TICK) }, (_, i) => i)
+  for (const tick of ticks) {
     tickAtRest(world)
-    const now = i * TICK
-    const next = angleOf()
-    const by = turnBetween(angle, next)
-    angle = next
-    const at = { x: flight.x - words.x, y: flight.y - words.y }
-    const isOver = Math.abs(at.x) < half.x && Math.abs(at.y) < half.y
-    if (isOver) entry ??= at
-    if (isOver || by * wound < 0) {
-      wound = 0
-      since = now
-    } else wound += by
-    if (Math.abs(wound) >= Math.PI * 2) {
-      laps.push(now - since)
-      lapEnds.push(i)
-      wound = 0
-      since = now
-    }
-    if (!isOver && entry) {
-      const isThrough =
-        entry.y * at.y < 0 && Math.abs(entry.y - at.y) >= half.y
-          ? true
-          : entry.x * at.x < 0
-      if (isThrough) crossings.push(i)
-      entry = null
-    }
+    count.note(tick, fromWords())
   }
-  const all = Array.from({ length: ticks }, (_, i) => i)
+  const { laps, lapEnds, crossings } = count
   const within = (marks: readonly number[]) => (seen: readonly number[]) =>
     marks.filter((i) => i >= (seen[0] ?? 0) && i <= (seen.at(-1) ?? 0)).length
-  const stops = [0, ...crossings, ticks]
-  const waits = stops.slice(1).map((at, i) => (at - (stops[i] ?? 0)) * TICK)
   return {
     secondsPerLap: laps.length > 0 ? average(laps) : Number.POSITIVE_INFINITY,
-    fewestLaps: fewestInAnyWindow(all, within(lapEnds)),
-    fewestCrossings: fewestInAnyWindow(all, within(crossings)),
-    longestWaitSeconds: Math.max(...waits),
+    fewestLaps: fewestInAnyWindow(ticks, within(lapEnds)),
+    fewestCrossings: fewestInAnyWindow(ticks, within(crossings)),
+    longestWaitSeconds: longestWait(crossings, ticks.length),
   }
 }
