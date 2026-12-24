@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Judge } from './judge'
-import type { World } from './world'
+import type { World } from './world/world'
 
 const world = {} as World
 

@@ -1,15 +1,24 @@
-import { Dance } from './dancing/dance'
-import { Feeding } from './eating/food-planner'
-import type { Meal } from './eating/meal'
-import type { Room, View } from './flying/empty-space'
-import { type Course, DIVE_TURN, type Flight } from './flying/flight'
-import { Brushwork } from './flying/roaming-path'
-import { type Dive, Lag } from './flying/scroll-dive'
-import type { Box } from './page-parts/word-pictures'
-import { clamp, mix, type Point, rise } from './shared/numbers'
-import type { Dice } from './shared/random'
-import { type Stage, TICK } from './shared/water-effects'
-import type { Swimmer } from './swimming/swimmer'
+import { Dance } from '@/components/effects/koi/dancing/dance'
+import { Feeding } from '@/components/effects/koi/eating/food-planner'
+import type { Meal } from '@/components/effects/koi/eating/meal'
+import type { Room, View } from '@/components/effects/koi/flying/empty-space'
+import {
+  type Course,
+  DIVE_TURN,
+  type Flight,
+} from '@/components/effects/koi/flying/flight'
+import { Brushwork } from '@/components/effects/koi/flying/roaming-path'
+import { type Dive, Lag } from '@/components/effects/koi/flying/scroll-dive'
+import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
+import {
+  clamp,
+  mix,
+  type Point,
+  rise,
+} from '@/components/effects/koi/shared/numbers'
+import type { Dice } from '@/components/effects/koi/shared/random'
+import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 
 export const CRUISE = 330
 /** One unit of its body on a desktop, where its feeding was tuned. */

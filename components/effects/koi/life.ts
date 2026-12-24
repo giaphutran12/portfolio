@@ -2,7 +2,6 @@ import type { SwimmerSpot } from '@/components/effects/field/messages'
 import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
 import { isClimbing, journey } from '@/lib/climb'
 import type { Figure } from './body/animal-body'
-import { ClimbingWorld } from './climbing-world'
 import type { Beast } from './falling/fall-scene'
 import { Floats } from './floats'
 import { Judge } from './judge'
@@ -40,7 +39,8 @@ import {
   touches,
 } from './water/touched-areas'
 import type { FallView } from './water/water-strokes'
-import { World } from './world'
+import { ClimbingWorld } from './world/climbing-world'
+import { World } from './world/world'
 
 const SMALL_SCREEN = 800
 /** Pixels of the canvas for one of the page, at most. */

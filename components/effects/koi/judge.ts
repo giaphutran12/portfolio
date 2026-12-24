@@ -1,4 +1,4 @@
-import type { World } from './world'
+import type { World } from './world/world'
 
 const FRAMES = 80
 const SLOW_FRAME = 21

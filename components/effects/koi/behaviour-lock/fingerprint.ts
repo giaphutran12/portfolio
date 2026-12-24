@@ -1,5 +1,5 @@
 import { TICK } from '@/components/effects/koi/shared/water-effects'
-import type { World } from '@/components/effects/koi/world'
+import type { World } from '@/components/effects/koi/world/world'
 import type { Screen, Visit } from './page'
 import type { Script } from './scripts'
 

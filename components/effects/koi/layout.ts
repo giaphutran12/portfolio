@@ -1,8 +1,8 @@
 import { holdPlace, isClimbing } from '@/lib/climb'
-import { spanOf } from './climbing-world'
 import type { Box, Words } from './page-parts/word-pictures'
 import type { Band } from './water/pond'
-import type { World } from './world'
+import { spanOf } from './world/climbing-world'
+import type { World } from './world/world'
 
 /** The dragon circles these, and flies across them. */
 const LAST_WORDS = '#contact h2'

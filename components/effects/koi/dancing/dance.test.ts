@@ -10,7 +10,7 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import { makeDice } from '@/components/effects/koi/shared/random'
 import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
-import { World } from '@/components/effects/koi/world'
+import { World } from '@/components/effects/koi/world/world'
 import { Dance } from './dance'
 import { FINALE, SHOW } from './dance-moves'
 

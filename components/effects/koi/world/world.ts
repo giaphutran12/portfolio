@@ -1,26 +1,40 @@
-import { Arrival } from './arrival'
-import { DRAGON, KOI } from './body/growth'
-import { Meal } from './eating/meal'
-import { type Beast, fitOf, makeBeast, Scene } from './falling/fall-scene'
-import { inStride } from './falling/story-step'
-import { WayHome } from './falling/way-home'
-import { Room, type View } from './flying/empty-space'
-import { Flight } from './flying/flight'
-import { Dive, Lag, SLIP } from './flying/scroll-dive'
-import type { Box } from './page-parts/word-pictures'
-import { CRUISE, HEADER, MARGIN, Pilot, PUSH, RESTS } from './pilot'
-import { clamp, mix, type Point, rise } from './shared/numbers'
-import { type Dice, makeDice } from './shared/random'
-import { type Morsel, type Stage, TICK } from './shared/water-effects'
-import { Shoal } from './swimming/shoal'
+import { DRAGON, KOI } from '@/components/effects/koi/body/growth'
+import { Meal } from '@/components/effects/koi/eating/meal'
+import {
+  type Beast,
+  fitOf,
+  makeBeast,
+  Scene,
+} from '@/components/effects/koi/falling/fall-scene'
+import { inStride } from '@/components/effects/koi/falling/story-step'
+import { WayHome } from '@/components/effects/koi/falling/way-home'
+import { Room, type View } from '@/components/effects/koi/flying/empty-space'
+import { Flight } from '@/components/effects/koi/flying/flight'
+import { Dive, Lag, SLIP } from '@/components/effects/koi/flying/scroll-dive'
+import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
+import {
+  clamp,
+  mix,
+  type Point,
+  rise,
+} from '@/components/effects/koi/shared/numbers'
+import { type Dice, makeDice } from '@/components/effects/koi/shared/random'
+import {
+  type Morsel,
+  type Stage,
+  TICK,
+} from '@/components/effects/koi/shared/water-effects'
+import { Shoal } from '@/components/effects/koi/swimming/shoal'
 import {
   type Character,
   type Crumb,
   type Pool,
   type Rush,
   Swimmer,
-} from './swimming/swimmer'
-import { River } from './water/river'
+} from '@/components/effects/koi/swimming/swimmer'
+import { River } from '@/components/effects/koi/water/river'
+import { Arrival } from './arrival'
+import { CRUISE, HEADER, MARGIN, Pilot, PUSH, RESTS } from './pilot'
 
 const PART = 1 / 120
 /** Its size over the page, against its size in the finished pose. */

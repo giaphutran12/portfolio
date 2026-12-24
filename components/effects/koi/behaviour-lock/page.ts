@@ -1,6 +1,9 @@
-import { ClimbingWorld, spanOf } from '@/components/effects/koi/climbing-world'
 import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
-import { World } from '@/components/effects/koi/world'
+import {
+  ClimbingWorld,
+  spanOf,
+} from '@/components/effects/koi/world/climbing-world'
+import { World } from '@/components/effects/koi/world/world'
 
 export interface Screen {
   width: number

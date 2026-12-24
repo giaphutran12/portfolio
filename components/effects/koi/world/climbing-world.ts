@@ -1,4 +1,4 @@
-import { clamp } from './shared/numbers'
+import { clamp } from '@/components/effects/koi/shared/numbers'
 import { type Span, World } from './world'
 
 /**

@@ -1,4 +1,4 @@
-import type { World } from '@/components/effects/koi/world'
+import type { World } from '@/components/effects/koi/world/world'
 import {
   BELOW_THE_FALL_PX,
   CLIMBING_FALL_FOOT_PX,

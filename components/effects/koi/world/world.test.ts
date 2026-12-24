@@ -1,14 +1,25 @@
 import { describe, expect, test } from 'bun:test'
-import { Room } from './flying/empty-space'
-import { FASTEST_FACE, FASTEST_TURN } from './flying/flight'
-import { Ride } from './motion/smooth-path'
-import { noteProgress, onKoiProgress, skipProgress } from './progress'
-import { rise, sample, turnBetween } from './shared/numbers'
-import { bell, makeDice, Wander } from './shared/random'
-import { type Stage, TICK } from './shared/water-effects'
-import { Body } from './swimming/swimming-body'
-import { Trail } from './swimming/trail'
-import { River } from './water/river'
+import { Room } from '@/components/effects/koi/flying/empty-space'
+import {
+  FASTEST_FACE,
+  FASTEST_TURN,
+} from '@/components/effects/koi/flying/flight'
+import { Ride } from '@/components/effects/koi/motion/smooth-path'
+import {
+  noteProgress,
+  onKoiProgress,
+  skipProgress,
+} from '@/components/effects/koi/progress'
+import {
+  rise,
+  sample,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import { bell, makeDice, Wander } from '@/components/effects/koi/shared/random'
+import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { Body } from '@/components/effects/koi/swimming/swimming-body'
+import { Trail } from '@/components/effects/koi/swimming/trail'
+import { River } from '@/components/effects/koi/water/river'
 import { type Beat, World } from './world'
 
 const SCREEN = { width: 1440, height: 900 }

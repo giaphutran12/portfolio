@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
-import { World } from '@/components/effects/koi/world'
+import { World } from '@/components/effects/koi/world/world'
 import { Appetite, mostOn } from './appetite'
 
 const LAPTOP = { width: 1440, height: 810 }

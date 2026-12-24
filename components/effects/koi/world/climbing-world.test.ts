@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { TICK } from '@/components/effects/koi/shared/water-effects'
+import { River } from '@/components/effects/koi/water/river'
 import { ClimbingWorld, spanOf } from './climbing-world'
-import { TICK } from './shared/water-effects'
-import { River } from './water/river'
 import type { Beat } from './world'
 
 const SCREEN = { width: 1440, height: 900 }

@@ -4,7 +4,7 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
-import { World } from '@/components/effects/koi/world'
+import { World } from '@/components/effects/koi/world/world'
 import { crosses } from './food-planner'
 
 const SCREEN = { width: 1440, height: 900 }
