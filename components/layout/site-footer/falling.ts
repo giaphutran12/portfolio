@@ -8,8 +8,8 @@ export interface Falling {
   lasts: number
 }
 
-/** The first petals are already on their way, but none is about to land. */
-const FIRST_ARE_AT_MOST = 0.8
+/** The first petals are already on their way, all still high over the floor. */
+const FIRST_ARE_AT_MOST = 0.5
 
 /**
  * Petals fall, land and stay. Each one that lands makes room for one new petal
