@@ -1,6 +1,6 @@
 import type { Painter } from './beast/painter'
+import type { Figure } from './body/animal-body'
 import { brushSurface } from './brush'
-import type { Figure } from './figure'
 import {
   dropSurface,
   type Mesh,

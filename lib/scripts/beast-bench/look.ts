@@ -1,9 +1,9 @@
-import { DRAGON } from '@/components/effects/koi/beast/growth'
 import { Painter } from '@/components/effects/koi/beast/painter'
 import { makeBeast, Scene } from '@/components/effects/koi/beast/scene'
 import { unpackShape } from '@/components/effects/koi/beast/shapes'
+import { Figure } from '@/components/effects/koi/body/animal-body'
+import { DRAGON } from '@/components/effects/koi/body/growth'
 import { makeBrush, SCREEN } from '@/components/effects/koi/brush'
-import { Figure } from '@/components/effects/koi/figure'
 import { Shader } from '@/components/effects/koi/graphics'
 
 /** Draws the animal alone, at any place in its story, for looking at it. */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { Air } from './air'
-import type { Point } from './shared/numbers'
+import type { Point } from '@/components/effects/koi/shared/numbers'
+import { Air } from './wind'
 
 const LAPTOP = { width: 1440, height: 810, top: 5000 }
 const PHONE = { width: 360, height: 780, top: 5000 }

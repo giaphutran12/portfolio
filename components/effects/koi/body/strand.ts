@@ -1,7 +1,12 @@
-import type { Air } from './air'
-import type { Vec } from './sculpt/clay'
-import { type Frame, plus, spotIn, wayIn } from './shared/frame'
-import type { Point } from './shared/numbers'
+import type { Vec } from '@/components/effects/koi/sculpt/clay'
+import {
+  type Frame,
+  plus,
+  spotIn,
+  wayIn,
+} from '@/components/effects/koi/shared/frame'
+import type { Point } from '@/components/effects/koi/shared/numbers'
+import type { Air } from './wind'
 
 /**
  * Soft things: mane, beard, whiskers, tufts and the rays of fins. Each is a

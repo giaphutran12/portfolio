@@ -1,4 +1,4 @@
-import type { Figure, Rows } from './figure'
+import type { Figure, Rows } from './body/animal-body'
 import { clamp, mix } from './shared/numbers'
 
 /** Places along one tube, from before the snout to the tip of the tail. */

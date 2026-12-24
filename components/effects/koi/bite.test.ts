@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { makeBeast, Scene } from './beast/scene'
-import { Figure } from './figure'
+import { Figure } from './body/animal-body'
 import { TICK } from './shared/water-effects'
 import { World } from './world'
 

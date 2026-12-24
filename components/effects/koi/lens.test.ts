@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { Figure } from './figure'
+import { Figure } from './body/animal-body'
 import { bodySpots, ROWS, SPOTS, writeTubes } from './lens-tubes'
 import { TICK } from './shared/water-effects'
 

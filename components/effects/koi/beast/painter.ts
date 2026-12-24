@@ -29,13 +29,13 @@ import {
   KNOTS,
   type Rows,
   SAMPLES,
-} from '@/components/effects/koi/figure'
+} from '@/components/effects/koi/body/animal-body'
+import { BONES } from '@/components/effects/koi/body/leg-skeleton'
 import { breathe, type Texture } from '@/components/effects/koi/graphics'
 import { chance, mix } from '@/components/effects/koi/shared/numbers'
 import type { Morsel } from '@/components/effects/koi/shared/water-effects'
 import * as ink from './ink'
 import type { Shape } from './shapes'
-import { BONES } from './skeleton'
 
 const MOST_FIGURES = 5
 const ROPE_ROWS = 208

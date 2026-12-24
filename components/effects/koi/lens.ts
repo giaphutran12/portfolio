@@ -1,5 +1,5 @@
+import type { Figure } from './body/animal-body'
 import { SCREEN } from './brush'
-import type { Figure } from './figure'
 import {
   dropSurface,
   type Mesh,

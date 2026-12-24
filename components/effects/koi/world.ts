@@ -1,6 +1,6 @@
 import { Arrival } from './arrival'
-import { DRAGON, KOI } from './beast/growth'
 import { type Beast, fitOf, makeBeast, Scene } from './beast/scene'
+import { DRAGON, KOI } from './body/growth'
 import { Dive, Lag, SLIP } from './dive'
 import { Flight } from './flight'
 import { Meal } from './meal'

@@ -1,5 +1,5 @@
 import { Body, type Drive } from './body'
-import { type Bearing, Figure, SAMPLES } from './figure'
+import { type Bearing, Figure, SAMPLES } from './body/animal-body'
 import type { Flow, River } from './river'
 import {
   chance,

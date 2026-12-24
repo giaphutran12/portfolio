@@ -1,13 +1,17 @@
-import type { Bearing, Figure, Sample } from '@/components/effects/koi/figure'
-import { SAMPLES } from '@/components/effects/koi/figure'
+import type {
+  Bearing,
+  Figure,
+  Sample,
+} from '@/components/effects/koi/body/animal-body'
+import { SAMPLES } from '@/components/effects/koi/body/animal-body'
+import { ropeAt } from '@/components/effects/koi/body/growth'
+import { type Hold, LEGS, Leg } from '@/components/effects/koi/body/leg'
 import {
   clamp,
   mix,
   rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import { ropeAt } from './growth'
-import { type Hold, LEGS, Leg } from './leg'
 import { DEPTH, FULL_UNIT, type Place, Rail, SHEET } from './rail'
 import {
   ease,

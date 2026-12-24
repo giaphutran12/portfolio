@@ -14,7 +14,7 @@ import {
   unit,
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
-import { BONES, REST, REST_TOES, TOES } from './skeleton'
+import { BONES, REST, REST_TOES, TOES } from './leg-skeleton'
 
 const DEGREE = Math.PI / 180
 

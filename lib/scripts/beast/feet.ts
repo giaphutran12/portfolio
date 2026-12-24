@@ -7,7 +7,7 @@ import {
   type RestLeg,
   restLeg,
   seenFrom,
-} from '@/components/effects/koi/beast/leg'
+} from '@/components/effects/koi/body/leg'
 import {
   type Axes,
   across,

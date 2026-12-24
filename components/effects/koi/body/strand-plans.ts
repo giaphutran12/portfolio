@@ -1,6 +1,6 @@
-import type { Vec } from './sculpt/clay'
-import { chance, mix } from './shared/numbers'
-import type { StrandPlan } from './strands'
+import type { Vec } from '@/components/effects/koi/sculpt/clay'
+import { chance, mix } from '@/components/effects/koi/shared/numbers'
+import type { StrandPlan } from './strand'
 
 /** Where a soft part is rooted: on the head, the jaw, the tail, or a fin. */
 export type Place = 'head' | 'mane' | 'jaw' | 'tail' | { leg: number } | number

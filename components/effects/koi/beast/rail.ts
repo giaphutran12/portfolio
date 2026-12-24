@@ -1,5 +1,5 @@
+import { ropeAt } from '@/components/effects/koi/body/growth'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
-import { ropeAt } from './growth'
 
 /** The finished pose was drawn on a sheet of this size. All of it is in its pixels. */
 export const SHEET = { width: 2688, height: 1520 } as const

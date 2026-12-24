@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { Figure, SAMPLES } from '@/components/effects/koi/figure'
+import { Figure, SAMPLES } from '@/components/effects/koi/body/animal-body'
+import { LEGS, LIMITS, seatOf } from '@/components/effects/koi/body/leg'
 import {
   cross,
   dot,
@@ -9,7 +10,6 @@ import {
   unit,
   type Vec3,
 } from '@/components/effects/koi/shared/vectors'
-import { LEGS, LIMITS, seatOf } from './leg'
 import { makeBeast, Scene } from './scene'
 import { growthAt, lengthAt, POSED, riddenAt, SLICES, unitAt } from './story'
 

@@ -1,5 +1,10 @@
 import { Bite, GAPE } from './bite'
-import { type Bearing, type Figure, SAMPLES, type Sample } from './figure'
+import {
+  type Bearing,
+  type Figure,
+  SAMPLES,
+  type Sample,
+} from './body/animal-body'
 import { heightOver } from './over'
 import type { Ride } from './ride'
 import { clamp, mix, rise, turnBetween } from './shared/numbers'

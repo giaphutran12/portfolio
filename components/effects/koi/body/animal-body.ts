@@ -1,4 +1,37 @@
-import { Air } from './air'
+import type { Vec } from '@/components/effects/koi/sculpt/clay'
+import {
+  dot,
+  type Frame,
+  frameOf,
+  plus,
+  turned,
+  unit,
+} from '@/components/effects/koi/shared/frame'
+import {
+  chance,
+  clamp,
+  mix,
+  type Point,
+} from '@/components/effects/koi/shared/numbers'
+import {
+  add,
+  from,
+  spin,
+  unit as unitWay,
+  type Vec3,
+} from '@/components/effects/koi/shared/vectors'
+import { FREE_SEATS, type Growth, girthAt, KOI, seatAt } from './growth'
+import {
+  between,
+  flattened,
+  type Hold,
+  hingeFor,
+  type Leg,
+  type LegShape,
+  type Stance,
+  seatOf,
+} from './leg'
+import { Strand } from './strand'
 import {
   beardOf,
   finsOf,
@@ -10,23 +43,8 @@ import {
   tailOf,
   WHISKER_WAYS,
   whiskersOf,
-} from './anatomy'
-import { FREE_SEATS, type Growth, girthAt, KOI, seatAt } from './beast/growth'
-import {
-  between,
-  flattened,
-  type Hold,
-  hingeFor,
-  type Leg,
-  type LegShape,
-  type Stance,
-  seatOf,
-} from './beast/leg'
-import type { Vec } from './sculpt/clay'
-import { dot, type Frame, frameOf, plus, turned, unit } from './shared/frame'
-import { chance, clamp, mix, type Point } from './shared/numbers'
-import { add, from, spin, unit as unitWay, type Vec3 } from './shared/vectors'
-import { Strand } from './strands'
+} from './strand-plans'
+import { Air } from './wind'
 
 /** Places along the body that are written down for the painter. */
 export const SAMPLES = 160

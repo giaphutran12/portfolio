@@ -1,4 +1,4 @@
-import type { Lump } from './figure'
+import type { Lump } from './body/animal-body'
 import { clamp, mix, rise } from './shared/numbers'
 
 /** How wide the jaws go for something big. */
