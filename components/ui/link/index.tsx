@@ -18,12 +18,7 @@ type CustomLinkProps = Omit<
     onClick?: (e: MouseEvent<HTMLElement>) => void
   }
 
-export function Link({
-  href,
-  children,
-  onClick,
-  ...props
-}: CustomLinkProps) {
+export function Link({ href, children, onClick, ...props }: CustomLinkProps) {
   const [shouldPrefetch, setShouldPrefetch] = useState(false)
   const [isExternal, setIsExternal] = useState(false)
 

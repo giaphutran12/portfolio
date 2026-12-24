@@ -127,11 +127,7 @@ export function DemoClip({
       data-pushes-field={pushesField || undefined}
       data-floats=""
     >
-      {poster ? (
-        <Image src={poster} alt={alt} sizes={sizes} />
-      ) : (
-        children
-      )}
+      {poster ? <Image src={poster} alt={alt} sizes={sizes} /> : children}
       {hasPlayer && (
         <video
           ref={videoRef}
