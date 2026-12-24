@@ -24,7 +24,6 @@ import {
 } from '@/components/effects/koi/shared/random'
 import type { Vec3 } from '@/components/effects/koi/shared/vectors'
 import { heightOver } from './body-crossing'
-import { TrailingSpine } from './trailing-spine'
 
 /** One place the head has been. The body comes through the same place. */
 interface TrackPoint {
@@ -47,16 +46,6 @@ export const DIVE_TURN = 13
 const FINE = 12
 /** The body evens out what the head did over so many units, to either side. */
 const HEAVY = 3.4
-/** A leap lifts the head, and the neck comes along, up to this share. */
-const LEAPS = 0.24
-/** So long until the body hangs loose, after the coil of the fall. */
-const LOOSENS = 6.5
-/** From here back the tail swings, widest at its tip, in units of the body. */
-const LASHES = 0.4
-const LASH = 1.5
-/** How long each swing is, and how quickly it runs to the tip. */
-const LASH_LONG = 3.6
-const LASH_PACE = 3.2
 /** The tightest bend of a dive, in half widths of its body. */
 const DIVE_BEND = 5
 /** The tail swings so far in the fastest dive, in units of the body. */
@@ -91,7 +80,6 @@ export const FASTEST_FACE = 3.5
 const FACE_PULL = 60
 /** So far his head goes back with his jaws wide open, in radians. */
 const THROWS_BACK = 0.42
-const FASTEST_THROW = 0.8
 /** And it nods no faster than this, food or not. */
 const FASTEST_NOD = 2.1
 /** The neck takes up the difference between head and body over this share. */
@@ -139,10 +127,9 @@ export class Flight {
   private chosenTurnSide = 0
   /** How far the face looks into the bend, in radians. */
   private lead = 0
-  /** How far the head is thrown back now, to open wide. */
-  private headThrownBack = 0
   /** How far the head has leapt off its way, to the right. */
   private leapPx = 0
+  private reachPx = 0
   private clock = 0
   private waver: Wander
   private dice: Dice
@@ -155,8 +142,6 @@ export class Flight {
   private lift = 0
   /** 0 the sizes it had on the rail, 1 those of free flight. */
   flightBlend = 1
-  /** 0 the body lies as on the rail, 1 it hangs loose behind the head. */
-  private loosenessBlend = 1
   /** The same for its sizes alone. Homeward they belong to the places it passes. */
   private flightSizeBlend = 1
   /** How far back on the track each sample of the body lies. */
@@ -220,11 +205,11 @@ export class Flight {
     this.backSide = this.roll >= 0 ? 1 : -1
     this.secondsOnWrongSide = 0
     this.flightBlend = 0
-    this.loosenessBlend = 0
     this.flightSizeBlend = 0
     this.jaw = this.animalBody.head.jaw
     this.chewing.forget()
     this.leapPx = 0
+    this.reachPx = 0
     this.animalBody.lump = null
   }
 
@@ -246,7 +231,6 @@ export class Flight {
     }
     this.begin(speed, heading)
     this.flightBlend = 1
-    this.loosenessBlend = 1
     this.flightSizeBlend = 1
     this.diveBlend = 0
     this.tailWhip = 0
@@ -365,7 +349,6 @@ export class Flight {
     this.moveHead(seconds, course)
     this.rollOver(seconds)
     this.leap(seconds)
-    this.aside(this.chewing.reach(seconds))
     this.extendTrack(this.speed * seconds)
   }
 
@@ -375,12 +358,12 @@ export class Flight {
       seconds,
       this.animalBody.unit * this.backSide
     )
+    this.reachPx += this.chewing.reach(seconds)
+    this.reachPx -= this.reachPx * Math.min(1, seconds * 3)
   }
 
-  /** Off its way, to the right. */
-  private aside(by: number) {
-    this.x -= Math.sin(this.heading) * by
-    this.y += Math.cos(this.heading) * by
+  private get neckAsidePx() {
+    return this.leapPx + this.reachPx
   }
 
   /** Where the food lies that he holds: in his teeth, or tossed up before them. */
@@ -437,13 +420,8 @@ export class Flight {
       this.animalBody.lump = meal.lump
     }
     this.chewing.throwHead(seconds)
-    this.throwHeadBack(seconds)
     this.flightBlend = clamp(
       this.flightBlend + (this.isGoingHome ? -seconds : seconds) / 2.6
-    )
-    this.loosenessBlend = clamp(
-      this.loosenessBlend +
-        (this.isGoingHome ? -seconds / 2.6 : seconds / LOOSENS)
     )
     /** On the rail again the tail takes back the curl it has there. */
     this.tailTipBlend = clamp(
@@ -465,6 +443,7 @@ export class Flight {
       if (Math.abs(off) < 1.6) nod += clamp(by, -most, most)
       yaw *= 0.85
     }
+    nod += THROWS_BACK * rise(0.35, GAPE, this.jaw)
     this.yaw += (yaw - this.yaw) * Math.min(1, seconds * 3)
     const nods = (nod - this.nod) * Math.min(1, seconds * mix(3, 11, hungry))
     this.nod += clamp(nods, -FASTEST_NOD * seconds, FASTEST_NOD * seconds)
@@ -676,16 +655,11 @@ export class Flight {
     } = this
     const { spine: line, unit } = animalBody
     const gap = animalBody.length / (SPINE_POINTS - 1)
-    const calm = clamp(1.1 - speed / 1100, 0.2, 1) * flightBlend
     let far = 0
     let last = this.placeAt(0)
     /** Cut corners are shorter: so much more of the track goes into the body. */
     let taken = 1
     let step = 0
-    const loose = Math.min(rise(0, 1, this.loosenessBlend), flightBlend)
-    /** On the rail he lies exactly where it leads, not nearly. */
-    const hangs = rise(0, 0.3, loose)
-    const spine = new TrailingSpine(last, this.wayAt(0), loose)
     for (const [i, spot] of line.entries()) {
       const share = i / (SPINE_POINTS - 1)
       const near = mix(
@@ -707,16 +681,14 @@ export class Flight {
       const here = this.bodyAt(far)
       const made = Math.hypot(here.x - last.x, here.y - last.y)
       if (made > 0) taken = clamp((taken * step) / made, 1, 1.4)
-      const hung = spine.next(this.wayAt(far), { long: step, share })
-      const x = mix(here.x, hung.x, hangs)
-      const y = mix(here.y, hung.y, hangs)
+      const way = this.wayAt(far)
       const wave =
-        Math.sin(far / (unit * 3.4) - clock * 2.1) *
+        Math.sin(far / (unit * 2.6) - clock * 2.4) *
         unit *
-        0.42 *
-        near *
-        calm *
-        rise(0.03, 0.3, share)
+        0.8 *
+        flightBlend *
+        (1 - diveBlend) *
+        rise(0.03, 1, share)
       const whip =
         Math.sin(far / (unit * 6) - clock * 11) *
         unit *
@@ -724,15 +696,9 @@ export class Flight {
         this.tailWhip *
         near *
         share ** 1.5
-      const lash =
-        Math.sin(far / (unit * LASH_LONG) - clock * LASH_PACE) *
-        unit *
-        LASH *
-        loose ** 3 *
-        rise(LASHES, 1, share)
-      const aside = wave + whip + lash - this.leapPx * rise(LEAPS, 0, share)
-      spot.x = x + Math.sin(spine.way) * aside
-      spot.y = y - Math.cos(spine.way) * aside
+      const aside = wave + whip - this.neckAsidePx * rise(NECK, 0, share)
+      spot.x = here.x + Math.sin(way) * aside
+      spot.y = here.y - Math.cos(way) * aside
       spot.z = here.z - share * 60 * flightBlend
       spot.roll = here.roll + (this.headRoll - this.roll) * rise(NECK, 0, share)
       spot.perspective = near
@@ -764,15 +730,8 @@ export class Flight {
     const { thrown } = this.chewing
     return {
       yaw: (this.yaw + thrown.yaw) * Math.sin(this.headRoll),
-      nod: this.nod + thrown.nod + this.lift * over + this.headThrownBack,
+      nod: this.nod + thrown.nod + this.lift * over,
     }
-  }
-
-  /** Like a crocodile he throws his head back to open wide. */
-  private throwHeadBack(seconds: number) {
-    const wanted = THROWS_BACK * rise(0.35, GAPE, this.jaw)
-    const most = FASTEST_THROW * seconds
-    this.headThrownBack += clamp(wanted - this.headThrownBack, -most, most)
   }
 
   shift(dx: number, dy: number) {

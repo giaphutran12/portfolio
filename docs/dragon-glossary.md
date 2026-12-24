@@ -46,11 +46,11 @@ One thing, one name. Look here before you name something in
 | `FlyingArea`, `AreaClaims` | The part of the window he flies in, and what asks him to move over. | `Ground`, `Calls` |
 | `EmptySpace`, `OccupiedBox` | Where the page has no words, and what stands there. | `Room`, `Taken` |
 | `ScrollDive` | Tells when the page runs so fast that he dives along. | `Dive` |
-| `TrailingSpine` | Straightens the body behind the head. Its lane removes it. | `Spine` |
 | `crossingHeight` | How far the head is lifted over his own body. | `over` |
 | `headRoll` | The roll of the head, ahead of the body. | `face` |
 | `backSide` | 1 when he flies left with his back up, -1 to the right. | `flank` of a flight |
-| `flightBlend`, `flightSizeBlend`, `loosenessBlend`, `tailTipBlend`, `diveBlend` | 0 to 1: how far shape, size, hang, tail tip and dive have moved from the fall to free flight. | `airy`, `sized`, `loose`, `eased`, `stretch` |
+| `flightBlend`, `flightSizeBlend`, `tailTipBlend`, `diveBlend` | 0 to 1: how far shape, size, tail tip and dive have moved from the fall to free flight. | `airy`, `sized`, `eased`, `stretch` |
+| `neckAsidePx` | How far the neck holds the head beside his way: a leap or a strike at food. The body never sees it. | |
 
 ## Eating
 
