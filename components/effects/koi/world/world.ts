@@ -305,7 +305,6 @@ export class World {
       foodPieces,
       rush,
       fish: isSwimming ? [mainAnimal, ...this.others] : this.others,
-      shadow: null,
     }
   }
 

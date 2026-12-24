@@ -67,7 +67,7 @@ export class Arrival {
 function layUnder({ mainAnimal, view }: Waters, { spine, speed }: LoaderKoi) {
   const { swimmingBody, animalBody, length, skull } = mainAnimal
   const way = spine.map(({ x, y }) => ({ x, y: y + view.top }))
-  swimmingBody.reshape({ length, skull, dragon: 0 })
+  swimmingBody.reshape({ length, skull })
   swimmingBody.lay(way, speed)
   swimmingBody.through = swimmingBody.velocity
   mainAnimal.pose(TICK)

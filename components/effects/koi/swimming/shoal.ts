@@ -4,9 +4,8 @@ import type { Dice } from '@/components/effects/koi/shared/random'
 
 import type { WindowView } from '@/components/effects/koi/shared/window-view'
 import type { River } from '@/components/effects/koi/water/river'
-import { characterOf, type Pool, Swimmer } from './swimmer'
+import { characterOf, currentAt, type Pool, Swimmer } from './swimmer'
 
-const PART = 1 / 120
 const UP = -Math.PI / 2
 
 /** What the other fish have to know about the water they are in. */
@@ -36,24 +35,7 @@ export class Shoal {
   /** Keeps as many of them in the river as are wanted here. */
   stock(wanted: number, isStart: boolean) {
     const { waters, fish: others } = this
-    const { view, dice, river } = waters
-    if (others.length < wanted) {
-      this.spawned += 1
-      const fish = new Swimmer(characterOf(5, this.spawned), {
-        x: mix(0.12, 0.88, dice()),
-        y: mix(0.25, 0.82, dice()),
-      })
-      fish.animalBody.scale = waters.fit
-      others.push(fish)
-      if (isStart) {
-        const flow = { x: 0, y: 0 }
-        const x = view.width * 0.16
-        const y = view.top + view.height * 0.7
-        river.flowAt(x, y, flow)
-        fish.place(x, y, UP + 0.6, fish.length * 0.5, flow)
-        waters.bodyWasMovedUnseen = true
-      } else waters.catchUp(fish)
-    }
+    if (others.length < wanted) this.addOne(isStart)
     const pool = waters.pool()
     for (const [i, fish] of others.entries()) {
       fish.isTired = i >= wanted
@@ -67,6 +49,24 @@ export class Shoal {
     }
   }
 
+  private addOne(isStart: boolean) {
+    const { waters } = this
+    const { view, dice, river } = waters
+    this.spawned += 1
+    const fish = new Swimmer(characterOf(5, this.spawned), {
+      x: mix(0.12, 0.88, dice()),
+      y: mix(0.25, 0.82, dice()),
+    })
+    fish.animalBody.scale = waters.fit
+    this.fish.push(fish)
+    if (!isStart) return waters.catchUp(fish)
+    const x = view.width * 0.16
+    const y = view.top + view.height * 0.7
+    const flow = currentAt(river, { x, y })
+    fish.place(x, y, UP + 0.6, fish.length * 0.5, flow)
+    waters.bodyWasMovedUnseen = true
+  }
+
   /** `carried` is how far the water moved with the reader in this tick. */
   step(carried: number, isNearFall: boolean) {
     const { waters } = this
@@ -74,7 +74,7 @@ export class Shoal {
     for (const fish of this.fish) {
       fish.animalBody.scale = waters.fit
       fish.carry(carried + this.sweep(fish, isNearFall))
-      for (let i = 0; i < 2; i++) fish.step(PART, pool)
+      for (let i = 0; i < 2; i++) fish.step(TICK / 2, pool)
       fish.pose(TICK)
     }
   }

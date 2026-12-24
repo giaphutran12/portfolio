@@ -1,4 +1,5 @@
 import type { Lump } from '@/components/effects/koi/body/animal-body'
+import { easeToward } from '@/components/effects/koi/shared/easing'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 
 /** How wide the jaws go for something big. */
@@ -188,7 +189,7 @@ export class Chewing {
 
   /** Pixels the neck reaches to the right for the food, just before the bite. */
   reach(seconds: number): number {
-    this.reaching += (this.strike - this.reaching) * Math.min(1, seconds * 12)
+    this.reaching = easeToward(this.reaching, this.strike, 12, seconds)
     this.strike = 0
     return this.reaching * seconds
   }
@@ -198,17 +199,15 @@ export class Chewing {
     const { now, leapPx } = this
     const wanted = now ? now.leap * now.high * high : 0
     /** Another catch on the way up must not throw him back at once. */
-    const by = (wanted - leapPx) * Math.min(1, seconds * FOLLOWS)
-    this.leapPx += by
-    return by
+    this.leapPx = easeToward(leapPx, wanted, FOLLOWS, seconds)
+    return this.leapPx - leapPx
   }
 
   /** The head goes from side to side, and back with the leap and the toss. */
   throwHead(seconds: number) {
     const { thrown, now } = this
-    const share = Math.min(1, seconds * FOLLOWS)
-    thrown.yaw += ((now?.yaw ?? 0) - thrown.yaw) * share
-    thrown.nod += ((now?.nod ?? 0) - thrown.nod) * share
+    thrown.yaw = easeToward(thrown.yaw, now?.yaw ?? 0, FOLLOWS, seconds)
+    thrown.nod = easeToward(thrown.nod, now?.nod ?? 0, FOLLOWS, seconds)
   }
 
   /** How far before his teeth the food lies, in units of the head. */
@@ -241,8 +240,7 @@ export class Chewing {
     }
     /** The next one is near: he leaves the chewing and opens wide again. */
     if (now.isGone && this.waiting === 0 && hungry >= 0.1) return { jaw, lump }
-    const share = Math.min(1, seconds * FOLLOWS)
-    return { jaw: mix(jaw, now.jaw, share), lump }
+    return { jaw: easeToward(jaw, now.jaw, FOLLOWS, seconds), lump }
   }
 
   private swallow(seconds: number): Lump | null {

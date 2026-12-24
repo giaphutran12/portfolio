@@ -84,7 +84,7 @@ function seenOf({ mainAnimal, view }: World): number {
 const degrees = (angle: number) => (angle * 180) / Math.PI
 
 function koiBody() {
-  const body = new SwimmingBody(20, { length: 300, skull: 0.22, dragon: 0 }, 0)
+  const body = new SwimmingBody(20, { length: 300, skull: 0.22 }, 0)
   body.place(0, 0, 0, 120, { bend: 0, roll: 0, depth: 0 })
   return body
 }
@@ -96,7 +96,6 @@ function swim(body: SwimmingBody, seconds: number, power: number, rate = 1) {
       bend: 0,
       roll: 0,
       depth: 0,
-      legs: 0,
       brake: 0,
       fins: 0,
     })

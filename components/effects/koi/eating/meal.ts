@@ -14,7 +14,7 @@ import type { River } from '@/components/effects/koi/water/river'
 import { Appetite } from './appetite'
 import type { Chewing } from './chewing'
 
-const MOST_CRUMBS = 9
+const MOST_PIECES = 9
 /** Between his jaws a pearl is this small, so that they are seen to chomp. */
 const CAUGHT = 0.62
 /** Every slam leaves so much of it, and never less than the least. */
@@ -43,7 +43,7 @@ export class Meal {
 
   drop({ x, y }: Point, kind: FoodPiece['kind']) {
     this.foodPieces = this.foodPieces.filter(({ isEaten }) => !isEaten)
-    if (this.foodPieces.length >= MOST_CRUMBS) this.foodPieces.shift()
+    if (this.foodPieces.length >= MOST_PIECES) this.foodPieces.shift()
     this.foodPieces.push({
       x,
       y,
@@ -54,8 +54,7 @@ export class Meal {
       seed: this.dice(),
       kind,
     })
-    this.waterEffects.splash(x, y, { count: 5, force: 130, wide: 3 })
-    this.waterEffects.ring(x, y, 1)
+    this.splashAt({ x, y }, [5, 130, 3], 1)
   }
 
   /** It sinks slowly. In the water the river takes it along as well. */
@@ -69,13 +68,13 @@ export class Meal {
   ) {
     const flow = { x: 0, y: 0 }
     const slow = isFlying ? 0 : 0.5
-    for (const crumb of this.foodPieces) {
-      crumb.age += TICK
-      river.flowAt(crumb.x, crumb.y, flow)
-      crumb.vx += (flow.x * slow - crumb.vx) * TICK * 1.6
-      crumb.vy += (26 + flow.y * slow - crumb.vy) * TICK * 1.6
-      crumb.x += crumb.vx * TICK
-      crumb.y += crumb.vy * TICK + carried
+    for (const piece of this.foodPieces) {
+      piece.age += TICK
+      river.flowAt(piece.x, piece.y, flow)
+      piece.vx += (flow.x * slow - piece.vx) * TICK * 1.6
+      piece.vy += (26 + flow.y * slow - piece.vy) * TICK * 1.6
+      piece.x += piece.vx * TICK
+      piece.y += piece.vy * TICK + carried
     }
     const low = view.top + view.height * 1.15
     this.foodPieces = this.foodPieces.filter(
@@ -84,63 +83,65 @@ export class Meal {
   }
 
   /** A fish has eaten a grain. */
-  taken(fish: Swimmer, { x, y }: Point) {
+  taken(fish: Swimmer, spot: Point) {
     this.bites += 1
     fish.ate = null
-    this.waterEffects.splash(x, y, { count: 9, force: 210, wide: 6 })
-    this.waterEffects.ring(x, y, 1.6)
+    this.splashAt(spot, [9, 210, 6], 1.6)
   }
 
   /** The one animal has eaten a grain, as a koi. */
-  fed(leader: Swimmer, crumb: Point) {
+  fed(leader: Swimmer, piece: Point) {
     this.appetite.take(1)
-    this.taken(leader, crumb)
+    this.taken(leader, piece)
   }
 
   /** How many pieces his jaws have caught there. */
   eatAt({ x, y }: Point, reach: number): number {
     let caught = 0
-    for (const crumb of this.foodPieces) {
-      if (crumb.isEaten || Math.hypot(crumb.x - x, crumb.y - y) > reach)
+    for (const piece of this.foodPieces) {
+      if (piece.isEaten || Math.hypot(piece.x - x, piece.y - y) > reach)
         continue
-      crumb.isEaten = true
+      piece.isEaten = true
       caught += 1
       this.bites += 1
-      this.mouthfuls.push({ ...crumb, age: 0, left: 1 })
+      this.mouthfuls.push({ ...piece, age: 0, left: 1 })
     }
     this.appetite.take(caught)
     return caught
   }
 
   /** Sparks fly with every slam of the jaws, and at the last one it is gone. */
-  chew(maw: Point, bite: Chewing) {
-    const { mouthfuls, waterEffects } = this
-    const gone = bite.eaten - this.eaten
+  chew(jaws: Point, chewing: Chewing) {
+    const { mouthfuls } = this
+    const gone = chewing.eaten - this.eaten
     if (gone > 0) {
-      const force = 1 + bite.great
-      waterEffects.splash(maw.x, maw.y, {
-        count: 12 * force,
-        force: 260 * force,
-        wide: 6,
-      })
-      waterEffects.ring(maw.x, maw.y, 1.6 * force)
+      const force = 1 + chewing.great
+      this.splashAt(jaws, [12 * force, 260 * force, 6], 1.6 * force)
       mouthfuls.splice(0, gone)
-    } else if (bite.slams > this.slams) {
-      waterEffects.splash(maw.x, maw.y, { count: 9, force: 240, wide: 5 })
-      waterEffects.ring(maw.x, maw.y, 0.8)
+    } else if (chewing.slams > this.slams) {
+      this.splashAt(jaws, [9, 240, 5], 0.8)
       const [first] = mouthfuls
       if (first) first.left = Math.max(LEAST_LEFT, first.left * BITTEN)
     }
-    this.eaten = bite.eaten
-    this.slams = bite.slams
-    if (!bite.isFull) this.mouthfuls = []
+    this.eaten = chewing.eaten
+    this.slams = chewing.slams
+    if (!chewing.isFull) this.mouthfuls = []
     for (const [i, one] of this.mouthfuls.entries()) {
       one.age += TICK
       const share = clamp(one.age / 0.12)
       const aside = i === 0 ? 0 : TUCKED
-      one.x = mix(one.x, maw.x + Math.cos(i * 2.4) * aside, share)
-      one.y = mix(one.y, maw.y + Math.sin(i * 2.4) * aside, share)
+      one.x = mix(one.x, jaws.x + Math.cos(i * 2.4) * aside, share)
+      one.y = mix(one.y, jaws.y + Math.sin(i * 2.4) * aside, share)
     }
+  }
+
+  private splashAt(
+    { x, y }: Point,
+    [count, force, wide]: [number, number, number],
+    ring: number
+  ) {
+    this.waterEffects.splash(x, y, { count, force, wide })
+    this.waterEffects.ring(x, y, ring)
   }
 
   /** Food as it is drawn. A pearl grows with the head that eats it. */
@@ -150,23 +151,20 @@ export class Meal {
     const { mouthfuls } = this
     const whole = (kind: FoodPiece['kind']) =>
       kind === 'pearl' ? pearl : grain
+    const drawn = ({ x, y, seed, kind }: FoodPiece, share: number) => ({
+      x,
+      y,
+      seed,
+      kind,
+      size: whole(kind) * share,
+    })
     return [
       ...this.foodPieces
         .filter(({ isEaten }) => !isEaten)
-        .map(({ x, y, seed, kind, age }) => ({
-          x,
-          y,
-          seed,
-          kind,
-          size: whole(kind) * rise(0, 0.22, age),
-        })),
-      ...mouthfuls.map(({ x, y, seed, kind, age, left }) => ({
-        x,
-        y,
-        seed,
-        kind,
-        size: whole(kind) * mix(1, CAUGHT, rise(0, 0.12, age)) * left,
-      })),
+        .map((piece) => drawn(piece, rise(0, 0.22, piece.age))),
+      ...mouthfuls.map((piece) =>
+        drawn(piece, mix(1, CAUGHT, rise(0, 0.12, piece.age)) * piece.left)
+      ),
     ]
   }
 }
