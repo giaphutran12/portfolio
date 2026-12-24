@@ -1,19 +1,15 @@
 /* One small thing that moves on each still drawing. Places are percent of the
-   drawing: the tall one first, then the wide one. All of it waits while nobody
-   looks (data-seen), and none of it moves with reduced motion. */
+   drawing: the tall one first, then the wide one. All of it but the flame
+   waits while nobody looks (data-seen), and none of it moves with reduced
+   motion. */
 
+.flame,
+.glow,
 .flag,
 .dust,
 .petals,
 .motes {
   position: absolute;
-}
-
-.flag > canvas,
-.dust > canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 .halo,
@@ -27,6 +23,35 @@
 [data-seen] :is(.halo, .shutter, .glint),
 [data-seen] .motes > div {
   animation-play-state: running;
+}
+
+/* The chess game: the flame of the lamp, and its light. */
+
+.flame {
+  top: 75.1%;
+  left: 56.06%;
+  width: 2.12%;
+  height: 1.83%;
+  background-image: url("/footer/flame.webp");
+  background-size: 100% 100%;
+  transform-origin: 48% 96%;
+  animation: flicker 3.7s ease-in-out infinite;
+}
+
+.glow {
+  top: 75.9%;
+  left: 57.1%;
+  width: 60%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    closest-side,
+    rgb(200 169 126 / 0.3),
+    rgb(200 169 126 / 0.09) 42%,
+    transparent
+  );
+  mix-blend-mode: screen;
+  translate: -50% -50%;
+  animation: glow 5.3s ease-in-out infinite;
 }
 
 /* Baldwin: the flag of Jerusalem. There is none in the drawing, only its pole.
@@ -69,19 +94,17 @@
   height: 57%;
 }
 
-.petals > canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
 /* The parley: a candle behind the one lit window. The halo lights the drawn
    stones around it, the shutter darkens the pane while the light is low. */
 
-.halo {
+.halo,
+.shutter {
   top: 63.4%;
   left: 47.1%;
+  translate: -50% -50%;
+}
+
+.halo {
   width: 21%;
   aspect-ratio: 1;
   background: radial-gradient(
@@ -92,17 +115,13 @@
     transparent
   );
   mix-blend-mode: screen;
-  translate: -50% -50%;
   animation: candle 7s ease-in-out infinite;
 }
 
 .shutter {
-  top: 63.4%;
-  left: 47.1%;
   width: 2%;
   height: 1.8%;
   background: radial-gradient(closest-side, rgb(40 22 8) 60%, transparent);
-  translate: -50% -50%;
   animation: dim 7s ease-in-out infinite;
 }
 
@@ -134,6 +153,19 @@
 }
 
 @media (width >= 600px) {
+  .flame {
+    top: 69.86%;
+    left: 28.83%;
+    width: 1.953%;
+    height: 4.236%;
+  }
+
+  .glow {
+    top: 72.6%;
+    left: 29.8%;
+    width: 26%;
+  }
+
   .flag {
     top: 9.028%;
     left: 0;
@@ -157,15 +189,17 @@
     height: 90%;
   }
 
-  .halo {
+  .halo,
+  .shutter {
     top: 59.44%;
     left: 27.81%;
+  }
+
+  .halo {
     width: 10%;
   }
 
   .shutter {
-    top: 59.44%;
-    left: 27.81%;
     width: 0.9%;
     height: 2.6%;
   }
@@ -183,6 +217,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .flame,
+  .glow {
+    animation: none;
+  }
+
   .halo,
   .shutter,
   .glint,
@@ -273,5 +312,51 @@
   50% {
     opacity: 0.6;
     transform: translate(calc(var(--side) * 3vw), -4vw);
+  }
+}
+
+@keyframes flicker {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  18% {
+    transform: skewX(-4deg) scaleY(1.07);
+  }
+
+  37% {
+    transform: skewX(3deg) scaleY(0.95);
+  }
+
+  58% {
+    transform: skewX(-2deg) scaleY(1.1);
+  }
+
+  79% {
+    transform: skewX(5deg) scaleY(0.98);
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+
+  23% {
+    opacity: 1;
+  }
+
+  41% {
+    opacity: 0.78;
+  }
+
+  64% {
+    opacity: 0.94;
+  }
+
+  82% {
+    opacity: 0.62;
   }
 }

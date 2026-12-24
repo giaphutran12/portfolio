@@ -1,91 +1,78 @@
+import { NUMBERS } from './vector'
+
 /** So many times finer than the net itself is what one sees of it. */
-export const FINER = 3
+const FINER = 3
 
 export const finely = (count: number) => (count - 1) * FINER + 1
 
+type Four = [number, number, number, number]
+
+/** Four neighbours on the line, and how much of each. */
 interface Blend {
-  /** Four neighbours on the line, and how much of each. */
-  from: Uint16Array
-  much: Float32Array
+  near: Four
+  much: Four
 }
 
 /** A round curve through every point of a line, also at its two ends. */
-function blendOf(count: number): Blend {
-  const fine = finely(count)
-  const from = new Uint16Array(fine * 4)
-  const much = new Float32Array(fine * 4)
-  for (let i = 0; i < fine; i++) {
+function curveShares(t: number, isFirst: boolean, isLast: boolean): Four {
+  const a = ((2 - t) * t - 1) * t * 0.5
+  const b = ((3 * t - 5) * t * t + 2) * 0.5
+  const c = ((4 - 3 * t) * t + 1) * t * 0.5
+  const d = (t - 1) * t * t * 0.5
+  if (isFirst) return [0, b + a * 2, c - a, d]
+  if (isLast) return [a, b - d, c + d * 2, 0]
+  return [a, b, c, d]
+}
+
+const blendsOf = (count: number): Blend[] =>
+  Array.from({ length: finely(count) }, (_, i) => {
     const start = Math.min(Math.floor(i / FINER), count - 2)
-    const t = i / FINER - start
-    const shares = [
-      ((2 - t) * t - 1) * t * 0.5,
-      ((3 * t - 5) * t * t + 2) * 0.5,
-      ((4 - 3 * t) * t + 1) * t * 0.5,
-      (t - 1) * t * t * 0.5,
-    ] as [number, number, number, number]
-    if (start === 0) {
-      shares[1] += shares[0] * 2
-      shares[2] -= shares[0]
-      shares[0] = 0
+    const point = (k: number) => Math.min(Math.max(start + k, 0), count - 1)
+    return {
+      near: [point(-1), point(0), point(1), point(2)],
+      much: curveShares(i / FINER - start, start === 0, start === count - 2),
     }
-    if (start === count - 2) {
-      shares[2] += shares[3] * 2
-      shares[1] -= shares[3]
-      shares[3] = 0
-    }
-    for (let k = 0; k < 4; k++) {
-      from[i * 4 + k] = Math.min(Math.max(start - 1 + k, 0), count - 1)
-      much[i * 4 + k] = shares[k] as number
+  })
+
+interface Net {
+  points: Float32Array
+  line: number
+  point: number
+}
+
+function smoothLines(count: number, blends: Blend[], from: Net, to: Net) {
+  for (let line = 0; line < count; line++) {
+    const start = line * from.line
+    let next = line * to.line
+    for (const { near, much } of blends) {
+      for (let axis = 0; axis < NUMBERS; axis++) {
+        const first = start + axis
+        to.points[next + axis] =
+          (from.points[first + near[0] * from.point] as number) * much[0] +
+          (from.points[first + near[1] * from.point] as number) * much[1] +
+          (from.points[first + near[2] * from.point] as number) * much[2] +
+          (from.points[first + near[3] * from.point] as number) * much[3]
+      }
+      next += to.point
     }
   }
-  return { from, much }
 }
 
 /** Makes a net of points, three numbers each, finer without a corner in it. */
 export function smoother(across: number, down: number) {
-  const wide = finely(across)
-  const sideways = blendOf(across)
-  const downwards = blendOf(down)
-  const rows = new Float32Array(wide * down * 3)
+  const row = finely(across) * NUMBERS
+  const sideways = blendsOf(across)
+  const downwards = blendsOf(down)
+  const rows = new Float32Array(row * down)
 
-  const blend = (
-    source: Float32Array,
-    target: Float32Array,
-    to: number,
-    [a, b, c, d]: readonly [number, number, number, number],
-    much: Float32Array,
-    first: number
-  ) => {
-    const p = much[first] as number
-    const q = much[first + 1] as number
-    const r = much[first + 2] as number
-    const s = much[first + 3] as number
-    for (let axis = 0; axis < 3; axis++) {
-      target[to + axis] =
-        (source[a + axis] as number) * p +
-        (source[b + axis] as number) * q +
-        (source[c + axis] as number) * r +
-        (source[d + axis] as number) * s
-    }
-  }
-
-  return (net: Float32Array, target: Float32Array) => {
-    for (let row = 0; row < down; row++) {
-      for (let i = 0; i < wide; i++) {
-        const spot = (k: number) =>
-          (row * across + (sideways.from[i * 4 + k] as number)) * 3
-        const four = [spot(0), spot(1), spot(2), spot(3)] as const
-        blend(net, rows, (row * wide + i) * 3, four, sideways.much, i * 4)
-      }
-    }
-    for (let row = 0; row < finely(down); row++) {
-      const start = (k: number) =>
-        (downwards.from[row * 4 + k] as number) * wide * 3
-      const [a, b, c, d] = [start(0), start(1), start(2), start(3)]
-      for (let i = 0; i < wide * 3; i += 3) {
-        const four = [a + i, b + i, c + i, d + i] as const
-        blend(rows, target, row * wide * 3 + i, four, downwards.much, row * 4)
-      }
-    }
+  return (points: Float32Array, target: Float32Array) => {
+    const net = { points, line: across * NUMBERS, point: NUMBERS }
+    const wide = { points: rows, line: row, point: NUMBERS }
+    const columns = { points: rows, line: NUMBERS, point: row }
+    smoothLines(down, sideways, net, wide)
+    smoothLines(finely(across), downwards, columns, {
+      ...columns,
+      points: target,
+    })
   }
 }

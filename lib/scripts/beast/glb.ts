@@ -1,8 +1,12 @@
+import { cross, plus, unit } from '@/components/effects/koi/shared/frame'
 import type { Vec } from '@/components/effects/koi/shared/vectors'
+import { minus, ORIGIN } from './geometry'
+
+export type Triangle = [number, number, number]
 
 export interface RawMesh {
   points: Vec[]
-  triangles: [number, number, number][]
+  triangles: Triangle[]
 }
 
 interface Accessor {
@@ -10,7 +14,6 @@ interface Accessor {
   byteOffset?: number
   componentType: number
   count: number
-  type: string
 }
 
 interface Gltf {
@@ -21,91 +24,101 @@ interface Gltf {
   }[]
 }
 
+const JSON_STARTS_AT = 20
+const HEADER_BYTES = 28
+const POINT_BYTES = 12
+const UNSIGNED_INT = 5125
+const JOINS_WITHIN = 1 / 20_000
+
 /** Reads the one mesh of a GLB, and joins corners that lie on each other. */
 export function readGlb(file: ArrayBuffer): RawMesh {
   const view = new DataView(file)
-  const words = view.getUint32(12, true)
-  const json = JSON.parse(
-    new TextDecoder().decode(new Uint8Array(file, 20, words))
+  const jsonBytes = view.getUint32(12, true)
+  const gltf = JSON.parse(
+    new TextDecoder().decode(new Uint8Array(file, JSON_STARTS_AT, jsonBytes))
   ) as Gltf
-  const start = 28 + words
-  const [primitive] = json.meshes[0]?.primitives ?? []
+  const [primitive] = gltf.meshes[0]?.primitives ?? []
   if (!primitive) throw new Error('this GLB holds no mesh')
-  const at = (index: number | undefined) => {
-    const accessor = json.accessors[index ?? -1]
-    const place = json.bufferViews[accessor?.bufferView ?? -1]
-    if (!(accessor && place)) throw new Error('this GLB misses numbers')
-    return {
-      from: start + (place.byteOffset ?? 0) + (accessor.byteOffset ?? 0),
-      stride: place.byteStride,
-      ...accessor,
-    }
+  const find = (index: number | undefined) =>
+    findNumbers(gltf, HEADER_BYTES + jsonBytes, index)
+  const { points, joined } = joinPoints(
+    readPoints(view, find(primitive.attributes.POSITION))
+  )
+  const corners = readCorners(view, find(primitive.indices))
+  return { points, triangles: trianglesOf(corners.map((i) => joined[i] ?? 0)) }
+}
+
+function findNumbers(gltf: Gltf, binaryStartsAt: number, index = -1) {
+  const accessor = gltf.accessors[index]
+  const place = gltf.bufferViews[accessor?.bufferView ?? -1]
+  if (!(accessor && place)) throw new Error('this GLB misses numbers')
+  const { byteOffset = 0, byteStride } = place
+  return {
+    ...accessor,
+    from: binaryStartsAt + byteOffset + (accessor.byteOffset ?? 0),
+    stride: byteStride,
   }
-  const spots = at(primitive.attributes.POSITION)
-  const corners = at(primitive.indices)
+}
+
+type Numbers = ReturnType<typeof findNumbers>
+
+const readPoints = (
+  view: DataView,
+  { from, count, stride = POINT_BYTES }: Numbers
+) =>
+  Array.from({ length: count }, (_, i): Vec => {
+    const at = from + i * stride
+    return [
+      view.getFloat32(at, true),
+      view.getFloat32(at + 4, true),
+      view.getFloat32(at + 8, true),
+    ]
+  })
+
+const readCorners = (view: DataView, { from, count, componentType }: Numbers) =>
+  Array.from({ length: count }, (_, i) =>
+    componentType === UNSIGNED_INT
+      ? view.getUint32(from + i * 4, true)
+      : view.getUint16(from + i * 2, true)
+  )
+
+function joinPoints(spots: readonly Vec[]) {
   const points: Vec[] = []
   const known = new Map<string, number>()
-  const joined: number[] = []
-  for (let i = 0; i < spots.count; i++) {
-    const from = spots.from + i * (spots.stride ?? 12)
-    const point: Vec = [
-      view.getFloat32(from, true),
-      view.getFloat32(from + 4, true),
-      view.getFloat32(from + 8, true),
-    ]
-    const key = point.map((v) => Math.round(v * 20_000)).join()
+  const joined = spots.map((spot) => {
+    const key = spot.map((v) => Math.round(v / JOINS_WITHIN)).join()
     const old = known.get(key)
-    joined.push(old ?? points.length)
-    if (old === undefined) {
-      known.set(key, points.length)
-      points.push(point)
-    }
-  }
-  const isWide = corners.componentType === 5125
-  const read = (i: number) => {
-    const from = corners.from + i * (isWide ? 4 : 2)
-    const raw = isWide ? view.getUint32(from, true) : view.getUint16(from, true)
-    return joined[raw] ?? 0
-  }
-  const triangles: RawMesh['triangles'] = []
-  for (let i = 0; i < corners.count; i += 3) {
-    const [a, b, c] = [read(i), read(i + 1), read(i + 2)]
+    if (old !== undefined) return old
+    known.set(key, points.length)
+    return points.push(spot) - 1
+  })
+  return { points, joined }
+}
+
+function trianglesOf(corners: readonly number[]): Triangle[] {
+  const triangles: Triangle[] = []
+  for (let i = 0; i < corners.length; i += 3) {
+    const [a = 0, b = 0, c = 0] = corners.slice(i, i + 3)
     if (a !== b && b !== c && a !== c) triangles.push([a, b, c])
   }
-  return { points, triangles }
+  return triangles
 }
 
 /** Smooth ways out of the skin, larger triangles count for more. */
 export function normalsOf({ points, triangles }: RawMesh): Vec[] {
-  const sums = points.map(() => [0, 0, 0] as [number, number, number])
-  for (const [i, j, k] of triangles) {
-    const [a, b, c] = [points[i], points[j], points[k]]
-    if (!(a && b && c)) continue
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const
-    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const
-    const n = [
-      u[1] * v[2] - u[2] * v[1],
-      u[2] * v[0] - u[0] * v[2],
-      u[0] * v[1] - u[1] * v[0],
-    ] as const
-    for (const corner of [i, j, k]) {
-      const sum = sums[corner]
-      if (!sum) continue
-      sum[0] += n[0]
-      sum[1] += n[1]
-      sum[2] += n[2]
+  const sums = points.map(() => ORIGIN)
+  for (const triangle of triangles) {
+    const [a = ORIGIN, b = ORIGIN, c = ORIGIN] = triangle.map((i) => points[i])
+    const way = cross(minus(b, a), minus(c, a))
+    for (const corner of triangle) {
+      sums[corner] = plus(sums[corner] ?? ORIGIN, way)
     }
   }
-  return sums.map(([x, y, z]): Vec => {
-    const size = Math.hypot(x, y, z) || 1
-    return [x / size, y / size, z / size]
-  })
+  return sums.map(unit)
 }
 
 /** Only the largest piece that hangs together. Crumbs are left out. */
-export function largestOf(
-  triangles: RawMesh['triangles']
-): RawMesh['triangles'] {
+export function largestOf(triangles: Triangle[]): Triangle[] {
   const boss = new Map<number, number>()
   const find = (corner: number): number => {
     let at = corner
@@ -127,7 +140,7 @@ export function largestOf(
 }
 
 /** Drops corners no triangle uses, and orders the rest by first use. */
-export function tidy(triangles: RawMesh['triangles']) {
+export function tidy(triangles: Triangle[]) {
   const order: number[] = []
   const place = new Map<number, number>()
   const corners = triangles.flatMap((triangle) =>

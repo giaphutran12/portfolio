@@ -15,33 +15,42 @@ export interface Shape {
 }
 
 const MAGIC = 0x62_65_73_74
+const HEADER_WORDS = 4
 
 const even = (bytes: number) => bytes + (bytes % 2)
 
-export function packShape({ count, corners, columns }: Shape): Uint8Array {
-  const head = new Uint32Array([
-    MAGIC,
-    count,
-    corners.length,
-    columns.length,
-    ...columns.map(
-      ({ wide, data }) => wide * 16 + (data instanceof Int8Array ? 1 : 2)
-    ),
-  ])
-  const pieces: ArrayBufferView[] = [head]
-  const steps = corners.map((corner, i) => corner - (corners[i - 1] ?? 0))
-  pieces.push(steps)
-  for (const { wide, data } of columns) {
-    const out = data.slice()
-    for (let part = 0; part < wide; part++) {
-      for (let i = 0; i < count; i++) {
-        const now = data[i * wide + part] ?? 0
-        const last = i > 0 ? (data[(i - 1) * wide + part] ?? 0) : 0
-        out[part * count + i] = now - last
-      }
-    }
-    pieces.push(out)
+const previousOf = ({ data, wide }: Column, i: number) =>
+  i >= wide ? (data[i - wide] ?? 0) : 0
+
+function stepsOf(column: Column, count: number) {
+  const { data, wide } = column
+  const steps = data.slice()
+  for (const [i, value] of data.entries()) {
+    const place = (i % wide) * count + Math.floor(i / wide)
+    steps[place] = value - previousOf(column, i)
   }
+  return steps
+}
+
+function columnFrom(steps: Column['data'], wide: number, count: number) {
+  const column: Column = { wide, data: steps.slice() }
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[(i % wide) * count + Math.floor(i / wide)] ?? 0
+    column.data[i] = previousOf(column, i) + step
+  }
+  return column
+}
+
+export function packShape({ count, corners, columns }: Shape): Uint8Array {
+  const header = [MAGIC, count, corners.length, columns.length]
+  const kinds = columns.map(
+    ({ wide, data }) => wide * 16 + data.BYTES_PER_ELEMENT
+  )
+  const pieces = [
+    new Uint32Array([...header, ...kinds]),
+    corners.map((corner, i) => corner - (corners[i - 1] ?? 0)),
+    ...columns.map((column) => stepsOf(column, count)),
+  ]
   const size = pieces.reduce((sum, { byteLength }) => sum + even(byteLength), 0)
   const file = new Uint8Array(size)
   let at = 0
@@ -53,30 +62,29 @@ export function packShape({ count, corners, columns }: Shape): Uint8Array {
 }
 
 export function unpackShape(file: ArrayBuffer): Shape {
-  const [magic, count = 0, total = 0, wide = 0] = new Uint32Array(file, 0, 4)
+  const [magic, count = 0, cornerCount = 0, columnCount = 0] = new Uint32Array(
+    file,
+    0,
+    HEADER_WORDS
+  )
   if (magic !== MAGIC) throw new Error('this is not a baked shape')
-  const kinds = new Uint32Array(file, 16, wide)
-  let at = 16 + wide * 4
-  const corners = new Uint16Array(file.slice(at, at + total * 2))
-  for (let i = 1; i < total; i++) {
+  const kinds = new Uint32Array(file, HEADER_WORDS * 4, columnCount)
+  let at = (HEADER_WORDS + columnCount) * 4
+  const take = (bytes: number) => {
+    const piece = file.slice(at, at + bytes)
+    at += even(bytes)
+    return piece
+  }
+  const corners = new Uint16Array(take(cornerCount * 2))
+  for (let i = 1; i < cornerCount; i++) {
     corners[i] = (corners[i] ?? 0) + (corners[i - 1] ?? 0)
   }
-  at += even(total * 2)
-  const columns = Array.from(kinds, (kind): Column => {
-    const parts = kind >> 4
-    const bytes = kind & 15
-    const raw = file.slice(at, at + count * parts * bytes)
-    at += even(count * parts * bytes)
-    const steps = bytes === 1 ? new Int8Array(raw) : new Int16Array(raw)
-    const data =
-      bytes === 1 ? new Int8Array(steps.length) : new Int16Array(steps.length)
-    for (let part = 0; part < parts; part++) {
-      for (let i = 0; i < count; i++) {
-        const last = i > 0 ? (data[(i - 1) * parts + part] ?? 0) : 0
-        data[i * parts + part] = last + (steps[part * count + i] ?? 0)
-      }
-    }
-    return { wide: parts, data }
+  const columns = Array.from(kinds, (kind) => {
+    const wide = kind >> 4
+    const bytesEach = kind & 15
+    const raw = take(count * wide * bytesEach)
+    const steps = bytesEach === 1 ? new Int8Array(raw) : new Int16Array(raw)
+    return columnFrom(steps, wide, count)
   })
   return { count, corners, columns }
 }
