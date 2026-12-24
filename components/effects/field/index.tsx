@@ -11,7 +11,7 @@ import type {
 } from './messages'
 import { paintPlain, SOFTWARE_DRAWING } from './plain'
 import { announce, SWIMMERS_EVENT } from './signal'
-import { Wireframe } from './wireframe'
+import { CLOTH_LINES, Wireframe } from './wireframe'
 
 /** Smoke and lines are gone after this share of a screen. */
 const GONE_AFTER = 1.05
@@ -85,7 +85,7 @@ function drawStill(layer: HTMLElement) {
     console.warn('[field] no canvas here, the background stays flat')
     return () => canvas.remove()
   }
-  const wireframe = new Wireframe()
+  const wireframe = new Wireframe(CLOTH_LINES, Math.random())
   const draw = () => {
     const { width, height, ratio } = sizeOf(layer)
     canvas.width = width * ratio

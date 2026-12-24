@@ -1,47 +1,82 @@
+import { clamp } from '@/utils/math'
 import { makeNoise, type Noise } from './noise'
 
-const LINE_GAP = 10
 /** On the floor of the pond: fewer lines, wound into loose knots. */
-export const POND = { gap: 17, sway: 1.15, turns: 20 } as const
-const CLOTH = { gap: LINE_GAP, sway: 1, turns: 20 } as const
+export const POND_LINES: Look = { gap: 17, sway: 1.15 }
+export const CLOTH_LINES: Look = { gap: 10, sway: 1 }
+
 const POINT_GAP = 24
 const OVERSCAN = 120
+const FRAME_MS = 1000 / 60
+
 const WAVE_X = 64
 const WAVE_Y = 40
+const WAVE_TURNS = 20
 
 const SPRING = 0.0052
 const DAMPING = 0.94
-const FARTHEST = 340
+const FARTHEST_SHIFT = 340
+const SCROLL_DRAG = 0.024
+
 const PUSH_RADIUS = 230
+const MOST_EXTRA_RADIUS = 120
 const STANDING_PUSH = 1.25
 const MOVING_PUSH = 0.12
+const FASTEST_PUSH = 60
 const SWEEP_ALONG = 0.035
-const FRAME = 1000 / 60
 
-/** Floats per point in `vertices`: x, y, heat, line number. */
-export const STRIDE = 4
+/** Floats per point in `vertices`: x, y, line number. */
+export const STRIDE = 3
+
+interface Look {
+  gap: number
+  sway: number
+}
 
 export interface Pusher {
   x: number
   y: number
+  /** Pixels since the last frame. */
   vx: number
   vy: number
   strength: number
 }
+
+const NO_PUSH = [0, 0] as const
+
+function pushAt(x: number, y: number, pusher: Pusher | null) {
+  if (!pusher) return NO_PUSH
+  const { vx, vy, strength } = pusher
+  const speed = Math.hypot(vx, vy)
+  const reach = PUSH_RADIUS + Math.min(speed * 2, MOST_EXTRA_RADIUS)
+  const dx = x - pusher.x
+  const dy = y - pusher.y
+  const distance = Math.hypot(dx, dy) || 1
+  if (distance >= reach) return NO_PUSH
+  const near = (1 - distance / reach) * strength
+  const force = STANDING_PUSH + Math.min(speed, FASTEST_PUSH) * MOVING_PUSH
+  const away = (near * force) / distance
+  const along = near * SWEEP_ALONG
+  return [dx * away + vx * along, dy * away + vy * along] as const
+}
+
+const dragAt = (x: number, scrolled: number) =>
+  scrolled * SCROLL_DRAG * (1 + 0.7 * Math.sin(x * 0.009))
 
 /** The gold lines as cloth: a slow wave, plus springs that get shoved. */
 export class Wireframe {
   lines = 0
   pointsPerLine = 0
   vertices = new Float32Array(0)
-  shift = new Float32Array(0)
-  time = 0
-  noise: Noise = makeNoise(Math.random())
-  speed = new Float32Array(0)
-  private look: { gap: number; sway: number; turns: number }
+  private shift = new Float32Array(0)
+  private speed = new Float32Array(0)
+  private timeMs = 0
+  private noise: Noise
+  private look: Look
 
-  constructor(look: { gap: number; sway: number; turns: number } = CLOTH) {
+  constructor(look: Look, seed: number) {
     this.look = look
+    this.noise = makeNoise(seed)
   }
 
   resize(width: number, height: number) {
@@ -51,71 +86,64 @@ export class Wireframe {
     this.shift = new Float32Array(points * 2)
     this.speed = new Float32Array(points * 2)
     this.vertices = new Float32Array(points * STRIDE)
-    this.step(0, [], 0)
+    this.layPoints()
   }
 
-  step(elapsed: number, pushers: readonly Pusher[], scrolled: number) {
-    this.time += elapsed
-    const { shift, speed, vertices, noise, time } = this
-    const { sway, turns } = this.look
-    const pace = Math.min(elapsed / FRAME, 3)
-    const damping = DAMPING ** pace
+  step(elapsedMs: number, pusher: Pusher | null, scrolled: number) {
+    this.timeMs += elapsedMs
+    if (elapsedMs > 0) this.shove(elapsedMs / FRAME_MS, pusher, scrolled)
+    this.layPoints()
+  }
 
+  private shove(frames: number, pusher: Pusher | null, scrolled: number) {
+    const damping = DAMPING ** frames
+    this.eachPoint((point, x, y) => {
+      const [pushX, pushY] = pushAt(x, y, pusher)
+      this.spring(point * 2, pushX, frames, damping)
+      this.spring(point * 2 + 1, pushY - dragAt(x, scrolled), frames, damping)
+    })
+  }
+
+  private spring(axis: number, push: number, frames: number, damping: number) {
+    const shift = this.shift[axis] ?? 0
+    const pulled = (this.speed[axis] ?? 0) + (push - shift * SPRING) * frames
+    const speed = pulled * damping
+    this.speed[axis] = speed
+    this.shift[axis] = clamp(
+      -FARTHEST_SHIFT,
+      shift + speed * frames,
+      FARTHEST_SHIFT
+    )
+  }
+
+  private layPoints() {
+    const { shift, vertices } = this
+    this.eachPoint((point, x, y, line) => {
+      const turn = this.turnAt(x, y)
+      const { sway } = this.look
+      const at = point * STRIDE
+      vertices[at] =
+        x + Math.cos(turn) * WAVE_X * sway + (shift[point * 2] ?? 0)
+      vertices[at + 1] =
+        y + Math.sin(turn) * WAVE_Y * sway + (shift[point * 2 + 1] ?? 0)
+      vertices[at + 2] = line
+    })
+  }
+
+  private turnAt(x: number, y: number) {
+    const driftX = this.timeMs * 0.0125
+    const driftY = this.timeMs * 0.005
+    return this.noise((x + driftX) * 0.002, (y + driftY) * 0.0015) * WAVE_TURNS
+  }
+
+  private eachPoint(
+    visit: (point: number, x: number, y: number, line: number) => void
+  ) {
     for (let line = 0; line < this.lines; line++) {
-      const baseX = line * this.look.gap - OVERSCAN
-      const drag = scrolled * 0.024 * (1 + 0.7 * Math.sin(baseX * 0.009))
-
+      const x = line * this.look.gap - OVERSCAN
+      const first = line * this.pointsPerLine
       for (let index = 0; index < this.pointsPerLine; index++) {
-        const point = line * this.pointsPerLine + index
-        const at = point * 2
-        const baseY = index * POINT_GAP - OVERSCAN
-        const angle =
-          noise(
-            (baseX + time * 0.0125) * 0.002,
-            (baseY + time * 0.005) * 0.0015
-          ) * turns
-        const restX = baseX + Math.cos(angle) * WAVE_X * sway
-        const restY = baseY + Math.sin(angle) * WAVE_Y * sway
-
-        if (pace > 0) {
-          let pushX = 0
-          let pushY = -drag
-
-          for (const pusher of pushers) {
-            const dx = baseX - pusher.x
-            const dy = baseY - pusher.y
-            const pace2 = Math.hypot(pusher.vx, pusher.vy)
-            const reach = PUSH_RADIUS + Math.min(pace2 * 2, 120)
-            const distance = Math.hypot(dx, dy) || 1
-            if (distance >= reach) continue
-            const near = (1 - distance / reach) * pusher.strength
-            const force =
-              near * (STANDING_PUSH + Math.min(pace2, 60) * MOVING_PUSH)
-            pushX += (dx / distance) * force + pusher.vx * near * SWEEP_ALONG
-            pushY += (dy / distance) * force + pusher.vy * near * SWEEP_ALONG
-          }
-
-          for (const axis of [0, 1] as const) {
-            const i = at + axis
-            const push = axis === 0 ? pushX : pushY
-            let velocity = speed[i] ?? 0
-            velocity += (push - (shift[i] ?? 0) * SPRING) * pace
-            velocity *= damping
-            speed[i] = velocity
-            shift[i] = Math.max(
-              -FARTHEST,
-              Math.min(FARTHEST, (shift[i] ?? 0) + velocity * pace)
-            )
-          }
-        }
-
-        const shiftX = shift[at] ?? 0
-        const shiftY = shift[at + 1] ?? 0
-        const vertex = point * STRIDE
-        vertices[vertex] = restX + shiftX
-        vertices[vertex + 1] = restY + shiftY
-        vertices[vertex + 2] = Math.min(1, Math.hypot(shiftX, shiftY) / 200)
-        vertices[vertex + 3] = line
+        visit(first + index, x, index * POINT_GAP - OVERSCAN, line)
       }
     }
   }

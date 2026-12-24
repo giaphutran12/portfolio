@@ -15,7 +15,6 @@ const sumOf = (values: Iterable<number>) => {
   return sum
 }
 
-/** A graphics card that draws nothing and adds up all it is asked to draw. */
 class Ledger {
   private entries = new Map<string, Map<string, number>>()
 
@@ -39,10 +38,8 @@ class Ledger {
 
 const BRUSH_CORNERS = 4
 const FLOATS_PER_MARK = 8
-/** A smooth strip needs four points, and strips share all but one of them. */
 const SHARED_POINTS = 3
 
-/** x and y of every point, whatever else is stored with them. */
 const placesOf = (vertices: Float32Array, points: number) => {
   const stride = vertices.length / points
   return vertices.filter((_, index) => index % stride < 2)
@@ -196,7 +193,6 @@ const open = async (
   return field
 }
 
-/** The same visit for every device. Each entry is what one part of it drew. */
 const visit = async (size: FieldSize, isSmall: boolean) => {
   const { width, height } = size
   const field = await open(size, { isSmall })

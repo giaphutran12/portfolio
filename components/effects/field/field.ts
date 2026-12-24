@@ -8,7 +8,7 @@ import { Smoke } from './smoke'
 import { bestOf, isFastEnough, timeGraphics, whenReady } from './speed-test'
 import { Finger, type Piece, type Point, shareOut } from './stroke'
 import { STEP, Surface } from './surface'
-import { POND, Wireframe } from './wireframe'
+import { CLOTH_LINES, POND_LINES, Wireframe } from './wireframe'
 
 const PLAIN_FRAME_GAP = 28
 /** Nothing moves: half the frames, and only the ink still drifts. */
@@ -162,7 +162,10 @@ export class Field {
   private constructor(renderer: Renderer, small: boolean, canForce: boolean) {
     this.renderer = renderer
     this.name = renderer.name
-    this.wireframe = new Wireframe(renderer.name === 'webgl' ? POND : undefined)
+    this.wireframe = new Wireframe(
+      renderer.name === 'webgl' ? POND_LINES : CLOTH_LINES,
+      Math.random()
+    )
     if (small) this.level = 1
     if (!canForce) this.judged = { frames: 0, ms: 0 }
     if (renderer.name === 'webgl') {
@@ -315,7 +318,7 @@ export class Field {
     if (isPlain || this.leaving < LINES_GONE) {
       this.wireframe.step(
         Math.min(elapsed, 50),
-        isPlain ? this.plainPushers() : [],
+        isPlain ? this.plainPusher() : null,
         Math.max(-90, Math.min(90, this.scrolled)) * (isPlain ? 1 : 0.3)
       )
     }
@@ -330,15 +333,15 @@ export class Field {
   }
 
   /** Without graphics the finger pushes the lines themselves, as cloth. */
-  private plainPushers() {
+  private plainPusher() {
     const { finger } = this
     const path = finger.take(1 / 60)
     const from = path[0]?.from
-    if (!finger.at) return []
+    if (!finger.at) return null
     const vx = from ? finger.at.x - from.x : 0
     const vy = from ? finger.at.y - from.y : 0
     const isFresh = performance.now() - this.touchedAt < 1200
-    return [{ ...finger.at, vx, vy, strength: isFresh ? 1 : 0.35 }]
+    return { ...finger.at, vx, vy, strength: isFresh ? 1 : 0.35 }
   }
 
   /** One soft drop opens the pond, and a resting finger rings now and then. */

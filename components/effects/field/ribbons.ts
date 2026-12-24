@@ -11,10 +11,10 @@ const CORNERS = (PIECES + 1) * 2
 const VERTEX = `
 precision highp float;
 precision highp sampler2D;
-layout(location = 0) in vec4 a;
-layout(location = 1) in vec4 b;
-layout(location = 2) in vec4 c;
-layout(location = 3) in vec4 d;
+layout(location = 0) in vec3 a;
+layout(location = 1) in vec3 b;
+layout(location = 2) in vec3 c;
+layout(location = 3) in vec3 d;
 uniform sampler2D surface;
 uniform vec2 size;
 uniform float ratio;
@@ -35,9 +35,9 @@ vec3 seen(vec2 p) {
 void main() {
   float t = float(gl_VertexID / 2) / ${PIECES}.0;
   side = gl_VertexID % 2 == 0 ? -1.0 : 1.0;
-  if (b.w != c.w) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vec2 p0 = a.w == b.w ? a.xy : b.xy;
-  vec2 p3 = d.w == c.w ? d.xy : c.xy;
+  if (b.z != c.z) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 p0 = a.z == b.z ? a.xy : b.xy;
+  vec2 p3 = d.z == c.z ? d.xy : c.xy;
   vec3 bent = seen(curve(p0, b.xy, c.xy, p3, t));
   vec2 here = bent.xy;
   vec2 ahead = seen(curve(p0, b.xy, c.xy, p3, t + 0.12)).xy - here;

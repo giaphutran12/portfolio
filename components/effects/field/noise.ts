@@ -46,7 +46,6 @@ function shuffle(seed: number): number[] {
   return SHUFFLED.map((value, i) => value ^ ((i & 1 ? bits : bits >> 8) & 255))
 }
 
-/** The same seed always gives the same noise, about -1 to 1. */
 export function makeNoise(seed: number): Noise {
   const shuffled = shuffle(seed)
   const at = (place: number) => shuffled[place & 255] ?? 0
