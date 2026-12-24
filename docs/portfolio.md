@@ -138,7 +138,10 @@ The words: [dragon-glossary.md](dragon-glossary.md).
 |------|------|
 | `index.tsx`, `page/open-pond.ts` | Start and stop, food by click or tap. The code is only downloaded after the gold lines report real graphics (`field/signal.ts`). |
 | `page/loading-progress.ts` | `onKoiProgress(listener)`: how far loading is, 0 to 1. Reaches 1 at once for visitors who get no pond. |
-| `page/pond-life.ts` | Joins the world to the page: words, films, sections, what is wet, how much detail. Makes the falls section long while the pond is open. |
+| `page/pond-life.ts` | One frame: live through the ticks, read the page, draw, tell the gold lines. Also lays the page, and gives up detail on slow devices. |
+| `page/page-pieces.ts` | The words, thin lines, light sections and films of the page: where they are, and which of them the water bends now. |
+| `page/stirred-water.ts`, `page/river-view.ts` | What stirs the surface and which places stay wet; how much river and fall there is to see. |
+| `page/window-now.ts`, `page/feeding-taps.ts` | The window as one frame finds it, read once. Which clicks and taps are food. |
 | `world/world.ts` | The whole story, with no page in it, so tests can run it. An `activity` says what the animal is doing: `swim`, `scene`, `fly`, `home`. It holds the state and hands each part to the file below that owns it. |
 | `shared/water-effects.ts` | One tick, and what the world asks of the painter. |
 | `world/pilot.ts` | Flies the dragon over the page: cruise, dive, brake, stay in the window, off the people. |
@@ -162,12 +165,17 @@ The words: [dragon-glossary.md](dragon-glossary.md).
 | `eating/food-planner.ts` | How the dragon reaches food: it plans one approach, leaps at the end and never circles. All its distances are for a desktop and follow the size of the animal (`size`). The bite itself is `eating/chewing.ts`. |
 | `flying/empty-space.ts` | Where the page is empty, and how to stay there. |
 | `water/river.ts`, `water/water-strokes.ts`, `water/water-shaders.ts` | How fast the water runs, and its strokes, foam and spray. |
-| `water/pond.ts`, `water/pond-shaders.ts` | Puts it all on one canvas: the travelling wave, loose ink, bodies and their shadow. |
+| `water/stroke-tables.ts`, `water/flung-water.ts` | Where each stroke stands, and the drops and wind in the air, as plain numbers. No canvas in here. |
+| `water/passes.ts`, `water/shared-shaders.ts` | Every way to draw into a picture, and the shader functions that more than one shader uses. |
+| `water/pond.ts`, `water/pond-shaders.ts` | Puts it all on one canvas: water, ink, bodies and their shadow, words and films. |
+| `water/water-surface.ts`, `water/film-pictures.ts` | The travelling wave with the loose ink on it, and the copies of films and photos the card has. |
 | `water/lens.ts`, `water/lens-tubes.ts`, `water/lens-shaders.ts` | Bodies as solid lenses: two small maps of where the page is bent. |
 | `water/print-shaders.ts` | Words, thin lines, films and photos, seen through the lens, in whichever ink can be read. |
-| `page-parts/word-pictures.ts`, `page-parts/border-lines.ts` | Finds the text blocks and the thin lines of the page, and takes pictures of the text. |
+| `page-parts/find-words.ts`, `page-parts/border-lines.ts` | Finds the text blocks and the thin lines of the page. |
+| `page-parts/word-pictures.ts`, `page-parts/letter-pen.ts` | Takes pictures of the text, each letter where the page has it. |
+| `page-parts/under-water.ts` | Hides the real words and lines while the pond draws them. |
 | `drawing/graphics.ts`, `drawing/brush.ts` | Small WebGL helpers, and the brush: bristles and wet wash in one texture, worked out once. |
-| `page/frame-rate-judge.ts` | Watches frame times, asks for less detail, prints numbers. |
+| `page/frame-rate-judge.ts`, `page/motion-log.ts` | Watches frame times and asks for less detail; prints numbers when `pond-log` is on. |
 
 ### The change into the dragon
 
@@ -242,7 +250,8 @@ All sizes are in pixels of a sheet 2688 by 1520.
   second. A flick over the whole fall takes 1.4 s down, and about 2.7 s up: flying home,
   then the change backwards.
 - More than three windows in one tick is a link or a reload, not a wheel (`JUMP`).
-- Bodies are drawn between two ticks in pixels of the window, not of the page
+- Bodies are drawn between two ticks, but the window is at the last one. So they are
+  drawn in pixels of the window, not of the page
   (`ahead` in `water/pond.ts`), or they would shake at high speed.
 - `flying/scroll-dive.test.ts` flicks the wheel by 500 to 9000 px, down, up, and back.
 - The same seed gives the same life. Steps are fixed.
@@ -280,10 +289,16 @@ Three things bend the page. All are in page pixels and say where to look instead
   words. On its paint the letters take the colour of the ground (`print`); only
   scales within 2 px of a stroke make room.
 - Letters are drawn at twice the sharpness of the screen, and stand on the same
-  pixels as the browser's own (`layoutGrid` in `page-parts/word-pictures.ts`).
+  pixels as the browser's own (`layoutGrid` in `page-parts/letter-pen.ts`). Only a canvas inside the page draws them as thin
+  as the page does.
 - The ground of a light section is its real background colour, read from the page.
 - Films (two at a time) and photos (eight) are drawn into the canvas from their own
-  element, only where they are bent. A body covers them; they bend beside it.
+  element, only where they are bent. A body covers them; they bend beside it. A photo is
+  unpacked from its file: from the element, the browser would unpack it on the page's time.
+- A frame reads all of the page first and only then hides words and moves the canvas.
+  The other way round the browser lays the page out twice.
+- `COMPOSE` takes its derivatives before any early return: after one, the card can no
+  longer tell them.
 
 The two photos near the end (`components/ui/water-photo`) each have a hidden video
 that plays the photo itself.
@@ -307,7 +322,7 @@ food or a dive ends it at once. At "Let's connect" he plays with other cards
 speed. He never poses on them. Those words are a button: the contact links open under them, and the footer
 has the same list (`contactLinks`). Where its way crosses its own body the head
 rises over it (`flying/body-crossing.ts`). The two legs of a pair sit at one place and row together. Beyond
-the words it stays with the reader over the footer: `page/pond-life.ts` measures `floor`, where
+the words it stays with the reader over the footer: `page/page-layout.ts` measures `floor`, where
 the last picture begins, and `peopleIn`, the part of it that must stay free. Clicks
 in the footer never feed.
 
