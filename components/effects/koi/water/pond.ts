@@ -1,31 +1,40 @@
 import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import type { Painter } from '@/components/effects/koi/drawing/animal-painter'
-import { brushSurface } from '@/components/effects/koi/drawing/brush'
+import { brushSurface, SCREEN } from '@/components/effects/koi/drawing/brush'
 import {
-  dropSurface,
   type Mesh,
   makeStrip,
   makeSurface,
   Shader,
   type Surface,
-  sendCopies,
-  type Texture,
 } from '@/components/effects/koi/drawing/graphics'
 import type { BorderLine } from '@/components/effects/koi/page-parts/border-lines'
-import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Words } from '@/components/effects/koi/page-parts/find-words'
 import type { Box } from '@/components/effects/koi/shared/box'
 import type { DrawnFood } from '@/components/effects/koi/shared/food'
-import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { mix, rise } from '@/components/effects/koi/shared/numbers'
 
+import { type Film, FilmPictures, type Float, shapeOf } from './film-pictures'
 import { Lens } from './lens'
+import {
+  cellsOf,
+  drawBox,
+  drawScreen,
+  drawSpots,
+  dropSurfaces,
+  openPicture,
+  type Size,
+  startBlending,
+  stopBlending,
+} from './passes'
 import * as shaders from './pond-shaders'
 import * as prints from './print-shaders'
 import type { River } from './river'
 import { type FallView, Water } from './water-strokes'
+import { type Drip, type Push, WaterSurface } from './water-surface'
 
-const WAVE_CELL = 7
-const TRACE_CELL = 2.4
 const QUIET_CELL = 6
+const SHARPEST = { animals: 1.5, water: 1.25 } as const
 /** Paint is judged over so many page pixels, wider than one scale. */
 const BROAD = 9
 /** So near a stroke the scales leave room for it, in page pixels. */
@@ -34,22 +43,16 @@ const QUIET_BAND = 2
 const PAINTED = { small: 0.3, large: 0.4 } as const
 /** Share of the travelling wave that small and large letters follow. */
 const SWAY = { small: 1.2, large: 1.7 } as const
-/** Of a picture only what is beside a body is seen, so that bends more. */
-const PICTURE_BEND = 1.4
-/** Seconds a picture takes to give way, once the card has it. */
-const PICTURE_YIELDS = 0.5
-/** Small letters bend by this share, so a line at an edge can be read. */
-const SMALL_BEND = 0.5
-
-export interface Float extends Box {
-  corner: number
-}
-
-/** The light sections, as the shaders read them. */
-interface Paper {
-  readonly bands: Float32Array
-  readonly grounds: Float32Array
-}
+/**
+ * Small letters bend by this share, so a line at an edge can be read. Of a
+ * picture only what is beside a body is seen, so that bends more.
+ */
+const BEND = { small: 0.5, large: 1, picture: 1.4 } as const
+/** In the air it is farther off, so its shadow is too, and softer. */
+const SHADOW = {
+  swimming: { shade: [5, 9], shadeSoft: 2.6 },
+  flying: { shade: [9.125, 17.325], shadeSoft: 3.75 },
+} as const
 
 /** A light section: where it is, and its own colour, 0 to 1 each. */
 export interface Band {
@@ -58,33 +61,14 @@ export interface Band {
   ground: readonly [number, number, number]
 }
 
-/** A place that asks the water for quiet. Bodies are never dimmed. */
-export interface Calm extends Box {
-  /** How far around the box it still counts. */
-  soft: number
-}
-
 /** A thin line of the page, and where it is on the canvas. */
 export interface Line extends Box {
   paint: BorderLine['paint']
 }
 
-/** A film or a photo the surface bends, and where it is cut off. */
-export interface Film extends Float {
-  media: HTMLVideoElement | HTMLImageElement
-  /** Which part of the picture shows, 0 to 1 each way. */
-  lean: readonly [number, number]
-  /** They lie on the film. It is not drawn over them, but the body is. */
-  buttons: readonly Float[]
-}
-
-/** The last picture that was copied to the card, so none is copied twice. */
-interface FilmPicture {
-  texture: WebGLTexture
-  at: number
-  isWaiting: boolean
-  /** When it was first there to be bent, on the clock of the pond. */
-  since: number | null
+export interface Print {
+  words: Words
+  box: Box
 }
 
 export interface PondSize {
@@ -98,8 +82,7 @@ export interface Look {
   top: number
   /** The fall through the camera, or null where there is none. */
   fall: FallView | null
-  /** Height of the flyer above the page, 0 in the water. */
-  height: number
+  isFlying: boolean
   /** How much river there is behind the words, 0 to 1. */
   river: number
   /** Between the last two ticks. */
@@ -112,114 +95,123 @@ export interface Look {
   floats: readonly Float[]
   bands: readonly Band[]
   /** Boxes, in canvas pixels, where the water keeps quiet. */
-  quiet: readonly Calm[]
+  quiet: readonly Box[]
   /** Share of the loose ink that keeps away from words, 0 to 1. */
   tidy: number
   films: readonly Film[]
   rules: readonly Line[]
+  prints: readonly Print[]
 }
 
-/** A push on the surface: where, how wide, which way, how much outward. */
-export type Push = readonly [
-  x: number,
-  y: number,
-  reach: number,
-  fx: number,
-  fy: number,
-  bow: number,
+const middleAndHalf = ({ left, top, width, height }: Box) => [
+  left + width / 2,
+  top + height / 2,
+  width / 2,
+  height / 2,
 ]
-/** A drop of ink: where, how wide, how much. */
-export type Drip = readonly [x: number, y: number, reach: number, ink: number]
+
+const edgesOf = ({ left, top, width, height }: Box) => [
+  left,
+  top,
+  width,
+  height,
+]
+
+const listOf = (length: number, numbers: readonly number[]) =>
+  Float32Array.from({ length }, (_, i) => numbers[i] ?? 0)
+
+const holesOf = (floats: readonly Float[]) => ({
+  floats: listOf(shaders.MOST_FLOATS * 4, floats.flatMap(middleAndHalf)),
+  corners: listOf(
+    shaders.MOST_FLOATS,
+    floats.map(({ corner }) => corner)
+  ),
+})
+
+const paperOf = (bands: readonly Band[]) => ({
+  bands: listOf(
+    8,
+    bands.flatMap(({ start, end }) => [start, end])
+  ),
+  grounds: listOf(
+    12,
+    bands.flatMap(({ ground }) => ground)
+  ),
+})
+
+type SharedValues = ReturnType<Pond['sceneOf']>
 
 /** Draws the whole pond on one canvas over the page. */
 export class Pond {
   readonly gl: WebGL2RenderingContext
-  readonly water: Water
-  readonly lens: Lens
-  size: PondSize = { width: 1, height: 1, ratio: 1 }
   readonly brush: Surface
+  readonly water: Water
+  size: PondSize = { width: 1, height: 1, ratio: 1 }
   painter: Painter | null = null
-  private nothing: Surface
-  private waterPicture: Surface | null = null
-  private waves: [Surface, Surface] | null = null
-  private traces: [Surface, Surface] | null = null
-  private pushes: Surface | null = null
-  private quiet: Surface | null = null
-  private splats: Mesh
-  private empty: WebGLVertexArrayObject
-  private shader: Record<
-    | 'splat'
-    | 'wave'
-    | 'trace'
-    | 'quiet'
-    | 'compose'
-    | 'film'
-    | 'words'
-    | 'rule',
+  private readonly surface: WaterSurface
+  private readonly lens: Lens
+  private readonly pictures: FilmPictures
+  private readonly spots: Mesh
+  private readonly nothing: Surface
+  private readonly shader: Record<
+    'quiet' | 'compose' | 'film' | 'words' | 'rule',
     Shader
   >
-  filmPictures = new Map<Film['media'], FilmPicture>()
-  private clock = 0
+  private waterPicture: Surface
+  private quiet: Surface
 
   /** Starts all shaders. Nothing may be drawn before they are ready. */
   constructor(gl: WebGL2RenderingContext, river: River) {
     this.gl = gl
     this.brush = brushSurface(gl)
-    this.nothing = makeSurface(gl, 1, 1, 'bytes')
     this.water = new Water(gl, this.brush, river)
+    this.surface = new WaterSurface(gl, this.brush)
     this.lens = new Lens(gl)
-    this.splats = makeStrip(gl, 1)
-    const full = (fragment: string) => new Shader(gl, shaders.SCREEN, fragment)
+    this.pictures = new FilmPictures(gl)
+    this.spots = makeStrip(gl, 1)
+    this.nothing = makeSurface(gl, 1, 1, 'bytes')
+    this.waterPicture = makeSurface(gl, 1, 1, 'bytes')
+    this.quiet = makeSurface(gl, 1, 1, 'bytes')
     this.shader = {
-      splat: new Shader(gl, shaders.SPLAT_VERTEX, shaders.SPLAT_FRAGMENT),
-      wave: full(shaders.WAVE),
-      trace: full(shaders.TRACE),
       quiet: new Shader(gl, shaders.QUIET_VERTEX, shaders.QUIET_FRAGMENT),
-      compose: full(shaders.COMPOSE),
+      compose: new Shader(gl, SCREEN, shaders.COMPOSE),
       film: new Shader(gl, prints.BOX_VERTEX, prints.FILM),
       words: new Shader(gl, prints.BOX_VERTEX, prints.WORDS),
       rule: new Shader(gl, prints.BOX_VERTEX, prints.RULE),
     }
-    this.empty = gl.createVertexArray()
+  }
+
+  private get area(): Size {
+    return [this.size.width, this.size.height]
+  }
+
+  private pixelsAt(sharpest: number): Size {
+    const { width, height, ratio } = this.size
+    const sharpness = Math.min(sharpest, ratio)
+    return [Math.round(width * sharpness), Math.round(height * sharpness)]
   }
 
   resize(size: PondSize) {
-    const { gl } = this
+    const { gl, lens, painter, surface } = this
     this.size = size
-    const { canvas } = gl
-    const wide = Math.round(size.width * size.ratio)
-    const high = Math.round(size.height * size.ratio)
-    if (canvas.width !== wide) canvas.width = wide
-    if (canvas.height !== high) canvas.height = high
-    this.dropPictures()
-    const { width, height, ratio } = size
-    const fine = Math.min(1.5, ratio)
-    const plain = Math.min(1.25, ratio)
-    const cells = (cell: number) =>
-      [Math.ceil(width / cell), Math.ceil(height / cell)] as const
-    this.painter?.resize(
-      Math.round(width * fine),
-      Math.round(height * fine),
-      ratio > 1 ? 2 : 4
-    )
+    this.resizeCanvas()
+    dropSurfaces(gl, [this.waterPicture, this.quiet])
     this.waterPicture = makeSurface(
       gl,
-      Math.round(width * plain),
-      Math.round(height * plain),
+      ...this.pixelsAt(SHARPEST.water),
       'bytes'
     )
-    const pair = (cell: number, kind: 'halves' | 'pair') => {
-      const [wide, high] = cells(cell)
-      return [
-        makeSurface(gl, wide, high, kind),
-        makeSurface(gl, wide, high, kind),
-      ] as [Surface, Surface]
-    }
-    this.waves = pair(WAVE_CELL, 'halves')
-    this.traces = pair(TRACE_CELL, 'pair')
-    this.pushes = makeSurface(gl, ...cells(WAVE_CELL), 'halves')
-    this.quiet = makeSurface(gl, ...cells(QUIET_CELL), 'bytes')
-    this.lens.resize(width, height)
+    this.quiet = makeSurface(gl, ...cellsOf(this.area, QUIET_CELL), 'bytes')
+    painter?.resize(...this.pixelsAt(SHARPEST.animals), size.ratio > 1 ? 2 : 4)
+    surface.resize(this.area)
+    lens.resize(this.area)
+  }
+
+  private resizeCanvas() {
+    const { canvas } = this.gl
+    const [width, height] = this.pixelsAt(this.size.ratio)
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
   }
 
   record(
@@ -235,420 +227,116 @@ export class Pond {
   stir(
     pushes: readonly Push[],
     drips: readonly Drip[],
-    { top, shift, current }: { top: number; shift: number; current: number }
+    move: { top: number; shift: number; current: number }
   ) {
-    const { gl, waves, traces, size } = this
-    if (!(waves && traces && this.pushes)) return
-    this.clock += 1 / 60
-    this.splat(
-      this.pushes,
-      pushes.map(([x, y, reach, fx, fy, bow]) => [
-        x,
-        y - top,
-        reach,
-        0,
-        fx,
-        fy,
-        bow,
-        0,
-      ])
-    )
-    const [before, after] = waves
-    this.fill(after)
-    this.shader.wave.use({
-      before,
-      push: this.pushes,
-      texel: [1 / before.width, 1 / before.height],
-      shift: shift / size.height,
-    })
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-    waves.reverse()
-
-    this.splat(
-      this.pushes,
-      drips.map(([x, y, reach, ink]) => [
-        x,
-        y - top,
-        Math.max(reach, WAVE_CELL * 0.8),
-        0,
-        0,
-        0,
-        0,
-        ink,
-      ])
-    )
-    const [old, fresh] = traces
-    this.fill(fresh)
-    this.shader.trace.use({
-      before: old,
-      waves: waves[0],
-      drops: this.pushes,
-      brush: this.brush,
-      size: [size.width, size.height],
-      texel: [1 / old.width, 1 / old.height],
-      shift: shift / size.height,
-      clock: this.clock,
-      fall: current / 60,
-    })
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-    traces.reverse()
-    this.lens.close(top, shift)
+    this.surface.stir(pushes, drips, { ...move, clock: this.water.clock })
+    this.lens.close(move.top, move.shift)
   }
 
-  private fill({ frame, width, height }: Surface) {
+  draw(figures: readonly AnimalBody[], look: Look) {
     const { gl } = this
-    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
-    gl.viewport(0, 0, width, height)
-    gl.disable(gl.BLEND)
-    gl.disable(gl.DEPTH_TEST)
-    gl.bindVertexArray(this.empty)
-  }
-
-  private splat(target: Surface, rows: number[][]) {
-    const { gl, size } = this
-    this.fill(target)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    if (rows.length === 0) return
-    sendCopies(gl, this.splats, rows.flat())
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE)
-    this.shader.splat.use({ size: [size.width, size.height] })
-    gl.bindVertexArray(this.splats.array)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rows.length)
-    gl.disable(gl.BLEND)
-  }
-
-  draw(
-    figures: readonly AnimalBody[],
-    look: Look,
-    words: readonly Words[],
-    boxes: readonly Box[]
-  ) {
-    const { gl, painter, size } = this
-    const bands = new Float32Array(8)
-    const grounds = new Float32Array(12)
-    for (const [i, { start, end, ground }] of look.bands
-      .slice(0, 4)
-      .entries()) {
-      bands.set([start, end], i * 2)
-      grounds.set(ground, i * 3)
-    }
-    const paper: Paper = { bands, grounds }
-    const view = [size.width, size.height] as const
+    this.pictures.keepOnly(look.films)
     /** The bodies and the bend they make in the words move as one. */
     const top = look.top - look.ahead
-    painter?.draw(figures, { size: view, top }, look.share)
-    this.paintWater(look)
-    this.hush(look.quiet)
+    this.painter?.draw(figures, { size: this.area, top }, look.share)
+    openPicture(gl, this.waterPicture)
+    this.water.draw({ size: this.area, top: look.top }, look.river, look.fall)
+    this.markQuiet(look.quiet)
     this.lens.draw(top, look.share)
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.viewport(0, 0, gl.canvas.width, gl.canvas.height)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.disable(gl.DEPTH_TEST)
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.bindVertexArray(this.empty)
-    for (const film of look.films) this.bendFilm(film, look, paper)
-    this.compose(look, paper)
-    this.print(look, paper, words, boxes)
-    gl.disable(gl.BLEND)
+    const scene = this.sceneOf(look)
+    openPicture(gl, null)
+    startBlending(gl, 'over')
+    for (const film of look.films) this.drawFilm(film, scene)
+    drawScreen(gl, this.shader.compose, scene)
+    for (const line of look.rules) this.drawLine(line, scene)
+    for (const print of look.prints) this.drawWords(print, scene)
+    stopBlending(gl)
   }
 
-  /** Where the page is bent: by round skins, close by, and by the wave. */
-  private get maps() {
-    const { waves, lens } = this
-    return waves && lens.maps ? { ...lens.maps, waves: waves[0] } : null
+  private markQuiet(boxes: readonly Box[]) {
+    const { gl, quiet, spots: mesh, area: size } = this
+    const { quiet: shader } = this.shader
+    const rows = boxes.map((box) => [...middleAndHalf(box), 0, 0, 0, 0])
+    drawSpots(gl, quiet, 'strongest', { mesh, shader, size }, rows)
   }
 
-  private get ink(): Texture {
-    return this.painter?.picture ?? this.nothing
-  }
-
-  private paintWater(look: Look) {
-    const { gl, waterPicture, size } = this
-    if (!waterPicture) return
-    this.fill(waterPicture)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    this.water.draw(
-      { size: [size.width, size.height], top: look.top },
-      look.river,
-      look.fall
-    )
-  }
-
-  private hush(boxes: readonly Calm[]) {
-    const { gl, quiet, size } = this
-    if (!quiet) return
-    this.fill(quiet)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    if (boxes.length === 0) return
-    sendCopies(
-      gl,
-      this.splats,
-      boxes.flatMap(({ left, top, width, height, soft }) => [
-        left + width / 2,
-        top + height / 2,
-        width / 2,
-        height / 2,
-        soft,
-        1,
-        0,
-        0,
-      ])
-    )
-    gl.enable(gl.BLEND)
-    gl.blendEquation(gl.MAX)
-    this.shader.quiet.use({ size: [size.width, size.height] })
-    gl.bindVertexArray(this.splats.array)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, boxes.length)
-    gl.blendEquation(gl.FUNC_ADD)
-    gl.disable(gl.BLEND)
-  }
-
-  private holes(floats: readonly Float[]) {
-    const boxes = new Float32Array(shaders.MOST_FLOATS * 4)
-    const corners = new Float32Array(shaders.MOST_FLOATS)
-    for (const [i, box] of floats.slice(0, shaders.MOST_FLOATS).entries()) {
-      boxes.set(
-        [
-          box.left + box.width / 2,
-          box.top + box.height / 2,
-          box.width / 2,
-          box.height / 2,
-        ],
-        i * 4
-      )
-      corners[i] = box.corner
-    }
-    return { floats: boxes, corners }
-  }
-
-  private compose(look: Look, paper: Paper) {
-    const { gl, waterPicture, traces, waves, quiet, brush, size } = this
-    if (!(waterPicture && traces && waves && quiet)) return
-    this.shader.compose.use({
-      ink: this.ink,
-      water: waterPicture,
-      trace: traces[0],
-      waves: waves[0],
-      quiet,
-      brush,
-      size: [size.width, size.height],
-      top: look.top,
-      ...paper,
-      ...this.holes(look.floats),
-      clock: this.clock,
-      tidy: look.tidy,
-      ...shadowOf(look),
-    })
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-  }
-
-  private newFilm(media: Film['media']): FilmPicture {
-    const { gl } = this
-    const picture: FilmPicture = {
-      texture: gl.createTexture(),
-      at: -1,
-      isWaiting: false,
-      since: null,
-    }
-    this.filmPictures.set(media, picture)
-    gl.bindTexture(gl.TEXTURE_2D, picture.texture)
-    for (const [name, value] of [
-      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
-      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-    ] as const) {
-      gl.texParameteri(gl.TEXTURE_2D, name, value)
-    }
-    return picture
-  }
-
-  /** A photo is unpacked away from the page, then copied once. */
-  private async fetchPhoto(
-    image: HTMLImageElement,
-    picture: FilmPicture,
-    wide: number
-  ) {
-    picture.isWaiting = true
-    const share = Math.min(1, wide / image.naturalWidth)
-    /** From the file, not from the element: that would unpack it right here. */
-    const file = await (await fetch(image.currentSrc)).blob()
-    const bitmap = await createImageBitmap(file, {
-      resizeWidth: Math.max(1, Math.round(image.naturalWidth * share)),
-      resizeHeight: Math.max(1, Math.round(image.naturalHeight * share)),
-      resizeQuality: 'high',
-    })
-    const { gl } = this
-    if (this.filmPictures.get(image) === picture && !gl.isContextLost()) {
-      gl.activeTexture(gl.TEXTURE0)
-      gl.bindTexture(gl.TEXTURE_2D, picture.texture)
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        bitmap
-      )
-      picture.at = 0
-    }
-    bitmap.close()
-  }
-
-  /** Copies what plays right now. False while there is nothing to show yet. */
-  private refresh(film: Film, picture: FilmPicture): boolean {
-    const { gl, size } = this
-    const { media } = film
-    if (media instanceof HTMLImageElement) {
-      if (!picture.isWaiting) {
-        this.fetchPhoto(media, picture, film.width * size.ratio * 1.3).catch(
-          (error: unknown) => {
-            const reason = error instanceof Error ? error.message : 'unknown'
-            console.warn(`[koi] a photo cannot bend: ${reason}`)
-          }
-        )
-      }
-      return picture.at >= 0
-    }
-    if (media.readyState < 2 || !media.videoWidth) return picture.at >= 0
-    if (picture.at !== media.currentTime) {
-      picture.at = media.currentTime
-      gl.activeTexture(gl.TEXTURE0)
-      gl.bindTexture(gl.TEXTURE_2D, picture.texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, media)
-    }
-    return true
-  }
-
-  private bendFilm(film: Film, look: Look, paper: Paper) {
-    const { gl, size } = this
-    const { maps } = this
-    const { media } = film
-    if (!maps) return
-    const picture = this.filmPictures.get(media) ?? this.newFilm(media)
-    if (!this.refresh(film, picture)) return
-    picture.since ??= this.clock
-    const yields = rise(0, PICTURE_YIELDS, this.clock - picture.since)
-    const isPhoto = media instanceof HTMLImageElement
-    const wide = isPhoto
-      ? media.naturalWidth / media.naturalHeight
-      : media.videoWidth / media.videoHeight
-    const frame = film.width / film.height
-    this.shader.film.use({
-      film: { texture: picture.texture, width: 1, height: 1 },
-      ...maps,
-      ...this.holes(film.buttons),
-      size: [size.width, size.height],
+  private sceneOf({ top, tidy, bands, floats, isFlying }: Look) {
+    const { size, surface } = this
+    return {
+      ...this.lens.maps,
+      waves: surface.waves,
+      trace: surface.trace,
+      ink: this.painter?.picture ?? this.nothing,
+      water: this.waterPicture,
+      quiet: this.quiet,
+      brush: this.brush,
+      clock: this.water.clock,
+      size: this.area,
       ratio: size.ratio,
-      top: look.top,
-      ...paper,
-      box: [film.left, film.top, film.width, film.height],
+      top,
+      tidy,
+      broad: Math.log2(BROAD * Math.min(SHARPEST.animals, size.ratio)),
+      ...paperOf(bands),
+      ...holesOf(floats),
+      ...(isFlying ? SHADOW.flying : SHADOW.swimming),
+    }
+  }
+
+  private drawFilm(film: Film, scene: SharedValues) {
+    const picture = this.pictures.read(film, scene)
+    if (!picture) return
+    const { texture, yields } = picture
+    const shape = shapeOf(film.media)
+    const frame = film.width / film.height
+    drawBox(this.gl, this.shader.film, {
+      ...scene,
+      ...holesOf(film.buttons),
+      film: { texture, width: 1, height: 1 },
+      box: edgesOf(film),
       room: prints.ROOM,
-      crop: wide > frame ? [frame / wide, 1] : [1, wide / frame],
+      crop: shape > frame ? [frame / shape, 1] : [1, shape / frame],
       lean: film.lean,
       corner: film.corner,
-      bend: PICTURE_BEND * yields,
+      bend: BEND.picture * yields,
       sway: SWAY.small * yields,
     })
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
-  /** Lets go of pictures of films and photos that are no longer bent. */
-  forgetFilms(kept: ReadonlySet<Film['media']>) {
-    for (const [media, { texture }] of this.filmPictures) {
-      if (kept.has(media)) continue
-      this.gl.deleteTexture(texture)
-      this.filmPictures.delete(media)
-    }
+  private drawLine(line: Line, scene: SharedValues) {
+    drawBox(this.gl, this.shader.rule, {
+      ...scene,
+      box: edgesOf(line),
+      room: prints.ROOM,
+      least: PAINTED.large,
+      paint: line.paint,
+    })
   }
 
-  /** Words and thin lines, over everything, in whichever ink can be read. */
-  private print(
-    look: Look,
-    paper: Paper,
-    words: readonly Words[],
-    boxes: readonly Box[]
-  ) {
-    const { gl, traces, size, maps } = this
-    if (!(traces && maps)) return
-    const same = {
-      ...maps,
-      ink: this.ink,
-      trace: traces[0],
-      brush: this.brush,
-      clock: this.clock,
-      size: [size.width, size.height],
-      ratio: size.ratio,
-      top: look.top,
-      ...paper,
-      broad: Math.log2(BROAD * Math.min(1.5, size.ratio)),
-      ...this.holes(look.floats),
-      ...shadowOf(look),
-    } as const
-    for (const { left, top, width, height, paint } of look.rules) {
-      this.shader.rule.use({
-        ...same,
-        box: [left, top, width, height],
-        room: prints.ROOM,
-        least: PAINTED.large,
-        paint,
-      })
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    }
-    for (const [i, block] of words.entries()) {
-      const box = boxes[i]
-      if (!(box && block.texture)) continue
-      const large = rise(20, 60, block.fontSize)
-      this.shader.words.use({
-        ...same,
-        words: { texture: block.texture, width: 1, height: 1 },
-        box: [box.left, box.top, box.width, box.height],
-        room: 0,
-        least: mix(PAINTED.small, PAINTED.large, large),
-        bend: mix(SMALL_BEND, 1, large),
-        sway: mix(SWAY.small, SWAY.large, large),
-        halo: Math.log2(block.density * QUIET_BAND),
-      })
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    }
-  }
-
-  private dropPictures() {
-    const { gl } = this
-    for (const picture of [
-      this.waterPicture,
-      this.pushes,
-      this.quiet,
-      ...(this.waves ?? []),
-      ...(this.traces ?? []),
-    ]) {
-      if (picture) dropSurface(gl, picture)
-    }
+  /** Words lie over everything, in whichever ink can be read. */
+  private drawWords({ words, box }: Print, scene: SharedValues) {
+    const { texture, fontSize, density } = words
+    if (!texture) return
+    const large = rise(20, 60, fontSize)
+    drawBox(this.gl, this.shader.words, {
+      ...scene,
+      words: { texture, width: 1, height: 1 },
+      box: edgesOf(box),
+      room: 0,
+      least: mix(PAINTED.small, PAINTED.large, large),
+      bend: mix(BEND.small, BEND.large, large),
+      sway: mix(SWAY.small, SWAY.large, large),
+      halo: Math.log2(density * QUIET_BAND),
+    })
   }
 
   drop() {
     const { gl } = this
-    this.dropPictures()
-    this.forgetFilms(new Set())
+    dropSurfaces(gl, [this.waterPicture, this.quiet, this.nothing])
+    this.surface.drop()
+    this.pictures.keepOnly([])
     this.painter?.drop()
     this.lens.drop()
-    dropSurface(gl, this.nothing)
     gl.getExtension('WEBGL_lose_context')?.loseContext()
-  }
-}
-
-/** The higher it flies, the farther off and the softer its shadow. */
-function shadowOf({ height }: Look) {
-  const high = clamp(height / 400, -0.2, 2)
-  return {
-    shade: [mix(5, 60, high * 0.5), mix(9, 120, high * 0.5)],
-    shadeSoft: height === 0 ? 2.6 : mix(3.6, 4.6, clamp(high)),
   }
 }

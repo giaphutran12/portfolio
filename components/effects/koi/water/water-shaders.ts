@@ -1,11 +1,24 @@
 /** The water, with the same brush as the fish: white strokes, or nothing. */
 
-const TO_CANVAS = `
+import { ON_CANVAS } from './shared-shaders'
+
+const COPY = `
+layout(location = 0) in vec2 grid;
+layout(location = 1) in vec4 who;
+layout(location = 2) in vec4 how;
 uniform vec2 size;
 uniform float top;
-vec4 toCanvas(vec2 spot) {
-  vec2 share = vec2(spot.x, spot.y - top) / size;
-  return vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, 0.0, 1.0);
+out vec2 place;
+${ON_CANVAS}
+vec4 toCanvas(vec2 spot) { return onCanvas(spot - vec2(0.0, top), size); }`
+
+const PAINT = `
+in vec2 place;
+uniform sampler2D brush;
+out vec4 color;
+void paint(float a) {
+  if (a < 0.01) discard;
+  color = vec4(1.0, 0.0, 0.0, 1.0) * a;
 }`
 
 /** From the sheet the rail is drawn on to the page, through the camera. */
@@ -15,18 +28,13 @@ uniform vec2 origin;
 vec2 seen(vec2 spot) { return origin + (spot - shot.xy) * shot.z; }`
 
 /** Strands of the river before the fall. They run down both sides. */
-export const STRAND_VERTEX = `
-layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 who;
-layout(location = 2) in vec4 how;
+const STRAND_VERTEX = `
+${COPY}
 uniform float run;
 uniform vec2 mouth;
 uniform float strength;
-out vec2 place;
 out float cover;
-flat out float seed;
-flat out float wide;
-${TO_CANVAS}
+flat out float seed, wide;
 vec2 riverAt(float back) {
   float tall = size.y * 1.8;
   float at = who.y * tall + run * mix(0.72, 1.2, who.w);
@@ -49,35 +57,25 @@ void main() {
   gl_Position = toCanvas(spot);
 }`
 
-export const STRAND_FRAGMENT = `
-in vec2 place;
+const STRAND_FRAGMENT = `
+${PAINT}
 in float cover;
-flat in float seed;
-flat in float wide;
-uniform sampler2D brush;
-out vec4 color;
+flat in float seed, wide;
 void main() {
   float t = place.x, side = place.y;
   vec4 hair = texture(brush, vec2(t * 0.42 + seed * 5.3, side * wide * 0.0046 + seed * 3.7));
   float rim = 1.0 - smoothstep(0.55, 1.0, abs(side) + (hair.r - 0.5) * 0.7);
   float load = mix(1.0, 0.12, smoothstep(0.1, 1.0, t));
   float dry = smoothstep(0.46, 0.54, hair.r * 0.72 + load * 0.46 - (1.0 - min(cover, 1.0)) * 0.55);
-  float a = rim * dry * smoothstep(0.12, 0.20, cover - hair.r * 0.2);
-  if (a < 0.01) discard;
-  color = vec4(1.0, 0.0, 0.0, 1.0) * a;
+  paint(rim * dry * smoothstep(0.12, 0.20, cover - hair.r * 0.2));
 }`
 
 /** The fall: a few long strokes of a very large dry brush. */
-export const STROKE_VERTEX = `
-layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 who;
-layout(location = 2) in vec4 how;
-out vec2 place;
-out float high;
-out float page;
+const FALL_VERTEX = `
+${COPY}
+out float high, page;
 flat out vec4 own;
 flat out float half_;
-${TO_CANVAS}
 ${CAMERA}
 void main() {
   float t = grid.x;
@@ -91,17 +89,13 @@ void main() {
   gl_Position = toCanvas(seen(spot));
 }`
 
-export const STROKE_FRAGMENT = `
-in vec2 place;
-in float high;
-in float page;
+const FALL_FRAGMENT = `
+${PAINT}
+in float high, page;
 uniform float roof;
 flat in vec4 own;
 flat in float half_;
-uniform sampler2D brush;
-uniform float clock;
-uniform float dry;
-out vec4 color;
+uniform float clock, dry;
 void main() {
   float seed = own.x, load = own.z;
   float fallen = high / 92.0 - clock * own.y * 2.1;
@@ -118,24 +112,16 @@ void main() {
   float ends = smoothstep(0.0, 0.20, place.x + (hair - 0.5) * 0.30) * smoothstep(1.0, 0.90, place.x + (hair - 0.5) * 0.16);
   ends *= smoothstep(0.0, 280.0, page - roof + (hair - 0.5) * 260.0);
   float wet = load + min(edge, 0.70) * 1.35 + (surge - 0.5) * 1.5 + (gap - 0.52) * 1.5 - (1.0 - ends) * 1.7 - dry * 1.6;
-  float a = smoothstep(0.0, 0.05, wet + hair * 1.9 - 1.72);
-  if (a < 0.01) discard;
-  color = vec4(1.0, 0.0, 0.0, 1.0) * a;
+  paint(smoothstep(0.0, 0.05, wet + hair * 1.9 - 1.72));
 }`
 
 /** Spray at the foot: strokes flung up and out, and drops, over and over. */
-export const SPRAY_VERTEX = `
-layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 who;
-layout(location = 2) in vec4 how;
-uniform float clock;
-uniform float dry;
-out vec2 place;
+const SPRAY_VERTEX = `
+${COPY}
+uniform float clock, dry;
 flat out float seed;
 out float low;
-flat out float share_;
-flat out float wide;
-${TO_CANVAS}
+flat out float share_, wide;
 ${CAMERA}
 float chance(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
 vec2 flung(vec2 from, float way, float force, float now) {
@@ -165,33 +151,25 @@ void main() {
   gl_Position = dry > 0.9 ? vec4(2.0, 2.0, 2.0, 1.0) : toCanvas(seen(spot));
 }`
 
-export const SPRAY_FRAGMENT = `
-in vec2 place;
+const SPRAY_FRAGMENT = `
+${PAINT}
 flat in float seed;
 in float low;
-flat in float share_;
-flat in float wide;
-uniform sampler2D brush;
+flat in float share_, wide;
 uniform float dry;
-out vec4 color;
 void main() {
   float t = place.x, side = place.y;
   vec4 hair = texture(brush, vec2(t * 0.30 + seed * 5.0, side * wide * 0.09 + seed * 2.1));
   float rim = 1.0 - smoothstep(0.62, 0.80, abs(side) + (hair.r - 0.5) * 1.5);
   float left = smoothstep(1.0, 0.72, share_ + (hair.r - 0.5) * 0.4) * smoothstep(0.0, 0.06, share_);
   float a = rim * smoothstep(0.42, 0.48, hair.r + 0.55 * left - 0.32 * t) * step(0.05, left) * (1.0 - dry);
-  if (a < 0.01 || low + (hair.r - 0.5) * 9.0 > 9.0) discard;
-  color = vec4(1.0, 0.0, 0.0, 1.0) * a;
+  paint(low + (hair.r - 0.5) * 9.0 > 9.0 ? 0.0 : a);
 }`
 
 /** The white, churning mass the strokes land in. */
-export const FOAM_VERTEX = `
-layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 who;
-layout(location = 2) in vec4 how;
-out vec2 place;
+const FOAM_VERTEX = `
+${COPY}
 flat out float seed;
-${TO_CANVAS}
 ${CAMERA}
 void main() {
   place = vec2(grid.x * 2.0 - 1.0, grid.y);
@@ -199,13 +177,10 @@ void main() {
   gl_Position = toCanvas(seen(who.xy + place * who.zw));
 }`
 
-export const FOAM_FRAGMENT = `
-in vec2 place;
+const FOAM_FRAGMENT = `
+${PAINT}
 flat in float seed;
-uniform sampler2D brush;
-uniform float clock;
-uniform float dry;
-out vec4 color;
+uniform float clock, dry;
 void main() {
   vec2 roll = vec2(seed * 3.0 + clock * 0.03, seed + clock * 0.09);
   float big = textureLod(brush, place * vec2(0.42, 0.14) + roll, 3.2).g;
@@ -216,50 +191,36 @@ void main() {
   under *= place.y > 0.0 ? 1.0 : mix(2.6, 0.62, smoothstep(0.36, 0.66, tongue));
   float mass = 0.86 - length(vec2(place.x, under)) + (big - 0.5) * 1.25 + (mid - 0.5) * 0.9 + (bits - 0.5) * 0.5;
   mass -= smoothstep(0.78, 1.0, max(abs(place.x), abs(place.y))) * 1.4 + dry * 1.6;
-  float a = smoothstep(0.30, 0.34, mass) * smoothstep(0.30, 0.36, mid + (big - 0.5) * 0.6 + 0.04);
-  if (a < 0.01) discard;
-  color = vec4(1.0, 0.0, 0.0, 1.0) * a;
+  paint(smoothstep(0.30, 0.34, mass) * smoothstep(0.30, 0.36, mid + (big - 0.5) * 0.6 + 0.04));
 }`
 
 /** Drops and strokes of wind that stand on their own. */
-export const MARK_VERTEX = `
-layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 spot;
-layout(location = 2) in vec4 look;
-out vec2 place;
+const MARK_VERTEX = `
+${COPY}
 flat out vec4 kind;
-${TO_CANVAS}
 void main() {
-  float c = cos(spot.z), s = sin(spot.z);
+  float c = cos(who.z), s = sin(who.z);
   vec2 at = vec2(grid.x * 2.0 - 1.0, grid.y);
-  vec2 off = vec2(at.x * spot.w, at.y * look.x);
+  vec2 off = vec2(at.x * who.w, at.y * how.x);
   place = at;
-  kind = look;
-  gl_Position = toCanvas(spot.xy + vec2(off.x * c - off.y * s, off.x * s + off.y * c));
+  kind = how;
+  gl_Position = toCanvas(who.xy + vec2(off.x * c - off.y * s, off.x * s + off.y * c));
 }`
 
-export const MARK_FRAGMENT = `
-in vec2 place;
+const MARK_FRAGMENT = `
+${PAINT}
 flat in vec4 kind;
-uniform sampler2D brush;
-out vec4 color;
 void main() {
   float seed = fract(kind.y * 7.31);
   float t = place.x * 0.5 + 0.5;
   vec4 hair = texture(brush, vec2(t * 0.42 + seed * 5.0, place.y * kind.x * 0.0052 + seed));
   float taper = smoothstep(-0.05, 0.16, t) * smoothstep(1.05, 0.62, t);
   float rim = 1.0 - smoothstep(0.5, 0.9, abs(place.y) / max(taper, 0.05) + (hair.r - 0.5) * 0.8);
-  float a = rim * smoothstep(0.40, 0.48, hair.r + 0.62 - t * 0.55) * kind.z;
-  if (a < 0.01) discard;
-  color = vec4(1.0, 0.0, 0.0, 1.0) * a;
+  paint(rim * smoothstep(0.40, 0.48, hair.r + 0.62 - t * 0.55) * kind.z);
 }`
 
-export const PAPER = `
-uniform vec2 bands[4];
-float paperAt(float y) {
-  float paper = 0.0;
-  for (int i = 0; i < 4; i++) {
-    paper = max(paper, clamp(y - bands[i].x + 0.5, 0.0, 1.0) * clamp(bands[i].y - y + 0.5, 0.0, 1.0));
-  }
-  return paper;
-}`
+export const STRAND = [STRAND_VERTEX, STRAND_FRAGMENT] as const
+export const FALL = [FALL_VERTEX, FALL_FRAGMENT] as const
+export const SPRAY = [SPRAY_VERTEX, SPRAY_FRAGMENT] as const
+export const FOAM = [FOAM_VERTEX, FOAM_FRAGMENT] as const
+export const MARK = [MARK_VERTEX, MARK_FRAGMENT] as const

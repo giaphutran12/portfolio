@@ -4,7 +4,7 @@
  */
 import { LENS } from './lens-shaders'
 import { FLOATS, INKS, SHADE, WISPS } from './pond-shaders'
-import { PAPER } from './water-shaders'
+import { ON_CANVAS, PAPER } from './shared-shaders'
 
 /** Page pixels round a film or a line in which it may still be bent. */
 export const ROOM = 56
@@ -13,13 +13,13 @@ export const BOX_VERTEX = `
 uniform vec2 size;
 uniform vec4 box;
 uniform float room;
-out vec2 place;
-out vec2 local;
+out vec2 place, local;
+${ON_CANVAS}
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   place = box.xy - room + corner * (box.zw + room * 2.0);
   local = (place - box.xy) / box.zw;
-  gl_Position = vec4(place / size * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+  gl_Position = onCanvas(place, size);
 }`
 
 /**
@@ -29,15 +29,9 @@ void main() {
  * left out right under a stroke, so nothing crosses it.
  */
 const PRINT = `
-uniform sampler2D ink;
-uniform sampler2D trace;
-uniform sampler2D brush;
+uniform sampler2D ink, trace, brush;
 uniform vec2 size;
-uniform float ratio;
-uniform float top;
-uniform float clock;
-uniform float broad;
-uniform float least;
+uniform float ratio, top, clock, broad, least;
 ${PAPER}
 ${FLOATS}
 ${INKS}
@@ -46,10 +40,7 @@ ${SHADE}
 ${LENS}
 float paintedAt(vec2 uv) {
   vec2 cell = exp2(broad) * 0.5 / vec2(textureSize(ink, 0));
-  vec4 sum = textureLod(ink, uv + cell * vec2(1.0, 0.4), broad)
-    + textureLod(ink, uv + cell * vec2(-0.4, 1.0), broad)
-    + textureLod(ink, uv + cell * vec2(-1.0, -0.4), broad)
-    + textureLod(ink, uv + cell * vec2(0.4, -1.0), broad);
+  vec4 sum = spreadAt(ink, uv, cell, broad);
   return (sum.r + sum.g) / max(sum.a, 0.02);
 }
 /** Whether a letter here lies on a body, and whether on its paint. */
@@ -81,13 +72,10 @@ vec4 print(vec2 place, vec2 uv, vec2 body, vec3 own, float letter, float near) {
 }`
 
 export const WORDS = `
-in vec2 place;
-in vec2 local;
+in vec2 place, local;
 uniform sampler2D words;
 uniform vec4 box;
-uniform float halo;
-uniform float bend;
-uniform float sway;
+uniform float halo, bend, sway;
 out vec4 color;
 ${PRINT}
 void main() {
@@ -107,9 +95,7 @@ void main() {
 /** A thin line of the page, worked out for every pixel, so it stays sharp. */
 export const RULE = `
 in vec2 place;
-in vec2 local;
-uniform vec4 box;
-uniform vec4 paint;
+uniform vec4 box, paint;
 out vec4 color;
 ${PRINT}
 float between_(float at, float low, float high) {
@@ -134,25 +120,19 @@ void main() {
  */
 export const FILM = `
 in vec2 place;
-in vec2 local;
 uniform sampler2D film;
 uniform vec2 size;
-uniform float ratio;
-uniform float top;
+uniform float ratio, top;
 uniform vec4 box;
-uniform vec2 crop;
-uniform vec2 lean;
-uniform float corner;
-uniform float bend;
-uniform float sway;
+uniform vec2 crop, lean;
+uniform float corner, bend, sway;
 out vec4 color;
 ${PAPER}
 ${INKS}
 ${LENS}
 ${FLOATS}
 float insideAt(vec2 spot) {
-  vec2 q = abs(spot - box.xy - box.zw * 0.5) - box.zw * 0.5 + corner;
-  float far = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
+  float far = outsideOf(spot, box.xy + box.zw * 0.5, box.zw * 0.5, corner);
   return clamp(0.5 - far * ratio, 0.0, 1.0);
 }
 void main() {

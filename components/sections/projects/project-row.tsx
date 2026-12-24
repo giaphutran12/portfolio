@@ -21,7 +21,6 @@ export function ProjectRow({ project, isSmall = false }: ProjectRowProps) {
       video={media.video}
       poster={media.poster}
       hasSound={media.hasSound}
-      pushesField={!isSmall}
       isCompact={isSmall}
       sizes={
         isSmall

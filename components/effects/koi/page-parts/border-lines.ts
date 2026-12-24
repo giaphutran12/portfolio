@@ -1,16 +1,15 @@
 import type { Box } from '@/components/effects/koi/shared/box'
+import { snapTo } from './screen-pixels'
+import type { Drawn } from './under-water'
 
-const UNDER_LENS = 'data-under-lens'
 type Edge = 'Top' | 'Bottom'
 
 /** One thin line of the page: the upper or lower border of an element. */
-export interface BorderLine {
-  element: HTMLElement
+export interface BorderLine extends Drawn {
   edge: Edge
   thick: number
   /** Red, green, blue and how much covers, 0 to 1. */
   paint: readonly [number, number, number, number]
-  isUnder: boolean
 }
 
 /** Reads `rgb(1, 2, 3)` and `rgba(1, 2, 3, 0.4)`, as styles are given back. */
@@ -34,7 +33,8 @@ export function findBorderLines(root: HTMLElement): BorderLine[] {
       const thick = Number.parseFloat(style[`border${edge}Width`])
       const paint = paintOf(style[`border${edge}Color`])
       if (thick > 0 && style[`border${edge}Style`] === 'solid' && paint) {
-        rules.push({ element, edge, thick, paint, isUnder: false })
+        const mark = `data-under-lens-${edge.toLowerCase()}`
+        rules.push({ element, edge, thick, paint, mark, isUnder: false })
       }
     }
   }
@@ -42,24 +42,16 @@ export function findBorderLines(root: HTMLElement): BorderLine[] {
 }
 
 /** Where the line is in the window, on whole pixels of the screen. */
-export function borderLineBox({ element, edge, thick }: BorderLine): Box {
+export function borderLineBox(
+  { element, edge, thick }: BorderLine,
+  pixelRatio: number
+): Box {
   const { left, top, bottom, width } = element.getBoundingClientRect()
-  const ratio = window.devicePixelRatio
   const at = edge === 'Top' ? top : bottom - thick
   return {
     left,
-    top: Math.round(at * ratio) / ratio,
+    top: snapTo(at, pixelRatio),
     width,
     height: thick,
   }
-}
-
-/** Hides the real line while the pond draws it, and shows it again after. */
-export function putUnder(rule: BorderLine, isUnder: boolean) {
-  if (rule.isUnder === isUnder) return
-  rule.isUnder = isUnder
-  const { element, edge } = rule
-  const name = `${UNDER_LENS}-${edge.toLowerCase()}`
-  if (isUnder) element.setAttribute(name, '')
-  else element.removeAttribute(name)
 }

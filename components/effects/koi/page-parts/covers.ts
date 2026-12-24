@@ -17,13 +17,13 @@ export class Covers {
   }
 
   /** Looks where they are now. Once for every picture. */
-  look() {
+  look(windowHeight: number) {
     this.boxes = this.found
       .map((lid) => {
         const { top, bottom } = lid.getBoundingClientRect()
         return { lid, top, bottom }
       })
-      .filter(({ top, bottom }) => bottom > 0 && top < window.innerHeight)
+      .filter(({ top, bottom }) => bottom > 0 && top < windowHeight)
   }
 
   /** True for something that is at least partly behind a headline. */

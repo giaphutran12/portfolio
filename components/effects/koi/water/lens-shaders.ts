@@ -12,6 +12,8 @@
  * anywhere, and closes behind the body like water.
  */
 
+import { ON_CANVAS } from './shared-shaders'
+
 const TUBE = `
 uniform sampler2D tubes;
 uniform vec2 size;
@@ -31,21 +33,19 @@ Spot spotAt(int row, float share) {
   spot.slide = texelFetch(tubes, ivec2(i, row * 2 + 1), 0).x;
   return spot;
 }
+${ON_CANVAS}
 vec4 onMap(vec2 spot, float z) {
-  vec2 share = vec2(spot.x, spot.y - top) / size;
-  return vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, -z / 8192.0, 1.0);
+  vec4 place = onCanvas(spot - vec2(0.0, top), size);
+  return vec4(place.xy, -z / 8192.0, 1.0);
 }`
 
 export const WRAP_VERTEX = `
 layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 who;
 ${TUBE}
-out float side;
-out float half_;
-out float slide;
+out float side, half_, slide;
 out vec2 right;
 void main() {
-  Spot spot = spotAt(int(who.x), grid.x);
+  Spot spot = spotAt(gl_InstanceID, grid.x);
   side = grid.y;
   half_ = spot.half_;
   slide = spot.slide;
@@ -59,9 +59,7 @@ const MIDDLE = 0.7
 const CARRY = 0.42
 
 export const WRAP_FRAGMENT = `
-in float side;
-in float half_;
-in float slide;
+in float side, half_, slide;
 in vec2 right;
 out vec4 color;
 void main() {
@@ -77,14 +75,11 @@ void main() {
 
 export const PULL_VERTEX = `
 layout(location = 0) in vec2 grid;
-layout(location = 1) in vec4 who;
 ${TUBE}
-out float off;
-out float half_;
-out float reach;
+out float off, half_, reach;
 out vec2 right;
 void main() {
-  Spot spot = spotAt(int(who.x), grid.x);
+  Spot spot = spotAt(gl_InstanceID, grid.x);
   half_ = spot.half_;
   reach = clamp(22.0 + spot.half_ * 1.0, 30.0, 60.0);
   float wide = half_ + reach;
@@ -94,9 +89,7 @@ void main() {
 }`
 
 export const PULL_FRAGMENT = `
-in float off;
-in float half_;
-in float reach;
+in float off, half_, reach;
 in vec2 right;
 out vec4 color;
 void main() {
@@ -112,8 +105,7 @@ void main() {
 /** The page gives way at once and comes back slowly, without swinging over. */
 export const CLOSE = `
 in vec2 uv;
-uniform sampler2D before;
-uniform sampler2D aim;
+uniform sampler2D before, aim;
 uniform float shift;
 uniform vec2 pace;
 out vec4 color;
@@ -134,9 +126,7 @@ void main() {
  * be bent less than large ones and still never tear.
  */
 export const LENS = `
-uniform sampler2D wrap;
-uniform sampler2D pull;
-uniform sampler2D waves;
+uniform sampler2D wrap, pull, waves;
 /** A coarse map read as one smooth curve, so no letter shows its cells. */
 vec2 smoothAt(sampler2D map, vec2 uv) {
   vec2 cells = vec2(textureSize(map, 0));
