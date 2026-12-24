@@ -14,6 +14,7 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import type { Vec } from '@/components/effects/koi/shared/vectors'
 import {
+  across,
   add,
   from,
   spin,
@@ -25,7 +26,6 @@ import {
   between,
   flattened,
   type Hold,
-  hingeFor,
   type Leg,
   type LegShape,
   type Stance,
@@ -516,14 +516,7 @@ export class AnimalBody {
   // ------------------------------------------------------------------- legs
 
   holdAt(share: number): Hold {
-    const { at, ahead, up, side } = this.frameAt(share)
-    return {
-      at: [...at],
-      back: [-ahead[0], -ahead[1], -ahead[2]],
-      up: [...up],
-      side: [...side],
-      half: this.halfAt(share),
-    }
+    return { ...this.frameAt(share), half: this.halfAt(share) }
   }
 
   /**
@@ -575,7 +568,7 @@ export class AnimalBody {
       ]),
       hinge: [0, 0, leg.drawn.hinge[2] < 0 ? -1 : 1],
       knee: mix(knee, TUCKED.knee, tuck),
-      foot: leg.ease,
+      foot: leg.rest.foot,
     }
     const held = between(leg.drawn, air, loose, isHind ? 0.55 : 0.2)
     /** The two of a pair row together, like the feet of a landing bird. */
@@ -589,7 +582,7 @@ export class AnimalBody {
     return {
       ...held,
       thigh,
-      hinge: hingeFor(held.hinge, thigh),
+      hinge: across(held.hinge, thigh),
       knee: held.knee + Math.sin(beat + 0.9) * (3 + 11 * row) * row,
     }
   }
@@ -617,7 +610,7 @@ export class AnimalBody {
     const put = (thigh: Vec3) =>
       leg.place(
         hold,
-        { ...stance, thigh, hinge: hingeFor(stance.hinge, thigh) },
+        { ...stance, thigh, hinge: across(stance.hinge, thigh) },
         held
       )
     let { thigh } = stance

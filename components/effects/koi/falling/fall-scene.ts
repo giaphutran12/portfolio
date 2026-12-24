@@ -6,14 +6,17 @@ import type {
 } from '@/components/effects/koi/body/animal-body'
 import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
 import { KOI, ropeAt } from '@/components/effects/koi/body/growth'
-import { type Hold, LEGS, Leg } from '@/components/effects/koi/body/leg'
+import { type Hold, Leg } from '@/components/effects/koi/body/leg'
+import { LEGS } from '@/components/effects/koi/body/leg-drawings'
 import type { Shot } from '@/components/effects/koi/shared/camera-shot'
+import { frameOf } from '@/components/effects/koi/shared/frame'
 import {
   clamp,
   mix,
   type Point,
   rise,
 } from '@/components/effects/koi/shared/numbers'
+import type { Vec } from '@/components/effects/koi/shared/vectors'
 import { inWindow, planShots, shotBetween } from './fall-camera'
 import { DEPTH, FULL_UNIT, type Place } from './fall-drawing'
 import { FallPath, newPlace } from './fall-path'
@@ -47,24 +50,16 @@ const BREATH = { high: 0.13, pace: 1.15, waves: 11 }
 
 /** The body of the finished pose where a leg grows. */
 function holdOn(rail: FallPath, share: number): Hold {
-  const end = rail.neckDistance
-  const whole = end - rail.tipDistance
-  const here = rail.read(end - share * whole)
-  const ahead = rail.read(end - share * whole + 12)
-  const back = rail.read(end - share * whole - 12)
-  const dx = ahead.x - back.x
-  const dy = ahead.y - back.y
-  const size = Math.hypot(dx, dy) || 1
-  const [ax, ay] = [dx / size, dy / size]
-  const cos = Math.cos(here.roll)
-  const sin = Math.sin(here.roll)
+  const distance = mix(rail.neckDistance, rail.tipDistance, share)
+  const { x, y, z, roll, perspective } = rail.read(distance)
+  const ahead = rail.read(distance + 12)
+  const back = rail.read(distance - 12)
+  /** The hips were measured on the drawing, with its own depth. */
+  const at: Vec = [x, y, z / DEPTH]
+  const heading: Vec = [ahead.x - back.x, ahead.y - back.y, 0]
   return {
-    /** The hips were measured on the drawing, with its own depth. */
-    at: [here.x, here.y, here.z / DEPTH],
-    back: [-ax, -ay, 0],
-    up: [-ay * sin, ax * sin, cos],
-    side: [ay * cos, -ax * cos, sin],
-    half: FULL_UNIT * here.perspective * ropeAt(share),
+    ...frameOf(at, heading, roll, 1),
+    half: FULL_UNIT * perspective * ropeAt(share),
   }
 }
 

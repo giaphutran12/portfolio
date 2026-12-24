@@ -1,30 +1,23 @@
 import { describe, expect, test } from 'bun:test'
 import { AnimalBody, SPINE_POINTS } from './animal-body'
 import { DRAGON } from './growth'
-import { LEGS, Leg } from './leg'
+import { type Hold, Leg } from './leg'
+import { LEGS } from './leg-drawings'
 
-const HOLD = {
+const HOLD: Hold = {
   at: [1200, 900, 0],
-  back: [1, 0, 0],
+  ahead: [-1, 0, 0],
   up: [0, -1, 0],
   side: [0, 0, 1],
+  unit: 100,
   half: 100,
-} as const
+}
 
 const FOLD_BEGINS = Math.floor(SPINE_POINTS * 0.8)
 const TIP_BEGINS = Math.floor(SPINE_POINTS * 0.7)
 
 function dragonLyingStraight(): AnimalBody {
-  const legs = LEGS.map(
-    (plan, i) =>
-      new Leg(plan, i, {
-        ...HOLD,
-        at: [...HOLD.at],
-        back: [...HOLD.back],
-        up: [...HOLD.up],
-        side: [...HOLD.side],
-      })
-  )
+  const legs = LEGS.map((plan, i) => new Leg(plan, i, HOLD))
   const body = new AnimalBody(3.4, 1, { legs, seats: [0.08, 0.08, 0.56, 0.56] })
   body.growth = DRAGON
   for (const [i, spot] of body.spine.entries()) {

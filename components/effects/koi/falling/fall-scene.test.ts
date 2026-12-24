@@ -3,7 +3,8 @@ import {
   AnimalBody,
   SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
-import { LEGS, LIMITS, seatOf } from '@/components/effects/koi/body/leg'
+import { LIMITS, seatOf } from '@/components/effects/koi/body/leg'
+import { LEGS } from '@/components/effects/koi/body/leg-drawings'
 import {
   cross,
   dot,

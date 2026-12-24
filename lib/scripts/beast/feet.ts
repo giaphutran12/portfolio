@@ -1,13 +1,11 @@
+import { FOOT, MESH } from '@/components/effects/koi/body/leg'
+import { type Drawn, LEGS } from '@/components/effects/koi/body/leg-drawings'
 import {
   boneAxes,
-  type Drawn,
-  FOOT,
-  LEGS,
-  MESH,
   type RestLeg,
   restLeg,
   seenFrom,
-} from '@/components/effects/koi/body/leg'
+} from '@/components/effects/koi/body/leg-skeleton'
 import {
   type Axes,
   across,
