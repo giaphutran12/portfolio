@@ -94,7 +94,7 @@ void main() {
 
 /** A thin line of the page, worked out for every pixel, so it stays sharp. */
 export const RULE = `
-in vec2 place, local;
+in vec2 place;
 uniform vec4 box, paint;
 out vec4 color;
 ${PRINT}
@@ -119,7 +119,7 @@ void main() {
  * own. Where the lens moves its edge inward, the ground shows instead.
  */
 export const FILM = `
-in vec2 place, local;
+in vec2 place;
 uniform sampler2D film;
 uniform vec2 size;
 uniform float ratio, top;

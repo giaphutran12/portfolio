@@ -2,13 +2,11 @@ import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import type { Painter } from '@/components/effects/koi/drawing/animal-painter'
 import { brushSurface, SCREEN } from '@/components/effects/koi/drawing/brush'
 import {
-  dropSurface,
   type Mesh,
   makeStrip,
   makeSurface,
   Shader,
   type Surface,
-  type Texture,
 } from '@/components/effects/koi/drawing/graphics'
 import type { BorderLine } from '@/components/effects/koi/page-parts/border-lines'
 import type { Words } from '@/components/effects/koi/page-parts/find-words'
@@ -241,7 +239,8 @@ export class Pond {
     /** The bodies and the bend they make in the words move as one. */
     const top = look.top - look.ahead
     this.painter?.draw(figures, { size: this.area, top }, look.share)
-    this.drawWater(look)
+    openPicture(gl, this.waterPicture)
+    this.water.draw({ size: this.area, top: look.top }, look.river, look.fall)
     this.markQuiet(look.quiet)
     this.lens.draw(top, look.share)
 
@@ -255,20 +254,11 @@ export class Pond {
     stopBlending(gl)
   }
 
-  private drawWater({ top, river, fall }: Look) {
-    openPicture(this.gl, this.waterPicture)
-    this.water.draw({ size: this.area, top }, river, fall)
-  }
-
   private markQuiet(boxes: readonly Box[]) {
     const { gl, quiet, spots: mesh, area: size } = this
     const { quiet: shader } = this.shader
     const rows = boxes.map((box) => [...middleAndHalf(box), 0, 0, 0, 0])
     drawSpots(gl, quiet, 'strongest', { mesh, shader, size }, rows)
-  }
-
-  private get ink(): Texture {
-    return this.painter?.picture ?? this.nothing
   }
 
   private sceneOf({ top, tidy, bands, floats, isFlying }: Look) {
@@ -277,7 +267,7 @@ export class Pond {
       ...this.lens.maps,
       waves: surface.waves,
       trace: surface.trace,
-      ink: this.ink,
+      ink: this.painter?.picture ?? this.nothing,
       water: this.waterPicture,
       quiet: this.quiet,
       brush: this.brush,
@@ -342,12 +332,11 @@ export class Pond {
 
   drop() {
     const { gl } = this
-    dropSurfaces(gl, [this.waterPicture, this.quiet])
+    dropSurfaces(gl, [this.waterPicture, this.quiet, this.nothing])
     this.surface.drop()
     this.pictures.keepOnly([])
     this.painter?.drop()
     this.lens.drop()
-    dropSurface(gl, this.nothing)
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 }

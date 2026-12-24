@@ -115,38 +115,48 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
     return nothingToClose
   }
   await breathe()
-
   const closing = new AbortController()
-  const { signal } = closing
   const close = () => closing.abort()
-  canvas.addEventListener('webglcontextlost', close, { signal })
+  canvas.addEventListener('webglcontextlost', close, { signal: closing.signal })
+  await fillPond(gl, drawings, canvas, closing)
+  return close
+}
+
+async function fillPond(
+  gl: WebGL2RenderingContext,
+  drawings: Drawings,
+  canvas: HTMLCanvasElement,
+  closing: AbortController
+) {
+  const { signal } = closing
   canvas.style.visibility = 'hidden'
   const beast = await openDragonRig(breathe)
-  if (signal.aborted) return close
-  const life = new PondLife(canvas, gl, { beast, onGiveUp: close })
+  if (signal.aborted) return
+  const life = new PondLife(canvas, gl, {
+    beast,
+    onGiveUp: () => closing.abort(),
+  })
   signal.addEventListener('abort', () => {
     life.drop()
     canvas.hidden = true
   })
   life.world.arrival.guide = awaitLoaderKoi
   await breathe()
-
   const painter = await preparePainter(life, drawings)
-  if (signal.aborted) return close
+  if (signal.aborted) return
   life.pond.painter = painter
   await life.open(breathe)
   await cardIsIdle(gl)
-  if (signal.aborted) return close
+  if (signal.aborted) return
   life.rehearse()
   await cardIsIdle(gl)
   noteProgress('picture')
-  if (signal.aborted) return close
+  if (signal.aborted) return
   canvas.style.visibility = ''
   if (process.env.NODE_ENV === 'development')
     Object.assign(window, { __pond: life })
   bringToLife(life, signal)
   console.info('[koi] the pond is open')
-  return close
 }
 
 function bringToLife(life: PondLife, signal: AbortSignal) {

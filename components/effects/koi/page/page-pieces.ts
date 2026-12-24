@@ -28,16 +28,7 @@ interface Moment {
   wet: readonly Box[]
 }
 
-interface PlacedWords {
-  words: Words
-  box: Box | null
-}
-
-interface PlacedLine {
-  rule: BorderLine
-  line: Line
-  isHidden: boolean
-}
+type Placed = ReturnType<PagePieces['read']>
 
 const isTouched = (box: Box, wet: readonly Box[]) =>
   wet.some((spot) => touches(spot, box))
@@ -114,7 +105,7 @@ export class PagePieces {
     }
   }
 
-  private placeWords(words: Words, { now, offset }: Moment): PlacedWords {
+  private placeWords(words: Words, { now, offset }: Moment) {
     const isSeen = this.seen.has(words.element) && !this.isHidden(words)
     if (!isSeen) return { words, box: null }
     const box = boxOf(words, now.pixelRatio)
@@ -127,14 +118,14 @@ export class PagePieces {
     return this.lids.hides(element, element.getBoundingClientRect())
   }
 
-  private placeLine(rule: BorderLine, { now, offset }: Moment): PlacedLine {
+  private placeLine(rule: BorderLine, { now, offset }: Moment) {
     const box = borderLineBox(rule, now.pixelRatio)
     const isHidden = this.lids.hides(rule.element, box)
     const line = { ...box, top: box.top + offset, paint: rule.paint }
     return { rule, line, isHidden }
   }
 
-  sinkWords(places: readonly PlacedWords[], { wet, now }: Moment): Print[] {
+  sinkWords(places: Placed['words'], { wet, now }: Moment): Print[] {
     const { pictures } = this
     pictures.turn(now.pixelRatio)
     const prints = places.flatMap(({ words, box }) => {
@@ -147,7 +138,7 @@ export class PagePieces {
     return prints
   }
 
-  sinkLines(places: readonly PlacedLine[], { wet }: Moment): Line[] {
+  sinkLines(places: Placed['lines'], { wet }: Moment): Line[] {
     return places.flatMap(({ rule, line, isHidden }) => {
       const isBent = !isHidden && isTouched(line, wet)
       putUnder(rule, isBent)
@@ -161,5 +152,5 @@ export class PagePieces {
   }
 }
 
-export const calmBoxes = (places: readonly PlacedWords[]): Box[] =>
+export const calmBoxes = (places: Placed['words']): Box[] =>
   places.flatMap(({ box }) => (box ? [calmFor(box)] : []))
