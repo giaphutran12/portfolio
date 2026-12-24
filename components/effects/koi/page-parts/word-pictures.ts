@@ -115,7 +115,7 @@ export class WordPictures {
 
   private take(words: Words): boolean {
     this.canTake = false
-    const { gl, canvas, context, pixelRatio, longestPx } = this
+    const { canvas, context, pixelRatio, longestPx } = this
     const { element } = words
     const box = element.getBoundingClientRect()
     if (!(context && box.width && element.offsetWidth)) return false
@@ -128,12 +128,17 @@ export class WordPictures {
     }
     words.density = density / scaleOf(element, box)
     words.signature = signatureOf(element)
+    this.sendCanvas(words)
+    return true
+  }
+
+  private sendCanvas(words: Words) {
+    const { gl, canvas } = this
     words.texture ??= makePictureTexture(gl)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     copyPicture(gl, words.texture, canvas)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     smoothFromFarAndAside(gl)
-    return true
   }
 
   private writeLetters(
@@ -141,23 +146,28 @@ export class WordPictures {
     element: HTMLElement,
     density: number
   ) {
-    const { canvas, pixelRatio } = this
+    const { canvas } = this
     const { width, height } = roomySize(element)
     canvas.width = Math.ceil(width * density)
     canvas.height = Math.ceil(height * density)
     const room = PADDING * density
     context.setTransform(density, 0, 0, density, room, room)
     context.textBaseline = 'alphabetic'
-    this.grid ??= layoutGrid(pixelRatio)
+    const pen = this.penFor(context, element)
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) writeNode(pen, walker.currentNode as Text)
+  }
+
+  private penFor(context: CanvasRenderingContext2D, element: HTMLElement): Pen {
+    this.grid ??= layoutGrid(this.pixelRatio)
     const box = element.getBoundingClientRect()
-    const pen: Pen = {
+    const sharpness = sharpnessOf(this.pixelRatio)
+    return {
       context,
-      left: snapTo(box.left, sharpnessOf(pixelRatio)),
-      top: snapTo(box.top, sharpnessOf(pixelRatio)),
+      left: snapTo(box.left, sharpness),
+      top: snapTo(box.top, sharpness),
       scale: scaleOf(element, box),
       grid: this.grid,
     }
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-    while (walker.nextNode()) writeNode(pen, walker.currentNode as Text)
   }
 }

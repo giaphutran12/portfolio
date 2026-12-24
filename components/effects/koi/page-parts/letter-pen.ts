@@ -44,31 +44,38 @@ function setFont({ context }: Pen, style: CSSStyleDeclaration) {
   }
 }
 
+function rangeOf(node: Text, [start, end]: readonly [number, number]) {
+  const range = document.createRange()
+  range.setStart(node, start)
+  range.setEnd(node, end)
+  return range
+}
+
 function writePiece(
   pen: Pen,
   node: Text,
   [start, end]: readonly [number, number],
   reach: Reach
 ) {
-  const range = document.createRange()
-  range.setStart(node, start)
-  range.setEnd(node, end)
-  const rects = range.getClientRects()
+  const rects = rangeOf(node, [start, end]).getClientRects()
   if (rects.length > 1 && end - start > 1) {
     for (let i = start; i < end; i++) writePiece(pen, node, [i, i + 1], reach)
     return
   }
   const rect = rects[0]
-  if (!rect?.width) return
-  const { context, scale, grid } = pen
-  const text = node.data.slice(start, end)
-  const extra = rect.height / scale - reach.up - reach.down
-  const base = rect.top + (reach.up + extra / 2) * scale
-  context.fillText(
-    text,
-    (rect.left - pen.left) / scale,
-    (Math.round(base * grid) / grid - pen.top) / scale
-  )
+  if (rect?.width) writeLine(pen, node.data.slice(start, end), rect, reach)
+}
+
+function writeLine(
+  { context, left, top, scale, grid }: Pen,
+  text: string,
+  rect: DOMRect,
+  { up, down }: Reach
+) {
+  const extra = rect.height / scale - up - down
+  const base = rect.top + (up + extra / 2) * scale
+  const snapped = Math.round(base * grid) / grid
+  context.fillText(text, (rect.left - left) / scale, (snapped - top) / scale)
 }
 
 export function writeNode(pen: Pen, node: Text) {

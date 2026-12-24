@@ -31,7 +31,7 @@ export class WindField {
   private inside: readonly number[] = []
   private wellInside: readonly number[] = []
   private last: Point[] = []
-  time = 0
+  private time = 0
 
   over(sky: WindowArea) {
     const isSame =
@@ -142,24 +142,26 @@ export class WindField {
   }
 
   private block(seconds: number, bodies: readonly Bulk[]) {
-    const { wide, high, grain, sky } = this
+    const { sky } = this
     const last = this.last.length === bodies.length ? this.last : []
     const share = 1 - Math.exp(-seconds * HOLDS)
-    const speedOf = (now: number, before: number) =>
-      clamp((now - before) / (seconds * grain * PACE), -2, 2)
     this.last = bodies.map(({ x, y, solid }, k) => {
       const here = { x, y: y - sky.top }
-      const before = last[k] ?? here
-      const i = Math.round(here.x / grain + 0.5)
-      const j = Math.round(here.y / grain + 0.5)
-      const isInside = i >= 1 && j >= 1 && i <= wide - 2 && j <= high - 2
-      const speed = {
-        x: speedOf(here.x, before.x),
-        y: speedOf(here.y, before.y),
-      }
-      if (isInside) this.take(j * wide + i, speed, share * solid)
+      this.pushAir(seconds, here, last[k] ?? here, share * solid)
       return here
     })
+  }
+
+  private pushAir(seconds: number, here: Point, before: Point, share: number) {
+    const { wide, high, grain } = this
+    const i = Math.round(here.x / grain + 0.5)
+    const j = Math.round(here.y / grain + 0.5)
+    const isInside = i >= 1 && j >= 1 && i <= wide - 2 && j <= high - 2
+    if (!isInside) return
+    const cell = seconds * grain * PACE
+    const x = clamp((here.x - before.x) / cell, -2, 2)
+    const y = clamp((here.y - before.y) / cell, -2, 2)
+    this.take(j * wide + i, { x, y }, share)
   }
 
   private even() {
