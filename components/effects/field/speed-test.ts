@@ -1,4 +1,4 @@
-import { makeTarget, Program } from './gl'
+import { fullScreen, type Program, Target } from './gl'
 
 const SIDE = 512
 const ROUNDS = 2
@@ -9,16 +9,8 @@ const TRY_AGAIN_MS = 150
 /** Past this it is no card at all, but a program that pretends to be one. */
 const HOPELESS_MS = 120
 
-const VERTEX = `
-void main() {
-  vec2 corner = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
-  gl_Position = vec4(corner, 0.0, 1.0);
-}`
-
-const FRAGMENT = `
-precision highp float;
+const HARD_WORK = `
 uniform float seed;
-out vec4 color;
 void main() {
   vec2 p = gl_FragCoord.xy * 0.01 + seed;
   for (int i = 0; i < 24; i++) p = sin(p.yx * 1.3 + vec2(0.7, 1.9)) + p * 0.5;
@@ -36,18 +28,13 @@ export async function whenReady(programs: readonly Program[]): Promise<void> {
  * Milliseconds for a small fixed drawing job. Graphics card names lie, and a
  * pretend card would freeze the whole page, so the card has to prove itself.
  */
-export async function timeGraphics(
-  gl: WebGL2RenderingContext
-): Promise<number> {
-  const target = makeTarget(gl, SIDE, SIDE, 'four')
-  const program = new Program(gl, VERTEX, FRAGMENT)
+export async function timeGraphics(gl: WebGL2RenderingContext) {
+  const target = new Target(gl, [SIDE, SIDE], 'four')
+  const program = fullScreen(gl, HARD_WORK)
   await whenReady([program])
   const pixel = new Float32Array(4)
   const draw = (seed: number) => {
-    program.use({ seed })
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame)
-    gl.viewport(0, 0, SIDE, SIDE)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    program.fill({ seed }, target)
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel)
   }
 

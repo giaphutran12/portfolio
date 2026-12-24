@@ -1,7 +1,6 @@
-import { Field } from './field'
-import type { FieldMessage, FieldReport } from './messages'
-
-type Start = Extract<FieldMessage, { type: 'start' }>
+import type { Field } from './field'
+import type { FieldMessage, FieldReport, StartMessage } from './messages'
+import { openField } from './open-field'
 
 let field: Field | null = null
 /** What the page said while the graphics card was still getting ready. */
@@ -15,24 +14,20 @@ function tell(data: FieldMessage) {
   else if (data.type === 'leave') field.leave()
   else if (data.type === 'scroll') field.scroll(data.by)
   else if (data.type === 'swimmers') field.setSwimmers(data.swimmers)
-  else if (data.type === 'bodies') field.setBodies(data.bodies)
   else if (data.type === 'mood') field.setMood(data.leaving, data.isVisible)
 }
 
-async function start(message: Start) {
+async function start({ canvas, canForce, small }: StartMessage) {
   try {
-    field = await Field.on(message.canvas, message)
+    field = await openField(canvas, { canForce, small, seed: Math.random() })
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : 'unknown'
     console.warn(`[field] the water did not start: ${reason}`)
   }
   for (const data of early ?? []) tell(data)
   early = null
-  const report: FieldReport = {
-    type: 'renderer',
-    name: field?.name ?? 'nothing',
-  }
-  self.postMessage(report)
+  const name = field?.name ?? 'nothing'
+  self.postMessage({ type: 'renderer', name } satisfies FieldReport)
 }
 
 self.addEventListener('message', ({ data }: MessageEvent<FieldMessage>) => {

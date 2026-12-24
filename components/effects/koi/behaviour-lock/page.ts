@@ -74,10 +74,10 @@ function layPage(world: World, screen: Screen) {
 
 const newMarks = (): WaterMarks => ({ splashes: 0, rings: 0, streaks: 0 })
 
-export function visitAt(screen: Screen, scroll: number): Visit {
+export function visitAt(screen: Screen, scroll: number, seed = 4): Visit {
   const marks = newMarks()
   const world = new World({ ...screen, top: scroll }, countingStage(marks), {
-    seed: 4,
+    seed,
   })
   world.river.lay({
     width: screen.width,

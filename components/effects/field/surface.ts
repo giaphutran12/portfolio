@@ -1,16 +1,8 @@
-import type { Brush, Mark } from './brush'
-import {
-  type DoubleTarget,
-  dropDouble,
-  dropTarget,
-  FULL_SCREEN,
-  fill,
-  makeDouble,
-  makeTarget,
-  Program,
-  type Target,
-  texelOf,
-} from './gl'
+import { clamp } from '@/utils/math'
+import { floatsOf, type Mark, PRESS } from './brush'
+import { DoubleTarget, fullScreen, type Program, type Size, Target } from './gl'
+import { leftAfter } from './numbers'
+import { Strips } from './strips'
 
 /** Seconds per step. Always the same, whatever the screen refreshes at. */
 export const STEP = 1 / 120
@@ -25,6 +17,8 @@ const RIPPLE_LIFE = 0.62
 const GROOVE_LIFE = 2.3
 /** The groove also closes from its edges, by this much a second. */
 const GROOVE_CLOSING = 0.13
+const GROOVE_DEPTH = 2.2
+const MOST_PULL = 0.48
 /** Share of the current's speed the groove takes on. */
 const CARRIED = 0.12
 
@@ -34,13 +28,8 @@ const CARRIED = 0.12
  * so none come back.
  */
 const STEP_WATER = `
-precision highp float;
-precision highp sampler2D;
-in vec2 uv;
-out vec4 color;
 uniform sampler2D water;
 uniform sampler2D current;
-uniform vec2 texel;
 uniform vec2 drift;
 uniform float pull;
 uniform float keep;
@@ -48,8 +37,8 @@ uniform float hold;
 uniform float close;
 void main() {
   vec4 here = texture(water, uv);
-  vec4 sides = texture(water, uv + vec2(texel.x, 0.0)) + texture(water, uv - vec2(texel.x, 0.0))
-    + texture(water, uv + vec2(0.0, texel.y)) + texture(water, uv - vec2(0.0, texel.y));
+  Near n = near(water);
+  vec4 sides = n.right + n.left + n.above + n.below;
   vec4 corners = texture(water, uv + texel) + texture(water, uv - texel)
     + texture(water, uv + vec2(texel.x, -texel.y)) + texture(water, uv + vec2(-texel.x, texel.y));
   vec4 around = (4.0 * sides + corners - 20.0 * here) / 6.0;
@@ -67,13 +56,8 @@ void main() {
  * surface gathers light, w the groove. A slow swell keeps still water alive.
  */
 const LOOK = `
-precision highp float;
-precision highp sampler2D;
-in vec2 uv;
-out vec4 color;
 uniform sampler2D water;
 uniform sampler2D before;
-uniform vec2 texel;
 uniform vec2 size;
 uniform float share;
 uniform float clock;
@@ -103,13 +87,9 @@ void main() {
   color = vec4(slope + swell(uv * size), gather, here.w);
 }`
 
-const DEPTH = 2.2
-
 export function rowsFor(height: number, isSimple = false): number {
   const most = isSimple ? MOST_ROWS / 2 : MOST_ROWS
-  return Math.round(
-    Math.max(FEWEST_ROWS, Math.min(most, height / PIXELS_PER_ROW))
-  )
+  return Math.round(clamp(FEWEST_ROWS, height / PIXELS_PER_ROW, most))
 }
 
 /** Share of the next cell a ripple crosses in one step, squared. Below 0.5. */
@@ -117,78 +97,73 @@ export function pullFor(cell: number): number {
   return ((RIPPLE_SPEED * STEP) / cell) ** 2
 }
 
+function makeBasin(gl: WebGL2RenderingContext, size: Size, isSimple: boolean) {
+  const [width, height] = size
+  const rows = rowsFor(height, isSimple)
+  const cell = height / rows
+  const grid: Size = [Math.max(1, Math.round(width / cell)), rows]
+  return {
+    size,
+    cell,
+    water: new DoubleTarget(gl, grid, 'four'),
+    look: new Target(gl, grid, 'four'),
+  }
+}
+
 /** The skin of the pond: a height for every spot, and its slope. */
 export class Surface {
-  readonly gl: WebGL2RenderingContext
   readonly programs: readonly Program[]
-  private water: DoubleTarget | null = null
-  /** Slope, gathered light and groove, for whoever draws. */
-  look: Target | null = null
-  private step_: Program
-  private look_: Program
-  private brush: Brush
-  private size: [number, number] = [1, 1]
-  private cell = 1
+  private gl: WebGL2RenderingContext
+  private pressing: Strips
+  private stepping: Program
+  private looking: Program
+  private basin: ReturnType<typeof makeBasin>
 
-  constructor(gl: WebGL2RenderingContext, brush: Brush) {
+  constructor(gl: WebGL2RenderingContext, size: Size, isSimple: boolean) {
     this.gl = gl
-    this.brush = brush
-    this.step_ = new Program(gl, FULL_SCREEN, STEP_WATER)
-    this.look_ = new Program(gl, FULL_SCREEN, LOOK)
-    this.programs = [this.step_, this.look_]
+    this.pressing = new Strips(gl, PRESS)
+    this.stepping = fullScreen(gl, STEP_WATER)
+    this.looking = fullScreen(gl, LOOK)
+    this.programs = [this.pressing.program, this.stepping, this.looking]
+    this.basin = makeBasin(gl, size, isSimple)
   }
 
-  resize(width: number, height: number, isSimple: boolean) {
-    this.drop()
-    const rows = rowsFor(height, isSimple)
-    this.size = [width, height]
-    this.cell = height / rows
-    const columns = Math.max(1, Math.round(width / this.cell))
-    this.water = makeDouble(this.gl, columns, rows, 'four')
-    this.look = makeTarget(this.gl, columns, rows, 'four')
+  /** Slope, gathered light and groove, for whoever draws. */
+  get look(): Target {
+    return this.basin.look
+  }
+
+  refill(size: Size, isSimple: boolean) {
+    this.basin.water.free()
+    this.basin.look.free()
+    this.basin = makeBasin(this.gl, size, isSimple)
   }
 
   /** Presses the marks in and moves on by one `STEP`. */
   step(marks: readonly Mark[], current: Target) {
-    const { gl, water, cell } = this
-    if (!water) return
-    this.brush.draw('press', water.read, marks, this.size)
-    const [x = 0, y = 0] = texelOf(current)
-    this.step_.use({
-      water: water.read,
-      current,
-      texel: texelOf(water.read),
-      drift: [x * STEP * CARRIED, y * STEP * CARRIED],
-      pull: Math.min(0.48, pullFor(cell)),
-      keep: Math.exp(-STEP / RIPPLE_LIFE),
-      hold: Math.exp(-STEP / GROOVE_LIFE),
-      close: GROOVE_CLOSING * STEP,
-    })
-    fill(gl, water.write)
-    water.swap()
+    const { water, cell, size } = this.basin
+    this.pressing.draw({ size }, floatsOf(marks), water.read)
+    const [x, y] = current.texel
+    this.stepping.advance(
+      {
+        water,
+        current,
+        texel: water.read.texel,
+        drift: [x * STEP * CARRIED, y * STEP * CARRIED],
+        pull: Math.min(MOST_PULL, pullFor(cell)),
+        keep: leftAfter(STEP, RIPPLE_LIFE),
+        hold: leftAfter(STEP, GROOVE_LIFE),
+        close: GROOVE_CLOSING * STEP,
+      },
+      water
+    )
   }
 
   /** `share` is how far the frame lies between the last two steps. */
   measure(clock: number, share: number) {
-    const { gl, water, look, size, cell } = this
-    if (!(water && look)) return
-    this.look_.use({
-      water: water.read,
-      before: water.write,
-      texel: texelOf(look),
-      size,
-      share,
-      clock,
-      cell,
-      depth: DEPTH,
-    })
-    fill(gl, look)
-  }
-
-  drop() {
-    if (this.water) dropDouble(this.gl, this.water)
-    if (this.look) dropTarget(this.gl, this.look)
-    this.water = null
-    this.look = null
+    const { water, look, size, cell } = this.basin
+    const frames = { water, before: water.write, share, clock }
+    const grid = { size, cell, texel: look.texel, depth: GROOVE_DEPTH }
+    this.looking.fill({ ...frames, ...grid }, look)
   }
 }
