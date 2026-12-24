@@ -513,7 +513,7 @@ export class World {
 
   // ------------------------------------------------------------------- flight
 
-  /** Page pixels for one unit of the body, once it flies, as `Figure.scale`. */
+  /** Page pixels for one unit of the body, once it flies, as `AnimalBody.scale`. */
   private get airScale() {
     const { width, height } = this.view
     const unit = Math.max(21, 238 * fitOf(width, height) * AFTERWARDS)

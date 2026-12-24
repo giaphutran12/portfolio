@@ -314,7 +314,7 @@ export class FallScene {
     })
   }
 
-  /** Its size at the end of the scene, as `Figure.scale`. */
+  /** Its size at the end of the scene, as `AnimalBody.scale`. */
   get lastScale() {
     return (unitAt(1) * this.shotAt(1).zoom) / (60 * this.animalBody.size)
   }

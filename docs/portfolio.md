@@ -147,7 +147,7 @@ The words: [dragon-glossary.md](dragon-glossary.md).
 | `page/page-layout.ts` | Where words, pictures, people, river and fall stand on the page. |
 | `page/floating-media.ts` | The films, photos and buttons that lie on the water. |
 | `water/touched-areas.ts` | Boxes round a body, and where its skin stirs the water. |
-| `flying/scroll-dive.ts` | When the page runs so fast that the dragon dives along, which way, and how far anything may lag behind the window. |
+| `flying/scroll-dive.ts` | When the page runs so fast that the dragon dives along, and which way. `motion/window-lag.ts` says how far anything may lag behind the window. |
 | `flying/roaming-path.ts`, `flying/body-crossing.ts` | The line the dragon draws while the page moves slowly, and how it rolls over its own body. |
 | `dancing/dance.ts`, `dancing/dance-moves.ts`, `dancing/pearl-chase.ts`, `dancing/pearl-path.ts` | His dragon dance (múa rồng) while nobody scrolls. `dancing/dance-moves.ts` draws the figures, `dancing/dance.ts` deals them and holds the poses, `dancing/pearl-path.ts` is the line of one figure and how fast it can be flown, `dancing/pearl-chase.ts` runs after the pearl on it. |
 | `flying/flying-area.ts` | Which part of the window he may fly in: round the last words, off the people, or all of it. |
@@ -266,7 +266,7 @@ Three things bend the page. All are in page pixels and say where to look instead
 |-----|------|
 | `wrap` | The round skin. Letters under a body lie on the tube: larger along the middle, squeezed at the edges, carried along with the scales. It is zero at the edge, so no stroke is ever cut. |
 | `pull` | The page close by, drawn a little toward the body. It closes behind it in about 0.8 s. |
-| `waves` | The travelling wave. A click sends out one ring, a body sends out fine crests along both flanks (`CREST` in `page/pond-life.ts`). High waves are pressed, so ten clicks do not add up. |
+| `waves` | The travelling wave. A click sends out one ring, a body sends out fine crests along both flanks (`CREST` in `water/touched-areas.ts`). High waves are pressed, so ten clicks do not add up. |
 
 - The body is always at full strength. Nothing fades it, and nothing is laid behind
   words. On its paint the letters take the colour of the ground (`print`); only

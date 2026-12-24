@@ -129,7 +129,7 @@ export const PECTORAL_RAYS = 7
 export const PELVIC_RAYS = 4
 export const TAIL_RAYS = 11
 
-/** Rays of a fin. `Figure` aims them, wide open in a glide, shut in a sprint. */
+/** Rays of a fin. `AnimalBody` aims them, wide open in a glide, shut in a sprint. */
 export function finsOf(): StrandGroup[] {
   const fan = (
     leg: number,
