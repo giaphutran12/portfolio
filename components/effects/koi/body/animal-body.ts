@@ -40,17 +40,7 @@ export const SPINE_POINTS = 160
 export const KNOTS = 25
 const NOSE_IN = 0.16
 
-export interface SpinePoint {
-  x: number
-  y: number
-  z: number
-  roll: number
-  faded: number
-  perspective: number
-  heft: number
-}
-
-const newSpinePoint = (): SpinePoint => ({
+const newSpinePoint = () => ({
   x: 0,
   y: 0,
   z: 0,
@@ -59,6 +49,8 @@ const newSpinePoint = (): SpinePoint => ({
   perspective: 1,
   heft: 1,
 })
+
+export type SpinePoint = ReturnType<typeof newSpinePoint>
 
 export interface Bearing {
   heading: number

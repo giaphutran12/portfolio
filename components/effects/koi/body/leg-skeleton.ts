@@ -89,6 +89,13 @@ export interface RestLeg {
 
 const unturned = (at: Vec3): Bone => ({ at, axes: plainAxes() })
 
+const restJoints = (mirrored: (spot: Vec3) => Vec3) => ({
+  hip: mirrored(REST.hip),
+  knee: mirrored(REST.knee),
+  ankle: mirrored(REST.ankle),
+  palm: mirrored(REST.palm),
+})
+
 const restToes = (mirrored: (spot: Vec3) => Vec3): RestLeg['toes'] =>
   REST_TOES.map((toe) => {
     const [root, knuckle, tip] = toe.map(mirrored) as [Vec3, Vec3, Vec3]
@@ -98,12 +105,7 @@ const restToes = (mirrored: (spot: Vec3) => Vec3): RestLeg['toes'] =>
 
 export function restLeg(flip: number): RestLeg {
   const mirrored = ([x, y, z]: Vec3): Vec3 => [x, y, z * flip]
-  const joints = {
-    hip: mirrored(REST.hip),
-    knee: mirrored(REST.knee),
-    ankle: mirrored(REST.ankle),
-    palm: mirrored(REST.palm),
-  }
+  const joints = restJoints(mirrored)
   const { hip, knee, ankle } = joints
   const [upper, lower] = [take(knee, hip), take(ankle, knee)]
   const hinge = unit(cross(upper, lower))

@@ -39,23 +39,6 @@ export interface Drive {
   flowAt?: (x: number, y: number, flow: Flow) => void
 }
 
-export interface Link {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  ox: number
-  oy: number
-  light: number
-  across: number
-  alongside: number
-  goal: number
-  firm: number
-  tx: number
-  ty: number
-  flow: Flow
-}
-
 export interface Pull {
   x: number
   y: number
@@ -63,7 +46,7 @@ export interface Pull {
   fy: number
 }
 
-const newLink = (): Link => ({
+const newLink = () => ({
   x: 0,
   y: 0,
   vx: 0,
@@ -79,6 +62,8 @@ const newLink = (): Link => ({
   ty: 0,
   flow: { x: 0, y: 0 },
 })
+
+export type Link = ReturnType<typeof newLink>
 
 export class SwimmingBody {
   readonly links: Link[]
