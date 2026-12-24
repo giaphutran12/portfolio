@@ -2,7 +2,6 @@ import { mix, smoothstep } from './numbers'
 
 export type Dice = () => number
 
-/** A throw between two numbers. The higher the power, the more low ones. */
 export const throwIn = (
   dice: Dice,
   [low, high]: readonly [number, number],
@@ -23,7 +22,6 @@ interface Gust {
 const STARTS_AT = -0.1
 const FRONT_IS_SOFT_OVER = 0.12
 
-/** Gusts that run over the ground, with quiet between them. */
 export class Wind {
   private readonly gusts: Gust[] = []
   private calmSeconds = 0

@@ -1,4 +1,4 @@
-import { ease, mix, mixSquare } from './numbers'
+import { ease, mix, noiseBetween } from './numbers'
 import { StepClock } from './step-clock'
 import {
   along,
@@ -56,12 +56,10 @@ const TIES = [
   { right: 1, below: 0, pull: 1 },
 ] as const
 
-/** Between two points, each known by where its numbers start. */
 interface Thread {
   a: number
   b: number
   rest: number
-  /** How far it moves each end back. An end at a tie does not move. */
   pullA: number
   pullB: number
 }
@@ -69,7 +67,6 @@ interface Thread {
 export const at = (across: number, down: number) => down * ACROSS + across
 const startOf = (across: number, down: number) => at(across, down) * NUMBERS
 
-/** Goes over a net row by row, from the pole outwards. */
 export function eachPoint(
   wide: number,
   high: number,
@@ -116,21 +113,9 @@ function dice(x: number, y: number, z: number): number {
 
 /** Air that turns this way and that, without a pattern. */
 function eddy(x: number, y: number, z: number): number {
-  const left = Math.floor(x)
-  const top = Math.floor(y)
   const near = Math.floor(z)
-  const across = ease(x - left)
-  const down = ease(y - top)
-  const plane = (depth: number) =>
-    mixSquare(
-      dice(left, top, depth),
-      dice(left + 1, top, depth),
-      dice(left, top + 1, depth),
-      dice(left + 1, top + 1, depth),
-      across,
-      down
-    )
-  return mix(plane(near), plane(near + 1), ease(z - near))
+  const here = noiseBetween(dice, x, y, near)
+  return mix(here, noiseBetween(dice, x, y, near + 1), ease(z - near))
 }
 
 /** How strong the wind is: gusts, and a lull now and then. */
@@ -140,7 +125,6 @@ const gustAt = (time: number) =>
     0.86 + 0.75 * eddy(time * 0.36, 3.5, 0) + 0.2 * eddy(time * 1.3, 8.5, 0)
   )
 
-/** Moves a point by a share of x y z. It runs 9 million times a minute, so no Vector. */
 function shift(
   points: Float32Array,
   start: number,
@@ -154,7 +138,6 @@ function shift(
   points[start + 2] = (points[start + 2] as number) + z * share
 }
 
-/** Gusts push along the picture, and eddies turn them up, down and sideways. */
 function windAt([x, y]: Vector, gust: number, time: number): Vector {
   const strength = WIND * gust
   const drift = x + time * WIND * 0.62

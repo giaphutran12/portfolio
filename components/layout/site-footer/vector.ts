@@ -1,6 +1,5 @@
 export type Vector = readonly [number, number, number]
 
-/** Points lie in one long row of numbers, three for each. */
 export const NUMBERS = 3
 
 export const pointAt = (points: Float32Array, start: number): Vector => [
@@ -15,7 +14,6 @@ export function placeAt(points: Float32Array, start: number, at: Vector) {
   points[start + 2] = at[2]
 }
 
-/** From one spot so many times a way further. */
 export const along = (from: Vector, way: Vector, times: number): Vector => [
   from[0] + way[0] * times,
   from[1] + way[1] * times,
@@ -33,7 +31,6 @@ export const dot = (a: Vector, b: Vector) =>
 
 export const lengthOf = (a: Vector) => Math.sqrt(dot(a, a))
 
-/** The direction that stands on both, one long. */
 export function normalTo(a: Vector, b: Vector): Vector {
   const x = a[1] * b[2] - a[2] * b[1]
   const y = a[2] * b[0] - a[0] * b[2]

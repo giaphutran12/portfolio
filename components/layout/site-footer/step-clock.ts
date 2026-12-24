@@ -1,4 +1,3 @@
-/** Cuts time into even steps, and keeps what is left over for the next call. */
 export class StepClock {
   private owedSeconds = 0
 
@@ -17,7 +16,6 @@ export class StepClock {
     }
   }
 
-  /** How much of the next step has gone by, from 0 to 1. */
   get share() {
     return this.owedSeconds / this.stepSeconds
   }

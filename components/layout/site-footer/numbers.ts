@@ -3,29 +3,35 @@ export const clamp = (value: number) => Math.min(1, Math.max(0, value))
 export const mix = (from: number, to: number, share: number) =>
   from + (to - from) * share
 
-/** Starts and ends softly. */
 export const ease = (share: number) => share * share * (3 - 2 * share)
 
 export const smoothstep = (from: number, to: number, value: number) =>
   ease(clamp((value - from) / (to - from)))
 
-/** An even number from 0 to 1: the same for the same angle, without a pattern. */
 export function scatter(angle: number): number {
   const wave = Math.sin(angle) * 43758.5453
   return wave - Math.floor(wave)
 }
 
-/** Between the four corners of a square, row by row from the top left. */
-export const mixSquare = (
-  topLeft: number,
-  topRight: number,
-  bottomLeft: number,
-  bottomRight: number,
-  across: number,
-  down: number
-) =>
-  mix(
-    mix(topLeft, topRight, across),
-    mix(bottomLeft, bottomRight, across),
-    down
+export function noiseBetween(
+  cornerAt: (column: number, row: number, layer: number) => number,
+  x: number,
+  y: number,
+  layer = 0
+): number {
+  const column = Math.floor(x)
+  const row = Math.floor(y)
+  const across = ease(x - column)
+  const right = column + 1
+  const above = mix(
+    cornerAt(column, row, layer),
+    cornerAt(right, row, layer),
+    across
   )
+  const below = mix(
+    cornerAt(column, row + 1, layer),
+    cornerAt(right, row + 1, layer),
+    across
+  )
+  return mix(above, below, ease(y - row))
+}

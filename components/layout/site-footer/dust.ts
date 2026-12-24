@@ -1,4 +1,4 @@
-import { clamp, ease, mix, mixSquare, scatter, smoothstep } from './numbers'
+import { clamp, mix, noiseBetween, scatter, smoothstep } from './numbers'
 import type { Shape } from './screen'
 import { StepClock } from './step-clock'
 import { type Dice, throwIn, Wind } from './wind'
@@ -26,7 +26,6 @@ const HOOVES = 0.845
 /** The top of the riders. */
 const RIDERS = 0.72
 const LIT = 0.08
-/** A picture shows a hop as long as it goes in so many seconds. */
 const STROKE_SECONDS = 0.022
 const THINNEST_STROKE = 0.00085
 
@@ -39,11 +38,9 @@ const TRIES = 620
 const LEAST_WIND = 0.3
 const GRAVITY = 0.175
 const TICK_SECONDS = 1 / 60
-/** It has been blowing for a while when one first looks. */
 const TICKS_BEFORE = 90
 const MOST_TICKS = 4
 
-/** Lengths are heights of the picture. `deep` is 0 far away and 1 up front. */
 interface Piece {
   x: number
   high: number
@@ -66,19 +63,7 @@ interface Puff extends Piece {
 
 const cornerAt = (column: number, row: number) =>
   scatter(column * 127.1 + row * 311.7)
-
-function noise(x: number, y: number): number {
-  const left = Math.floor(x)
-  const top = Math.floor(y)
-  return mixSquare(
-    cornerAt(left, top),
-    cornerAt(left + 1, top),
-    cornerAt(left, top + 1),
-    cornerAt(left + 1, top + 1),
-    ease(x - left),
-    ease(y - top)
-  )
-}
+const noise = (x: number, y: number) => noiseBetween(cornerAt, x, y)
 
 /** Everything near is larger, and passes faster. */
 const scaleOf = ({ deep }: { deep: number }) => mix(0.45, 1.7, deep)
@@ -89,7 +74,6 @@ function carry(piece: Piece, windSpeed: number, grip: number) {
   piece.vx += (windSpeed - piece.vx) * TICK_SECONDS * grip
 }
 
-/** Moves every piece, the last one first. The last one takes the place of one that is gone. */
 function moveAll<T>(pieces: T[], staysAfterMove: (piece: T) => boolean) {
   for (let i = pieces.length - 1; i >= 0; i--) {
     if (staysAfterMove(pieces[i] as T)) continue
@@ -208,7 +192,6 @@ export class Dust {
     })
   }
 
-  /** Many low hops and a few high ones. */
   private hopSpeed(wind: number, scale: number): number {
     return -Math.log(1 - this.dice() * 0.98) * 0.028 * wind * scale
   }
