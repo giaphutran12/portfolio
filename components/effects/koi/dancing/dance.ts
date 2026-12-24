@@ -1,4 +1,4 @@
-import type { Room, View } from '@/components/effects/koi/flying/empty-space'
+import type { Room } from '@/components/effects/koi/flying/empty-space'
 import type { Course, Motion } from '@/components/effects/koi/flying/flight'
 import {
   type Calls,
@@ -12,6 +12,7 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
+import type { View } from '@/components/effects/koi/shared/window-view'
 import { FINALE, type Move, SHOW, type Spot } from './dance-moves'
 import { Chase, steering } from './pearl-chase'
 import { PearlLine } from './pearl-path'

@@ -4,7 +4,8 @@ import {
   rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import type { View } from './empty-space'
+import type { View } from '@/components/effects/koi/shared/window-view'
+
 import { type Calls, type Ground, groundFor, WHOLE } from './flying-area'
 
 /**

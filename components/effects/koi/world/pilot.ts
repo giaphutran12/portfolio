@@ -1,7 +1,7 @@
 import { Dance } from '@/components/effects/koi/dancing/dance'
 import { Feeding } from '@/components/effects/koi/eating/food-planner'
 import type { Meal } from '@/components/effects/koi/eating/meal'
-import type { Room, View } from '@/components/effects/koi/flying/empty-space'
+import type { Room } from '@/components/effects/koi/flying/empty-space'
 import {
   type Course,
   DIVE_TURN,
@@ -10,7 +10,6 @@ import {
 import { Brushwork } from '@/components/effects/koi/flying/roaming-path'
 import { type Dive, Lag } from '@/components/effects/koi/flying/scroll-dive'
 import type { Box } from '@/components/effects/koi/shared/box'
-
 import {
   clamp,
   mix,
@@ -19,6 +18,7 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
 import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import type { View } from '@/components/effects/koi/shared/window-view'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 
 export const CRUISE = 330

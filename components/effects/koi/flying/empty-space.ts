@@ -3,6 +3,7 @@ import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
+import type { View } from '@/components/effects/koi/shared/window-view'
 
 /** Something on the page that people came to read or see, in page pixels. */
 export interface Taken {
@@ -28,13 +29,6 @@ const OUTSIDE_COST = 0.3
 const OFFSETS = [
   0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2,
 ] as const
-
-/** The part of the page the reader sees. */
-export interface View {
-  width: number
-  height: number
-  top: number
-}
 
 /** The bar of the page lies over the top of the window. */
 const HEADER = 60

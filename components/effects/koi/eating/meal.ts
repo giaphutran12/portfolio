@@ -1,4 +1,3 @@
-import type { View } from '@/components/effects/koi/flying/empty-space'
 import {
   clamp,
   mix,
@@ -11,6 +10,7 @@ import {
   type Stage,
   TICK,
 } from '@/components/effects/koi/shared/water-effects'
+import type { View } from '@/components/effects/koi/shared/window-view'
 import type { Crumb, Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import type { River } from '@/components/effects/koi/water/river'
 import { Appetite } from './appetite'

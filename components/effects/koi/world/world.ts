@@ -8,11 +8,10 @@ import {
 } from '@/components/effects/koi/falling/fall-scene'
 import { inStride } from '@/components/effects/koi/falling/story-step'
 import { WayHome } from '@/components/effects/koi/falling/way-home'
-import { Room, type View } from '@/components/effects/koi/flying/empty-space'
+import { Room } from '@/components/effects/koi/flying/empty-space'
 import { Flight } from '@/components/effects/koi/flying/flight'
 import { Dive, Lag, SLIP } from '@/components/effects/koi/flying/scroll-dive'
 import type { Box } from '@/components/effects/koi/shared/box'
-
 import {
   clamp,
   mix,
@@ -25,6 +24,7 @@ import {
   type Stage,
   TICK,
 } from '@/components/effects/koi/shared/water-effects'
+import type { View } from '@/components/effects/koi/shared/window-view'
 import { Shoal } from '@/components/effects/koi/swimming/shoal'
 import {
   type Character,
