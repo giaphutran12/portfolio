@@ -22,11 +22,11 @@ export class WayHome {
   private readonly scene: Scene
   /** The designed way of the flight home. */
   private ride: Ride | null = null
-  private near: readonly number[] = []
+  private perspectives: readonly number[] = []
   /** The share of the ride after which he is on the rail. */
   private from = 0
   /** How near he was when he set out for home. */
-  private nearAtStart = 1
+  private perspectiveAtStart = 1
 
   constructor(flight: Flight, scene: Scene) {
     this.flight = flight
@@ -37,7 +37,7 @@ export class WayHome {
   begin(top: number): boolean {
     const { flight, scene } = this
     const way = scene.wayHome(top)
-    this.near = way.map(({ near }) => near)
+    this.perspectives = way.map(({ perspective }) => perspective)
     const track = way.map(({ x, y, z }): Vec => [x, y, z])
     const [first, second] = track
     if (!(first && second)) return false
@@ -51,7 +51,7 @@ export class WayHome {
     /** Out of a dive it may come far faster than it can follow its track. */
     flight.speed = Math.min(flight.speed, FASTEST_HOME)
     flight.mount(scene.lastScale)
-    this.nearAtStart = flight.nearHere
+    this.perspectiveAtStart = flight.perspectiveHere
     return true
   }
 
@@ -78,7 +78,7 @@ export class WayHome {
 
   /** True once he is on the rail again and the scene goes on, backwards. */
   follow(at: number): boolean {
-    const { flight, ride, near, from } = this
+    const { flight, ride, perspectives, from } = this
     if (!ride) return false
     /** The farther the reader is ahead, the more it hurries. */
     const hurry = rise(0.95, 0.5, at)
@@ -88,11 +88,15 @@ export class WayHome {
       jaw: 0.3,
       nimble: mix(3.2, 11, hurry),
     })
-    const place = clamp((share - from) / (1 - from)) * (near.length - 1)
+    const place = clamp((share - from) / (1 - from)) * (perspectives.length - 1)
     /** The far loops are small, so it flies away and is as small as they are. */
     const away = rise(0, from, share)
     flight.airy = Math.min(flight.airy, 1 - away)
-    flight.nearNow = mix(this.nearAtStart, near[Math.round(place)] ?? 1, away)
+    flight.perspectiveNow = mix(
+      this.perspectiveAtStart,
+      perspectives[Math.round(place)] ?? 1,
+      away
+    )
     flight.isOnRail = share > from && share < 1
     return share >= 1
   }

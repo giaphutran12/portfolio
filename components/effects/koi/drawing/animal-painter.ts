@@ -528,7 +528,7 @@ export class Painter {
     set(head, 'skull', growth.skull)
     set(head, 'fire', growth.eyes)
     set(head, 'mark', figure.canGrow ? growth.mark : 0)
-    set(head, 'lost', figure.spine[0]?.lost ?? 0)
+    set(head, 'lost', figure.spine[0]?.faded ?? 0)
     for (const [i, own] of legs.entries()) {
       const isThere = (growth.legs[i]?.grown ?? 0) > 0.001
       for (const mesh of legMeshes.slice(i * 2, i * 2 + 2)) {
@@ -543,7 +543,7 @@ export class Painter {
       }
       set(own, 'reach_', figure.halfAt(figure.seatOf(i)) * 0.35)
       const at = Math.round(figure.seatOf(i) * (SPINE_POINTS - 1))
-      set(own, 'lost', figure.spine[at]?.lost ?? 0)
+      set(own, 'lost', figure.spine[at]?.faded ?? 0)
     }
   }
 

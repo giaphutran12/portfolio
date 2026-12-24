@@ -23,7 +23,7 @@ import {
   lengthAt,
   partOf,
   riddenAt,
-  stoutAt,
+  thicknessAt,
   through,
   unitAt,
 } from './fall-story'
@@ -50,7 +50,7 @@ interface Join {
     y: number
     z: number
     roll: number
-    near: number
+    perspective: number
     /** How far behind the head it landed on the rail, if it came along it. */
     behind: number | null
   }[]
@@ -86,7 +86,14 @@ const RAIL_SOON = 0.6
 /** Looks between two samples of the body for the nearest place. */
 const FINER = 6
 
-const newPlace = (): Place => ({ x: 0, y: 0, z: 0, roll: 0, near: 1, dry: 0 })
+const newPlace = (): Place => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  roll: 0,
+  perspective: 1,
+  faded: 0,
+})
 
 /** The body of the finished pose where a leg grows. */
 function holdOn(rail: Rail, share: number): Hold {
@@ -107,7 +114,7 @@ function holdOn(rail: Rail, share: number): Hold {
     back: [-ax, -ay, 0],
     up: [-ay * sin, ax * sin, cos],
     side: [ay * cos, -ax * cos, sin],
-    half: FULL_UNIT * here.near * ropeAt(share),
+    half: FULL_UNIT * here.perspective * ropeAt(share),
   }
 }
 
@@ -203,7 +210,7 @@ export class Scene {
       let low = Number.NEGATIVE_INFINITY
       for (let k = -1; k <= 60; k++) {
         rail.read(k < 0 ? head + unit : head - (k / 60) * long, place)
-        const room = unit * place.near * (k < 1 ? 2.3 : 1.2)
+        const room = unit * place.perspective * (k < 1 ? 2.3 : 1.2)
         left = Math.min(left, place.x - room)
         right = Math.max(right, place.x + room)
         high = Math.min(high, place.y - room)
@@ -247,7 +254,8 @@ export class Scene {
     const unit = unitAt(at)
     rail.read(riddenAt(rail, at) + unit * 0.8, place)
     const room =
-      unit * place.near * rise(0.28, 0.42, at) * 1.1 + unit * place.near * 1.7
+      unit * place.perspective * rise(0.28, 0.42, at) * 1.1 +
+      unit * place.perspective * 1.7
     const halfX = view.width / 2 / shot.zoom - room
     const halfY = view.height / 2 / shot.zoom - room
     const header = HEADER / shot.zoom
@@ -278,12 +286,14 @@ export class Scene {
     return {
       x: (spot.x - shot.x) * shot.zoom + view.width / 2,
       y: (spot.y - shot.y) * shot.zoom + view.height / 2,
-      scale: (unit * spot.near * shot.zoom) / (60 * animalBody.size),
+      scale: (unit * spot.perspective * shot.zoom) / (60 * animalBody.size),
     }
   }
 
   /** The way along the rail to where it lies at the end, for flying home. */
-  wayHome(top: number): { x: number; y: number; z: number; near: number }[] {
+  wayHome(
+    top: number
+  ): { x: number; y: number; z: number; perspective: number }[] {
     const { rail, window: view } = this
     const shot = this.shotAt(1)
     const head = riddenAt(rail, 1)
@@ -294,7 +304,7 @@ export class Scene {
         x: (spot.x - shot.x) * shot.zoom + view.width / 2,
         y: (spot.y - shot.y) * shot.zoom + view.height / 2 + top,
         z: spot.z * shot.zoom,
-        near: spot.near,
+        perspective: spot.perspective,
       }
     })
   }
@@ -361,7 +371,7 @@ export class Scene {
     const wasScale = animalBody.scale
     animalBody.growth = growth
     const unit = unitAt(at) * koiSizeAt(this.size, at)
-    animalBody.stout = stoutAt(this.size, at)
+    animalBody.thickness = thicknessAt(this.size, at)
     animalBody.scale = (unit * shot.zoom) / (growth.unit * animalBody.size)
     const head = riddenAt(rail, at)
     const long = growth.length * unit
@@ -377,8 +387,8 @@ export class Scene {
       spot.z = place.z * shot.zoom
       const twist = rise(NECK, 0.004, i / (SPINE_POINTS - 1))
       spot.roll = mix(place.roll, face, twist) * side
-      spot.near = place.near
-      spot.lost = place.dry * drying
+      spot.perspective = place.perspective
+      spot.faded = place.faded * drying
     }
     fillOut(animalBody.spine, evenAt(at))
     const isMoving = Math.abs(at - this.lastAt) > 1e-5
@@ -454,7 +464,7 @@ export class Scene {
       y: number
       z: number
       roll: number
-      near: number
+      perspective: number
     }[],
     {
       size,
@@ -486,7 +496,7 @@ export class Scene {
           y: from.y - on.y,
           z: from.z - on.z,
           roll: turnBetween(to.roll, from.roll),
-          near: from.near * size - to.near,
+          perspective: from.perspective * size - to.perspective,
         }
       }),
     }
@@ -542,9 +552,10 @@ export class Scene {
     const { join, shot, place, rail } = this
     const off = join?.spots[0]
     if (!(join && off)) return 0
-    const { near } = rail.read(riddenAt(rail, this.now), place)
+    const { perspective } = rail.read(riddenAt(rail, this.now), place)
     return (
-      Math.hypot(off.x, off.y) + Math.abs(join.ahead) * 2.4 * near * shot.zoom
+      Math.hypot(off.x, off.y) +
+      Math.abs(join.ahead) * 2.4 * perspective * shot.zoom
     )
   }
 
@@ -568,7 +579,7 @@ export class Scene {
       spot.y += off.y * left
       spot.z += off.z * left
       spot.roll += off.roll * left
-      spot.near += off.near * left
+      spot.perspective += off.perspective * left
     }
     if (left <= 0) this.join = null
     return join.turn * left
@@ -577,8 +588,8 @@ export class Scene {
 
 /** Far parts are drawn thicker than they would look, up to as thick as near ones. */
 function fillOut(line: readonly SpinePoint[], share: number) {
-  const nearest = Math.max(...line.map(({ near }) => near))
-  for (const spot of line) spot.heft = (nearest / spot.near) ** share
+  const nearest = Math.max(...line.map(({ perspective }) => perspective))
+  for (const spot of line) spot.heft = (nearest / spot.perspective) ** share
 }
 
 /** Takes the shake out of a row of shots. */

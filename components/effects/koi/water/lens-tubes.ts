@@ -74,7 +74,7 @@ export function bodySpots(figure: AnimalBody): Spot[] {
     const to = spine[k + 1]
     if (!(from && to)) continue
     const t = place - k
-    const gone = 1 - clamp(mix(from.lost, to.lost, t) * 1.6)
+    const gone = 1 - clamp(mix(from.faded, to.faded, t) * 1.6)
     spots.push({
       x: mix(from.x, to.x, t),
       y: mix(from.y, to.y, t),

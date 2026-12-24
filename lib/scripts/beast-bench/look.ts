@@ -76,8 +76,8 @@ function fly(air: NonNullable<Ask['air']>, width: number, height: number) {
       y: start.y - way.y * far + way.x * bend,
       z: 0,
       roll,
-      near: 1,
-      lost: 0,
+      perspective: 1,
+      faded: 0,
     })
   }
   figure.settle()

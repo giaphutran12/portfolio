@@ -86,7 +86,7 @@ describe('one rope, at 200 steps through the whole change', () => {
   beforeAll(() => {
     const { rail, figure, scene } = made
     const way: { x: number; y: number }[] = []
-    const place = { x: 0, y: 0, z: 0, roll: 0, near: 1, dry: 0 }
+    const place = { x: 0, y: 0, z: 0, roll: 0, perspective: 1, faded: 0 }
     const start = riddenAt(rail, 0) - lengthAt(rail, 0) * unitAt(0)
     for (let far = start; far < riddenAt(rail, 1); far += 14) {
       const { x, y } = rail.read(far, place)
@@ -98,7 +98,7 @@ describe('one rope, at 200 steps through the whole change', () => {
       const own = unitAt(at)
       const line = figure.spine.map((spot) => ({
         ...onSheet(scene, spot.x, spot.y),
-        near: spot.near,
+        near: spot.perspective,
       }))
       const usual = (figure.growth.length * own) / (SPINE_POINTS - 1)
       let gap = 0

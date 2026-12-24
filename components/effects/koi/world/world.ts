@@ -510,7 +510,7 @@ export class World {
     this.flight.begin(Math.max(420, CRUISE * this.fit))
     this.flight.isHoming = false
     this.flight.isOnRail = false
-    this.flight.nearNow = 1
+    this.flight.perspectiveNow = 1
     this.pilot.takeOff()
     this.isLate = false
     this.go('fly')
@@ -526,7 +526,7 @@ export class World {
     this.pilot.comeIn(isUp)
     flight.isHoming = false
     flight.isOnRail = false
-    flight.nearNow = 1
+    flight.perspectiveNow = 1
     this.jumped = true
     this.unseen = -1
     this.go('fly')
@@ -548,7 +548,7 @@ export class World {
       animalBody.scale += (this.airScale - animalBody.scale) * 0.009
     }
 
-    animalBody.stout = this.meal.appetite.size
+    animalBody.thickness = this.meal.appetite.size
     this.leader.animalBody.air.over(view)
     if (this.beat === 'home') {
       if (wasHome && this.moved !== 0) {
@@ -603,7 +603,7 @@ export class World {
   private backToKoi() {
     const { leader } = this
     leader.animalBody.growth = KOI
-    leader.animalBody.stout = 1
+    leader.animalBody.thickness = 1
     leader.animalBody.scale = this.koiScale()
     this.go('swim')
     this.catchUp(leader)

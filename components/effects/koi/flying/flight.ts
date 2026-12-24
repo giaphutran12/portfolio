@@ -32,7 +32,7 @@ interface Step {
   y: number
   z: number
   roll: number
-  near: number
+  perspective: number
 }
 
 const STRIDE = 6
@@ -106,7 +106,7 @@ const HOME_PULL = 40
 const AT_HOME = { yaw: 0.24, nod: 0.3 } as const
 
 /** How much smaller the far end of the body looks when it flies. */
-const airNear = (share: number) => mix(1, 0.36, rise(0.04, 1, share))
+const flyingPerspective = (share: number) => mix(1, 0.36, rise(0.04, 1, share))
 
 /**
  * The dragon in the air. The head flies, and the whole body runs through the
@@ -165,7 +165,7 @@ export class Flight {
   isHoming = false
   /** The end of the way home, along the rail itself. */
   isOnRail = false
-  nearNow = 1
+  perspectiveNow = 1
   private ridden = 0
   /** How far it is stretched out for a dive, 0 to 1. */
   stretch = 0
@@ -241,8 +241,8 @@ export class Flight {
       spot.y = y - Math.sin(heading) * far + Math.cos(heading) * bend
       spot.z = 0
       spot.roll = roll
-      spot.near = airNear(share)
-      spot.lost = 0
+      spot.perspective = flyingPerspective(share)
+      spot.faded = 0
     }
     this.begin(speed, heading)
     this.airy = 1
@@ -476,7 +476,11 @@ export class Flight {
       const gap = (spans[i + 1] ?? 0) - start
       const share = gap > 0 ? clamp((far - start) / gap) : 0
       const { spine } = animalBody
-      step.near = mix(spine[i]?.near ?? 1, spine[i + 1]?.near ?? 1, share)
+      step.perspective = mix(
+        spine[i]?.perspective ?? 1,
+        spine[i + 1]?.perspective ?? 1,
+        share
+      )
     }
     this.isHoming = true
     this.sized = 0
@@ -487,19 +491,19 @@ export class Flight {
   dismount() {
     this.isHoming = false
     this.isOnRail = false
-    this.resize(this.animalBody.scale * this.nearHere)
-    this.nearNow = 1
+    this.resize(this.animalBody.scale * this.perspectiveHere)
+    this.perspectiveNow = 1
   }
 
-  get nearHere() {
-    return this.track[0]?.near ?? 1
+  get perspectiveHere() {
+    return this.track[0]?.perspective ?? 1
   }
 
   /** Another scale, and nothing looks any bigger or smaller for it. */
   private resize(scale: number) {
     const { animalBody, track } = this
     const by = animalBody.scale / scale
-    for (const step of track) step.near *= by
+    for (const step of track) step.perspective *= by
     animalBody.scale = scale
   }
 
@@ -578,7 +582,7 @@ export class Flight {
       y,
       z,
       roll,
-      near: mix(head.near, this.nearNow, 0.06),
+      perspective: mix(head.perspective, this.perspectiveNow, 0.06),
     }
     const was = { ...head }
     const start = this.since
@@ -598,7 +602,7 @@ export class Flight {
     const [head] = track
     const last = track.at(-1)
     if (!(head && last)) {
-      return { x: this.x, y: this.y, z: this.z, roll: 0, near: 1 }
+      return { x: this.x, y: this.y, z: this.z, roll: 0, perspective: 1 }
     }
     if (far <= since) {
       return blendStep(head, track[1] ?? head, since > 0 ? far / since : 0)
@@ -657,10 +661,10 @@ export class Flight {
     const spine = new TrailingSpine(last, this.wayAt(0), loose)
     for (const [i, spot] of line.entries()) {
       const share = i / (SPINE_POINTS - 1)
-      const near = mix(last.near, airNear(share), sized)
+      const near = mix(last.perspective, flyingPerspective(share), sized)
       if (i > 0) {
         const there = this.placeAt(far + gap * near)
-        const next = mix(there.near, airNear(share), sized)
+        const next = mix(there.perspective, flyingPerspective(share), sized)
         step = (gap * (near + next)) / 2
         far += step * taken
       }
@@ -696,8 +700,8 @@ export class Flight {
       spot.y = y - Math.cos(spine.way) * aside
       spot.z = here.z - share * 60 * airy
       spot.roll = here.roll + (this.face - this.roll) * rise(NECK, 0, share)
-      spot.near = near
-      spot.lost = 0
+      spot.perspective = near
+      spot.faded = 0
       last = here
     }
     const bearing: Bearing = {
@@ -791,7 +795,7 @@ const stepBetween = (
   y: mix(a.y, b.y, t),
   z: mix(a.z, b.z, t),
   roll: mix(a.roll, b.roll, t) - turns,
-  near: mix(a.near, b.near, t),
+  perspective: mix(a.perspective, b.perspective, t),
 })
 
 const blendStep = (a: Step, b: Step, share: number): Step => ({
@@ -799,5 +803,5 @@ const blendStep = (a: Step, b: Step, share: number): Step => ({
   y: mix(a.y, b.y, share),
   z: mix(a.z, b.z, share),
   roll: mix(a.roll, b.roll, share),
-  near: mix(a.near, b.near, share),
+  perspective: mix(a.perspective, b.perspective, share),
 })

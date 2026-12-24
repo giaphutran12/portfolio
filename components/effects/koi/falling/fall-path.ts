@@ -19,9 +19,9 @@ export interface Place {
   /** Turn around its own length: 0 shows the back, minus is left of its way. */
   roll: number
   /** Size by distance from the eye, 1 is near. */
-  near: number
+  perspective: number
   /** 0 painted, 1 a dry brush that hardly touches the paper. */
-  dry: number
+  faded: number
 }
 
 type Row = readonly [
@@ -30,7 +30,7 @@ type Row = readonly [
   half: number,
   roll: number,
   z: number,
-  dry: number,
+  faded: number,
 ]
 
 /** The finished dragon, from the neck to the tip of the tail. */
@@ -115,7 +115,7 @@ interface Draft {
   y: number
   z: number
   roll: number
-  dry: number
+  faded: number
   /** Half the width asked for, 0 where nothing is asked. */
   half: number
 }
@@ -146,7 +146,7 @@ function even(rows: readonly Draft[]): { rows: Draft[]; places: number[] } {
           y: mix(y, toY, part),
           z: spline(a.z, b.z, c.z, d.z, at),
           roll: mix(b.roll, c.roll, at),
-          dry: mix(b.dry, c.dry, at),
+          faded: mix(b.faded, c.faded, at),
           half:
             b.half && c.half ? spline(a.half, b.half, c.half, d.half, at) : 0,
         })
@@ -173,7 +173,7 @@ const EXIT: readonly (readonly [number, number, number])[] = [
 function draftOf(): { rows: Draft[]; tip: number; neck: number } {
   const rows: Draft[] = []
   const push = (x: number, y: number, z: number, roll = -90) =>
-    rows.push({ x, y, z, roll: roll * DEGREE, dry: 0, half: 0 })
+    rows.push({ x, y, z, roll: roll * DEGREE, faded: 0, half: 0 })
   const { x, foot, top } = CLIMB
   for (let y = foot + 900; y > top; y -= 60) push(x, y, 0)
   for (let i = 0; i <= 8; i++) {
@@ -191,8 +191,8 @@ function draftOf(): { rows: Draft[]; tip: number; neck: number } {
   }
   const back = [...POSE].reverse()
   const tipRow = rows.length
-  for (const [px, py, half, roll, z, dry] of back) {
-    rows.push({ x: px, y: py, z, roll: (roll - 360) * DEGREE, dry, half })
+  for (const [px, py, half, roll, z, faded] of back) {
+    rows.push({ x: px, y: py, z, roll: (roll - 360) * DEGREE, faded, half })
   }
   const neckRow = rows.length - 1
   for (const [px, py, roll] of EXIT) push(px, py, 70, roll - 360)
@@ -209,8 +209,8 @@ export class Rail {
   readonly y: Float64Array
   readonly z: Float64Array
   readonly roll: Float64Array
-  readonly near: Float64Array
-  readonly dry: Float64Array
+  readonly perspective: Float64Array
+  readonly faded: Float64Array
   /**
    * Turn of the head at each place. It follows the body until the last bend.
    * There it goes over its back, so nobody ever sees it from below.
@@ -240,9 +240,9 @@ export class Rail {
     this.y = column(({ y }) => y)
     this.z = column(({ z }) => z * DEPTH)
     this.roll = column(({ roll }) => roll)
-    this.dry = column(({ dry }) => dry)
+    this.faded = column(({ faded }) => faded)
     this.even()
-    this.near = new Float64Array(count).fill(FAR)
+    this.perspective = new Float64Array(count).fill(FAR)
     this.halves = column(({ half }) => half)
     this.face = this.roll
     this.far = new Float64Array(count)
@@ -267,26 +267,26 @@ export class Rail {
 
   /** Sizes by distance, so the finished body has the widths of the drawing. */
   private size() {
-    const { count, far, near, neck, tip, halves } = this
+    const { count, far, perspective, neck, tip, halves } = this
     {
       const whole = (far[neck] ?? 0) - (far[tip] ?? 0)
       for (let i = 0; i < count; i++) {
         const share = ((far[neck] ?? 0) - (far[i] ?? 0)) / whole
         const half = halves[i] ?? 0
         if (!half || share < 0 || share > 1) continue
-        near[i] = clamp(
+        perspective[i] = clamp(
           half / (FULL_UNIT * Math.max(0.05, ropeAt(share))),
           0.16,
           1
         )
       }
-      const last = near[neck] ?? 1
+      const last = perspective[neck] ?? 1
       for (let i = neck + 1; i < count; i++) {
-        near[i] = mix(last, last * 1.16, rise(neck, neck + 260, i))
+        perspective[i] = mix(last, last * 1.16, rise(neck, neck + 260, i))
       }
-      const first = near[tip] ?? FAR
+      const first = perspective[tip] ?? FAR
       for (let i = 0; i < tip; i++) {
-        near[i] = mix(FAR, first, rise(tip - 60, tip, i))
+        perspective[i] = mix(FAR, first, rise(tip - 60, tip, i))
       }
       this.soften(24)
       this.measure()
@@ -323,27 +323,28 @@ export class Rail {
 
   /** Sizes change slowly along the way. */
   private soften(reach: number) {
-    const { near, count } = this
+    const { perspective, count } = this
     const sums = new Float64Array(count + 1)
     for (let i = 0; i < count; i++) {
-      sums[i + 1] = (sums[i] ?? 0) + (near[i] ?? 0)
+      sums[i + 1] = (sums[i] ?? 0) + (perspective[i] ?? 0)
     }
     for (let i = 0; i < count; i++) {
       const a = Math.max(0, i - reach)
       const b = Math.min(count, i + reach + 1)
-      near[i] = ((sums[b] ?? 0) - (sums[a] ?? 0)) / (b - a)
+      perspective[i] = ((sums[b] ?? 0) - (sums[a] ?? 0)) / (b - a)
     }
   }
 
   private measure() {
-    const { far, near, x, y } = this
+    const { far, perspective, x, y } = this
     for (let i = 1; i < this.count; i++) {
       const gap = Math.hypot(
         (x[i] ?? 0) - (x[i - 1] ?? 0),
         (y[i] ?? 0) - (y[i - 1] ?? 0)
       )
       far[i] =
-        (far[i - 1] ?? 0) + gap / (((near[i] ?? 1) + (near[i - 1] ?? 1)) / 2)
+        (far[i - 1] ?? 0) +
+        gap / (((perspective[i] ?? 1) + (perspective[i - 1] ?? 1)) / 2)
     }
   }
 
@@ -361,13 +362,14 @@ export class Rail {
    */
   flow(phase: number) {
     this.phase = phase
-    const { far, near, x, y } = this
+    const { far, perspective, x, y } = this
     let last = (x[this.calm] ?? 0) + this.aside(this.calm)
     for (let i = this.calm - 1; i >= 0; i--) {
       const here = (x[i] ?? 0) + this.aside(i)
       const gap = Math.hypot(here - last, (y[i] ?? 0) - (y[i + 1] ?? 0))
       far[i] =
-        (far[i + 1] ?? 0) - gap / (((near[i] ?? 1) + (near[i + 1] ?? 1)) / 2)
+        (far[i + 1] ?? 0) -
+        gap / (((perspective[i] ?? 1) + (perspective[i + 1] ?? 1)) / 2)
       last = here
     }
   }
@@ -395,8 +397,8 @@ export class Rail {
     into.x = at(this.x) + mix(this.aside(i), this.aside(i + 1), t)
     into.z = at(this.z)
     into.roll = at(this.roll)
-    into.near = at(this.near)
-    into.dry = at(this.dry)
+    into.perspective = at(this.perspective)
+    into.faded = at(this.faded)
     return into
   }
 

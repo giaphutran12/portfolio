@@ -196,7 +196,7 @@ export const evenAt = (at: number) => through(EVEN, at)
  */
 export const koiSizeAt = (size: number, at: number) =>
   size ** (1 - partOf(at, 'longer'))
-export const stoutAt = (size: number, at: number) =>
+export const thicknessAt = (size: number, at: number) =>
   size ** (partOf(at, 'longer') - partOf(at, 'fed') + partOf(at, 'leave'))
 
 const legAt = (at: number): LegGrowth => ({

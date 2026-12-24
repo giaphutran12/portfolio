@@ -58,9 +58,9 @@ export interface SpinePoint {
   z: number
   roll: number
   /** 0 painted, 1 lost. */
-  lost: number
+  faded: number
   /** Size by distance from the eye, 1 is near. */
-  near: number
+  perspective: number
   /** How much it is filled out against that, 1 is not at all. */
   heft: number
 }
@@ -189,7 +189,7 @@ export class AnimalBody {
   /** How far away it is: 1 close. */
   scale = 1
   /** How much thicker it is than it was drawn, no longer for that. */
-  stout = 1
+  thickness = 1
   growth: Growth = KOI
   readonly spine: SpinePoint[]
   /** Sideways lean of the short hair along the body, and its speed. */
@@ -229,8 +229,8 @@ export class AnimalBody {
       y: 0,
       z: 0,
       roll: 0,
-      lost: 0,
-      near: 1,
+      faded: 0,
+      perspective: 1,
       heft: 1,
     }))
     this.lean = this.spine.map(() => ({ at: 0, pace: 0, x: 0, y: 0 }))
@@ -289,7 +289,7 @@ export class AnimalBody {
   }
 
   private bulkOf(spot?: SpinePoint): number {
-    return this.stout * (spot ? spot.near * spot.heft : 1)
+    return this.thickness * (spot ? spot.perspective * spot.heft : 1)
   }
 
   /** How big it looks there, by distance and by how it is filled out. */
@@ -831,7 +831,7 @@ export class AnimalBody {
       data[below] = wide * own
       data[below + 1] = deep * own
       data[below + 2] = lean[i]?.at ?? 0
-      data[below + 3] = spot.lost
+      data[below + 3] = spot.faded
       this.halves[i] = wide * own
     }
   }

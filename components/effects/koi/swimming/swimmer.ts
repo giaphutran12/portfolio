@@ -193,7 +193,11 @@ export class Swimmer {
     swimmingBody.rhythm.settle(0.95, this.power)
     for (const [i, spot] of animalBody.spine.entries()) {
       const far = this.length * mix(this.skull, 1, i / (SPINE_POINTS - 1))
-      Object.assign(spot, swimmingBody.at(far), { roll: 0, near: 1, lost: 0 })
+      Object.assign(spot, swimmingBody.at(far), {
+        roll: 0,
+        perspective: 1,
+        faded: 0,
+      })
     }
     animalBody.settle()
     this.hidden = 0
@@ -214,7 +218,7 @@ export class Swimmer {
     const { spine, head } = animalBody
     const [neck] = spine
     if (!neck) return
-    animalBody.scale *= neck.near
+    animalBody.scale *= neck.perspective
     const { ahead, at } = head.frame
     const nose = KOI_HEAD * animalBody.unit
     const way = [
@@ -583,8 +587,8 @@ export class Swimmer {
       spot.y = y
       spot.roll = mark.roll
       spot.z = mark.depth
-      spot.lost = 0
-      spot.near = 1
+      spot.faded = 0
+      spot.perspective = 1
     }
     const nose = swimmingBody.at(0)
     const neck = swimmingBody.at(from)

@@ -9,7 +9,7 @@ function straight(by = 0): AnimalBody {
   const figure = new AnimalBody(3, 1)
   const gap = figure.length / (figure.spine.length - 1)
   for (const [i, spot] of figure.spine.entries()) {
-    Object.assign(spot, { x: 900 + by - i * gap, y: 400, z: 0, near: 1 })
+    Object.assign(spot, { x: 900 + by - i * gap, y: 400, z: 0, perspective: 1 })
   }
   figure.follow(TICK, {
     heading: 0,
