@@ -18,7 +18,7 @@ const SCENES = [
   },
   {
     file: 'around',
-    alt: 'An engraving: Saladin, in a long black cloak, walks around a cross carved into the stone floor. Petals lie on it.',
+    alt: 'An engraving: Saladin, in a long black cloak, walks around a cross carved into the stone floor. Petals fall on it and stay.',
   },
   {
     file: 'upright',
@@ -215,7 +215,9 @@ export function Scene() {
                 <Glint />
               </>
             )}
-            {sceneAt(scene).file === 'around' && <Petals />}
+            {sceneAt(scene).file === 'around' && (
+              <Petals isFalling={isSeen && scene === current} />
+            )}
             {sceneAt(scene).file === 'parley' && (
               <>
                 <Window />

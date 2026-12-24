@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { countFallen, FLOORS, nextPetal, placeOf } from './fallen'
+import { FLOORS, PETALS, placeOf } from './fallen'
 
 describe.each(['wide', 'tall'] as const)('the %s floor', (shape) => {
   const floor = FLOORS[shape]
@@ -29,9 +29,9 @@ describe.each(['wide', 'tall'] as const)('the %s floor', (shape) => {
   })
 })
 
-test('an hour fills the floor, and what fell stays counted', () => {
-  expect(countFallen(60, FLOORS.wide)).toBe(56)
-  expect(nextPetal()).toBe(56)
-  expect(countFallen(60, FLOORS.wide)).toBe(57)
-  expect(countFallen(3600, FLOORS.wide)).toBe(FLOORS.wide.most)
+test('the first petal falls again onto the place where it lies', () => {
+  for (const floor of [FLOORS.wide, FLOORS.tall]) {
+    expect(PETALS % floor.most).toBe(0)
+    expect(placeOf(PETALS + 5, floor)).toEqual(placeOf(5, floor))
+  }
 })
