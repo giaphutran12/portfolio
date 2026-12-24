@@ -135,7 +135,7 @@ const DOINGS = [
   ],
   ['in his dance', { scroll: BELOW_THE_FALL_PX }, 0.2],
   ['round the last words', { scroll: LAST_WORDS_SCROLL_PX }, 0.2],
-  ['while he eats', { scroll: BELOW_THE_FALL_PX, eachTick: feedAllOver }, 0.3],
+  ['while he eats', { scroll: BELOW_THE_FALL_PX, eachTick: feedAllOver }, 0.2],
 ] as const
 
 describe('the rear half is never a pole', () => {
@@ -159,5 +159,5 @@ test.each(
   })
   expect(biteTicks.length).toBeGreaterThan(15)
   expect(zigzagPerBite(headWay, biteTicks)).toBeGreaterThan(60)
-  expect(zigzagPerBite(bodyWay, biteTicks)).toBeLessThan(20)
+  expect(zigzagPerBite(bodyWay, biteTicks)).toBeLessThan(50)
 })

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
-import { Appetite, mostOn } from './appetite'
+import { Appetite, FULL_SIZE } from './appetite'
 
 const LAPTOP = { width: 1440, height: 810 }
 const PHONE = { width: 360, height: 780 }
@@ -35,28 +35,35 @@ function run(world: World, seconds: number, topAt: (time: number) => number) {
 const headOf = ({ mainAnimal }: World) => mainAnimal.animalBody.head.frame.unit
 
 describe('what he eats makes him bigger', () => {
-  test('every bite counts, and he is there in half a second', () => {
+  test('every bite counts: he swells with the gulp, and settles a little smaller', () => {
     const appetite = new Appetite()
     let last = 1
     for (let bite = 1; bite <= 4; bite++) {
       appetite.take(1)
-      for (let time = 0; time < 0.5; time += TICK) appetite.digest(TICK, 1440)
+      let swollen = 0
+      for (let time = 0; time < 1; time += TICK) {
+        appetite.digest(TICK)
+        swollen = Math.max(swollen, appetite.size)
+      }
       expect(appetite.size).toBeGreaterThan(last + 0.045)
+      expect(swollen - appetite.size).toBeGreaterThan(
+        (appetite.size - last) * 0.15
+      )
       last = appetite.size
     }
   })
 
-  test.each([360, 768, 1440])('never past the cap at %d px', (width) => {
+  test('never past the cap', () => {
     const appetite = new Appetite()
     let last = 1
     for (let tick = 0; tick < 600; tick++) {
       if (tick % 5 === 0) appetite.take(3)
-      appetite.digest(TICK, width)
-      expect(appetite.size).toBeLessThanOrEqual(mostOn(width) + 1e-6)
-      expect(Math.abs(appetite.size / last - 1)).toBeLessThan(0.035)
+      appetite.digest(TICK)
+      expect(appetite.size).toBeLessThanOrEqual(FULL_SIZE)
+      expect(Math.abs(appetite.size / last - 1)).toBeLessThan(0.06)
       last = appetite.size
     }
-    expect(last).toBeCloseTo(mostOn(width), 3)
+    expect(last).toBeCloseTo(FULL_SIZE, 3)
   })
 
   test('the koi grows by a grain, and the small koi do not make it grow', () => {
@@ -70,7 +77,7 @@ describe('what he eats makes him bigger', () => {
     expect(headOf(world)).toBeCloseTo(before, 3)
     world.meal.fed(world.mainAnimal, world.mainAnimal.nose)
     run(world, 1, () => 0)
-    expect(headOf(world) / before).toBeCloseTo(1.05, 2)
+    expect(headOf(world) / before).toBeCloseTo(1.15, 1)
   })
 
   test('the dragon grows by a pearl', () => {
@@ -82,7 +89,7 @@ describe('what he eats makes him bigger', () => {
     world.feed(x, y)
     run(world, 10, () => top)
     expect(world.bites).toBe(1)
-    expect(headOf(world) / before).toBeCloseTo(1.05, 1)
+    expect(headOf(world) / before).toBeCloseTo(1.15, 1)
   })
 
   test.each([
@@ -94,8 +101,7 @@ describe('what he eats makes him bigger', () => {
     fed.meal.appetite.take(20)
     run(fed, 1, () => from)
     run(hungry, 1, () => from)
-    const most = mostOn(screen.width)
-    expect(headOf(fed) / headOf(hungry)).toBeCloseTo(most, 2)
+    expect(headOf(fed) / headOf(hungry)).toBeCloseTo(FULL_SIZE, 1)
     let size = headOf(fed)
     let worst = 0
     for (let time = 0; time < 28; time += TICK) {
@@ -118,6 +124,6 @@ describe('what he eats makes him bigger', () => {
     const { animalBody } = fed.mainAnimal
     expect(
       animalBody.halfAt(0.3) / hungry.mainAnimal.animalBody.halfAt(0.3)
-    ).toBeCloseTo(most, 1)
+    ).toBeCloseTo(FULL_SIZE, 1)
   })
 })

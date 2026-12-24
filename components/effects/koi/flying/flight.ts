@@ -168,12 +168,14 @@ export class Flight {
   // ------------------------------------------------------------ ways to fly
 
   step(seconds: number, course: FlightCourse) {
+    const { nimble = 1 } = course
     this.clock += seconds
     const wish = course.heading + this.swayOf(seconds, course)
     stepFlight(this, seconds, {
       off: course.turnToMake ?? this.turnTo(wish),
       speed: course.speed,
-      radius: Math.max(course.radius ?? 0, this.radius),
+      radius: Math.max(course.radius ?? 0, this.radiusWhen(nimble)),
+      nimble,
     })
     this.z = easeToward(this.z, 0, 1.4, seconds)
     this.leaveDive(seconds)
@@ -261,8 +263,12 @@ export class Flight {
 
   /** Smallest circle it can fly, in pixels. */
   get radius() {
+    return this.radiusWhen(1)
+  }
+
+  radiusWhen(nimble: number) {
     const least = Math.max(80, this.animalBody.halfAt(0.1) * 2.6)
-    return Math.max(least, this.speed / FASTEST_TURN)
+    return Math.max(least, this.speed / (FASTEST_TURN * nimble))
   }
 
   /** The tightest bend of a dive, in pixels. */
@@ -321,8 +327,32 @@ export class Flight {
     else this.rollWithDance(seconds, course.roll)
     const lump = this.head.step(seconds, this, course)
     if (lump !== undefined) this.animalBody.lump = lump
-    this.head.strike(seconds, this.animalBody.unit * this.backSide)
+    this.head.strike(seconds, this.animalBody.unit, this.freeSide)
     this.leaveFallPath(seconds)
+  }
+
+  private get throatPx(): number {
+    return (this.animalBody.length * NECK) / 3
+  }
+
+  /** How far his neck bends right behind the head, to the right above 0. */
+  private get neckBend(): number {
+    return turnBetween(this.wayAt(this.throatPx), this.heading)
+  }
+
+  /** The outer side of the bend his neck lies in, else that of his back. */
+  private get freeSide(): number {
+    const { neckBend } = this
+    return Math.abs(neckBend) > 0.5 ? -Math.sign(neckBend) : this.backSide
+  }
+
+  /** Into a bend the neck goes no farther than there is room, or it would fold. */
+  private get neckAsidePx(): number {
+    const { neckBend, head } = this
+    const roomPx = (this.throatPx / Math.max(0.01, Math.abs(neckBend))) * 0.5
+    return neckBend > 0
+      ? Math.min(head.neckAsidePx, roomPx)
+      : Math.max(head.neckAsidePx, -roomPx)
   }
 
   private leaveFallPath(seconds: number) {
@@ -374,7 +404,10 @@ export class Flight {
     const { isOnFallPath, flownTrack, animalBody, z } = this
     const wanted = isOnFallPath
       ? 0
-      : Math.max(0, heightOver(this, flownTrack.points, animalBody) - z)
+      : Math.max(
+          0,
+          heightOver(this, flownTrack.points, animalBody, this.neckAsidePx) - z
+        )
     this.crossing.rise(seconds, wanted, isOnFallPath)
     if (!this.isGoingHome) this.sinkAsOne(seconds)
   }
@@ -513,7 +546,7 @@ export class Flight {
       tailWhip *
       perspective *
       share ** 1.5
-    return wave + whip - this.head.neckAsidePx * rise(NECK, 0, share)
+    return wave + whip - this.neckAsidePx * rise(NECK, 0, share)
   }
 
   private get bearing(): Bearing {
@@ -544,6 +577,10 @@ export class Flight {
   /** Where the jaws are, on the page. */
   get jawTips(): Point {
     return this.beforeHead(1.5, 0)
+  }
+
+  get upperJawLift() {
+    return this.head.upperJawLift
   }
 
   /** Between the open jaws, where the teeth meet. */

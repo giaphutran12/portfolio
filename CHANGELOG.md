@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- Food calls the dragon at once, even out of his dance: he whips round and rushes in faster than he cruises, both jaws wide open. Every pearl gets its own hop, and the last of a series is a long feast.
+- The koi grows with every bite, up to 1.6 times, and a well-fed koi becomes a bigger dragon.
+- When the page moves, a koi that hangs at the border turns against the water by itself.
 - Footer: petals fall, land softly and stay as they landed, and a new one comes from above for each. The floor starts empty and fills with what really fell; the painted petals are gone from the drawing. The scene stays 60 seconds.
 - Footer: the flag is real cloth now, drawn where the cloth is instead of a still picture that bends. It is tied to the pole by its upper half, so its lower corner there swings free on a cord. It folds over, shows its back, and sinks when the wind drops. The painted one is gone from the drawings.
 - When a fast scroll stops, the dragon leaves his dive in one wide bend instead of tight rings over his own body.

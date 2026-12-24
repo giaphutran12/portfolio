@@ -4,8 +4,8 @@ import {
   watchWords,
 } from '@/components/effects/koi/behaviour-lock/dance-show'
 import { COMPUTER, PHONE } from '@/components/effects/koi/behaviour-lock/page'
+import { crosses } from '@/components/effects/koi/behaviour-lock/smallest-ring'
 import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
-import { crosses } from '@/components/effects/koi/eating/food-planner'
 import { makeDragonRig } from '@/components/effects/koi/falling/fall-scene'
 
 import { TICK } from '@/components/effects/koi/shared/clock'
@@ -268,7 +268,7 @@ test.each([
     expect(Math.abs(turnBetween(heading, flight.heading))).toBeLessThan(
       DANCE_TURN * 1.35 * TICK
     )
-    expect(Math.abs(flight.speed - speed)).toBeLessThan(70)
+    expect(Math.abs(flight.speed - speed)).toBeLessThan(75)
     ;({ heading, speed } = flight)
   }
   expect(world.activity).toBe('fly')

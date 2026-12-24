@@ -20,6 +20,8 @@ export interface FlightCourse {
   turnToMake?: number
   /** The circle it turns on, in pixels, if not the smallest. */
   radius?: number
+  /** How much quicker than usual it may turn, 1 is usual. */
+  nimble?: number
   /** 1 keeps to the course exactly, 0 sways about it. */
   steady?: number
 }
@@ -40,14 +42,19 @@ export interface Motion {
 export function stepFlight(
   motion: Motion,
   seconds: number,
-  { off, speed, radius }: { off: number; speed: number; radius: number }
+  {
+    off,
+    speed,
+    radius,
+    nimble = 1,
+  }: { off: number; speed: number; radius: number; nimble?: number }
 ) {
-  const fastest = Math.min(FASTEST_TURN, motion.speed / radius)
-  const wanted = clamp(off * 2.8, -fastest, fastest)
-  const slew = FASTEST_TURN * seconds * 3.6
+  const fastest = Math.min(FASTEST_TURN * nimble, motion.speed / radius)
+  const wanted = clamp(off * 2.8 * nimble, -fastest, fastest)
+  const slew = FASTEST_TURN * nimble ** 2 * seconds * 3.6
   motion.turnSpeed = stepToward(motion.turnSpeed, wanted, slew)
   motion.heading += motion.turnSpeed * seconds
-  const push = clamp((speed - motion.speed) * 1.9, -1100, 1500)
+  const push = clamp((speed - motion.speed) * 1.9, -1100, 1500) * nimble ** 2
   motion.speed = clamp(motion.speed + push * seconds, 90, 2600)
   motion.x += Math.cos(motion.heading) * motion.speed * seconds
   motion.y += Math.sin(motion.heading) * motion.speed * seconds

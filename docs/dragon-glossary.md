@@ -59,7 +59,8 @@ One thing, one name. Look here before you name something in
 | `FoodPiece`, `foodPieces` | One grain or pearl that floats about. | `Crumb` |
 | `DrawnFood` | The same as the painter needs it. | `Morsel` |
 | `Chewing`, `chewing` | Jaws, leap, shake, toss and swallow after a catch. | `Bite` |
-| `FoodPlanner`, `FoodSituation`, `Approach` | Chooses how to reach food, from what it knows, out of a few ways. | `Feeding`, `Table`, `Way` of feeding |
+| `courseToFood`, `FoodSituation`, `Approach` | Which way he flies to food, from what he knows. | `FoodPlanner`, `Feeding`, `Table` |
+| `nimble` | How much quicker than usual he turns, 1 is usual. | |
 | `betweenJaws`, `jawTips` | Where the teeth meet, and where the jaws end. | `maw`, `mouth` |
 
 ## The reader and the page

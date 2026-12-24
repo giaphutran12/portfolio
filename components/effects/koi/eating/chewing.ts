@@ -2,36 +2,32 @@ import type { Lump } from '@/components/effects/koi/body/animal-body'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 
 /** How wide the jaws go for something big. */
-export const GAPE = 1.45
+export const GAPE = 1.7
 /** They slam in this time, and hold what they caught this far open. */
 const SLAM = 0.08
 const HOLD = 0.42
 /** From closed jaws he first has to open them: for what is already in them. */
 const OPENS = 0.14
-/** More food waits: a short hop, chomp, chomp, and on to the next one. */
-const HOP = { chomps: 1, each: 0.22, lasts: 0.5, high: 1.4 } as const
+/** More food waits: a hop, chomp, chomp, and on to the next one. */
+const HOP = { chomps: 2, each: 0.2, lasts: 0.62, high: 2.6 } as const
 /**
  * The last one he eats like a crocodile. The jaws slam on it, he shakes it,
  * chomps on it, throws his head back and tosses it in, and they shut. The more
  * he had before it, the higher he leaps and the longer he chomps.
  */
-const FEAST = { chomps: 2, more: 3, each: 0.2, high: 1.9, higher: 2.1 } as const
+const FEAST = { chomps: 2, more: 5, each: 0.22, high: 2.6, higher: 2 } as const
 const SHAKE = { from: 0.1, to: 0.52, each: 0.3, far: 0.36 } as const
-const TOSS = { lasts: 0.36, up: 0.5, far: 0.8 } as const
-/** With every chomp the head jerks up. */
-const JERK = 0.17
+const TOSS = { lasts: 0.4, far: 0.8 } as const
+/** So far the head goes back with every leap and with the toss, in radians. */
+const THROWS_BACK = 0.6
 /** So many pieces in a row make the greatest feast. */
 const GREAT = 5
 /** Seconds without a catch, and the next one is the first again. */
 const FORGETS = 3
 /** It lies so far behind the tips of his teeth, in units of the head. */
 const DEEP = 0.25
-/** Fastest he leaps, in units of the body a second. */
-const FASTEST_LEAP = 9
-/** Radians a second, and shares of wide open a second. */
-const FASTEST_THROW = 7.8
-const CALMEST_THROW = 3.4
-const FASTEST_JAW = 18
+/** How firmly head, jaws and leap follow what the bite asks for, a second. */
+const FOLLOWS = 40
 /** Two bites follow, and then a lump runs down the throat. */
 const CHEWS = { after: 0.16, each: 0.25, wide: 0.42 } as const
 const GULP = { after: 0.34, lasts: 1.1, start: 0.02, end: 0.26 } as const
@@ -103,14 +99,7 @@ class Mouthful {
   }
 
   get nod(): number {
-    let jerk = 0
-    for (const slam of this.slams) {
-      const from = Math.max(this.begins, slam - 0.16)
-      jerk = Math.max(jerk, swell(this.age, from, from + 0.26))
-    }
-    const from = this.gone - TOSS.lasts - 0.1
-    const back = this.isLast ? swell(this.age, from, this.gone + 0.36) : 0
-    return Math.max(jerk * JERK, back * TOSS.up)
+    return Math.max(this.leap, this.toss) * THROWS_BACK
   }
 
   get jaw(): number {
@@ -153,7 +142,7 @@ export class Chewing {
   slams = 0
   eaten = 0
   /** How far the leap has carried him from his way, in pixels. */
-  private leapt = 0
+  leapPx = 0
   /** How fast the neck shall reach to the right of its way, and how fast it does. */
   strike = 0
   private reaching = 0
@@ -165,7 +154,7 @@ export class Chewing {
     this.waiting = 0
     this.row = 0
     this.swallowed = null
-    this.leapt = 0
+    this.leapPx = 0
     this.reaching = 0
     this.thrown.yaw = 0
     this.thrown.nod = 0
@@ -206,21 +195,20 @@ export class Chewing {
 
   /** Pixels he leaps to the right with what he caught. `high` is one unit. */
   leap(seconds: number, high: number): number {
-    const { now, leapt } = this
+    const { now, leapPx } = this
     const wanted = now ? now.leap * now.high * high : 0
     /** Another catch on the way up must not throw him back at once. */
-    const most = FASTEST_LEAP * Math.abs(high) * seconds
-    const by = clamp(wanted - leapt, -most, most)
-    this.leapt += by
+    const by = (wanted - leapPx) * Math.min(1, seconds * FOLLOWS)
+    this.leapPx += by
     return by
   }
 
-  /** The head goes from side to side, jerks with every chomp, then far back. */
+  /** The head goes from side to side, and back with the leap and the toss. */
   throwHead(seconds: number) {
     const { thrown, now } = this
-    const most = (this.isFull ? FASTEST_THROW : CALMEST_THROW) * seconds
-    thrown.yaw += clamp((now?.yaw ?? 0) - thrown.yaw, -most, most)
-    thrown.nod += clamp((now?.nod ?? 0) - thrown.nod, -most, most)
+    const share = Math.min(1, seconds * FOLLOWS)
+    thrown.yaw += ((now?.yaw ?? 0) - thrown.yaw) * share
+    thrown.nod += ((now?.nod ?? 0) - thrown.nod) * share
   }
 
   /** How far before his teeth the food lies, in units of the head. */
@@ -253,8 +241,8 @@ export class Chewing {
     }
     /** The next one is near: he leaves the chewing and opens wide again. */
     if (now.isGone && this.waiting === 0 && hungry >= 0.1) return { jaw, lump }
-    const most = FASTEST_JAW * seconds
-    return { jaw: jaw + clamp(now.jaw - jaw, -most, most), lump }
+    const share = Math.min(1, seconds * FOLLOWS)
+    return { jaw: mix(jaw, now.jaw, share), lump }
   }
 
   private swallow(seconds: number): Lump | null {

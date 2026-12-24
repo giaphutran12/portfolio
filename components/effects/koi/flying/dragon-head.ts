@@ -10,7 +10,6 @@ import {
   clamp,
   mix,
   type Point,
-  rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 
@@ -26,8 +25,8 @@ export const FASTEST_FACE = 3.5
 const FACE_PULL = 60
 /** Quickest he rolls in the dance, body and head as one, in radians a second. */
 export const DANCE_ROLL = 9
-/** So far his head goes back with his jaws wide open, in radians. */
-const THROWS_BACK = 0.42
+/** So far his upper jaw goes up with his jaws wide open, in radians. */
+const UPPER_JAW_LIFTS = 0.55
 /** And it nods no faster than this, food or not. */
 const FASTEST_NOD = 2.1
 
@@ -53,6 +52,8 @@ export class DragonHead {
   /** How far the face looks into the bend, in radians. */
   lead = 0
   private leapPx = 0
+  /** The side he leaps to, 1 the right. */
+  private leapSide = 1
   private reachPx = 0
 
   begin(roll: number, { yaw, nod, jaw }: HeadPose) {
@@ -82,8 +83,13 @@ export class DragonHead {
     const { thrown } = this.chewing
     return {
       yaw: (this.yaw + thrown.yaw) * Math.sin(this.roll),
-      nod: this.nod + thrown.nod + this.lift * over,
+      nod: this.nod + thrown.nod + this.lift * over + this.upperJawLift,
     }
+  }
+
+  /** Like a crocodile he opens with the upper jaw too, and that is his head. */
+  get upperJawLift(): number {
+    return UPPER_JAW_LIFTS * clamp((this.jaw - FACE.jaw) / (GAPE - FACE.jaw))
   }
 
   /** Returns the lump in his throat, or undefined when he is not eating. */
@@ -101,8 +107,9 @@ export class DragonHead {
   }
 
   /** He leaps and strikes with the head and the neck alone. */
-  strike(seconds: number, leapUnitPx: number) {
-    this.leapPx += this.chewing.leap(seconds, leapUnitPx)
+  strike(seconds: number, unitPx: number, freeSide: number) {
+    if (Math.abs(this.leapPx) < unitPx * 0.2) this.leapSide = freeSide
+    this.leapPx += this.chewing.leap(seconds, unitPx * this.leapSide)
     this.reachPx += this.chewing.reach(seconds)
     this.reachPx = easeToward(this.reachPx, 0, 3, seconds)
   }
@@ -145,10 +152,7 @@ export class DragonHead {
   ) {
     const held = carrier.isGoingHome ? AT_HOME : FACE
     const yaw = held.yaw * (look ? 0.85 : 1)
-    const nod =
-      held.nod +
-      (look ? nodToward(look, carrier, hungry) : 0) +
-      THROWS_BACK * rise(0.35, GAPE, this.jaw)
+    const nod = held.nod + (look ? nodToward(look, carrier, hungry) : 0)
     this.yaw = easeToward(this.yaw, yaw, 3, seconds)
     this.nod = stepToward(
       this.nod,

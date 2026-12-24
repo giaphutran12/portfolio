@@ -283,7 +283,7 @@ export class World {
     }
 
     this.meal.drift(this.view, this)
-    this.meal.appetite.digest(TICK, view.width)
+    this.meal.appetite.digest(TICK)
     this.fallScene.size = this.meal.appetite.size
     this.shoal.stock(this.wanted(), false)
     this.moveMainAnimal(scroll)

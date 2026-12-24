@@ -163,7 +163,7 @@ The words: [dragon-glossary.md](dragon-glossary.md).
 | `flying/roaming-path.ts`, `flying/body-crossing.ts` | The line the dragon draws while the page moves slowly, and how it rolls over its own body. |
 | `dancing/dance.ts`, `dancing/dance-moves.ts` | His dragon dance (múa rồng) while nobody scrolls. `dancing/dance-moves.ts` draws every move with strokes (ahead, right, left), `dancing/dance.ts` deals them, lays one line from where he is through the move, and `Flight.follow` flies it. |
 | `flying/flying-area.ts` | Which part of the window he may fly in: round the last words, off the people, or all of it. |
-| `eating/food-planner.ts` | How the dragon reaches food: it plans one approach, leaps at the end and never circles. All its distances are for a desktop and follow the size of the animal (`size`). The bite itself is `eating/chewing.ts`. |
+| `eating/food-planner.ts` | How the dragon reaches food: one turn, one rush, one bite. |
 | `flying/empty-space.ts` | Where the page is empty, and how to stay there. |
 | `water/river.ts`, `water/water-strokes.ts`, `water/water-shaders.ts` | How fast the water runs, and its strokes, foam and spray. |
 | `water/stroke-tables.ts`, `water/flung-water.ts` | Where each stroke stands, and the drops and wind in the air, as plain numbers. No canvas in here. |
@@ -228,11 +228,14 @@ All sizes are in pixels of a sheet 2688 by 1520.
 - The head has its own roll (`headRoll` in `flying/flight.ts`), faster than that of the body, and
   the neck takes up the difference. `FACE` says how it is held, so the reader sees an
   eye and the open jaw. A test allows a third of a second without an eye in view.
-- Food is reached by a plan (`eating/food-planner.ts`). It flies a few dozen approaches ahead of
-  time through the same `stepFlight` that moves it, throws out every one that would
-  turn more than 240 degrees one way, makes small rings of its own body dear, and
-  flies the best to the end. Food inside its turning circle is passed and taken on
-  one wide turn back. Food out of the window is let go.
+- Food is reached by one rule (`courseToFood` in `eating/food-planner.ts`): the shorter of the two
+  turns that put it straight ahead, then a rush faster than he ever cruises, jaws open. For
+  food he turns twice as nimbly (`WHIPS`). A piece that needs more than 225 degrees is passed
+  first, and he comes back to it (`wayPast` in `shared/turn-onto.ts`). Food out of the window
+  is let go. While more food waits he chews on the run; the last of a series is a feast,
+  flown slowly with the jaws well inside the window.
+- Every bite makes him a quarter of what is left bigger, up to 1.6 times
+  (`eating/appetite.ts`). A well-fed koi becomes a bigger dragon.
 - `flying/empty-space.ts` maps where words, pictures and the people of the footer stand. The
   dragon steers through the empty parts. Where it does
   cross words it keeps its full ink: the words give way.
@@ -325,8 +328,7 @@ roll; eight, coil, climb and drop, and through the ring. He looks at sixteen way
 and takes the shortest that stays on his ground and leaves the words free. His back keeps to
 the inside of the bend, as a plane in a loop, so every loop is a flip. Moves are measured in
 halves of the window's shorter side, so they fit any screen, and the bend ahead sets the
-speed (`DANCE_TURN`). A scroll ends it. For food he slows down on his own line, jaws open,
-and then leaves it. At "Let's connect" he flies one closed line again and again
+speed (`DANCE_TURN`). A scroll ends it. Food breaks it off at once. At "Let's connect" he flies one closed line again and again
 (`ROUND_AND_ACROSS` in `dancing/dance-moves.ts`): round the words in about two seconds, then
 twice right across them. Those words are a button: the contact links open under them, and the footer
 has the same list (`contactLinks`). Where its way crosses its own body the head

@@ -105,12 +105,12 @@ export class Dance {
     this.line?.path.shift(0, along)
   }
 
-  /** One tick of the dance, no faster than `most` pixels a second, jaws open for food. */
+  /** One tick of the dance, no faster than `most` pixels a second. */
   perform(
     seconds: number,
     flight: Flight,
     floor: Floor,
-    { most = Number.POSITIVE_INFINITY, jaw = JAW } = {}
+    most = Number.POSITIVE_INFINITY
   ) {
     this.noticeTheWords(floor)
     if (!this.line || this.isOver(this.line, flight.speed * seconds)) {
@@ -128,7 +128,7 @@ export class Dance {
           this.bendAhead(this.line, flight.speed)
         ),
       eager: 3,
-      jaw,
+      jaw: JAW,
       nimble: (DANCE_TURN * 1.3) / FASTEST_TURN,
       roll: this.rollOn(this.line, flight.turnSpeed),
       ...(floor.gaze ? { look: floor.gaze } : {}),
