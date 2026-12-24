@@ -31,8 +31,9 @@ import {
   SAMPLES,
 } from '@/components/effects/koi/body/animal-body'
 import { BONES } from '@/components/effects/koi/body/leg-skeleton'
+import type { Morsel } from '@/components/effects/koi/shared/food'
 import { chance, mix } from '@/components/effects/koi/shared/numbers'
-import type { Morsel } from '@/components/effects/koi/shared/water-effects'
+
 import * as ink from './animal-shaders'
 import { breathe, type Texture } from './graphics'
 import type { Shape } from './packed-shapes'

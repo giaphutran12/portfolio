@@ -1,4 +1,5 @@
 import { TICK } from '@/components/effects/koi/shared/clock'
+import type { Crumb, Morsel } from '@/components/effects/koi/shared/food'
 import {
   clamp,
   mix,
@@ -6,12 +7,9 @@ import {
   rise,
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
-import type {
-  Morsel,
-  Stage,
-} from '@/components/effects/koi/shared/water-effects'
+import type { Stage } from '@/components/effects/koi/shared/water-effects'
 import type { View } from '@/components/effects/koi/shared/window-view'
-import type { Crumb, Swimmer } from '@/components/effects/koi/swimming/swimmer'
+import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import type { River } from '@/components/effects/koi/water/river'
 import { Appetite } from './appetite'
 import type { Bite } from './chewing'

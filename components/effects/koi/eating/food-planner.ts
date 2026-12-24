@@ -3,13 +3,14 @@ import {
   fly,
   type Motion,
 } from '@/components/effects/koi/flying/flight'
+import type { Crumb } from '@/components/effects/koi/shared/food'
 import {
   mix,
   type Point,
   rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import type { Crumb } from '@/components/effects/koi/swimming/swimmer'
+
 import { GAPE } from './chewing'
 
 /** What it has to know before it decides how to reach a piece of food. */

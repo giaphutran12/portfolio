@@ -1,13 +1,3 @@
-import type { Crumb } from '@/components/effects/koi/swimming/swimmer'
-import type { Point } from './numbers'
-
-/** A piece of food for the painter. */
-export interface Morsel extends Point {
-  size: number
-  seed: number
-  kind: Crumb['kind']
-}
-
 /** What the world asks of the painter: thrown water, ink, rings. */
 export interface Stage {
   splash: (

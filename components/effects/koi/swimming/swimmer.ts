@@ -3,6 +3,7 @@ import {
   Figure,
   SAMPLES,
 } from '@/components/effects/koi/body/animal-body'
+import type { Crumb } from '@/components/effects/koi/shared/food'
 import {
   chance,
   clamp,
@@ -39,16 +40,6 @@ export interface Character {
   isLoner: boolean
   /** Below the page is negative. */
   depth: number
-}
-
-export interface Crumb extends Point {
-  vx: number
-  vy: number
-  age: number
-  isEaten: boolean
-  seed: number
-  /** Round grains for a koi. A dragon hunts the burning pearl. */
-  kind: 'grain' | 'pearl'
 }
 
 export interface Rush extends Point {
