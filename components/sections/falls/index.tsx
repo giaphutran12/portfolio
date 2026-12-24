@@ -19,10 +19,8 @@ export function Falls() {
         <Image
           src="/pond/dragon.webp"
           alt=""
-          fill
           sizes="100vw"
           objectFit="contain"
-          placeholder="empty"
         />
       )}
     </section>

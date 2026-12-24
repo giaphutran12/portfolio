@@ -128,7 +128,7 @@ export function DemoClip({
       data-floats=""
     >
       {poster ? (
-        <Image src={poster} alt={alt} fill sizes={sizes} placeholder="empty" />
+        <Image src={poster} alt={alt} sizes={sizes} />
       ) : (
         children
       )}

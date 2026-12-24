@@ -3,7 +3,7 @@ type EnvMap = Record<string, string | undefined>
 export const DEFAULT_KIMI_BASE_URL = 'https://api.moonshot.ai/v1'
 export const DEFAULT_KIMI_MODEL = 'kimi-k2.5'
 
-export type KimiConfig = {
+type KimiConfig = {
   apiKey: string | undefined
   baseURL: string
   model: string

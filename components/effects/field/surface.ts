@@ -15,7 +15,7 @@ import {
 /** Seconds per step. Always the same, whatever the screen refreshes at. */
 export const STEP = 1 / 120
 /** Pixels a second a ripple runs. A finger faster than this draws a V. */
-export const RIPPLE_SPEED = 205
+const RIPPLE_SPEED = 205
 const PIXELS_PER_ROW = 2.8
 const FEWEST_ROWS = 128
 const MOST_ROWS = 384

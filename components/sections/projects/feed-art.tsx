@@ -12,7 +12,7 @@ const ICONS = {
   share: 'M12 15V3m0 0L7 8m5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
 } as const
 
-export type IconName = keyof typeof ICONS
+type IconName = keyof typeof ICONS
 
 export function Icon({ name }: { name: IconName }) {
   return (
@@ -121,11 +121,9 @@ export function Picture({ of }: { of: NonNullable<Post['picture']> }) {
   return (
     <Image
       src={PHOTOS[of]}
-      fill
       sizes="(max-width: 599px) 80vw, 516px"
       loading="eager"
       fetchPriority="low"
-      placeholder="empty"
     />
   )
 }

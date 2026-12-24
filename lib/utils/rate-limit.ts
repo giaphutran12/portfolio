@@ -141,8 +141,6 @@ export function getClientIP(request: Request): string {
 
 // Pre-configured rate limiters for common use cases
 export const rateLimiters = {
-  /** Strict: 5 requests per minute (login, auth) */
-  strict: { limit: 5, windowSeconds: 60 },
   /** Standard: 20 requests per minute (API routes) */
   standard: { limit: 20, windowSeconds: 60 },
   /** Relaxed: 60 requests per minute (general endpoints) */

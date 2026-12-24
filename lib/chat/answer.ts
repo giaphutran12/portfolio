@@ -13,7 +13,7 @@ import {
   writeInstructions,
 } from './reply'
 
-export interface ChatMessage {
+interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
 }
@@ -22,7 +22,7 @@ const MOST_HISTORY = 8
 const MOST_TOKENS = 1500
 const TIMEOUT_MS = 20_000
 
-export function errorCode(error: unknown): string {
+function errorCode(error: unknown): string {
   if (typeof error !== 'object' || error === null) return 'unknown'
   const { code, status, name } = error as Record<string, unknown>
   return [code, status, name].filter(Boolean).join(' ') || 'unknown'

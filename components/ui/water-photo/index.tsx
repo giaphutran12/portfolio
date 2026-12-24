@@ -77,7 +77,7 @@ export function WaterPhoto({ src, alt, sizes, className }: WaterPhotoProps) {
 
   return (
     <div className={cn(s.frame, className)} data-floats="">
-      <Image ref={imageRef} src={src} alt={alt} fill sizes={sizes} />
+      <Image ref={imageRef} src={src} alt={alt} sizes={sizes} />
       {hasGraphics && (
         <video
           ref={videoRef}

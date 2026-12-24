@@ -24,7 +24,6 @@ export function About() {
           <Image
             src={hackathonPhoto.src}
             alt={hackathonPhoto.alt}
-            fill
             sizes="(max-width: 999px) 100vw, 400px"
           />
         </div>

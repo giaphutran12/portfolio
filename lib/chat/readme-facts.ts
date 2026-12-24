@@ -2,7 +2,7 @@
  * What the public READMEs say, in short plain facts. Kept by hand so a README
  * edit cannot change what the dragon says. Marketing claims are left out.
  */
-export interface ReadmeFacts {
+interface ReadmeFacts {
   slug: string
   source: string
   facts: readonly string[]

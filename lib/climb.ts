@@ -64,7 +64,7 @@ const barHeight = () =>
   ) || 0
 
 /** A section on the page: its edges, and the empty room inside them. */
-export interface Edges {
+interface Edges {
   top: number
   bottom: number
   above: number

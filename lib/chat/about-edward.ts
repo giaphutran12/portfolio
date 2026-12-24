@@ -3,7 +3,7 @@
  * fact at a time, each with the post it comes from. Nothing private goes here:
  * if there is no public post for it, the dragon does not know it.
  */
-export interface PublicFact {
+interface PublicFact {
   id: string
   title: string
   aliases: readonly string[]

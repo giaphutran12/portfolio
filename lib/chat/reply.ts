@@ -60,7 +60,7 @@ function numbersIn(text: string): string[] {
   return (text.match(NUMBER) ?? []).map((number) => number.replaceAll(',', ''))
 }
 
-export type Problem = 'number' | 'voice' | 'reason' | 'empty'
+type Problem = 'number' | 'voice' | 'reason' | 'empty'
 
 export function findProblem(
   reply: string,

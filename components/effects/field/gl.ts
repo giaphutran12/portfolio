@@ -14,7 +14,7 @@ export interface DoubleTarget {
 /** Two numbers per cell, or four. */
 export type Cells = 'pair' | 'four'
 
-export type Values = Record<string, number | number[] | Target>
+type Values = Record<string, number | number[] | Target>
 
 /** COMPLETION_STATUS_KHR, from KHR_parallel_shader_compile. */
 const COMPLETION_STATUS = 0x91b1

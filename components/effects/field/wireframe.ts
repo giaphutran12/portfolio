@@ -29,7 +29,7 @@ export interface Body {
   bottom: number
 }
 
-export interface Pusher {
+interface Pusher {
   x: number
   y: number
   vx: number

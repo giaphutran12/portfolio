@@ -209,11 +209,6 @@ describe('getClientIP', () => {
 })
 
 describe('rateLimiters presets', () => {
-  it('strict should have limit of 5 per 60 seconds', () => {
-    expect(rateLimiters.strict.limit).toBe(5)
-    expect(rateLimiters.strict.windowSeconds).toBe(60)
-  })
-
   it('standard should have limit of 20 per 60 seconds', () => {
     expect(rateLimiters.standard.limit).toBe(20)
     expect(rateLimiters.standard.windowSeconds).toBe(60)
@@ -222,11 +217,6 @@ describe('rateLimiters presets', () => {
   it('relaxed should have limit of 60 per 60 seconds', () => {
     expect(rateLimiters.relaxed.limit).toBe(60)
     expect(rateLimiters.relaxed.windowSeconds).toBe(60)
-  })
-
-  it('strict should be the most restrictive', () => {
-    expect(rateLimiters.strict.limit).toBeLessThan(rateLimiters.standard.limit)
-    expect(rateLimiters.standard.limit).toBeLessThan(rateLimiters.relaxed.limit)
   })
 
   it('presets should work with rateLimit function', () => {

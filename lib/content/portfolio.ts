@@ -3,7 +3,7 @@ export interface ContentLink {
   href: string
 }
 
-export interface Demo {
+interface Demo {
   video: string
   poster: string
 }
@@ -37,7 +37,7 @@ export interface Employer {
   roles: readonly Role[]
 }
 
-export interface Activity {
+interface Activity {
   title: string
   place?: string
   url?: string
