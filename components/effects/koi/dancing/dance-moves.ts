@@ -1,6 +1,6 @@
 import type { Pose } from '@/components/effects/koi/motion/shortest-turn-path'
 import type { Dice } from '@/components/effects/koi/shared/random'
-import { LAP } from './dance-ground'
+import { LAP, LOBE } from './dance-ground'
 import type { Flow } from './flow'
 import type { Stroke } from './strokes'
 
@@ -15,7 +15,6 @@ export interface Move {
 const HALF = Math.PI
 const QUARTER = Math.PI / 2
 const EIGHTH = Math.PI / 4
-const LOBE = 0.55
 const LAP_STRAIGHT = 2 * (LOBE * (1 + Math.SQRT2) - LAP)
 
 const LAZY = [0.24, 0.34] as const
