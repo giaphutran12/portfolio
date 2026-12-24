@@ -43,6 +43,8 @@ export interface Sample {
   lost: number
   /** Size by distance from the eye, 1 is near. */
   near: number
+  /** How much it is filled out against that, 1 is not at all. */
+  heft: number
 }
 
 export interface Bearing {
@@ -168,6 +170,8 @@ export class Figure {
   readonly size: number
   /** How far away it is: 1 close. */
   scale = 1
+  /** How much thicker it is than it was drawn, no longer for that. */
+  stout = 1
   growth: Growth = KOI
   readonly line: Sample[]
   /** Sideways lean of the short hair along the body, and its speed. */
@@ -209,6 +213,7 @@ export class Figure {
       roll: 0,
       lost: 0,
       near: 1,
+      heft: 1,
     }))
     this.lean = this.line.map(() => ({ at: 0, pace: 0, x: 0, y: 0 }))
     const groups: StrandGroup[] = [...finsOf(), tailOf(), ...whiskersOf()]
@@ -262,13 +267,22 @@ export class Figure {
   /** Half the width of the body at a share of its length, in pixels. */
   halfAt(share: number): number {
     const [wide] = girthAt(this.growth.girth, share)
-    return wide * this.unit * this.nearAt(share)
+    return wide * this.unit * this.bulkAt(share)
   }
 
-  private nearAt(share: number): number {
+  private bulkOf(spot?: Sample): number {
+    return this.stout * (spot ? spot.near * spot.heft : 1)
+  }
+
+  /** How big it looks there, by distance and by how it is filled out. */
+  private bulkAt(share: number): number {
     const place = clamp(share) * (SAMPLES - 1)
     const i = Math.min(SAMPLES - 2, Math.floor(place))
-    return mix(this.line[i]?.near ?? 1, this.line[i + 1]?.near ?? 1, place - i)
+    return mix(
+      this.bulkOf(this.line[i]),
+      this.bulkOf(this.line[i + 1]),
+      place - i
+    )
   }
 
   frameAt(share: number): Frame {
@@ -285,7 +299,7 @@ export class Figure {
       [mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)],
       [mix(near.x - b.x, a.x - far.x, t), mix(near.y - b.y, a.y - far.y, t), 0],
       mix(a.roll, b.roll, t),
-      this.unit * mix(a.near, b.near, t)
+      this.unit * mix(this.bulkOf(a), this.bulkOf(b), t)
     )
   }
 
@@ -342,11 +356,11 @@ export class Figure {
       [neck.x, neck.y, neck.z],
       [Math.cos(bearing.heading), Math.sin(bearing.heading), bearing.lift],
       neck.roll,
-      this.unit * neck.near
+      this.unit * this.bulkOf(neck)
     )
     const { yaw = 0, nod = 0, size = HEAD_SIZE } = bearing.look ?? {}
     head.frame = turned(turned(base, 'up', yaw), 'side', nod)
-    head.frame.unit *= mix(1, size, growth.skull)
+    head.frame.unit *= mix(1, size, growth.skull) * growth.head
     head.nod = nod
     head.yaw = yaw
     head.jaw = bearing.jaw
@@ -791,7 +805,7 @@ export class Figure {
       data[at + 2] = mix(spot.z, inside[2], hold)
       data[at + 3] = spot.roll
       const below = ((row + 1) * width + i) * 4
-      const own = size * spot.near * this.swelling(i / (width - 1))
+      const own = size * this.bulkOf(spot) * this.swelling(i / (width - 1))
       data[below] = wide * own
       data[below + 1] = deep * own
       data[below + 2] = lean[i]?.at ?? 0

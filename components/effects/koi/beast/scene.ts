@@ -1,4 +1,4 @@
-import type { Bearing, Figure } from '@/components/effects/koi/figure'
+import type { Bearing, Figure, Sample } from '@/components/effects/koi/figure'
 import { SAMPLES } from '@/components/effects/koi/figure'
 import { clamp, mix, rise, turnBetween } from '@/components/effects/koi/numbers'
 import { ropeAt } from './growth'
@@ -7,10 +7,13 @@ import { DEPTH, FULL_UNIT, type Place, Rail, SHEET } from './rail'
 import {
   ease,
   effortAt,
+  evenAt,
   growthAt,
+  koiSizeAt,
   lengthAt,
   partOf,
   riddenAt,
+  stoutAt,
   through,
   unitAt,
 } from './story'
@@ -169,6 +172,8 @@ export class Scene {
   private isNew = false
   /** How hard it swims, 0 to 1. */
   effort = 1
+  /** How big he has eaten himself, 1 for a hungry one. */
+  size = 1
   /** 1 once the reader has let him rest for a moment, 0 while he moves on. */
   private rest = 0
   private lastAt = 0
@@ -351,7 +356,8 @@ export class Scene {
     const was = this.isNew ? figure.line.map((spot) => ({ ...spot })) : null
     const wasScale = figure.scale
     figure.growth = growth
-    const unit = unitAt(at)
+    const unit = unitAt(at) * koiSizeAt(this.size, at)
+    figure.stout = stoutAt(this.size, at)
     figure.scale = (unit * shot.zoom) / (growth.unit * figure.size)
     const head = riddenAt(rail, at)
     const long = growth.length * unit
@@ -370,6 +376,7 @@ export class Scene {
       spot.near = place.near
       spot.lost = place.dry * drying
     }
+    fillOut(figure.line, evenAt(at))
     const isMoving = Math.abs(at - this.lastAt) > 1e-5
     this.lastAt = at
     this.rest = clamp(this.rest + seconds * (isMoving ? -4 : 0.7))
@@ -562,6 +569,12 @@ export class Scene {
     if (left <= 0) this.join = null
     return join.turn * left
   }
+}
+
+/** Far parts are drawn thicker than they would look, up to as thick as near ones. */
+function fillOut(line: readonly Sample[], share: number) {
+  const nearest = Math.max(...line.map(({ near }) => near))
+  for (const spot of line) spot.heft = (nearest / spot.near) ** share
 }
 
 /** Takes the shake out of a row of shots. */

@@ -295,9 +295,50 @@ describe('the change', () => {
     expect(middle.fins).toBeLessThan(early.fins)
   })
 
-  test('the whole animal stays in the window, on a laptop and on a phone', () => {
+  test('the head is full grown when the legs are, not before', () => {
+    const { rail } = animal()
+    for (const at of [0.55, 0.6, 0.7]) {
+      const { head, antlers, legs } = growthAt(rail, at)
+      expect(head).toBeLessThan(0.9)
+      expect(antlers).toBeLessThan(1)
+      expect(legs[0]?.grown).toBeLessThan(1)
+    }
+    for (const at of [0, 0.3, 0.84, 0.92, 1]) {
+      expect(growthAt(rail, at).head).toBe(1)
+    }
+  })
+
+  test('the back half is not left thin while he grows, and nothing jumps', () => {
+    const { figure, scene } = animal()
+    const thin = (at: number) => {
+      scene.pose(at, 0, { top: 0 })
+      const [head] = figure.line
+      const back = figure.line[Math.round(SAMPLES * 0.6)]
+      return back && head ? back.heft / head.heft : 0
+    }
+    expect(thin(0.62)).toBeGreaterThan(1.2)
+    for (const at of [0.2, 0.85, 0.9, 0.93, 1]) expect(thin(at)).toBe(1)
+    let last: number[] = []
+    for (let step = 0; step <= 1000; step++) {
+      scene.pose(step / 1000, 0, { top: 0 })
+      const now = [
+        figure.head.frame.unit / figure.unit,
+        ...figure.line.map(({ heft }) => heft),
+      ]
+      for (const [i, value] of now.entries()) {
+        const was = last[i] ?? value
+        expect(Math.abs(value / was - 1)).toBeLessThan(0.03)
+      }
+      last = now
+    }
+  })
+
+  test.each([
+    1, 1.45,
+  ])('the whole animal stays in the window, on a laptop and on a phone, %d times his size', (size) => {
     for (const window of [WINDOW, { width: 390, height: 844 }]) {
       const { figure, scene } = animal(window)
+      scene.size = size
       for (let step = 0; step <= 186; step += 3) {
         scene.pose(step / STEPS, 0, { top: 0 })
         const [head] = figure.line
