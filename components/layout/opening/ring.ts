@@ -20,7 +20,7 @@ export const RING = `(function(){try{
 var root=document.documentElement;if(root.dataset.opening!=='yes')return;
 var cover=document.querySelector('[data-cover]'),dark=cover.firstElementChild,canvas=cover.querySelector('canvas'),pen=canvas.getContext('2d');
 var paper=getComputedStyle(cover).color,picture=new Image();picture.src='${KOI_PICTURE}';
-var TAU=Math.PI*2,ROUND=.5875,WAITS_AT=.9,CREEPS_TO=.8,CREEPS_FOR=9;
+var TAU=Math.PI*2,ROUND=.5875,ARRIVES_AT=.75,CREEPS_TO=.92,CREEPS_FOR=9;
 var PUSH=14,FASTEST=3.4,AWAY=5.5,WATER=4.2,SPREADS=1.05,FADES=.14,BRUSH=.95,CLOSES=.25;
 var sharp=Math.min(devicePixelRatio||1,2),width,height,long,radius,around;
 function measure(){
@@ -61,7 +61,7 @@ pen.globalAlpha=1}
 var passing={spine:[],speed:0,isAwaited:false};
 var swum=0,speed=0,beat=0,began=performance.now(),last=began,leftAt=0,metAt=0;
 function follow(share,age,step){
-var goal=Math.max(share/${ESCAPES_AT}*WAITS_AT,CREEPS_TO*Math.min(1,age/CREEPS_FOR))*around;
+var here=share/${ESCAPES_AT}*ARRIVES_AT,goal=(here+(CREEPS_TO-here)*Math.min(1,age/CREEPS_FOR))*around;
 var before=swum;swum+=Math.max(0,goal-swum)*Math.min(1,step*9);if(step)speed=(swum-before)/step/long}
 function escape(step){
 if(!leftAt)speed=Math.min(FASTEST,speed+PUSH*step);
