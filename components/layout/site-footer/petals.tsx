@@ -120,7 +120,7 @@ export function Petals({ isFalling }: { isFalling: boolean }) {
   }, [])
 
   useEffect(() => {
-    if (isFalling) return stageRef.current?.run()
+    return isFalling ? stageRef.current?.run() : undefined
   }, [isFalling])
 
   return (
