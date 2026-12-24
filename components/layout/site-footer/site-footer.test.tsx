@@ -62,4 +62,37 @@ describe('SiteFooter', () => {
     expect(observer.disconnect).toHaveBeenCalledTimes(1)
     globalThis.IntersectionObserver = RealObserver
   })
+
+  test('lets petals fall only once their drawing is there', async () => {
+    const RealObserver = globalThis.IntersectionObserver
+    const RealImage = globalThis.Image
+    const drawings: (() => void)[] = []
+    globalThis.Image = class {
+      src = ''
+      decode = () => new Promise<void>((done) => drawings.push(done))
+    } as unknown as typeof Image
+    globalThis.IntersectionObserver = class {
+      constructor(private report: IntersectionObserverCallback) {}
+      observe() {
+        this.report(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver
+        )
+      }
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver
+    localStorage.setItem('footer-scene', '2')
+
+    const { container } = render(<SiteFooter />)
+    expect(container.querySelector('[data-scene="around"]')).not.toBeNull()
+    expect(container.querySelector('canvas')).toBeNull()
+    await act(async () => {
+      for (const done of drawings) done()
+    })
+    expect(container.querySelectorAll('canvas').length).toBe(2)
+
+    localStorage.clear()
+    globalThis.Image = RealImage
+    globalThis.IntersectionObserver = RealObserver
+  })
 })
