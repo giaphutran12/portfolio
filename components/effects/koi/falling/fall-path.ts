@@ -1,4 +1,5 @@
 import { ropeAt } from '@/components/effects/koi/body/growth'
+import { splineAlong } from '@/components/effects/koi/body/spline'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 
 /** The finished pose was drawn on a sheet of this size. All of it is in its pixels. */
@@ -24,7 +25,7 @@ export interface Place {
   faded: number
 }
 
-type Row = readonly [
+type PoseRow = readonly [
   x: number,
   y: number,
   half: number,
@@ -35,7 +36,7 @@ type Row = readonly [
 
 /** The finished dragon, from the neck to the tip of the tail. */
 // biome-ignore format: a table reads best in rows
-const POSE: readonly Row[] = [
+const POSE: readonly PoseRow[] = [
   [872, 640, 62, 112, 60, 0], [955, 586, 74, 117, 60, 0],
   [1048, 541, 84, 123, 60, 0], [1150, 506, 91, 129, 60, 0],
   [1250, 500, 95, 132, 58, 0], [1337, 512, 97, 140, 54, 0],
@@ -103,13 +104,6 @@ export const CLIMB = {
 /** The turn over the top, and the line it runs along afterwards. */
 const TURN = 170
 
-const spline = (a: number, b: number, c: number, d: number, t: number) =>
-  0.5 *
-  (2 * b +
-    (c - a) * t +
-    (2 * a - 5 * b + 4 * c - d) * t * t +
-    (3 * b - a - 3 * c + d) * t * t * t)
-
 interface Draft {
   x: number
   y: number
@@ -120,45 +114,50 @@ interface Draft {
   half: number
 }
 
-/** Even steps along a smooth line, and where each of the rows ended up. */
-function even(rows: readonly Draft[]): { rows: Draft[]; places: number[] } {
-  const out: Draft[] = []
-  const places: number[] = []
-  const read = (i: number) =>
-    rows[clamp(i, 0, rows.length - 1)] ?? (rows[0] as Draft)
-  let far = 0
-  let next = 0
-  for (let i = 0; i < rows.length - 1; i++) {
-    const [a, b, c, d] = [read(i - 1), read(i), read(i + 1), read(i + 2)]
-    places.push(out.length)
-    const steps = Math.max(2, Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / 2))
-    let { x, y } = b
+const LONGEST_SPLINE_STEP = 2
+
+function stepsAlong(from: Draft, to: Draft): number {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y)
+  return Math.max(2, Math.ceil(distance / LONGEST_SPLINE_STEP))
+}
+
+function rowBetween(rows: readonly Draft[], i: number, share: number): Draft {
+  const [from, to] = [rows[i], rows[i + 1]] as [Draft, Draft]
+  const along = (read: (row: Draft) => number) =>
+    splineAlong(rows, i, share, read)
+  return {
+    x: along(({ x }) => x),
+    y: along(({ y }) => y),
+    z: along(({ z }) => z),
+    roll: mix(from.roll, to.roll, share),
+    faded: mix(from.faded, to.faded, share),
+    half: from.half && to.half ? along(({ half }) => half) : 0,
+  }
+}
+
+/** Even steps along a smooth line through the rows. */
+function evenlySpaced(rows: readonly Draft[]): Draft[] {
+  const spaced: Draft[] = []
+  let ridden = 0
+  let last = rows[0] as Draft
+  for (const [i, row] of rows.slice(0, -1).entries()) {
+    const steps = stepsAlong(row, rows[i + 1] as Draft)
     for (let step = 1; step <= steps; step++) {
-      const t = step / steps
-      const toX = spline(a.x, b.x, c.x, d.x, t)
-      const toY = spline(a.y, b.y, c.y, d.y, t)
-      const gap = Math.hypot(toX - x, toY - y)
-      while (next <= far + gap && gap > 0) {
-        const part = (next - far) / gap
-        const at = (step - 1 + part) / steps
-        out.push({
-          x: mix(x, toX, part),
-          y: mix(y, toY, part),
-          z: spline(a.z, b.z, c.z, d.z, at),
-          roll: mix(b.roll, c.roll, at),
-          faded: mix(b.faded, c.faded, at),
-          half:
-            b.half && c.half ? spline(a.half, b.half, c.half, d.half, at) : 0,
+      const next = rowBetween(rows, i, step / steps)
+      const gap = Math.hypot(next.x - last.x, next.y - last.y)
+      while (spaced.length * STEP <= ridden + gap) {
+        const part = (spaced.length * STEP - ridden) / gap
+        spaced.push({
+          ...rowBetween(rows, i, (step - 1 + part) / steps),
+          x: mix(last.x, next.x, part),
+          y: mix(last.y, next.y, part),
         })
-        next += STEP
       }
-      far += gap
-      x = toX
-      y = toY
+      ridden += gap
+      last = next
     }
   }
-  places.push(out.length - 1)
-  return { rows: out, places }
+  return spaced
 }
 
 /** The way out of the pose: on past the eye, and down. */
@@ -170,35 +169,61 @@ const EXIT: readonly (readonly [number, number, number])[] = [
   [1440, 1664, 80], [1660, 1660, 80], [1880, 1664, 80], [2100, 1680, 80],
 ]
 
-function draftOf(): { rows: Draft[]; tip: number; neck: number } {
-  const rows: Draft[] = []
-  const push = (x: number, y: number, z: number, roll = -90) =>
-    rows.push({ x, y, z, roll: roll * DEGREE, faded: 0, half: 0 })
-  const { x, foot, top } = CLIMB
-  for (let y = foot + 900; y > top; y -= 60) push(x, y, 0)
-  for (let i = 0; i <= 8; i++) {
+const plainRow = (x: number, y: number, z = 0, roll = -90): Draft => ({
+  x,
+  y,
+  z,
+  roll: roll * DEGREE,
+  faded: 0,
+  half: 0,
+})
+
+const rowsOf = (count: number, rowAt: (i: number) => Draft) =>
+  Array.from({ length: count }, (_, i) => rowAt(i))
+
+const climbRows = ({ x, foot, top } = CLIMB) =>
+  rowsOf(Math.ceil((foot + 900 - top) / 60), (i) =>
+    plainRow(x, foot + 900 - i * 60)
+  )
+
+const turnRows = ({ x, top } = CLIMB) =>
+  rowsOf(9, (i) => {
     const turn = (i / 8) * (Math.PI / 2)
-    push(x + TURN * (1 - Math.cos(turn)), top - TURN * Math.sin(turn), 0)
-  }
-  const end = POSE.at(-1)
-  if (!end) throw new Error('no pose')
-  const fromX = x + TURN
-  const fromY = top - TURN
-  for (let i = 1; i < 12; i++) {
-    const t = i / 12
+    return plainRow(
+      x + TURN * (1 - Math.cos(turn)),
+      top - TURN * Math.sin(turn)
+    )
+  })
+
+/** From the top of the fall to the tip of the tail. */
+const runRows = ([tipX, tipY] = POSE.at(-1) as PoseRow, { x, top } = CLIMB) =>
+  rowsOf(11, (i) => {
+    const t = (i + 1) / 12
     const wave = Math.sin(t * Math.PI * 2) * 34 * Math.sin(t * Math.PI)
-    push(mix(fromX, end[0], t), mix(fromY, end[1], rise(0, 1, t)) + wave, 0)
-  }
-  const back = [...POSE].reverse()
-  const tipRow = rows.length
-  for (const [px, py, half, roll, z, faded] of back) {
-    rows.push({ x: px, y: py, z, roll: (roll - 360) * DEGREE, faded, half })
-  }
-  const neckRow = rows.length - 1
-  for (const [px, py, roll] of EXIT) push(px, py, 70, roll - 360)
-  const { rows: all, places } = even(rows)
-  return { rows: all, tip: places[tipRow] ?? 0, neck: places[neckRow] ?? 0 }
-}
+    return plainRow(
+      mix(x + TURN, tipX, t),
+      mix(top - TURN, tipY, rise(0, 1, t)) + wave
+    )
+  })
+
+const poseRows = () =>
+  POSE.toReversed().map(([x, y, half, roll, z, faded]) => ({
+    ...plainRow(x, y, z, roll - 360),
+    faded,
+    half,
+  }))
+
+const exitRows = () =>
+  EXIT.map(([x, y, roll]) => plainRow(x, y, 70, roll - 360))
+
+const trackRows = () =>
+  evenlySpaced([
+    ...climbRows(),
+    ...turnRows(),
+    ...runRows(),
+    ...poseRows(),
+    ...exitRows(),
+  ])
 
 function averaged(
   line: Float64Array,
@@ -240,11 +265,13 @@ export class FallPath {
   readonly halves: Float64Array
 
   constructor() {
-    const { rows, tip, neck } = draftOf()
+    const rows = trackRows()
     const count = rows.length
+    const isPosed = ({ half }: Draft) => half > 0
+    const tip = rows.findIndex(isPosed)
     this.count = count
     this.tip = tip
-    this.neck = neck
+    this.neck = rows.findLastIndex(isPosed) + 1
     const column = (read: (row: Draft, i: number) => number) =>
       Float64Array.from(rows, read)
     const smoothReach = (i: number) =>
