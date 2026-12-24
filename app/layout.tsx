@@ -4,7 +4,6 @@ import type { PropsWithChildren } from 'react'
 import { Suspense } from 'react'
 import { Link } from '@/components/ui/link'
 import { person } from '@/lib/content/portfolio'
-import { OptionalFeatures } from '@/lib/features'
 import { themes } from '@/lib/styles/colors'
 import { fontsVariable } from '@/lib/styles/fonts'
 import '@/lib/styles/css/index.css'
@@ -89,7 +88,6 @@ export default function Layout({ children }: PropsWithChildren) {
           </Link>
         </Suspense>
         {children}
-        <OptionalFeatures />
       </body>
     </html>
   )
