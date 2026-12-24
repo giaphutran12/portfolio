@@ -194,7 +194,9 @@ void main() {
   if (part > 1.5 && part < 2.5 && behind > hair.r) discard;
   if (swell > 0.0) { color = lay(0.0, 0.0, 1.0); return; }
   vec3 n = normalize(normal_);
+  /** From below we look past the neck into the hollow skull: its far wall is skin too. */
   bool isInside = n.z < -0.12 && skull > 0.5;
+  if (isInside) n = -n;
   float around = atan(fish.y - 0.02, abs(fish.z) + 0.12);
   vec4 wide = stroke(vec2(fish.x * 0.42 + seed, around * 0.42 + fish.x * 0.05));
   float dry = wide.r;
@@ -203,13 +205,14 @@ void main() {
 
   /** Light from the reader would leave a face without shade. */
   float level = part < 0.5 ? 0.475 + 0.12 * front : (part < 1.5 ? 0.38 + 0.08 * front : 0.62 + 0.08 * front);
-  float dragon = isInside ? 0.0 : flat_(n, smoothstep(0.10, 0.72, open_), hair.r, level, part > 1.5 ? FRONT : normalize(mix(SUN, vec3(-0.34, -0.66, 0.60), front)));
+  float dragon = flat_(n, isInside ? 1.0 : smoothstep(0.10, 0.72, open_), hair.r, level, part > 1.5 ? FRONT : normalize(mix(SUN, vec3(-0.34, -0.66, 0.60), front)));
   float rough = part < 0.5 ? 0.20 : (part < 1.5 ? 0.12 : 0.44);
   dragon *= torn_(abs(n.z) - 0.02 - rough * smoothstep(0.66, 0.30, hair.r));
   vec3 eye = vec3(made.x, made.y, abs(made.z)) - EYE;
   float out_ = dot(eye.xz, vec2(-0.6, 0.8)), high = eye.y - 0.05 * out_ - 0.02;
   float ball = length(vec2(out_ / 0.20, high / mix(0.066, 0.036, smoothstep(-0.02, 0.14, abs(out_)))));
   ball += step(0.30, abs(dot(eye.xz, vec2(0.8, 0.6)))) + step(0.5, part);
+  if (isInside) ball = 2.0;
   float socket = smoothstep(1.75, 1.45, ball);
   dragon *= 1.0 - socket;
   float red = fire * smoothstep(1.06, 0.94, ball);
