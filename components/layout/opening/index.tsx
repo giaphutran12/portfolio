@@ -1,6 +1,7 @@
+import { OPENS_MS } from './climb'
 import { Count } from './count'
 import s from './opening.module.css'
-import { OPENS_MS, RING } from './ring'
+import { RING } from './ring'
 
 /**
  * Runs before anything is painted. The page underneath is complete, so without

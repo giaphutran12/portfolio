@@ -1,3 +1,4 @@
+import { Arrival } from './arrival'
 import { DRAGON, KOI } from './beast/growth'
 import { type Beast, fitOf, makeBeast, Scene } from './beast/scene'
 import { Dive, Lag, SLIP } from './dive'
@@ -92,6 +93,7 @@ export class World {
   readonly scene: Scene
   readonly flight: Flight
   readonly meal: Meal
+  readonly arrival = new Arrival()
   private readonly shoal: Shoal
   private readonly pilot: Pilot
   private readonly wayHome: WayHome
@@ -320,6 +322,7 @@ export class World {
       figure.scale * (1 - GROWS),
       figure.scale * (1 + GROWS)
     )
+    if (this.arrival.leads(this)) return
     const { nearness } = this
     const { x, y } = this.scene.start
     leader.station.x = mix(AT_REST.x, x / view.width, nearness)
