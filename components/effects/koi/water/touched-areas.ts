@@ -59,6 +59,11 @@ export const calmFor = (box: Box): Box => ({
   height: Math.max(0, box.height - PADDING * 2 + 20),
 })
 
+function crestForce(half: number, clock: number, run: number): number {
+  const beat = (clock * CREST.beat + run / CREST.length) * Math.PI * 2
+  return CREST.force * rise(3, 16, half) * (0.5 + 0.5 * Math.sin(beat))
+}
+
 export function flanksOf(figure: AnimalBody, clock: number): Push[] {
   const { spine } = figure
   const found: Push[] = []
@@ -74,10 +79,7 @@ export function flanksOf(figure: AnimalBody, clock: number): Push[] {
     if (far < CREST.gap) continue
     far = 0
     const half = figure.halfAt(i / (spine.length - 1))
-    const swell = Math.sin(
-      (clock * CREST.beat + run / CREST.length) * Math.PI * 2
-    )
-    const force = CREST.force * rise(3, 16, half) * (0.5 + 0.5 * swell)
+    const force = crestForce(half, clock, run)
     if (force < 0.05) continue
     found.push([spot.x, spot.y, half + CREST.reach, force])
   }

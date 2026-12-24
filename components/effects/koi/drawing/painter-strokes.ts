@@ -59,27 +59,31 @@ export class SoftStrokes {
     this.add({ kind: 'whisker', from: first, to: first, wide, seed })
   }
 
-  private addLocks({ first, count }: Rays, { growth, seed, head }: AnimalBody) {
-    if (growth.mane <= GROWN_ENOUGH) return
-    for (let i = 0; i < count; i++) {
-      for (let k = 0; k < 3; k++) {
-        const wild = chance(seed + first * 3 + i * 1.7 + k * 4.3)
-        const isMain = k === 0
-        this.add({
-          kind: 'lock',
-          from: first + i,
-          to: first + Math.min(count - 1, i + 1),
-          lane: isMain ? 0 : k * 0.16 + wild * 0.12,
-          wide:
-            head.frame.unit *
-            (isMain ? 0.15 : 0.07) *
-            mix(0.7, 1.2, wild) *
-            growth.mane,
-          seed: chance(i * 5.9 + k * 2.1 + first),
-          long: mix(0.55, 1, chance(k * 3.9 + i)),
-        })
-      }
+  private addLocks(rays: Rays, body: AnimalBody) {
+    if (body.growth.mane <= GROWN_ENOUGH) return
+    for (let i = 0; i < rays.count; i++) {
+      for (let k = 0; k < 3; k++) this.addLock(i, k, rays, body)
     }
+  }
+
+  private addLock(
+    i: number,
+    k: number,
+    { first, count }: Rays,
+    { growth, seed, head }: AnimalBody
+  ) {
+    const wild = chance(seed + first * 3 + i * 1.7 + k * 4.3)
+    const isMain = k === 0
+    const wide = head.frame.unit * (isMain ? 0.15 : 0.07)
+    this.add({
+      kind: 'lock',
+      from: first + i,
+      to: first + Math.min(count - 1, i + 1),
+      lane: isMain ? 0 : k * 0.16 + wild * 0.12,
+      wide: wide * mix(0.7, 1.2, wild) * growth.mane,
+      seed: chance(i * 5.9 + k * 2.1 + first),
+      long: mix(0.55, 1, chance(k * 3.9 + i)),
+    })
   }
 
   private add(stroke: Stroke) {

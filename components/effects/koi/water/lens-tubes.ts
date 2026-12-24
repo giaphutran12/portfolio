@@ -4,6 +4,7 @@ import type {
 } from '@/components/effects/koi/body/animal-body'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, type Point } from '@/components/effects/koi/shared/numbers'
+import { blend } from '@/components/effects/koi/shared/vectors'
 
 export const SPOTS = 96
 export const ROWS = 2
@@ -85,27 +86,30 @@ export const bodySpots = (figure: AnimalBody): Spot[] => [
   ...trunkSpots(figure),
 ]
 
+const jointsOf = ({
+  hip,
+  knee,
+  ankle,
+  palm,
+  toes,
+}: AnimalBody['shapes'][number]) => [
+  { at: hip, thick: 0.42 },
+  { at: knee, thick: 0.32 },
+  { at: ankle, thick: 0.22 },
+  { at: palm, thick: 0.4 },
+  { at: toes[1]?.tip ?? palm, thick: 0 },
+]
+
 function legSpots(
   figure: AnimalBody,
   shape: AnimalBody['shapes'][number]
 ): Spot[] {
   const half = figure.halfAt(figure.seatOf(shape.leg)) * shape.grown
-  const { hip, knee, ankle, palm } = shape
-  const joints = [
-    { at: hip, thick: 0.42 },
-    { at: knee, thick: 0.32 },
-    { at: ankle, thick: 0.22 },
-    { at: palm, thick: 0.4 },
-    { at: shape.toes[1]?.tip ?? palm, thick: 0 },
-  ]
+  const joints = jointsOf(shape)
   return spotsAlong(SPOTS, (way) => {
     const { from, to, share } = neighbours(joints, way * (joints.length - 1))
-    return {
-      x: mix(from.at[0], to.at[0], share),
-      y: mix(from.at[1], to.at[1], share),
-      z: mix(from.at[2], to.at[2], share),
-      half: mix(from.thick, to.thick, share) * half,
-    }
+    const [x, y, z] = blend(from.at, to.at, share)
+    return { x, y, z, half: mix(from.thick, to.thick, share) * half }
   })
 }
 

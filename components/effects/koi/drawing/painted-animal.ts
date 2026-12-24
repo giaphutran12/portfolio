@@ -21,6 +21,14 @@ import * as skin from './skin-shaders'
 
 const OUTLINE_PX = 1.3
 
+const SHADERS = {
+  body: { vertex: skin.BODY_VERTEX, fragment: skin.BODY_FRAGMENT },
+  head: { vertex: skin.HEAD_VERTEX, fragment: skin.HEAD_FRAGMENT },
+  leg: { vertex: skin.LEG_VERTEX, fragment: skin.LEG_FRAGMENT },
+  fur: { vertex: hair.FUR_VERTEX, fragment: hair.FUR_FRAGMENT },
+  strokes: { vertex: hair.RIBBON_VERTEX, fragment: hair.RIBBON_FRAGMENT },
+} as const
+
 export interface PaintBox {
   tube: BufferGeometry
   head: BufferGeometry
@@ -78,31 +86,14 @@ export class PaintedAnimal {
     this.uniforms = uniformsOf(body, box)
     const { uniforms } = this
     this.legs = body.legs.map((_, i) => legOf(box.leg, uniforms, i))
-    this.fur = paintedMesh(box.fur, {
-      vertex: hair.FUR_VERTEX,
-      fragment: hair.FUR_FRAGMENT,
-      uniforms,
-      isSoft: true,
-    })
+    const soft = { uniforms, isSoft: true }
+    this.fur = paintedMesh(box.fur, { ...SHADERS.fur, ...soft })
     this.meshes = [
-      ...outlined(box.tube, {
-        vertex: skin.BODY_VERTEX,
-        fragment: skin.BODY_FRAGMENT,
-        uniforms,
-      }),
-      ...outlined(box.head, {
-        vertex: skin.HEAD_VERTEX,
-        fragment: skin.HEAD_FRAGMENT,
-        uniforms,
-      }),
+      ...outlined(box.tube, { ...SHADERS.body, uniforms }),
+      ...outlined(box.head, { ...SHADERS.head, uniforms }),
       ...this.legs.flatMap(({ meshes }) => meshes),
       this.fur,
-      paintedMesh(this.strokes.shape, {
-        vertex: hair.RIBBON_VERTEX,
-        fragment: hair.RIBBON_FRAGMENT,
-        uniforms,
-        isSoft: true,
-      }),
+      paintedMesh(this.strokes.shape, { ...SHADERS.strokes, ...soft }),
     ]
     this.hide()
   }
@@ -231,10 +222,6 @@ function legOf(shape: BufferGeometry, shared: Uniforms, i: number): PaintedLeg {
     lost: { value: 0 },
     reach_: { value: 0 },
   }
-  const look = {
-    vertex: skin.LEG_VERTEX,
-    fragment: skin.LEG_FRAGMENT,
-    uniforms,
-  }
-  return { meshes: outlined(shape, look), bones, uniforms }
+  const meshes = outlined(shape, { ...SHADERS.leg, uniforms })
+  return { meshes, bones, uniforms }
 }

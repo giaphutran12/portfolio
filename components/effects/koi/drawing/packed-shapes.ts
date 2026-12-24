@@ -56,24 +56,29 @@ export function packShape({ count, corners, columns }: Shape): Uint8Array {
   return file
 }
 
-export function unpackShape(file: ArrayBuffer): Shape {
-  const [magic, count = 0, cornerCount = 0, columnCount = 0] = new Uint32Array(
-    file,
-    0,
-    HEADER_WORDS
-  )
-  if (magic !== MAGIC) throw new Error('this is not a baked shape')
-  const kinds = new Uint32Array(file, HEADER_WORDS * 4, columnCount)
-  let at = (HEADER_WORDS + columnCount) * 4
-  const take = (bytes: number) => {
+function piecesOf(file: ArrayBuffer, start: number) {
+  let at = start
+  return (bytes: number) => {
     const piece = file.slice(at, at + bytes)
     at += even(bytes)
     return piece
   }
-  const corners = new Uint16Array(take(cornerCount * 2))
-  for (let i = 1; i < cornerCount; i++) {
-    corners[i] = (corners[i] ?? 0) + (corners[i - 1] ?? 0)
+}
+
+function addUp(steps: Uint16Array<ArrayBuffer>) {
+  for (let i = 1; i < steps.length; i++) {
+    steps[i] = (steps[i] ?? 0) + (steps[i - 1] ?? 0)
   }
+  return steps
+}
+
+export function unpackShape(file: ArrayBuffer): Shape {
+  const header = new Uint32Array(file, 0, HEADER_WORDS)
+  const [magic, count = 0, cornerCount = 0, columnCount = 0] = header
+  if (magic !== MAGIC) throw new Error('this is not a baked shape')
+  const kinds = new Uint32Array(file, HEADER_WORDS * 4, columnCount)
+  const take = piecesOf(file, (HEADER_WORDS + columnCount) * 4)
+  const corners = addUp(new Uint16Array(take(cornerCount * 2)))
   const columns = Array.from(kinds, (kind) => {
     const wide = kind >> 4
     const bytesEach = kind & 15
