@@ -27,6 +27,10 @@ const UPRIGHT = 1.42
 export const DIVE_TURN = 13
 /** The track of a dive is laid in pieces of so many pixels. */
 const FINE = 12
+/** The body evens out what the head did over so many units, to either side. */
+const HEAVY = 3.4
+/** A leap lifts the head, and the neck comes along, up to this share. */
+const LEAPS = 0.24
 /** The tightest bend of a dive, in half widths of its body. */
 const DIVE_BEND = 5
 /** The tail swings so far in the fastest dive, in units of the body. */
@@ -160,6 +164,8 @@ export class Flight {
   private turning = 0
   /** How far the face looks into the bend, in radians. */
   private lead = 0
+  /** How far the head has leapt off its way, to the right. */
+  private leapt = 0
   private clock = 0
   private waver: Wander
   private dice: Dice
@@ -238,6 +244,7 @@ export class Flight {
     this.sized = 0
     this.jaw = this.figure.head.jaw
     this.bite.forget()
+    this.leapt = 0
     this.figure.lump = null
   }
 
@@ -372,15 +379,14 @@ export class Flight {
     this.lead = clamp(this.spin * 0.08, -0.2, 0.2)
     this.settleFace(seconds, course)
     this.rollOver(seconds)
-    const leapt = this.leap(seconds)
+    this.leap(seconds)
     this.aside(this.bite.reach(seconds))
-    this.aside(leapt)
-    this.remember(Math.hypot(this.speed * seconds, leapt))
+    this.remember(this.speed * seconds)
   }
 
-  /** He leaps to the side of his back. */
-  private leap(seconds: number): number {
-    return this.bite.leap(seconds, this.figure.unit * this.flank)
+  /** He leaps to the side of his back, with the head and the neck alone. */
+  private leap(seconds: number) {
+    this.leapt += this.bite.leap(seconds, this.figure.unit * this.flank)
   }
 
   /** Off its way, to the right. */
@@ -620,6 +626,28 @@ export class Flight {
     return blendStep(from, to, Math.min(1, place - i))
   }
 
+  /**
+   * The body has weight. It does not run through every dart of the head, but
+   * cuts the corners, and the more so the farther back it is.
+   */
+  private bodyAt(far: number): Step {
+    const here = this.placeAt(far)
+    const wide =
+      Math.min(far * 0.4, this.figure.unit * HEAVY) *
+      this.airy *
+      (1 - this.stretch)
+    if (wide < 1) return here
+    const a = this.placeAt(far - wide)
+    const b = this.placeAt(far - wide / 2)
+    const c = this.placeAt(far + wide / 2)
+    const d = this.placeAt(far + wide)
+    return {
+      ...here,
+      x: (a.x + d.x + 2 * (b.x + here.x + c.x)) / 8,
+      y: (a.y + d.y + 2 * (b.y + here.y + c.y)) / 8,
+    }
+  }
+
   /** Lays the body along the track. A slow wave runs down it. */
   pose(seconds: number) {
     const { figure, speed, airy, sized, spans, clock, stretch } = this
@@ -628,17 +656,23 @@ export class Flight {
     const calm = clamp(1.1 - speed / 1100, 0.2, 1) * airy
     let far = 0
     let last = this.placeAt(0)
+    /** Cut corners are shorter: so much more of the track goes into the body. */
+    let taken = 1
+    let step = 0
     for (const [i, spot] of line.entries()) {
       const share = i / (SAMPLES - 1)
       const near = mix(last.near, airNear(share), sized)
       if (i > 0) {
         const there = this.placeAt(far + gap * near)
         const next = mix(there.near, airNear(share), sized)
-        far += (gap * (near + next)) / 2
+        step = (gap * (near + next)) / 2
+        far += step * taken
       }
       spans[i] = far
-      const here = this.placeAt(far)
-      const next = this.placeAt(far + 9)
+      const here = this.bodyAt(far)
+      const made = Math.hypot(here.x - last.x, here.y - last.y)
+      if (made > 0) taken = clamp((taken * step) / made, 1, 1.4)
+      const next = this.bodyAt(far + 9)
       const dx = here.x - next.x
       const dy = here.y - next.y
       const size = Math.hypot(dx, dy) || 1
@@ -656,7 +690,7 @@ export class Flight {
         this.whip *
         near *
         share ** 1.5
-      const aside = wave + whip
+      const aside = wave + whip - this.leapt * rise(LEAPS, 0, share)
       spot.x = here.x + (dy / size) * aside
       spot.y = here.y - (dx / size) * aside
       spot.z = here.z - share * 60 * airy
