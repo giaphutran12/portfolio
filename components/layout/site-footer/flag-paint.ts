@@ -3,10 +3,10 @@ import {
   at,
   Cloth,
   CORD,
-  CORD_AT,
   DOWN,
   LEAN,
   LENGTH,
+  RING,
   TIED,
 } from './cloth'
 import { Brush, NOISE, type Painter } from './gl'
@@ -237,7 +237,7 @@ function layCords(net: Float32Array, points: Float32Array) {
     lay(knot, { x: knot.x + 0.058, y: knot.y + 0.012, z: 0 }, 0.006, true)
   }
   const corner = spotAt(at(0, DOWN - 1))
-  const ring = { ...CORD_AT, z: 0 }
+  const ring = { x: RING[0], y: RING[1], z: RING[2] }
   const apart = Math.hypot(corner.x - ring.x, corner.y - ring.y, corner.z)
   lay(corner, ring, Math.max(0, CORD - apart) * 0.55, false)
 }
@@ -268,7 +268,10 @@ export function flagPainter(
 
   return {
     draw: (seconds, { ink, paper }) => {
-      if (!cloth.isSettled()) return false
+      if (cloth.isSettling()) {
+        cloth.settle()
+        return false
+      }
       cloth.move(seconds)
       smooth(cloth.points, points)
       smooth(cloth.normals, normals)

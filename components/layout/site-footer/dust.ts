@@ -1,4 +1,4 @@
-import { clamp, mix, noiseBetween, scatter, smoothstep } from './numbers'
+import { clamp, ease, mix, mixSquare, scatter, smoothstep } from './numbers'
 import type { Shape } from './screen'
 import { StepClock } from './step-clock'
 
@@ -72,7 +72,19 @@ interface Puff {
 
 const cornerAt = (column: number, row: number) =>
   scatter(column * 127.1 + row * 311.7)
-const noise = (x: number, y: number) => noiseBetween(cornerAt, x, y)
+
+function noise(x: number, y: number): number {
+  const left = Math.floor(x)
+  const top = Math.floor(y)
+  return mixSquare(
+    cornerAt(left, top),
+    cornerAt(left + 1, top),
+    cornerAt(left, top + 1),
+    cornerAt(left + 1, top + 1),
+    ease(x - left),
+    ease(y - top)
+  )
+}
 
 /** Everything near is larger, and passes faster. */
 const scaleOf = (deep: number) => mix(0.45, 1.7, deep)
