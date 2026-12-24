@@ -467,7 +467,7 @@ export class PondLife {
       {
         top,
         fall: this.fallView(),
-        height: world.isFlying ? 60 : 0,
+        isFlying: world.isFlying,
         river: this.riverStrength(),
         share,
         ahead,

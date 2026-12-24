@@ -93,7 +93,7 @@ function watch(screen: Screen, from: number, pxPerTick: number) {
               roof: top - 200,
               dry: 0.1,
             },
-        height: isFlying ? 60 : 0,
+        isFlying,
         river: 0.7,
         share: 0.4,
         ahead: 3,

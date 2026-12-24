@@ -15,7 +15,7 @@ import type { BorderLine } from '@/components/effects/koi/page-parts/border-line
 import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
 import type { DrawnFood } from '@/components/effects/koi/shared/food'
-import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import { mix, rise } from '@/components/effects/koi/shared/numbers'
 
 import { Lens } from './lens'
 import * as shaders from './pond-shaders'
@@ -92,8 +92,7 @@ export interface Look {
   top: number
   /** The fall through the camera, or null where there is none. */
   fall: FallView | null
-  /** Height of the flyer above the page, 0 in the water. */
-  height: number
+  isFlying: boolean
   /** How much river there is behind the words, 0 to 1. */
   river: number
   /** Between the last two ticks. */
@@ -622,11 +621,11 @@ export class Pond {
   }
 }
 
-/** The higher it flies, the farther off and the softer its shadow. */
-function shadowOf({ height }: Look) {
-  const high = clamp(height / 400, -0.2, 2)
-  return {
-    shade: [mix(5, 60, high * 0.5), mix(9, 120, high * 0.5)],
-    shadeSoft: height === 0 ? 2.6 : mix(3.6, 4.6, clamp(high)),
-  }
-}
+/** In the air it is farther off, so its shadow is too, and softer. */
+const SHADOW = {
+  swimming: { shade: [5, 9], shadeSoft: 2.6 },
+  flying: { shade: [9.125, 17.325], shadeSoft: 3.75 },
+} as const
+
+const shadowOf = ({ isFlying }: Look) =>
+  isFlying ? SHADOW.flying : SHADOW.swimming
