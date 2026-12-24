@@ -247,6 +247,12 @@ function withoutTornLocks(
   return largestOf(triangles.filter((triangle) => !isTorn(triangle)))
 }
 
+/** The cut to the old neck lies in the shade, so its corners never show. */
+function shadeOfCut(point: Vec, cut: readonly Vec[]) {
+  const toCut = Math.min(...cut.map((edge) => lengthOf(minus(point, edge))))
+  return rise(0.02, SHADE_OF_CUT, toCut)
+}
+
 export function bakeHead(raw: RawMesh): Shape {
   const mesh = straighten(raw)
   const { points } = mesh
@@ -257,16 +263,12 @@ export function bakeHead(raw: RawMesh): Shape {
   const normals = normalsOf(mesh)
   const openness = opennessOf({ points, triangles }, normals, LIGHT_REACH)
 
-  /** The cut to the old neck lies in the shade, so its corners never show. */
   const cut = cutCornersOf(whole).map((corner) => points[corner] ?? ORIGIN)
-  const lightAt = (corner: number) => {
-    const point = points[corner] ?? ORIGIN
-    const toCut = Math.min(...cut.map((edge) => lengthOf(minus(point, edge))))
-    return (openness[corner] ?? 1) * rise(0.02, SHADE_OF_CUT, toCut)
-  }
   const baked = order.map((corner) =>
     bakeCorner(points[corner] ?? ORIGIN, antlers.has(corner))
   )
+  const pick = (part: 'koi' | 'root' | 'reach') =>
+    baked.map((corner) => corner[part])
   const finalSkins = order.map((corner, i) => [
     ...(normals[corner] ?? ORIGIN).map(asByte),
     baked[i]?.partCode ?? 0,
@@ -275,21 +277,18 @@ export function bakeHead(raw: RawMesh): Shape {
     count: order.length,
     corners: new Uint16Array(corners),
     columns: [
-      shortColumn(
-        baked.map(({ koi }) => koi),
-        HEAD_SCALE
-      ),
-      shortColumn(
-        baked.map(({ root }) => root),
-        HEAD_SCALE
-      ),
-      shortColumn(
-        baked.map(({ reach }) => reach),
-        HEAD_SCALE
-      ),
+      shortColumn(pick('koi'), HEAD_SCALE),
+      shortColumn(pick('root'), HEAD_SCALE),
+      shortColumn(pick('reach'), HEAD_SCALE),
       wholeColumn(baked.map(({ koiSkin }) => koiSkin)),
       wholeColumn(finalSkins),
-      wholeColumn(order.map((corner) => [asByte(lightAt(corner))])),
+      wholeColumn(
+        order.map((corner) => [
+          asByte(
+            (openness[corner] ?? 1) * shadeOfCut(points[corner] ?? ORIGIN, cut)
+          ),
+        ])
+      ),
     ],
   }
 }
