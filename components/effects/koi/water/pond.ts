@@ -58,12 +58,6 @@ export interface Band {
   ground: readonly [number, number, number]
 }
 
-/** A place that asks the water for quiet. Bodies are never dimmed. */
-export interface Calm extends Box {
-  /** How far around the box it still counts. */
-  soft: number
-}
-
 /** A thin line of the page, and where it is on the canvas. */
 export interface Line extends Box {
   paint: BorderLine['paint']
@@ -112,22 +106,15 @@ export interface Look {
   floats: readonly Float[]
   bands: readonly Band[]
   /** Boxes, in canvas pixels, where the water keeps quiet. */
-  quiet: readonly Calm[]
+  quiet: readonly Box[]
   /** Share of the loose ink that keeps away from words, 0 to 1. */
   tidy: number
   films: readonly Film[]
   rules: readonly Line[]
 }
 
-/** A push on the surface: where, how wide, which way, how much outward. */
-export type Push = readonly [
-  x: number,
-  y: number,
-  reach: number,
-  fx: number,
-  fy: number,
-  bow: number,
-]
+/** A push on the surface: where, how wide, how much outward. */
+export type Push = readonly [x: number, y: number, reach: number, bow: number]
 /** A drop of ink: where, how wide, how much. */
 export type Drip = readonly [x: number, y: number, reach: number, ink: number]
 
@@ -242,16 +229,7 @@ export class Pond {
     this.clock += 1 / 60
     this.splat(
       this.pushes,
-      pushes.map(([x, y, reach, fx, fy, bow]) => [
-        x,
-        y - top,
-        reach,
-        0,
-        fx,
-        fy,
-        bow,
-        0,
-      ])
+      pushes.map(([x, y, reach, bow]) => [x, y - top, reach, 0, 0, 0, bow, 0])
     )
     const [before, after] = waves
     this.fill(after)
@@ -380,7 +358,7 @@ export class Pond {
     )
   }
 
-  private hush(boxes: readonly Calm[]) {
+  private hush(boxes: readonly Box[]) {
     const { gl, quiet, size } = this
     if (!quiet) return
     this.fill(quiet)
@@ -390,13 +368,13 @@ export class Pond {
     sendCopies(
       gl,
       this.splats,
-      boxes.flatMap(({ left, top, width, height, soft }) => [
+      boxes.flatMap(({ left, top, width, height }) => [
         left + width / 2,
         top + height / 2,
         width / 2,
         height / 2,
-        soft,
-        1,
+        0,
+        0,
         0,
         0,
       ])

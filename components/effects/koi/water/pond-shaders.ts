@@ -3,6 +3,8 @@ import { PAPER } from './water-shaders'
 
 export { SCREEN }
 export const MOST_FLOATS = 12
+/** How far around words and films the water still keeps quiet. */
+const CALM_REACH = 54
 
 /** Soft discs, added up: pushes on the water, or drops of ink. */
 export const SPLAT_VERTEX = `
@@ -27,7 +29,7 @@ void main() {
   float far = dot(place, place);
   if (far > 1.0) discard;
   float soft = (1.0 - far) * (1.0 - far);
-  color = vec4((force.xy + place * force.z) * soft, force.w * soft, 1.0);
+  color = vec4(place * force.z * soft, force.w * soft, 1.0);
 }`
 
 /**
@@ -92,17 +94,12 @@ void main() {
 export const QUIET_VERTEX = `
 layout(location = 0) in vec2 grid;
 layout(location = 1) in vec4 box;
-layout(location = 2) in vec4 more;
 uniform vec2 size;
 out vec2 place;
 flat out vec2 half_;
-flat out float soft;
-flat out float amount;
 void main() {
-  soft = more.x;
-  amount = more.y;
   half_ = box.zw;
-  place = vec2(grid.x * 2.0 - 1.0, grid.y) * (box.zw + soft);
+  place = vec2(grid.x * 2.0 - 1.0, grid.y) * (box.zw + ${CALM_REACH}.0);
   vec2 share = (box.xy + place) / size;
   gl_Position = vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, 0.0, 1.0);
 }`
@@ -110,12 +107,10 @@ void main() {
 export const QUIET_FRAGMENT = `
 in vec2 place;
 flat in vec2 half_;
-flat in float soft;
-flat in float amount;
 out vec4 color;
 void main() {
   vec2 out_ = max(abs(place) - half_, 0.0);
-  color = vec4(amount * smoothstep(1.0, 0.0, length(out_) / soft), 0.0, 0.0, 1.0);
+  color = vec4(smoothstep(1.0, 0.0, length(out_) / ${CALM_REACH}.0), 0.0, 0.0, 1.0);
 }`
 
 export const FLOATS = `

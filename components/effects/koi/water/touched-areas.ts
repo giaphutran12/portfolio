@@ -2,7 +2,7 @@ import type { AnimalBody } from '@/components/effects/koi/body/animal-body'
 import { PADDING } from '@/components/effects/koi/page-parts/word-pictures'
 import type { Box } from '@/components/effects/koi/shared/box'
 import { rise } from '@/components/effects/koi/shared/numbers'
-import type { Calm, Push } from './pond'
+import type { Push } from './pond'
 
 /**
  * Crests off the flanks of a body: page pixels between two places that push,
@@ -60,12 +60,11 @@ export function alongBody({ spine, unit, head }: AnimalBody): Box[] {
 }
 
 /** Strokes of water stay away from a block. */
-export const calmFor = (box: Box): Calm => ({
+export const calmFor = (box: Box): Box => ({
   left: box.left + PADDING - 10,
   top: box.top + PADDING - 10,
   width: Math.max(0, box.width - PADDING * 2 + 20),
   height: Math.max(0, box.height - PADDING * 2 + 20),
-  soft: 54,
 })
 
 /** Narrow pushes along a body, stronger and weaker as its skin runs by. */
@@ -89,7 +88,7 @@ export function flanksOf(figure: AnimalBody, clock: number): Push[] {
     )
     const force = CREST.force * rise(3, 16, half) * (0.5 + 0.5 * swell)
     if (force < 0.05) continue
-    found.push([spot.x, spot.y, half + CREST.reach, 0, 0, force])
+    found.push([spot.x, spot.y, half + CREST.reach, force])
   }
   return found
 }

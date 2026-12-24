@@ -22,7 +22,6 @@ import type { WaterEffects } from '@/components/effects/koi/shared/water-effects
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import {
   type Band,
-  type Calm,
   type Drip,
   type Line,
   Pond,
@@ -364,7 +363,7 @@ export class PondLife {
     )
     for (const { x, y, force, age } of this.rings) {
       const near = rise(0.22, 0, age)
-      if (near > 0) found.push([x, y, 60 + age * 700, 0, 0, force * 4.4 * near])
+      if (near > 0) found.push([x, y, 60 + age * 700, force * 4.4 * near])
     }
     return found
   }
@@ -450,7 +449,7 @@ export class PondLife {
 
     // Everything is read by now. From here on the page is only written to.
     const near: { words: Words; box: Box }[] = []
-    const quiet: Calm[] = []
+    const quiet: Box[] = []
     let waiting: Words | null = null
     this.pictures.turn()
     for (const { words, box } of places) {
@@ -474,10 +473,7 @@ export class PondLife {
         ahead,
         floats,
         bands: this.bands,
-        quiet: [
-          ...quiet,
-          ...[...floats, ...films].map((box) => ({ ...box, soft: 54 })),
-        ],
+        quiet: [...quiet, ...floats, ...films],
         tidy: world.isFlying || world.isLate ? TIDY : 0,
         films,
         rules,
