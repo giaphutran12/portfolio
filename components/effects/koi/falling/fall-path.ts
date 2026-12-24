@@ -222,11 +222,6 @@ export class FallPath {
   length = 1
   /** Half the width the drawing asks for, 0 where it asks nothing. */
   readonly halves: Float64Array
-  /** How strongly the climb swings to the sides at each place. */
-  private swing: Float64Array
-  /** The track before this one swings, and its length changes with that. */
-  private calm = 0
-  phase = 0
 
   constructor() {
     const { rows, tip, neck } = draftOf()
@@ -246,10 +241,7 @@ export class FallPath {
     this.halves = column(({ half }) => half)
     this.face = this.roll
     this.far = new Float64Array(count)
-    const { top } = CLIMB
-    this.swing = column(({ y }) => rise(top + 10, top + 190, y))
-    this.calm = this.swing.indexOf(0)
-    this.swing.fill(0, this.calm)
+    this.swingTheClimb(rows)
     this.measure()
   }
 
@@ -262,7 +254,17 @@ export class FallPath {
     const { far, neck, tip } = this
     this.length = ((far[neck] ?? 0) - (far[tip] ?? 0)) / FULL_UNIT
     this.turnFace()
-    this.flow(0)
+  }
+
+  private swingTheClimb(rows: readonly Draft[]) {
+    const { x, y } = this
+    const { top, swing, bend } = CLIMB
+    for (const [i, row] of rows.entries()) {
+      const strength = rise(top + 10, top + 190, row.y)
+      if (strength === 0) return
+      const phase = ((y[i] ?? 0) / bend) * 2 * Math.PI
+      x[i] = (x[i] ?? 0) + strength * swing * Math.sin(phase)
+    }
   }
 
   /** Sizes by distance, so the finished body has the widths of the drawing. */
@@ -348,32 +350,6 @@ export class FallPath {
     }
   }
 
-  private aside(i: number): number {
-    return (
-      (this.swing[i] ?? 0) *
-      CLIMB.swing *
-      Math.sin(((this.y[i] ?? 0) / CLIMB.bend) * 2 * Math.PI + this.phase)
-    )
-  }
-
-  /**
-   * Where the bends of the climb are now. The water carries them down past the
-   * animal, and the way it swims is measured along the bends.
-   */
-  flow(phase: number) {
-    this.phase = phase
-    const { far, perspective, x, y } = this
-    let last = (x[this.calm] ?? 0) + this.aside(this.calm)
-    for (let i = this.calm - 1; i >= 0; i--) {
-      const here = (x[i] ?? 0) + this.aside(i)
-      const gap = Math.hypot(here - last, (y[i] ?? 0) - (y[i + 1] ?? 0))
-      far[i] =
-        (far[i + 1] ?? 0) -
-        gap / (((perspective[i] ?? 1) + (perspective[i + 1] ?? 1)) / 2)
-      last = here
-    }
-  }
-
   /** Index and share between two places, at a distance ridden. */
   private find(distance: number): number {
     const { far, count } = this
@@ -394,7 +370,7 @@ export class FallPath {
     const t = place - i
     const at = (from: Float64Array) => mix(from[i] ?? 0, from[i + 1] ?? 0, t)
     into.y = at(this.y)
-    into.x = at(this.x) + mix(this.aside(i), this.aside(i + 1), t)
+    into.x = at(this.x)
     into.z = at(this.z)
     into.roll = at(this.roll)
     into.perspective = at(this.perspective)
