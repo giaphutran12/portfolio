@@ -200,6 +200,22 @@ function draftOf(): { rows: Draft[]; tip: number; neck: number } {
   return { rows: all, tip: places[tipRow] ?? 0, neck: places[neckRow] ?? 0 }
 }
 
+function averaged(
+  line: Float64Array,
+  reachAt: (i: number) => number
+): Float64Array {
+  const sums = new Float64Array(line.length + 1)
+  for (const [i, value] of line.entries()) sums[i + 1] = (sums[i] ?? 0) + value
+  return line.map((_, i) => {
+    const from = Math.max(0, i - reachAt(i))
+    const to = Math.min(line.length, i + reachAt(i) + 1)
+    return ((sums[to] ?? 0) - (sums[from] ?? 0)) / (to - from)
+  })
+}
+
+const smoothed = (line: Float64Array, reachAt: (i: number) => number) =>
+  [1, 2, 3].reduce((smoother) => averaged(smoother, reachAt), line)
+
 export class FallPath {
   readonly count: number
   /** Index of the tip of the tail and of the neck in the finished pose. */
@@ -209,7 +225,7 @@ export class FallPath {
   readonly y: Float64Array
   readonly z: Float64Array
   readonly roll: Float64Array
-  readonly perspective: Float64Array
+  perspective: Float64Array
   readonly faded: Float64Array
   /**
    * Turn of the head at each place. It follows the body until the last bend.
@@ -231,12 +247,21 @@ export class FallPath {
     this.neck = neck
     const column = (read: (row: Draft, i: number) => number) =>
       Float64Array.from(rows, read)
-    this.x = column(({ x }) => x)
-    this.y = column(({ y }) => y)
+    const smoothReach = (i: number) =>
+      i < 8 || i >= count - 24
+        ? 0
+        : Math.round(mix(4, 15, rise(tip + 150, tip + 420, i)))
+    this.x = smoothed(
+      column(({ x }) => x),
+      smoothReach
+    )
+    this.y = smoothed(
+      column(({ y }) => y),
+      smoothReach
+    )
     this.z = column(({ z }) => z * DEPTH)
     this.roll = column(({ roll }) => roll)
     this.faded = column(({ faded }) => faded)
-    this.even()
     this.perspective = new Float64Array(count).fill(FAR)
     this.halves = column(({ half }) => half)
     this.face = this.roll
@@ -290,7 +315,7 @@ export class FallPath {
       for (let i = 0; i < tip; i++) {
         perspective[i] = mix(FAR, first, rise(tip - 60, tip, i))
       }
-      this.soften(24)
+      this.perspective = averaged(perspective, () => 24)
       this.measure()
     }
   }
@@ -304,36 +329,6 @@ export class FallPath {
     for (let i = from; i < count; i++) {
       const last = (this.roll[Math.max(i, to)] ?? 0) + Math.PI * 2
       this.face[i] = mix(start, last, rise(from, to, i))
-    }
-  }
-
-  /** Takes the last small kinks out of the drawn line. */
-  private even() {
-    const { x, y, tip, count } = this
-    for (const line of [x, y]) {
-      for (let round = 0; round < 3; round++) {
-        const was = line.slice()
-        for (let i = 8; i < count - 24; i++) {
-          const reach = Math.round(mix(4, 15, rise(tip + 150, tip + 420, i)))
-          let sum = 0
-          for (let k = -reach; k <= reach; k++) sum += was[i + k] ?? 0
-          line[i] = sum / (reach * 2 + 1)
-        }
-      }
-    }
-  }
-
-  /** Sizes change slowly along the way. */
-  private soften(reach: number) {
-    const { perspective, count } = this
-    const sums = new Float64Array(count + 1)
-    for (let i = 0; i < count; i++) {
-      sums[i + 1] = (sums[i] ?? 0) + (perspective[i] ?? 0)
-    }
-    for (let i = 0; i < count; i++) {
-      const a = Math.max(0, i - reach)
-      const b = Math.min(count, i + reach + 1)
-      perspective[i] = ((sums[b] ?? 0) - (sums[a] ?? 0)) / (b - a)
     }
   }
 
