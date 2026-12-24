@@ -1,7 +1,7 @@
 import { type Beat, Rhythm } from './rhythm'
-import type { Flow } from './river'
 import { clamp, mix, rise } from './shared/numbers'
 import { type Mark, Trail } from './trail'
+import type { Flow } from './water/river'
 
 /** Found by search on the bench, against measured fish. See docs. */
 export const TUNE = {

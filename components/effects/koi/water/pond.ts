@@ -1,6 +1,6 @@
-import type { Figure } from './body/animal-body'
-import type { Painter } from './drawing/animal-painter'
-import { brushSurface } from './drawing/brush'
+import type { Figure } from '@/components/effects/koi/body/animal-body'
+import type { Painter } from '@/components/effects/koi/drawing/animal-painter'
+import { brushSurface } from '@/components/effects/koi/drawing/brush'
 import {
   dropSurface,
   type Mesh,
@@ -10,16 +10,19 @@ import {
   type Surface,
   sendCopies,
   type Texture,
-} from './drawing/graphics'
+} from '@/components/effects/koi/drawing/graphics'
+import type { Rule } from '@/components/effects/koi/page-parts/border-lines'
+import type {
+  Box,
+  Words,
+} from '@/components/effects/koi/page-parts/word-pictures'
+import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import type { Morsel } from '@/components/effects/koi/shared/water-effects'
 import { Lens } from './lens'
-import type { Rule } from './page-parts/border-lines'
-import type { Box, Words } from './page-parts/word-pictures'
 import * as shaders from './pond-shaders'
 import * as prints from './print-shaders'
 import type { River } from './river'
-import { clamp, mix, rise } from './shared/numbers'
-import type { Morsel } from './shared/water-effects'
-import { type FallView, Water } from './water'
+import { type FallView, Water } from './water-strokes'
 
 const WAVE_CELL = 7
 const TRACE_CELL = 2.4

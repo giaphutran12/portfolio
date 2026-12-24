@@ -6,7 +6,6 @@ import { Flight } from './flight'
 import { Meal } from './meal'
 import type { Box } from './page-parts/word-pictures'
 import { CRUISE, HEADER, MARGIN, Pilot, PUSH, RESTS } from './pilot'
-import { River } from './river'
 import { Room, type View } from './room'
 import { clamp, mix, type Point, rise } from './shared/numbers'
 import { type Dice, makeDice } from './shared/random'
@@ -20,6 +19,7 @@ import {
   type Rush,
   Swimmer,
 } from './swimmer'
+import { River } from './water/river'
 import { WayHome } from './way-home'
 
 const PART = 1 / 120

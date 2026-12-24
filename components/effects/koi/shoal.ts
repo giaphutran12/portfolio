@@ -1,9 +1,9 @@
-import type { River } from './river'
 import type { View } from './room'
 import { mix } from './shared/numbers'
 import type { Dice } from './shared/random'
 import { TICK } from './shared/water-effects'
 import { characterOf, type Pool, Swimmer } from './swimmer'
+import type { River } from './water/river'
 
 const PART = 1 / 120
 const UP = -Math.PI / 2

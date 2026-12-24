@@ -1,7 +1,10 @@
-import type { Figure } from './body/animal-body'
-import { type Box, PADDING } from './page-parts/word-pictures'
+import type { Figure } from '@/components/effects/koi/body/animal-body'
+import {
+  type Box,
+  PADDING,
+} from '@/components/effects/koi/page-parts/word-pictures'
+import { rise } from '@/components/effects/koi/shared/numbers'
 import type { Calm, Push } from './pond'
-import { rise } from './shared/numbers'
 
 /**
  * Crests off the flanks of a body: page pixels between two places that push,

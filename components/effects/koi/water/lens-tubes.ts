@@ -1,5 +1,5 @@
-import type { Figure, Rows } from './body/animal-body'
-import { clamp, mix } from './shared/numbers'
+import type { Figure, Rows } from '@/components/effects/koi/body/animal-body'
+import { clamp, mix } from '@/components/effects/koi/shared/numbers'
 
 /** Places along one tube, from before the snout to the tip of the tail. */
 export const SPOTS = 96

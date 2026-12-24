@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { ClimbingWorld, spanOf } from './climbing-world'
-import { River } from './river'
 import { TICK } from './shared/water-effects'
+import { River } from './water/river'
 import type { Beat } from './world'
 
 const SCREEN = { width: 1440, height: 900 }

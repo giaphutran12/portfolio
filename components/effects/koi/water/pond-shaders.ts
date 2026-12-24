@@ -1,4 +1,4 @@
-import { SCREEN } from './drawing/brush'
+import { SCREEN } from '@/components/effects/koi/drawing/brush'
 import { PAPER } from './water-shaders'
 
 export { SCREEN }

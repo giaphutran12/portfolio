@@ -3,12 +3,12 @@ import { Body } from './body'
 import { FASTEST_FACE, FASTEST_TURN } from './flight'
 import { noteProgress, onKoiProgress, skipProgress } from './progress'
 import { Ride } from './ride'
-import { River } from './river'
 import { Room } from './room'
 import { rise, sample, turnBetween } from './shared/numbers'
 import { bell, makeDice, Wander } from './shared/random'
 import { type Stage, TICK } from './shared/water-effects'
 import { Trail } from './trail'
+import { River } from './water/river'
 import { type Beat, World } from './world'
 
 const SCREEN = { width: 1440, height: 900 }

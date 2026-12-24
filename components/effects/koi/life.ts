@@ -3,7 +3,6 @@ import { SWIMMERS_EVENT } from '@/components/effects/field/signal'
 import { isClimbing, journey } from '@/lib/climb'
 import type { Beast } from './beast/scene'
 import type { Figure } from './body/animal-body'
-import { alongBody, around, calmFor, flanksOf, touches } from './boxes'
 import { ClimbingWorld } from './climbing-world'
 import { Floats } from './floats'
 import { Judge } from './judge'
@@ -22,6 +21,9 @@ import {
   WordPictures,
   type Words,
 } from './page-parts/word-pictures'
+import { clamp, mix, rise } from './shared/numbers'
+import { type Stage, TICK } from './shared/water-effects'
+import type { Swimmer } from './swimmer'
 import {
   type Band,
   type Calm,
@@ -29,11 +31,15 @@ import {
   type Line,
   Pond,
   type Push,
-} from './pond'
-import { clamp, mix, rise } from './shared/numbers'
-import { type Stage, TICK } from './shared/water-effects'
-import type { Swimmer } from './swimmer'
-import type { FallView } from './water'
+} from './water/pond'
+import {
+  alongBody,
+  around,
+  calmFor,
+  flanksOf,
+  touches,
+} from './water/touched-areas'
+import type { FallView } from './water/water-strokes'
 import { World } from './world'
 
 const SMALL_SCREEN = 800

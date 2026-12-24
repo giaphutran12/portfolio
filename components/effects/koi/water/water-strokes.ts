@@ -1,14 +1,14 @@
-import type { Shot } from './beast/scene'
+import type { Shot } from '@/components/effects/koi/beast/scene'
 import {
   type Mesh,
   makeStrip,
   Shader,
   type Surface,
   sendCopies,
-} from './drawing/graphics'
+} from '@/components/effects/koi/drawing/graphics'
+import { chance, mix } from '@/components/effects/koi/shared/numbers'
+import { type Dice, makeDice } from '@/components/effects/koi/shared/random'
 import type { River } from './river'
-import { chance, mix } from './shared/numbers'
-import { type Dice, makeDice } from './shared/random'
 import * as shaders from './water-shaders'
 
 interface Drop {
