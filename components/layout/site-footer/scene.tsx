@@ -5,7 +5,7 @@ import { crossOver, type Shot } from './crossing'
 import { Dust, Flag, Glint, Motes, Window } from './details'
 import { Petals } from './petals'
 import s from './scene.module.css'
-import { WIDE } from './wide'
+import { type Shape, shapeNow } from './screen'
 
 const SCENES = [
   {
@@ -44,15 +44,12 @@ const before = (scene: number) => (scene + SCENES.length - 1) % SCENES.length
 
 const sceneAt = (scene: number) => SCENES[scene] ?? SCENES[0]
 
-const urlOf = (
-  scene: number,
-  shade: (typeof SHADES)[number],
-  shape: '' | '-tall' = ''
-) => `/footer/${sceneAt(scene).file}-${shade}${shape}.avif`
+const urlOf = (scene: number, shade: (typeof SHADES)[number], shape: Shape) =>
+  `/footer/${sceneAt(scene).file}-${shade}${shape === 'tall' ? '-tall' : ''}.avif`
 
 /** Waits until every shade of a scene can be painted, also from the cache. */
 const decodeDrawings = (scene: number) => {
-  const shape = window.matchMedia(WIDE).matches ? '' : '-tall'
+  const shape = shapeNow()
   return Promise.all(
     SHADES.map((shade) => {
       const picture = new Image()
@@ -160,7 +157,7 @@ export function Scene() {
     const stop =
       leaving && arriving
         ? crossOver(stage, leaving, arriving, {
-            isWide: window.matchMedia(WIDE).matches,
+            shape: shapeNow(),
             onCovered: () => setCurrent(coming),
             onEnd: () => {
               setLoaded([coming])
@@ -215,8 +212,8 @@ export function Scene() {
                 data-shade={shade}
                 style={
                   {
-                    '--wide': `url("${urlOf(scene, shade)}")`,
-                    '--tall': `url("${urlOf(scene, shade, '-tall')}")`,
+                    '--wide': `url("${urlOf(scene, shade, 'wide')}")`,
+                    '--tall': `url("${urlOf(scene, shade, 'tall')}")`,
                   } as CSSProperties
                 }
               />

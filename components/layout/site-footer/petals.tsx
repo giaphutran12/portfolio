@@ -5,7 +5,7 @@ import s from './details.module.css'
 import { FLOORS } from './fallen'
 import { petalFall } from './falling'
 import { petalPainter } from './petal-paint'
-import { WIDE } from './wide'
+import { prefersStillness, shapeNow } from './screen'
 
 /** The floor and the air are pictures of at most so many pixels across. */
 const SHARPEST = 2
@@ -17,7 +17,7 @@ const CALM = 90
 /** One for the whole visit: what fell still lies there when the scene is back. */
 const fall = petalFall()
 
-const floorNow = () => FLOORS[window.matchMedia(WIDE).matches ? 'wide' : 'tall']
+const floorNow = () => FLOORS[shapeNow()]
 
 /** Puts the petals on two canvases, one over the other: the floor and the air. */
 function petalStage(
@@ -30,7 +30,7 @@ function petalStage(
     console.warn('footer: no canvas here, no petals fall')
     return null
   }
-  const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const isCalm = prefersStillness()
 
   const drawAir = () => {
     const floor = floorNow()

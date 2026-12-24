@@ -1,4 +1,5 @@
 import { clamp, mix, noiseBetween, scatter, smoothstep } from './numbers'
+import type { Shape } from './screen'
 import { StepClock } from './step-clock'
 
 /** The part of the picture the canvas covers, from its top, in heights. */
@@ -90,7 +91,7 @@ export class Dust {
   /** So many of them are in the air now. */
   count = 0
   private readonly wide: number
-  private readonly place: (typeof PLACES)['wide' | 'tall']
+  private readonly place: (typeof PLACES)[Shape]
   private readonly dice: () => number
   private readonly gusts: Gust[] = []
   private readonly grains: Grain[] = []

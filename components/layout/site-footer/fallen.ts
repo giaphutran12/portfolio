@@ -1,4 +1,5 @@
 import { scatter } from './numbers'
+import type { Shape } from './screen'
 
 /** The open floor around the cross, on the wide drawing or the tall one. */
 export interface Floor {
@@ -25,7 +26,7 @@ export interface Floor {
 }
 
 /** The box is `.petals` in details.module.css: the floor and the air over it. */
-export const FLOORS: Record<'wide' | 'tall', Floor> = {
+export const FLOORS: Record<Shape, Floor> = {
   wide: {
     most: 3400,
     inAir: 90,

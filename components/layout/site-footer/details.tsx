@@ -6,7 +6,7 @@ import { dustPainter } from './dust-paint'
 import { flagPainter, type Hang } from './flag-paint'
 import type { Color, Painter, Tones } from './gl'
 import { mix } from './numbers'
-import { WIDE } from './wide'
+import { prefersStillness, type Shape, shapeNow } from './screen'
 
 const LONGEST_TICK = 0.05
 
@@ -59,7 +59,7 @@ function Painted({
     const holder = holderRef.current
     const picture = holder?.closest<HTMLElement>('[data-scene]')
     if (!(holder && picture)) return
-    const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const isCalm = prefersStillness()
     if (isCalm && !hasCalm) return
 
     /** A new canvas each time: one that was let go cannot be drawn on again. */
@@ -118,12 +118,12 @@ function Painted({
 }
 
 /** The pole beside the box of the flag, on the wide drawing and the tall one. */
-const HANGS: Record<'wide' | 'tall', Hang> = {
+const HANGS: Record<Shape, Hang> = {
   wide: { x: 226 / 400, y: 40 / 400, height: 256 / 400 },
   tall: { x: 211 / 270, y: 29 / 270, height: 172 / 270 },
 }
 
-const hang = () => HANGS[window.matchMedia(WIDE).matches ? 'wide' : 'tall']
+const hang = () => HANGS[shapeNow()]
 const flagOn = (canvas: HTMLCanvasElement) => flagPainter(canvas, hang)
 
 /** The flag of Jerusalem, as cloth in the wind. */

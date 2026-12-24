@@ -1,13 +1,9 @@
+import type { Shape } from './screen'
 import { CLOSES, OPENS, type Spot, veilOn, type Way } from './veil-paint'
-
-interface Point {
-  readonly tall: Spot
-  readonly wide: Spot
-}
 
 interface Passage {
   /** The spot the eye goes to, in shares of the drawing. */
-  focus: Point
+  focus: Readonly<Record<Shape, Spot>>
   /** How close it comes before the veil has closed. */
   zoom: number
 }
@@ -70,17 +66,16 @@ export function crossOver(
   leaving: Shot,
   arriving: Shot,
   {
-    isWide,
+    shape,
     onCovered,
     onEnd,
   }: {
-    isWide: boolean
+    shape: Shape
     /** Nothing of either scene can be seen: they change places. */
     onCovered: () => void
     onEnd: () => void
   }
 ): (() => void) | null {
-  const shape = isWide ? 'wide' : 'tall'
   const passage = PASSAGES[leaving.way]
   const from = spotOn(stage, leaving, passage.focus[shape])
   const to = spotOn(stage, arriving, PASSAGES[arriving.way].focus[shape])
