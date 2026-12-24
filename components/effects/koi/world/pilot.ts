@@ -16,7 +16,7 @@ import {
   rise,
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import type { View } from '@/components/effects/koi/shared/window-view'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 
@@ -69,7 +69,7 @@ export interface Sky {
   readonly mainAnimal: Swimmer
   readonly dive: ScrollDive
   readonly meal: Meal
-  readonly stage: Stage
+  readonly waterEffects: WaterEffects
   readonly dice: Dice
   /** How big a creature is on this screen. */
   readonly fit: number
@@ -361,7 +361,7 @@ export class Pilot {
   /** Wind runs along its flanks when it is fast. */
   wind() {
     const { flight, sky } = this
-    const { view, stage, dice } = sky
+    const { view, waterEffects, dice } = sky
     const fast = rise(560, 1300, flight.speed)
     if (dice() > TICK * 22 * fast) return
     const side = (dice() - 0.5) * 260 * sky.fit
@@ -370,7 +370,7 @@ export class Pilot {
     const x = flight.x - Math.cos(heading) * back - Math.sin(heading) * side
     const y = flight.y - Math.sin(heading) * back + Math.cos(heading) * side
     if (y < view.top - 100 || y > view.top + view.height + 100) return
-    stage.streak(x, y, heading, mix(60, 190, dice()) * mix(0.6, 1, fast))
+    waterEffects.streak(x, y, heading, mix(60, 190, dice()) * mix(0.6, 1, fast))
   }
 
   /** Over the page: food first, else long curves through the window. */

@@ -15,7 +15,7 @@ const SWIRL = 7
 const FASTEST = 2.6
 
 /** Where the air is: the window, on the page. */
-export interface Sky {
+export interface WindowArea {
   width: number
   height: number
   top: number
@@ -32,11 +32,11 @@ interface Bulk extends Point {
  * pressed together, so it has to go around a body, and it swirls behind it.
  * Speeds are in shares of a full wind.
  */
-export class Air {
+export class WindField {
   private wide = 0
   private high = 0
   private cell = 1
-  private sky: Sky = { width: 1, height: 1, top: 0 }
+  private sky: WindowArea = { width: 1, height: 1, top: 0 }
   private u = new Float32Array(0)
   private v = new Float32Array(0)
   private nextU = new Float32Array(0)
@@ -52,7 +52,7 @@ export class Air {
   }
 
   /** Follows the window. A window of another shape starts with fresh air. */
-  over(sky: Sky) {
+  over(sky: WindowArea) {
     const isSame =
       this.sky.width === sky.width && this.sky.height === sky.height
     this.sky = sky

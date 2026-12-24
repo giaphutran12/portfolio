@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import type { Point } from '@/components/effects/koi/shared/numbers'
-import { Air } from './wind'
+import { WindField } from './wind'
 
 const LAPTOP = { width: 1440, height: 810, top: 5000 }
 const PHONE = { width: 360, height: 780, top: 5000 }
-const speedAt = (air: Air, x: number, y: number) => {
+const speedAt = (air: WindField, x: number, y: number) => {
   const { x: u, y: v } = air.at(x, y, { x: 0, y: 0 })
   return Math.hypot(u, v)
 }
@@ -20,7 +20,7 @@ const wallIn = ({ width, height, top }: typeof LAPTOP) =>
 describe('the wind', () => {
   for (const sky of [LAPTOP, PHONE]) {
     test(`blows on and on at ${sky.width}, never the same, never wild`, () => {
-      const air = new Air()
+      const air = new WindField()
       air.over(sky)
       const seen: Point[] = []
       for (let i = 0; i < 60 * 30; i++) {
@@ -39,7 +39,7 @@ describe('the wind', () => {
     })
 
     test(`goes around a body at ${sky.width}`, () => {
-      const air = new Air()
+      const air = new WindField()
       air.over(sky)
       let behind = 0
       let beside = 0
@@ -55,6 +55,6 @@ describe('the wind', () => {
   }
 
   test('is quiet before it knows its window', () => {
-    expect(speedAt(new Air(), 10, 10)).toBe(0)
+    expect(speedAt(new WindField(), 10, 10)).toBe(0)
   })
 })

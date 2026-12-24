@@ -1,5 +1,5 @@
 /** What the world asks of the painter: thrown water, ink, rings. */
-export interface Stage {
+export interface WaterEffects {
   splash: (
     x: number,
     y: number,

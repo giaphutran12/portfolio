@@ -6,7 +6,7 @@ import {
 } from '@/components/effects/koi/shared/frame'
 import type { Point } from '@/components/effects/koi/shared/numbers'
 import type { Vec } from '@/components/effects/koi/shared/vectors'
-import type { Air } from './wind'
+import type { WindField } from './wind'
 
 /**
  * Soft things: mane, beard, whiskers, tufts and the rays of fins. Each is a
@@ -197,6 +197,6 @@ export interface StrandWeather {
   /** Falling water takes everything soft down with it, in pixels a second. */
   flow?: number
   /** The air around it, and how much of it reaches the hair, 0 to 1. */
-  air?: Air | undefined
+  air?: WindField | undefined
   wind?: number
 }

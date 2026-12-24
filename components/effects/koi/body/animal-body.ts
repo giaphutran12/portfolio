@@ -44,7 +44,7 @@ import {
   WHISKER_WAYS,
   whiskersOf,
 } from './strand-plans'
-import { Air } from './wind'
+import { WindField } from './wind'
 
 /** Places along the body that are written down for the painter. */
 export const SPINE_POINTS = 160
@@ -202,7 +202,7 @@ export class AnimalBody {
   shapes: LegShape[] = []
   head: HeadPose
   /** The wind around the dragon. The small koi have none. */
-  readonly air = new Air()
+  readonly windField = new WindField()
   /** What blows over all of it, for the hair of the body. */
   private readonly blown: Point = { x: 0, y: 0 }
   readonly breeze: Point = { x: 0, y: 0 }
@@ -402,7 +402,7 @@ export class AnimalBody {
           clock: this.clock,
           rush: bearing.rush,
           flow: (bearing.flow ?? 0) * this.unit,
-          air: this.air,
+          air: this.windField,
           wind,
         })
       }
@@ -446,18 +446,20 @@ export class AnimalBody {
 
   /** The air moves on, around the body, and with it. */
   private stirAir(seconds: number, wind: number) {
-    const { air, spine, breeze, blown } = this
+    const { windField, spine, breeze, blown } = this
     breeze.x = 0
     breeze.y = 0
     if (wind <= 0) return
     const bodies = spine.map(({ x, y }, i) => ({
       x,
       y,
-      solid: clamp((this.halfAt(i / (SPINE_POINTS - 1)) * 1.6) / air.grain),
+      solid: clamp(
+        (this.halfAt(i / (SPINE_POINTS - 1)) * 1.6) / windField.grain
+      ),
     }))
-    air.step(seconds, bodies)
+    windField.step(seconds, bodies)
     for (const { x, y } of spine) {
-      air.at(x, y, blown)
+      windField.at(x, y, blown)
       breeze.x += (blown.x * wind) / spine.length
       breeze.y += (blown.y * wind) / spine.length
     }
@@ -475,7 +477,7 @@ export class AnimalBody {
     lateHead.x += (x - lateHead.x) * pull
     lateHead.y += (y - lateHead.y) * pull
     const reach = this.unit * 2.6
-    const blown = this.air.at(x, y, this.blown)
+    const blown = this.windField.at(x, y, this.blown)
     head.late = [
       clamp((lateHead.x - x) / reach + blown.x * wind * HEAD_BLOWS, -0.6, 0.6),
       clamp((lateHead.y - y) / reach + blown.y * wind * HEAD_BLOWS, -0.6, 0.6),
@@ -484,7 +486,7 @@ export class AnimalBody {
   }
 
   private bendFur(seconds: number, wind: number) {
-    const { spine, lean, air, blown } = this
+    const { spine, lean, windField, blown } = this
     for (const [i, hair] of lean.entries()) {
       const spot = spine[i]
       const next = spine[Math.min(SPINE_POINTS - 1, i + 1)]
@@ -503,7 +505,7 @@ export class AnimalBody {
         Math.max(seconds, 1e-3)
       hair.x = spot.x
       hair.y = spot.y
-      air.at(spot.x, spot.y, blown)
+      windField.at(spot.x, spot.y, blown)
       const across = ((blown.y * dx - blown.x * dy) / size) * wind
       const wanted = clamp(-aside / 260 + across * FUR_BLOWS, -0.9, 0.9)
       hair.pace += ((wanted - hair.at) * 130 - hair.pace * 9) * seconds

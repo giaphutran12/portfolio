@@ -7,7 +7,7 @@ import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { type Activity, World } from '@/components/effects/koi/world/world'
 import { DIVE_TURN } from './flight'
 
@@ -26,7 +26,7 @@ const DANCES = 1
 /** One for all lives here: it takes the longest to make. */
 const beast = makeDragonRig()
 
-const quiet: Stage = {
+const quiet: WaterEffects = {
   splash: () => undefined,
   ring: () => undefined,
   streak: () => undefined,

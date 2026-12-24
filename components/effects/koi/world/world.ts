@@ -25,7 +25,7 @@ import {
   rise,
 } from '@/components/effects/koi/shared/numbers'
 import { type Dice, makeDice } from '@/components/effects/koi/shared/random'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import type { View } from '@/components/effects/koi/shared/window-view'
 import { Shoal } from '@/components/effects/koi/swimming/shoal'
 import {
@@ -146,7 +146,7 @@ export class World {
   private isLeaping = false
   /** It jumped in this very tick. */
   hasLeapt = false
-  readonly stage: Stage
+  readonly waterEffects: WaterEffects
   readonly dice: Dice
   /** A body was put down somewhere else, out of view. */
   jumped = false
@@ -158,7 +158,7 @@ export class World {
 
   constructor(
     view: View,
-    stage: Stage,
+    stage: WaterEffects,
     {
       seed = 1,
       most = 3,
@@ -166,7 +166,7 @@ export class World {
     }: { seed?: number; most?: number; beast?: DragonRig } = {}
   ) {
     this.view = view
-    this.stage = stage
+    this.waterEffects = stage
     this.most = most
     this.dice = makeDice(seed)
     const { fallPath, seats, legs } = beast
@@ -429,7 +429,7 @@ export class World {
 
   /** The scroll moves it, and nothing else: on, back, or not at all. */
   private playScene(scroll: number) {
-    const { fallScene, view, mainAnimal, stage, dice, gaze } = this
+    const { fallScene, view, mainAnimal, waterEffects, dice, gaze } = this
     const at = this.storyProgressAt(scroll)
     const goal = clamp(at)
     const step = (goal - this.storyProgress) * (1 - Math.exp(-TICK * FOLLOWING))
@@ -468,7 +468,7 @@ export class World {
     const wet = rise(0.42, 0.3, this.storyProgress)
     if (dice() < TICK * 26 * wet) {
       const side = dice() < 0.5 ? -1 : 1
-      stage.splash(x + side * mainAnimal.animalBody.unit * 0.3, y, {
+      waterEffects.splash(x + side * mainAnimal.animalBody.unit * 0.3, y, {
         count: 1.6,
         force: 210,
         wide: 0.8,
@@ -477,8 +477,8 @@ export class World {
       })
     }
     if (this.meal.eatAt({ x, y }, mainAnimal.animalBody.unit * 1.4)) {
-      stage.splash(x, y, { count: 9, force: 210, wide: 6 })
-      stage.ring(x, y, 1.6)
+      waterEffects.splash(x, y, { count: 9, force: 210, wide: 6 })
+      waterEffects.ring(x, y, 1.6)
     }
   }
 
@@ -553,7 +553,7 @@ export class World {
     }
 
     animalBody.thickness = this.meal.appetite.size
-    this.mainAnimal.animalBody.air.over(view)
+    this.mainAnimal.animalBody.windField.over(view)
     if (this.activity === 'home') {
       if (wasHome && this.moved !== 0) {
         this.wayHome.shift(this.moved)

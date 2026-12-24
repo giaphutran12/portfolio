@@ -5,13 +5,13 @@ import {
 } from '@/components/effects/koi/body/animal-body'
 import { makeDragonRig } from '@/components/effects/koi/falling/fall-scene'
 import { TICK } from '@/components/effects/koi/shared/clock'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 
 const SPAN = { start: 9940, travel: 7200 }
 const FAR = SPAN.start + SPAN.travel + 5000
 const beast = makeDragonRig()
-const quiet: Stage = {
+const quiet: WaterEffects = {
   splash: () => undefined,
   ring: () => undefined,
   streak: () => undefined,

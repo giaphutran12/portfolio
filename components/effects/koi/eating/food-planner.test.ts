@@ -4,7 +4,7 @@ import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 import { crosses } from './food-planner'
 
@@ -14,7 +14,7 @@ const TOP = SPAN.start + SPAN.travel + 2000
 const MINUTE = 60 / TICK
 const DEGREES = 180 / Math.PI
 
-const quiet: Stage = {
+const quiet: WaterEffects = {
   splash: () => undefined,
   ring: () => undefined,
   streak: () => undefined,

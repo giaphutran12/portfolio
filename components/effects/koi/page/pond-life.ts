@@ -18,7 +18,7 @@ import {
 import type { Box } from '@/components/effects/koi/shared/box'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import {
   type Band,
@@ -173,7 +173,7 @@ export class PondLife {
     this.draw(this.canvasTop(), 1)
   }
 
-  private stage(): Stage {
+  private stage(): WaterEffects {
     return {
       splash: (x, y, plan) => this.pond.water.splash(x, y, plan),
       ring: (x, y, force) => this.rings.push({ x, y, force, age: 0 }),

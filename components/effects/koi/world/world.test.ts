@@ -15,7 +15,7 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import { bell, makeDice, Wander } from '@/components/effects/koi/shared/random'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { SwimmingBody } from '@/components/effects/koi/swimming/swimming-body'
 import { Trail } from '@/components/effects/koi/swimming/trail'
 import { River } from '@/components/effects/koi/water/river'
@@ -30,7 +30,7 @@ const BOTTOM = 29_500
 const PICTURE = 28_450 - 7200
 const inScene = (at: number) => SPAN.start + at * SPAN.travel
 
-const quietStage: Stage = {
+const quietStage: WaterEffects = {
   splash: () => undefined,
   ring: () => undefined,
   streak: () => undefined,

@@ -6,13 +6,13 @@ import {
 import { shortestTurnPath } from '@/components/effects/koi/motion/shortest-turn-path'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import { turnBetween } from '@/components/effects/koi/shared/numbers'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 import { makeDragonRig } from './fall-scene'
 
 const SPAN = { start: 9940, travel: 7200 }
 const beast = makeDragonRig()
-const quiet: Stage = {
+const quiet: WaterEffects = {
   splash: () => undefined,
   ring: () => undefined,
   streak: () => undefined,

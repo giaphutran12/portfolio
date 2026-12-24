@@ -11,14 +11,14 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import { makeDice } from '@/components/effects/koi/shared/random'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import { World } from '@/components/effects/koi/world/world'
 import { Dance } from './dance'
 import { FINALE, SHOW } from './dance-moves'
 
 const TOP = 40_000
 const beast = makeDragonRig()
-const quiet: Stage = {
+const quiet: WaterEffects = {
   splash: () => undefined,
   ring: () => undefined,
   streak: () => undefined,

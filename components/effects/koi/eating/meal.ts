@@ -7,7 +7,7 @@ import {
   rise,
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
-import type { Stage } from '@/components/effects/koi/shared/water-effects'
+import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
 import type { View } from '@/components/effects/koi/shared/window-view'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import type { River } from '@/components/effects/koi/water/river'
@@ -33,11 +33,11 @@ export class Meal {
   mouthfuls: (FoodPiece & { left: number })[] = []
   private slams = 0
   private eaten = 0
-  private readonly stage: Stage
+  private readonly waterEffects: WaterEffects
   private readonly dice: Dice
 
-  constructor(stage: Stage, dice: Dice) {
-    this.stage = stage
+  constructor(stage: WaterEffects, dice: Dice) {
+    this.waterEffects = stage
     this.dice = dice
   }
 
@@ -54,8 +54,8 @@ export class Meal {
       seed: this.dice(),
       kind,
     })
-    this.stage.splash(x, y, { count: 5, force: 130, wide: 3 })
-    this.stage.ring(x, y, 1)
+    this.waterEffects.splash(x, y, { count: 5, force: 130, wide: 3 })
+    this.waterEffects.ring(x, y, 1)
   }
 
   /** It sinks slowly. In the water the river takes it along as well. */
@@ -87,8 +87,8 @@ export class Meal {
   taken(fish: Swimmer, { x, y }: Point) {
     this.bites += 1
     fish.ate = null
-    this.stage.splash(x, y, { count: 9, force: 210, wide: 6 })
-    this.stage.ring(x, y, 1.6)
+    this.waterEffects.splash(x, y, { count: 9, force: 210, wide: 6 })
+    this.waterEffects.ring(x, y, 1.6)
   }
 
   /** The one animal has eaten a grain, as a koi. */
@@ -114,20 +114,20 @@ export class Meal {
 
   /** Sparks fly with every slam of the jaws, and at the last one it is gone. */
   chew(maw: Point, bite: Chewing) {
-    const { mouthfuls, stage } = this
+    const { mouthfuls, waterEffects } = this
     const gone = bite.eaten - this.eaten
     if (gone > 0) {
       const force = 1 + bite.great
-      stage.splash(maw.x, maw.y, {
+      waterEffects.splash(maw.x, maw.y, {
         count: 12 * force,
         force: 260 * force,
         wide: 6,
       })
-      stage.ring(maw.x, maw.y, 1.6 * force)
+      waterEffects.ring(maw.x, maw.y, 1.6 * force)
       mouthfuls.splice(0, gone)
     } else if (bite.slams > this.slams) {
-      stage.splash(maw.x, maw.y, { count: 9, force: 240, wide: 5 })
-      stage.ring(maw.x, maw.y, 0.8)
+      waterEffects.splash(maw.x, maw.y, { count: 9, force: 240, wide: 5 })
+      waterEffects.ring(maw.x, maw.y, 0.8)
       const [first] = mouthfuls
       if (first) first.left = Math.max(LEAST_LEFT, first.left * BITTEN)
     }

@@ -366,7 +366,7 @@ export class FallScene {
     const toX = (x: number) => (x - shot.x) * shot.zoom + width / 2
     const toY = (y: number) => (y - shot.y) * shot.zoom + height / 2 + top
 
-    animalBody.air.over({ width, height, top })
+    animalBody.windField.over({ width, height, top })
     this.now = at
     if (this.join) this.join.age += seconds
     const growth = growthAt(fallPath, at)
