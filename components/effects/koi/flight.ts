@@ -33,7 +33,7 @@ const HEAVY = 3.4
 /** A leap lifts the head, and the neck comes along, up to this share. */
 const LEAPS = 0.24
 /** So long until the body hangs loose, after the coil of the fall. */
-const LOOSENS = 8
+const LOOSENS = 5
 /** The tightest bend of a dive, in half widths of its body. */
 const DIVE_BEND = 5
 /** The tail swings so far in the fastest dive, in units of the body. */
