@@ -48,34 +48,24 @@ function cut(path: readonly Piece[], start: number, end: number): Piece[] {
  */
 export function shareOut(path: readonly Piece[], count: number): Piece[][] {
   const each = pathLength(path) / count
-  return Array.from({ length: count }, (_, run) => {
-    const isLast = run === count - 1
-    return cut(
-      path,
-      run * each,
-      isLast ? Number.POSITIVE_INFINITY : (run + 1) * each
-    )
-  })
+  return Array.from({ length: count }, (_, run) =>
+    cut(path, run * each, (run + 1) * each)
+  )
 }
 
 const isBend = (before: Point, after: Point) =>
   before.x * after.x + before.y * after.y > SHARPEST
 
 function curve(from: Point, middle: Point, to: Point): Piece[] {
-  let last = from
-  return Array.from({ length: BEND_PARTS }, (_, part) => {
-    const share = (part + 1) / BEND_PARTS
-    const next = along(
-      {
-        from: along({ from, to: middle }, share),
-        to: along({ from: middle, to }, share),
-      },
-      share
-    )
-    const piece = { from: last, to: next }
-    last = next
-    return piece
-  })
+  const at = (share: number) => {
+    const start = along({ from, to: middle }, share)
+    const end = along({ from: middle, to }, share)
+    return along({ from: start, to: end }, share)
+  }
+  return Array.from({ length: BEND_PARTS }, (_, part) => ({
+    from: at(part / BEND_PARTS),
+    to: at((part + 1) / BEND_PARTS),
+  }))
 }
 
 /**

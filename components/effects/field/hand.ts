@@ -41,6 +41,14 @@ export const KOI: Touch = {
   grip: 0.12,
 }
 
+interface Motion {
+  touch: Touch
+  /** Pixels a second. */
+  speed: number
+  clock: number
+  height: number
+}
+
 /** Pixels a second that count as fast. */
 const FAST = 1300
 /** Below this a touch counts as resting and lets go of the water. */
@@ -58,50 +66,59 @@ const mix = ([slow, fast]: Range, share: number) => lerp(slow, fast, share)
 const trembleOf = (fast: number, clock: number) =>
   1 + 0.8 * (1 - fast) ** 3 * Math.sin(clock * RIPPLES_A_SECOND * 2 * Math.PI)
 
+const fastnessOf = (speed: number) => Math.min(1, speed / FAST)
+const firmnessOf = (speed: number) => Math.min(1, speed / SLOW)
+
 /**
- * The marks of one step of a touch that went along `run` at `speed` pixels a
- * second. A slow touch trembles a little, which sends small rings. A fast one
- * outruns its own ripples, so they pile up into a V.
+ * A slow touch trembles a little, which sends small rings. A fast one outruns
+ * its own ripples, so they pile up into a V.
  */
-export function wakeOf(
-  run: readonly Piece[],
-  {
-    speed,
-    clock,
-    height,
-    touch = FINGER,
-  }: { speed: number; clock: number; height: number; touch?: Touch }
-): Marks {
-  const { radius, grip } = touch
-  const fast = Math.min(1, speed / FAST)
-  const firm = Math.min(1, speed / SLOW)
+function pressOf(run: readonly Piece[], { touch, speed, clock }: Motion) {
+  const fast = fastnessOf(speed)
+  const firm = firmnessOf(speed)
   const push = mix(touch.push, fast) * firm * trembleOf(fast, clock)
   const pushPerPixel = push / pathLength(run)
+  return run.map((piece) => ({
+    ...piece,
+    radius: touch.radius,
+    one: pushPerPixel * lengthOf(piece),
+    two: mix(touch.groove, fast) * firm,
+    three: 0,
+  }))
+}
+
+function stirOf(run: readonly Piece[], { touch, speed, height }: Motion) {
   const cells = (speed * DRAG * CURRENT_ROWS) / height
-  const groove = mix(touch.groove, fast) * firm
-  const ink = mix(touch.ink, fast) * firm
+  return run.map((piece) => ({
+    ...piece,
+    radius: touch.radius * 1.9,
+    one: ((piece.to.x - piece.from.x) / lengthOf(piece)) * cells,
+    two: ((piece.from.y - piece.to.y) / lengthOf(piece)) * cells,
+    three: touch.grip,
+  }))
+}
+
+function inkOf(run: readonly Piece[], { touch, speed }: Motion) {
+  const fast = fastnessOf(speed)
+  return run.map((piece) => ({
+    ...piece,
+    radius: touch.radius * (1 + 0.8 * fast),
+    one: mix(touch.ink, fast) * firmnessOf(speed),
+    two: 0.1 * fast,
+    three: 0,
+  }))
+}
+
+/** The marks of one step of a touch that went along `run`. */
+export function wakeOf(
+  run: readonly Piece[],
+  { touch = FINGER, ...rest }: Omit<Motion, 'touch'> & { touch?: Touch }
+): Marks {
+  const motion = { touch, ...rest }
   return {
-    press: run.map((piece) => ({
-      ...piece,
-      radius,
-      one: pushPerPixel * lengthOf(piece),
-      two: groove,
-      three: 0,
-    })),
-    stir: run.map((piece) => ({
-      ...piece,
-      radius: radius * 1.9,
-      one: ((piece.to.x - piece.from.x) / lengthOf(piece)) * cells,
-      two: ((piece.from.y - piece.to.y) / lengthOf(piece)) * cells,
-      three: grip,
-    })),
-    ink: run.map((piece) => ({
-      ...piece,
-      radius: radius * (1 + 0.8 * fast),
-      one: ink,
-      two: 0.1 * fast,
-      three: 0,
-    })),
+    press: pressOf(run, motion),
+    stir: stirOf(run, motion),
+    ink: inkOf(run, motion),
   }
 }
 
