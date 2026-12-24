@@ -13,7 +13,8 @@ import {
   rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import { DEPTH, FULL_UNIT, SHEET } from './fall-drawing'
+import { inWindow, planShots, shotBetween } from './fall-camera'
+import { DEPTH, FULL_UNIT } from './fall-drawing'
 import { FallPath, newPlace } from './fall-path'
 import {
   ease,
@@ -29,10 +30,6 @@ import {
   unitAt,
 } from './fall-story'
 
-const SHOTS = 240
-const FOOT = 2024
-/** The bar of the page lies over the top of the window, in pixels. */
-const HEADER = 72
 /** The water of the fall, in half widths of the body a second. */
 const FALLING = 0.45
 /** The neck takes up the difference between head and body in this share. */
@@ -191,73 +188,7 @@ export class FallScene {
   /** Plans the camera for a window of this size. */
   planCamera(width: number, height: number) {
     this.window = { width, height }
-    const { fallPath, place } = this
-    const raw: Shot[] = []
-    for (let i = 0; i <= SHOTS; i++) {
-      const at = i / SHOTS
-      const unit = unitAt(at)
-      const long = lengthAt(fallPath, at) * unit
-      const head = headDistanceAt(fallPath, at)
-      let left = Number.POSITIVE_INFINITY
-      let right = Number.NEGATIVE_INFINITY
-      let high = Number.POSITIVE_INFINITY
-      let low = Number.NEGATIVE_INFINITY
-      for (let k = -1; k <= 60; k++) {
-        fallPath.read(k < 0 ? head + unit : head - (k / 60) * long, place)
-        const room = unit * place.perspective * (k < 1 ? 2.3 : 1.2)
-        left = Math.min(left, place.x - room)
-        right = Math.max(right, place.x + room)
-        high = Math.min(high, place.y - room)
-        low = Math.max(low, place.y + room)
-      }
-      /** The foot of the fall stays in the window while he takes to it. */
-      low = mix(Math.max(low, FOOT), low, ease((at - 0.05) / 0.1))
-      raw.push({
-        x: (left + right) / 2,
-        y: (high + low) / 2,
-        zoom: Math.min(
-          (width * 0.9) / Math.max(1, right - left),
-          (height * 0.84) / Math.max(1, low - high)
-        ),
-      })
-    }
-    const full = fitOf(width, height)
-    const posed = raw.map((shot, i) => {
-      const at = i / SHOTS
-      const share = ease((at - 0.6) / 0.24) * (1 - ease((at - 0.93) / 0.07))
-      return {
-        x: mix(shot.x, SHEET.width / 2, share),
-        y: mix(shot.y, SHEET.height / 2, share),
-        zoom: shot.zoom * (full / shot.zoom) ** share,
-      }
-    })
-    let shots = smoothed(posed, 14)
-    for (let round = 0; round < 4; round++) {
-      shots = smoothed(
-        shots.map((shot, i) => this.withHead(shot, i / SHOTS)),
-        5
-      )
-    }
-    this.shots = shots
-  }
-
-  /** Moves a shot just enough to keep the whole head well inside. */
-  private withHead(shot: Shot, at: number): Shot {
-    const { fallPath, place, window: view } = this
-    if (at > 0.95) return shot
-    const unit = unitAt(at)
-    fallPath.read(headDistanceAt(fallPath, at) + unit * 0.8, place)
-    const room =
-      unit * place.perspective * rise(0.28, 0.42, at) * 1.1 +
-      unit * place.perspective * 1.7
-    const halfX = view.width / 2 / shot.zoom - room
-    const halfY = view.height / 2 / shot.zoom - room
-    const header = HEADER / shot.zoom
-    return {
-      x: clamp(shot.x, place.x - halfX, place.x + halfX),
-      y: clamp(shot.y, place.y - halfY, place.y + halfY - header),
-      zoom: shot.zoom,
-    }
+    this.shots = planShots(this.fallPath, this.window)
   }
 
   /** It comes from its own swimming or flying: take it over where it is. */
@@ -273,14 +204,15 @@ export class FallScene {
 
   /** Where the koi waits for the scene to begin, in pixels of the window. */
   get start(): { x: number; y: number; scale: number } {
-    const { fallPath, animalBody, window: view } = this
     const shot = this.shotAt(0)
     const unit = unitAt(0)
-    const spot = fallPath.read(headDistanceAt(fallPath, 0) - unit * 1.2)
+    const spot = this.fallPath.read(
+      headDistanceAt(this.fallPath, 0) - unit * 1.2
+    )
     return {
-      x: (spot.x - shot.x) * shot.zoom + view.width / 2,
-      y: (spot.y - shot.y) * shot.zoom + view.height / 2,
-      scale: (unit * spot.perspective * shot.zoom) / (60 * animalBody.size),
+      ...inWindow(spot, shot, this.window),
+      scale:
+        (unit * spot.perspective * shot.zoom) / (60 * this.animalBody.size),
     }
   }
 
@@ -288,18 +220,15 @@ export class FallScene {
   pointsHome(
     top: number
   ): { x: number; y: number; z: number; perspective: number }[] {
-    const { fallPath, window: view } = this
+    const { fallPath, window } = this
     const shot = this.shotAt(1)
     const head = headDistanceAt(fallPath, 1)
     const long = lengthAt(fallPath, 1) * unitAt(1)
     return Array.from({ length: 131 }, (_, i) => {
       const spot = fallPath.read(head - long + (i / 130) * long)
-      return {
-        x: (spot.x - shot.x) * shot.zoom + view.width / 2,
-        y: (spot.y - shot.y) * shot.zoom + view.height / 2 + top,
-        z: spot.z * shot.zoom,
-        perspective: spot.perspective,
-      }
+      const { x, y } = inWindow(spot, shot, window)
+      const { perspective, z } = spot
+      return { x, y: y + top, z: z * shot.zoom, perspective }
     })
   }
 
@@ -309,17 +238,7 @@ export class FallScene {
   }
 
   shotAt(at: number): Shot {
-    const place = clamp(at) * SHOTS
-    const i = Math.min(SHOTS - 1, Math.floor(place))
-    const t = place - i
-    const a = this.shots[i]
-    const b = this.shots[i + 1]
-    if (!(a && b)) return this.shot
-    return {
-      x: mix(a.x, b.x, t),
-      y: mix(a.y, b.y, t),
-      zoom: a.zoom * (b.zoom / a.zoom) ** t,
-    }
+    return shotBetween(this.shots, at) ?? this.shot
   }
 
   /**
@@ -588,30 +507,4 @@ export class FallScene {
 function fillOut(line: readonly SpinePoint[], share: number) {
   const nearest = Math.max(...line.map(({ perspective }) => perspective))
   for (const spot of line) spot.heft = (nearest / spot.perspective) ** share
-}
-
-/** Takes the shake out of a row of shots. */
-function smoothed(shots: readonly Shot[], reach: number): Shot[] {
-  return shots.map((_, i) => {
-    const sum = { x: 0, y: 0, zoom: 0, weight: 0 }
-    for (let k = -reach; k <= reach; k++) {
-      const near = shots[clamp(i + k, 0, shots.length - 1)]
-      if (!near) continue
-      const weight = Math.cos((k / (reach + 1)) * (Math.PI / 2)) ** 2
-      sum.x += near.x * weight
-      sum.y += near.y * weight
-      sum.zoom += Math.log(near.zoom) * weight
-      sum.weight += weight
-    }
-    return {
-      x: sum.x / sum.weight,
-      y: sum.y / sum.weight,
-      zoom: Math.exp(sum.zoom / sum.weight),
-    }
-  })
-}
-
-/** The zoom at which the finished pose just fits a window. */
-export function fitOf(width: number, height: number): number {
-  return Math.min(width / (SHEET.width * 0.985), height / (SHEET.height * 1.02))
 }
