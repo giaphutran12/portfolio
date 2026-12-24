@@ -21,7 +21,6 @@ interface DemoClipProps {
   video?: string | undefined
   poster?: string | undefined
   hasSound?: boolean | undefined
-  pushesField?: boolean
   isCompact?: boolean
   sizes: string
   className?: string | undefined
@@ -53,7 +52,6 @@ export function DemoClip({
   video,
   poster,
   hasSound = false,
-  pushesField = false,
   isCompact = false,
   sizes,
   className,
@@ -121,12 +119,7 @@ export function DemoClip({
   const hasPlayer = Boolean(video) && isNear && !hasFailed
 
   return (
-    <div
-      ref={frameRef}
-      className={cn(s.frame, className)}
-      data-pushes-field={pushesField || undefined}
-      data-floats=""
-    >
+    <div ref={frameRef} className={cn(s.frame, className)} data-floats="">
       {poster ? (
         <Image src={poster} alt={alt} fill sizes={sizes} placeholder="empty" />
       ) : (
