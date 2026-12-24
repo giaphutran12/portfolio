@@ -1,5 +1,5 @@
-import { Program, type Target } from './gl'
-import { STRIDE, type Wireframe } from './wireframe'
+import type { Shape } from './strips'
+import { STRIDE } from './wireframe'
 
 const PIECES = 4
 const CORNERS = (PIECES + 1) * 2
@@ -11,10 +11,10 @@ const CORNERS = (PIECES + 1) * 2
 const VERTEX = `
 precision highp float;
 precision highp sampler2D;
-layout(location = 0) in vec4 a;
-layout(location = 1) in vec4 b;
-layout(location = 2) in vec4 c;
-layout(location = 3) in vec4 d;
+layout(location = 0) in vec3 a;
+layout(location = 1) in vec3 b;
+layout(location = 2) in vec3 c;
+layout(location = 3) in vec3 d;
 uniform sampler2D surface;
 uniform vec2 size;
 uniform float ratio;
@@ -35,9 +35,9 @@ vec3 seen(vec2 p) {
 void main() {
   float t = float(gl_VertexID / 2) / ${PIECES}.0;
   side = gl_VertexID % 2 == 0 ? -1.0 : 1.0;
-  if (b.w != c.w) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vec2 p0 = a.w == b.w ? a.xy : b.xy;
-  vec2 p3 = d.w == c.w ? d.xy : c.xy;
+  if (b.z != c.z) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 p0 = a.z == b.z ? a.xy : b.xy;
+  vec2 p3 = d.z == c.z ? d.xy : c.xy;
   vec3 bent = seen(curve(p0, b.xy, c.xy, p3, t));
   vec2 here = bent.xy;
   vec2 ahead = seen(curve(p0, b.xy, c.xy, p3, t + 0.12)).xy - here;
@@ -70,63 +70,13 @@ void main() {
   color = vec4(mix(vec3(0.784, 0.663, 0.494), vec3(0.92, 0.77, 0.55), glow) * bright, bright);
 }`
 
-export interface Floor {
-  surface: Target
-  ink: Target
-  size: [number, number]
-  ratio: number
-  /** Height of the navigation bar in pixels. No lines behind it. */
-  bar: number
-  strength: number
-}
-
-export class Ribbons {
-  readonly gl: WebGL2RenderingContext
-  readonly program: Program
-  private buffer: WebGLBuffer
-  private spans: WebGLVertexArrayObject
-
-  constructor(gl: WebGL2RenderingContext) {
-    this.gl = gl
-    this.program = new Program(gl, VERTEX, FRAGMENT)
-    this.buffer = gl.createBuffer()
-    this.spans = gl.createVertexArray()
-
-    const bytes = STRIDE * Float32Array.BYTES_PER_ELEMENT
-    gl.bindVertexArray(this.spans)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    for (let place = 0; place < 4; place++) {
-      gl.enableVertexAttribArray(place)
-      gl.vertexAttribPointer(
-        place,
-        STRIDE,
-        gl.FLOAT,
-        false,
-        bytes,
-        place * bytes
-      )
-      gl.vertexAttribDivisor(place, 1)
-    }
-    gl.bindVertexArray(null)
-  }
-
-  /** Lines never add to the water's light: the brighter of the two shows. */
-  paint(
-    wireframe: Wireframe,
-    { surface, ink, size, ratio, bar, strength }: Floor
-  ) {
-    const { gl } = this
-    const points = wireframe.vertices.length / STRIDE
-    gl.bindVertexArray(this.spans)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, wireframe.vertices, gl.DYNAMIC_DRAW)
-    this.program.use({ surface, ink, size, ratio, bar, strength })
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE)
-    gl.blendEquation(gl.MAX)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, CORNERS, points - 3)
-    gl.blendEquation(gl.FUNC_ADD)
-    gl.disable(gl.BLEND)
-    gl.bindVertexArray(null)
-  }
+/** Lines never add to the water's light: the brighter of the two shows. */
+export const RIBBONS: Shape = {
+  vertex: VERTEX,
+  fragment: FRAGMENT,
+  corners: CORNERS,
+  inputs: 4,
+  floatsPerInput: STRIDE,
+  floatsPerStrip: STRIDE,
+  blend: 'brightest',
 }

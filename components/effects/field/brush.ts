@@ -1,8 +1,8 @@
-import { Program, type Target } from './gl'
+import type { Blend } from './strips'
 import type { Piece } from './stroke'
 
 /** Floats per mark: the piece, then four numbers the kind of brush reads. */
-const STRIDE = 8
+const FLOATS_PER_MARK = 8
 const MOST_MARKS = 96
 
 export interface Mark extends Piece {
@@ -61,7 +61,7 @@ float dose(float radius) {
 }`
 
 /** On the water: one is the push, two the groove, three 1 for a round drop. */
-const PRESS = `${HEAD}
+const PRESS_SHADER = `${HEAD}
 void main() {
   float radius = mark.x;
   float far = distance(path.xy, path.zw);
@@ -74,77 +74,37 @@ void main() {
 }`
 
 /** On the current: one and two are its new speed, three how firmly it takes. */
-const STIR = `${HEAD}
+const STIR_SHADER = `${HEAD}
 void main() {
   color = vec4(mark.yz, 0.0, mark.w * near(mark.x));
 }`
 
 /** In the ink: one is how much, two how warm. */
-const INK = `${HEAD}
+const INK_SHADER = `${HEAD}
 void main() {
   color = vec4(mark.yz * dose(mark.x), 0.0, 1.0);
 }`
 
-export type Kind = 'press' | 'stir' | 'ink'
+const brushOf = (fragment: string, blend: Blend) => ({
+  vertex: VERTEX,
+  fragment,
+  corners: 4,
+  inputs: 2,
+  floatsPerInput: 4,
+  floatsPerStrip: FLOATS_PER_MARK,
+  blend,
+})
 
-/** Draws strokes straight into the simulation, only where they are. */
-export class Brush {
-  readonly gl: WebGL2RenderingContext
-  readonly programs: Record<Kind, Program>
-  private buffer: WebGLBuffer
-  private marks: WebGLVertexArrayObject
-  private data = new Float32Array(MOST_MARKS * STRIDE)
+export const PRESS = brushOf(PRESS_SHADER, 'addButDeepestAlpha')
+export const STIR = brushOf(STIR_SHADER, 'cover')
+export const INK = brushOf(INK_SHADER, 'add')
 
-  constructor(gl: WebGL2RenderingContext) {
-    this.gl = gl
-    this.programs = {
-      press: new Program(gl, VERTEX, PRESS),
-      stir: new Program(gl, VERTEX, STIR),
-      ink: new Program(gl, VERTEX, INK),
-    }
-    this.buffer = gl.createBuffer()
-    this.marks = gl.createVertexArray()
-    gl.bindVertexArray(this.marks)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW)
-    const bytes = STRIDE * Float32Array.BYTES_PER_ELEMENT
-    for (const place of [0, 1]) {
-      gl.enableVertexAttribArray(place)
-      gl.vertexAttribPointer(place, 4, gl.FLOAT, false, bytes, place * 16)
-      gl.vertexAttribDivisor(place, 1)
-    }
-    gl.bindVertexArray(null)
-  }
-
-  /** `size` is the size of the layer in pixels, whatever the target has. */
-  draw(
-    kind: Kind,
-    target: Target,
-    marks: readonly Mark[],
-    size: [number, number]
-  ) {
-    if (marks.length === 0) return
-    const { gl, data } = this
-    const count = Math.min(marks.length, MOST_MARKS)
-    for (let i = 0; i < count; i++) {
-      const mark = marks[i]
-      if (!mark) continue
-      const { from, to, radius, one, two, three } = mark
-      data.set([from.x, from.y, to.x, to.y, radius, one, two, three], i * 8)
-    }
-    gl.bindVertexArray(this.marks)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count * STRIDE)
-    this.programs[kind].use({ size })
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame)
-    gl.viewport(0, 0, target.width, target.height)
-    gl.enable(gl.BLEND)
-    if (kind === 'stir') gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-    else gl.blendFunc(gl.ONE, gl.ONE)
-    if (kind === 'press') gl.blendEquationSeparate(gl.FUNC_ADD, gl.MAX)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
-    gl.blendEquation(gl.FUNC_ADD)
-    gl.disable(gl.BLEND)
-    gl.bindVertexArray(null)
-  }
-}
+export const floatsOf = (marks: readonly Mark[]) =>
+  Float32Array.from(
+    marks
+      .slice(0, MOST_MARKS)
+      .flatMap(({ from, to, radius, one, two, three }) => [
+        ...[from.x, from.y, to.x, to.y],
+        ...[radius, one, two, three],
+      ])
+  )

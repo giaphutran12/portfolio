@@ -1,4 +1,4 @@
-import type { Body } from './wireframe'
+import type { FieldOptions } from './field'
 
 export interface FieldSize {
   width: number
@@ -16,13 +16,13 @@ export interface SwimmerSpot {
   vy: number
 }
 
+export type StartMessage = {
+  type: 'start'
+  canvas: OffscreenCanvas
+} & Omit<FieldOptions, 'seed'>
+
 export type FieldMessage =
-  | {
-      type: 'start'
-      canvas: OffscreenCanvas
-      canForce: boolean
-      small: boolean
-    }
+  | StartMessage
   | { type: 'resize'; size: FieldSize }
   /** Every place the pointer was since the last message: x, y, x, y. */
   | { type: 'trace'; places: readonly number[] }
@@ -30,7 +30,6 @@ export type FieldMessage =
   | { type: 'drop'; x: number; y: number }
   | { type: 'leave' }
   | { type: 'scroll'; by: number }
-  | { type: 'bodies'; bodies: readonly Body[] }
   | { type: 'swimmers'; swimmers: readonly SwimmerSpot[] }
   /** `leaving` is 0 at the top of the page, 1 a screen further down. */
   | { type: 'mood'; leaving: number; isVisible: boolean }
