@@ -50,7 +50,7 @@ export class WayHome {
     this.path = new SmoothPath(this.sinking([flight.spot, ...there, ...track]))
     /** Out of a dive it may come far faster than it can follow its track. */
     flight.speed = Math.min(flight.speed, FASTEST_HOME)
-    flight.mount(fallScene.lastScale)
+    flight.startWayHome(fallScene.lastScale)
     this.perspectiveAtStart = flight.perspectiveHere
     return true
   }
@@ -91,7 +91,7 @@ export class WayHome {
     const place = clamp((share - from) / (1 - from)) * (perspectives.length - 1)
     /** The far loops are small, so it flies away and is as small as they are. */
     const away = rise(0, from, share)
-    flight.airy = Math.min(flight.airy, 1 - away)
+    flight.flightBlend = Math.min(flight.flightBlend, 1 - away)
     flight.perspectiveNow = mix(
       this.perspectiveAtStart,
       perspectives[Math.round(place)] ?? 1,

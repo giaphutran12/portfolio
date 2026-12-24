@@ -604,7 +604,7 @@ export class World {
   // --------------------------------------------------- the last words, and home
 
   private takeOffAgain() {
-    this.flight.dismount()
+    this.flight.leaveWayHome()
     this.pilot.takeOff()
     this.startActivity('fly')
   }

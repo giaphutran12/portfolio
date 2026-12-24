@@ -235,7 +235,7 @@ describe('the dragon at any speed of the wheel', () => {
       const tail = line.at(-1) as Point
       return {
         straight: Math.hypot(head.x - tail.x, head.y - tail.y) / lengthOf(line),
-        stretch: world.flight.stretch,
+        stretch: world.flight.diveBlend,
       }
     })
     const [slow, fast] = looks
@@ -394,7 +394,7 @@ describe('the dragon at any speed of the wheel', () => {
       const world = worldAt(FAR + 8000)
       const seen = flick(world, FAR + 8000, [[pace * 3, 3]], 0)
       expect(seen.some(({ isDiving }) => isDiving)).toBe(false)
-      expect(world.flight.stretch).toBeLessThan(0.01)
+      expect(world.flight.diveBlend).toBeLessThan(0.01)
     }
   })
 

@@ -157,7 +157,7 @@ export class Pilot {
   /** One tick over the page. */
   fly() {
     const { dive } = this.surroundings
-    if (dive.isOn) this.plunge()
+    if (dive.isOn) this.diveWithPage()
     else if (dive.braking > 0) this.brake()
     else this.cruise()
     this.keepIn()
@@ -193,7 +193,7 @@ export class Pilot {
    * so the head stays where it can be seen and the body streams out straight
    * behind it.
    */
-  private plunge() {
+  private diveWithPage() {
     const { flight, surroundings } = this
     const { dive, view, scrolledPx } = surroundings
     const { direction, power } = dive
@@ -219,7 +219,7 @@ export class Pilot {
       ahead ** 12
     )
     const lean = this.leanIn()
-    flight.plunge(TICK, {
+    flight.flyDive(TICK, {
       heading: direction * (DOWN - lean),
       speed: wanted,
       nimble: DIVE_TURN,
@@ -286,7 +286,7 @@ export class Pilot {
     this.follow(scrolledPx)
     const cruise = CRUISE * Math.max(0.7, surroundings.fit)
     const { x, y } = this.exit
-    flight.plunge(TICK, {
+    flight.flyDive(TICK, {
       heading: Math.atan2(y - flight.y, x - flight.x),
       speed: cruise,
       nimble: 1.85,

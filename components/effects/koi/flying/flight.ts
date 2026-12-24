@@ -27,7 +27,7 @@ import { heightOver } from './body-crossing'
 import { TrailingSpine } from './trailing-spine'
 
 /** One place the head has been. The body comes through the same place. */
-interface Step {
+interface TrackPoint {
   x: number
   y: number
   z: number
@@ -63,7 +63,7 @@ const DIVE_BEND = 5
 const WHIP = 1.2
 
 /** What a dive asks for in one tick. */
-export interface Plunge {
+export interface DiveCourse {
   heading: number
   speed: number
   /** Quickest turn, in radians a second. */
@@ -115,50 +115,50 @@ const flyingPerspective = (share: number) => mix(1, 0.36, rise(0.04, 1, share))
  */
 export class Flight {
   readonly animalBody: AnimalBody
-  private track: Step[] = []
+  private flownTrack: TrackPoint[] = []
   /** Distance flown since the last written step. */
-  private since = 0
+  private pxSinceTrackPoint = 0
   x = 0
   y = 0
   z = 0
   /** How far it has risen, and how fast, to roll over its own body. */
-  private over = 0
-  private rising = 0
+  private crossingHeight = 0
+  private crossingRiseSpeed = 0
   heading = 0
   turnSpeed = 0
   speed = 200
   roll = UPRIGHT
-  private rolling = 0
+  private rollSpeed = 0
   /** The roll of the head itself, ahead of the body. */
-  face = UPRIGHT
-  private facing = 0
+  headRoll = UPRIGHT
+  private headRollSpeed = 0
   /** 1 when it flies left with its back up, -1 to the right. */
-  private flank = 1
-  private flankAge = 0
+  private backSide = 1
+  private secondsOnWrongSide = 0
   /** Which way it turns when the goal is right behind it. */
-  private turning = 0
+  private chosenTurnSide = 0
   /** How far the face looks into the bend, in radians. */
   private lead = 0
   /** How far the head is thrown back now, to open wide. */
-  private gaping = 0
+  private headThrownBack = 0
   /** How far the head has leapt off its way, to the right. */
-  private leapt = 0
+  private leapPx = 0
   private clock = 0
   private waver: Wander
   private dice: Dice
   private jaw = 0
   /** 1 while the thin end of the tail is kept from folding. */
-  private eased = 0
+  private tailTipBlend = 0
   readonly chewing = new Chewing()
   private yaw = 0
   private nod = 0
   private lift = 0
   /** 0 the sizes it had on the rail, 1 those of free flight. */
-  airy = 1
+  flightBlend = 1
   /** 0 the body lies as on the rail, 1 it hangs loose behind the head. */
-  private loose = 1
+  private loosenessBlend = 1
   /** The same for its sizes alone. Homeward they belong to the places it passes. */
-  private sized = 1
+  private flightSizeBlend = 1
   /** How far back on the track each sample of the body lies. */
   private readonly spans = new Float64Array(SPINE_POINTS)
   /** On its way back to the rail: it takes the sizes from there again. */
@@ -168,9 +168,9 @@ export class Flight {
   perspectiveNow = 1
   private riddenPx = 0
   /** How far it is stretched out for a dive, 0 to 1. */
-  stretch = 0
+  diveBlend = 0
   /** How much the tail swings. It waits until the body is straight. */
-  private whip = 0
+  private tailWhip = 0
 
   constructor(figure: AnimalBody) {
     this.animalBody = figure
@@ -184,7 +184,7 @@ export class Flight {
     const [neck, second] = spine
     if (!(neck && second)) return
     const turns = Math.round(neck.roll / (Math.PI * 2)) * Math.PI * 2
-    const track: Step[] = []
+    const track: TrackPoint[] = []
     let far = 0
     let next = 0
     for (let i = 1; i < spine.length; i++) {
@@ -198,41 +198,41 @@ export class Flight {
       }
       far += gap
     }
-    this.track = track
+    this.flownTrack = track
     this.x = neck.x
     this.y = neck.y
     this.z = neck.z
-    this.over = 0
-    this.rising = 0
+    this.crossingHeight = 0
+    this.crossingRiseSpeed = 0
     this.heading = heading ?? Math.atan2(neck.y - second.y, neck.x - second.x)
     this.speed = speed
     this.roll = neck.roll - turns
-    this.rolling = 0
-    this.face = this.roll
-    this.facing = 0
-    this.yaw = this.animalBody.head.yaw / (Math.sin(this.face) || 1)
+    this.rollSpeed = 0
+    this.headRoll = this.roll
+    this.headRollSpeed = 0
+    this.yaw = this.animalBody.head.yaw / (Math.sin(this.headRoll) || 1)
     this.nod = this.animalBody.head.nod
     this.lift = 0
     this.turnSpeed = 0
     this.lead = 0
-    this.since = 0
-    this.turning = 0
-    this.flank = this.roll >= 0 ? 1 : -1
-    this.flankAge = 0
-    this.airy = 0
-    this.loose = 0
-    this.sized = 0
+    this.pxSinceTrackPoint = 0
+    this.chosenTurnSide = 0
+    this.backSide = this.roll >= 0 ? 1 : -1
+    this.secondsOnWrongSide = 0
+    this.flightBlend = 0
+    this.loosenessBlend = 0
+    this.flightSizeBlend = 0
     this.jaw = this.animalBody.head.jaw
     this.chewing.forget()
-    this.leapt = 0
+    this.leapPx = 0
     this.animalBody.lump = null
   }
 
   /** A whole body laid out behind a spot, for an entrance from out of view. */
   enter(x: number, y: number, heading: number, speed: number) {
     const { animalBody } = this
-    this.flank = Math.cos(heading) <= 0 ? 1 : -1
-    const roll = this.flank * UPRIGHT
+    this.backSide = Math.cos(heading) <= 0 ? 1 : -1
+    const roll = this.backSide * UPRIGHT
     for (const [i, spot] of animalBody.spine.entries()) {
       const share = i / (SPINE_POINTS - 1)
       const far = share * animalBody.length * 0.7
@@ -245,11 +245,11 @@ export class Flight {
       spot.faded = 0
     }
     this.begin(speed, heading)
-    this.airy = 1
-    this.loose = 1
-    this.sized = 1
-    this.stretch = 0
-    this.whip = 0
+    this.flightBlend = 1
+    this.loosenessBlend = 1
+    this.flightSizeBlend = 1
+    this.diveBlend = 0
+    this.tailWhip = 0
     animalBody.settle()
   }
 
@@ -263,11 +263,12 @@ export class Flight {
   private turnTo(wish: number): number {
     let off = turnBetween(this.heading, wish)
     if (Math.abs(off) > 2.5) {
-      this.turning ||= Math.sign(
+      this.chosenTurnSide ||= Math.sign(
         Math.abs(this.turnSpeed) > 0.1 ? this.turnSpeed : off
       )
-      if (Math.sign(off) !== this.turning) off += this.turning * Math.PI * 2
-    } else this.turning = 0
+      if (Math.sign(off) !== this.chosenTurnSide)
+        off += this.chosenTurnSide * Math.PI * 2
+    } else this.chosenTurnSide = 0
     return off
   }
 
@@ -286,14 +287,14 @@ export class Flight {
     })
     this.z += (0 - this.z) * Math.min(1, seconds * 1.4)
     this.relax(seconds)
-    this.ending(seconds, course)
+    this.finishTick(seconds, course)
   }
 
   /**
    * One tick of a dive. It is far quicker than `step` and has no whims, but the
    * body still runs through every place where the head has been.
    */
-  plunge(
+  flyDive(
     seconds: number,
     {
       heading,
@@ -305,47 +306,48 @@ export class Flight {
       stretch,
       side,
       jaw,
-    }: Plunge
+    }: DiveCourse
   ) {
     this.clock += seconds
     const change = (speed - this.speed) * Math.min(1, seconds * eager)
     const limit = seconds * acceleration
     this.speed += clamp(change, -limit, limit)
     this.z += (0 - this.z) * Math.min(1, seconds * 6)
-    this.stretch += (stretch - this.stretch) * Math.min(1, seconds * 14)
-    this.whip += (stretch - this.whip) * Math.min(1, seconds * 3.5)
+    this.diveBlend += (stretch - this.diveBlend) * Math.min(1, seconds * 14)
+    this.tailWhip += (stretch - this.tailWhip) * Math.min(1, seconds * 3.5)
     /** In one tick it may fly 150 pixels, and the body wants a round bend. */
     const parts = Math.ceil((this.speed * seconds) / FINE)
     const part = seconds / parts
     for (let i = 0; i < parts; i++) {
-      this.veer(part, { heading, nimble, keen, side })
+      this.turnInDive(part, { heading, nimble, keen, side })
       this.x += Math.cos(this.heading) * this.speed * part
       this.y += Math.sin(this.heading) * this.speed * part
-      this.remember(this.speed * part)
+      this.extendTrack(this.speed * part)
     }
     /** Look straight ahead in a dive. Ease the lead out rather than
      * amplifying a quick reversal with a second turn of the head. */
     const lead = stretch ? 0 : clamp(this.turnSpeed * 0.08, -0.2, 0.2)
     this.lead += (lead - this.lead) * Math.min(1, seconds * 10)
-    this.settleFace(seconds, { jaw })
+    this.moveHead(seconds, { jaw })
     this.leap(seconds)
   }
 
   /** Turns quickly, by the shorter side, or by `side` when it is right behind. */
-  private veer(
+  private turnInDive(
     seconds: number,
     {
       heading,
       nimble,
       keen,
       side,
-    }: Pick<Plunge, 'heading' | 'nimble' | 'keen' | 'side'>
+    }: Pick<DiveCourse, 'heading' | 'nimble' | 'keen' | 'side'>
   ) {
     let off = turnBetween(this.heading, heading)
     if (Math.abs(off) > 2) {
-      this.turning ||= side
-      if (Math.sign(off) !== this.turning) off += this.turning * Math.PI * 2
-    } else this.turning = 0
+      this.chosenTurnSide ||= side
+      if (Math.sign(off) !== this.chosenTurnSide)
+        off += this.chosenTurnSide * Math.PI * 2
+    } else this.chosenTurnSide = 0
     const fastest = Math.min(nimble, this.speed / this.tightest)
     const wanted = clamp(off * keen, -fastest, fastest)
     const slew = nimble * seconds * 11
@@ -358,18 +360,21 @@ export class Flight {
     return Math.max(85, this.animalBody.halfAt(0.1) * DIVE_BEND)
   }
 
-  private ending(seconds: number, course: Partial<FlightCourse>) {
+  private finishTick(seconds: number, course: Partial<FlightCourse>) {
     this.lead = clamp(this.turnSpeed * 0.08, -0.2, 0.2)
-    this.settleFace(seconds, course)
+    this.moveHead(seconds, course)
     this.rollOver(seconds)
     this.leap(seconds)
     this.aside(this.chewing.reach(seconds))
-    this.remember(this.speed * seconds)
+    this.extendTrack(this.speed * seconds)
   }
 
   /** He leaps to the side of his back, with the head and the neck alone. */
   private leap(seconds: number) {
-    this.leapt += this.chewing.leap(seconds, this.animalBody.unit * this.flank)
+    this.leapPx += this.chewing.leap(
+      seconds,
+      this.animalBody.unit * this.backSide
+    )
   }
 
   /** Off its way, to the right. */
@@ -398,7 +403,7 @@ export class Flight {
         speed,
         half: Math.max(animalBody.halfAt(0.1), animalBody.unit * HEAD),
       },
-      this.track,
+      this.flownTrack,
       {
         stride: STRIDE,
         length: animalBody.length,
@@ -408,21 +413,22 @@ export class Flight {
     /** The track home has its own depth, and its loops are clear of each other. */
     const wanted =
       height === null || this.isOnFallPath ? 0 : Math.max(0, height - this.z)
-    const isRising = wanted > this.over
+    const isRising = wanted > this.crossingHeight
     const free = isRising ? RISE_PULL : SINK_PULL
     const pull = this.isOnFallPath ? HOME_PULL : free
-    this.rising +=
-      ((wanted - this.over) * pull - this.rising * 2 * Math.sqrt(pull)) *
+    this.crossingRiseSpeed +=
+      ((wanted - this.crossingHeight) * pull -
+        this.crossingRiseSpeed * 2 * Math.sqrt(pull)) *
       seconds
-    this.over += this.rising * seconds
+    this.crossingHeight += this.crossingRiseSpeed * seconds
   }
 
   /** Rolls body and head, and turns the face to where it looks. */
-  private settleFace(
+  private moveHead(
     seconds: number,
     { jaw = FACE.jaw, look, hungry = 0 }: Partial<FlightCourse>
   ) {
-    this.bank(seconds)
+    this.rollUpright(seconds)
     this.jaw +=
       (jaw - this.jaw) * Math.min(1, seconds * (jaw > this.jaw ? 13 : 6))
     const meal = this.chewing.chew(seconds, { jaw: this.jaw, hungry })
@@ -431,16 +437,21 @@ export class Flight {
       this.animalBody.lump = meal.lump
     }
     this.chewing.throwHead(seconds)
-    this.gape(seconds)
-    this.airy = clamp(this.airy + (this.isGoingHome ? -seconds : seconds) / 2.6)
-    this.loose = clamp(
-      this.loose + (this.isGoingHome ? -seconds / 2.6 : seconds / LOOSENS)
+    this.throwHeadBack(seconds)
+    this.flightBlend = clamp(
+      this.flightBlend + (this.isGoingHome ? -seconds : seconds) / 2.6
+    )
+    this.loosenessBlend = clamp(
+      this.loosenessBlend +
+        (this.isGoingHome ? -seconds / 2.6 : seconds / LOOSENS)
     )
     /** On the rail again the tail takes back the curl it has there. */
-    this.eased = clamp(
-      this.eased + (this.isOnFallPath ? -seconds / 0.7 : seconds / 1.5)
+    this.tailTipBlend = clamp(
+      this.tailTipBlend + (this.isOnFallPath ? -seconds / 0.7 : seconds / 1.5)
     )
-    this.sized = this.isGoingHome ? 0 : clamp(this.sized + seconds / 2.6)
+    this.flightSizeBlend = this.isGoingHome
+      ? 0
+      : clamp(this.flightSizeBlend + seconds / 2.6)
     const held = this.isGoingHome ? AT_HOME : FACE
     let yaw: number = held.yaw
     let nod: number = held.nod
@@ -450,7 +461,7 @@ export class Flight {
         Math.atan2(look.y - this.y, look.x - this.x)
       )
       const most = 0.25 + 0.55 * hungry
-      const by = off * this.flank * mix(0.5, 0.9, hungry)
+      const by = off * this.backSide * mix(0.5, 0.9, hungry)
       if (Math.abs(off) < 1.6) nod += clamp(by, -most, most)
       yaw *= 0.85
     }
@@ -462,17 +473,17 @@ export class Flight {
   }
 
   private relax(seconds: number) {
-    this.stretch -= this.stretch * Math.min(1, seconds * 5)
-    this.whip -= this.whip * Math.min(1, seconds * 5)
+    this.diveBlend -= this.diveBlend * Math.min(1, seconds * 5)
+    this.tailWhip -= this.tailWhip * Math.min(1, seconds * 5)
   }
 
   /** Starts along the way home, where `scale` is the size of the animal. */
-  mount(scale: number) {
+  startWayHome(scale: number) {
     this.riddenPx = 0
-    const { spans, track, animalBody } = this
+    const { spans, flownTrack, animalBody } = this
     let i = 0
-    for (const [k, step] of track.entries()) {
-      const far = this.since + (k - 1) * STRIDE
+    for (const [k, step] of flownTrack.entries()) {
+      const far = this.pxSinceTrackPoint + (k - 1) * STRIDE
       while (i < SPINE_POINTS - 2 && (spans[i + 1] ?? 0) < far) i++
       const start = spans[i] ?? 0
       const gap = (spans[i + 1] ?? 0) - start
@@ -485,12 +496,12 @@ export class Flight {
       )
     }
     this.isGoingHome = true
-    this.sized = 0
+    this.flightSizeBlend = 0
     this.resize(scale)
   }
 
   /** Off again before it was home. Nothing changes its size at once. */
-  dismount() {
+  leaveWayHome() {
     this.isGoingHome = false
     this.isOnFallPath = false
     this.resize(this.animalBody.scale * this.perspectiveHere)
@@ -498,14 +509,14 @@ export class Flight {
   }
 
   get perspectiveHere() {
-    return this.track[0]?.perspective ?? 1
+    return this.flownTrack[0]?.perspective ?? 1
   }
 
   /** Another scale, and nothing looks any bigger or smaller for it. */
   private resize(scale: number) {
-    const { animalBody, track } = this
+    const { animalBody, flownTrack } = this
     const by = animalBody.scale / scale
-    for (const step of track) step.perspective *= by
+    for (const step of flownTrack) step.perspective *= by
     animalBody.scale = scale
   }
 
@@ -538,48 +549,50 @@ export class Flight {
     this.heading += step
     this.turnSpeed += (step / Math.max(seconds, 1e-3) - this.turnSpeed) * 0.2
     this.speed = far / Math.max(seconds, 1e-3)
-    this.ending(seconds, { jaw })
+    this.finishTick(seconds, { jaw })
     return this.riddenPx / ride.length
   }
 
   /** Back up: it rolls over slowly when it has flown the other way a while. */
-  private bank(seconds: number) {
+  private rollUpright(seconds: number) {
     const across = -Math.cos(this.heading)
-    const isOther = Math.sign(across) !== this.flank && Math.abs(across) > 0.3
-    this.flankAge = isOther ? this.flankAge + seconds : 0
-    if (this.flankAge > 0.1) {
-      this.flank = Math.sign(across)
-      this.flankAge = 0
+    const isOther =
+      Math.sign(across) !== this.backSide && Math.abs(across) > 0.3
+    this.secondsOnWrongSide = isOther ? this.secondsOnWrongSide + seconds : 0
+    if (this.secondsOnWrongSide > 0.1) {
+      this.backSide = Math.sign(across)
+      this.secondsOnWrongSide = 0
     }
     const lean = clamp(this.turnSpeed * 0.12, -0.25, 0.25)
     const pull =
-      (this.flank * UPRIGHT + lean - this.roll) * 9 - this.rolling * 6.4
-    this.rolling = clamp(
-      this.rolling + pull * seconds,
+      (this.backSide * UPRIGHT + lean - this.roll) * 9 - this.rollSpeed * 6.4
+    this.rollSpeed = clamp(
+      this.rollSpeed + pull * seconds,
       -FASTEST_ROLL,
       FASTEST_ROLL
     )
-    this.roll += this.rolling * seconds
+    this.roll += this.rollSpeed * seconds
     /** Homeward the head lies as the body does, as on the track. */
-    const upright = this.isGoingHome ? this.roll : this.flank * FACE.roll
+    const upright = this.isGoingHome ? this.roll : this.backSide * FACE.roll
     const turn =
-      (upright - this.face) * FACE_PULL - this.facing * 2 * Math.sqrt(FACE_PULL)
-    this.facing = clamp(
-      this.facing + turn * seconds,
+      (upright - this.headRoll) * FACE_PULL -
+      this.headRollSpeed * 2 * Math.sqrt(FACE_PULL)
+    this.headRollSpeed = clamp(
+      this.headRollSpeed + turn * seconds,
       -FASTEST_FACE,
       FASTEST_FACE
     )
-    this.face += this.facing * seconds
+    this.headRoll += this.headRollSpeed * seconds
   }
 
   /** Notes the way in even strides, so distance along the track is true. */
-  private remember(far: number) {
-    const { track } = this
-    const [head] = track
+  private extendTrack(far: number) {
+    const { flownTrack } = this
+    const [head] = flownTrack
     if (!head) return
     const { x, y, roll } = this
-    const z = this.z + this.over
-    const now: Step = {
+    const z = this.z + this.crossingHeight
+    const now: TrackPoint = {
       x,
       y,
       z,
@@ -587,32 +600,36 @@ export class Flight {
       perspective: mix(head.perspective, this.perspectiveNow, 0.06),
     }
     const was = { ...head }
-    const start = this.since
+    const start = this.pxSinceTrackPoint
     const end = start + far
     for (let at = STRIDE; at <= end; at += STRIDE) {
       const share = far > 0 ? clamp((at - start) / far) : 1
       Object.assign(head, blendStep(was, now, share))
-      track.splice(1, 0, { ...head })
+      flownTrack.splice(1, 0, { ...head })
     }
     Object.assign(head, now)
-    this.since = end % STRIDE
-    if (track.length > MEMORY) track.length = MEMORY
+    this.pxSinceTrackPoint = end % STRIDE
+    if (flownTrack.length > MEMORY) flownTrack.length = MEMORY
   }
 
-  private placeAt(far: number): Step {
-    const { track, since } = this
-    const [head] = track
-    const last = track.at(-1)
+  private placeAt(far: number): TrackPoint {
+    const { flownTrack, pxSinceTrackPoint } = this
+    const [head] = flownTrack
+    const last = flownTrack.at(-1)
     if (!(head && last)) {
       return { x: this.x, y: this.y, z: this.z, roll: 0, perspective: 1 }
     }
-    if (far <= since) {
-      return blendStep(head, track[1] ?? head, since > 0 ? far / since : 0)
+    if (far <= pxSinceTrackPoint) {
+      return blendStep(
+        head,
+        flownTrack[1] ?? head,
+        pxSinceTrackPoint > 0 ? far / pxSinceTrackPoint : 0
+      )
     }
-    const place = (far - since) / STRIDE + 1
-    const i = Math.min(track.length - 2, Math.floor(place))
-    const from = track[i]
-    const to = track[i + 1]
+    const place = (far - pxSinceTrackPoint) / STRIDE + 1
+    const i = Math.min(flownTrack.length - 2, Math.floor(place))
+    const from = flownTrack[i]
+    const to = flownTrack[i + 1]
     if (!(from && to)) return last
     return blendStep(from, to, Math.min(1, place - i))
   }
@@ -621,12 +638,12 @@ export class Flight {
    * The body has weight. It does not run through every dart of the head, but
    * cuts the corners, and the more so the farther back it is.
    */
-  private bodyAt(far: number): Step {
+  private bodyAt(far: number): TrackPoint {
     const here = this.placeAt(far)
     const wide =
       Math.min(far * 0.4, this.animalBody.unit * HEAVY) *
-      this.airy *
-      (1 - this.stretch)
+      this.flightBlend *
+      (1 - this.diveBlend)
     if (wide < 1) return here
     const a = this.placeAt(far - wide)
     const b = this.placeAt(far - wide / 2)
@@ -648,25 +665,41 @@ export class Flight {
 
   /** Lays the body out behind the head. A slow wave runs down it. */
   pose(seconds: number) {
-    const { animalBody, speed, airy, sized, spans, clock, stretch } = this
+    const {
+      animalBody,
+      speed,
+      flightBlend,
+      flightSizeBlend,
+      spans,
+      clock,
+      diveBlend,
+    } = this
     const { spine: line, unit } = animalBody
     const gap = animalBody.length / (SPINE_POINTS - 1)
-    const calm = clamp(1.1 - speed / 1100, 0.2, 1) * airy
+    const calm = clamp(1.1 - speed / 1100, 0.2, 1) * flightBlend
     let far = 0
     let last = this.placeAt(0)
     /** Cut corners are shorter: so much more of the track goes into the body. */
     let taken = 1
     let step = 0
-    const loose = Math.min(rise(0, 1, this.loose), airy)
+    const loose = Math.min(rise(0, 1, this.loosenessBlend), flightBlend)
     /** On the rail he lies exactly where it leads, not nearly. */
     const hangs = rise(0, 0.3, loose)
     const spine = new TrailingSpine(last, this.wayAt(0), loose)
     for (const [i, spot] of line.entries()) {
       const share = i / (SPINE_POINTS - 1)
-      const near = mix(last.perspective, flyingPerspective(share), sized)
+      const near = mix(
+        last.perspective,
+        flyingPerspective(share),
+        flightSizeBlend
+      )
       if (i > 0) {
         const there = this.placeAt(far + gap * near)
-        const next = mix(there.perspective, flyingPerspective(share), sized)
+        const next = mix(
+          there.perspective,
+          flyingPerspective(share),
+          flightSizeBlend
+        )
         step = (gap * (near + next)) / 2
         far += step * taken
       }
@@ -688,7 +721,7 @@ export class Flight {
         Math.sin(far / (unit * 6) - clock * 11) *
         unit *
         WHIP *
-        this.whip *
+        this.tailWhip *
         near *
         share ** 1.5
       const lash =
@@ -697,11 +730,11 @@ export class Flight {
         LASH *
         loose ** 3 *
         rise(LASHES, 1, share)
-      const aside = wave + whip + lash - this.leapt * rise(LEAPS, 0, share)
+      const aside = wave + whip + lash - this.leapPx * rise(LEAPS, 0, share)
       spot.x = x + Math.sin(spine.way) * aside
       spot.y = y - Math.cos(spine.way) * aside
-      spot.z = here.z - share * 60 * airy
-      spot.roll = here.roll + (this.face - this.roll) * rise(NECK, 0, share)
+      spot.z = here.z - share * 60 * flightBlend
+      spot.roll = here.roll + (this.headRoll - this.roll) * rise(NECK, 0, share)
       spot.perspective = near
       spot.faded = 0
       last = here
@@ -714,11 +747,11 @@ export class Flight {
       steer: 0,
       pace: clamp(0.3 + Math.abs(this.turnSpeed) * 0.25 + speed / 2400),
       rush: clamp(speed / 1000, 0.25, 1),
-      tuck: stretch,
+      tuck: diveBlend,
       wind: 1,
       look: this.gaze,
     }
-    animalBody.easeTip(this.eased)
+    animalBody.easeTip(this.tailTipBlend)
     animalBody.follow(seconds, bearing)
   }
 
@@ -727,25 +760,25 @@ export class Flight {
    * up as well, so its eyes stay in view as long as they can.
    */
   private get gaze() {
-    const over = Math.max(0, Math.cos(this.face))
+    const over = Math.max(0, Math.cos(this.headRoll))
     const { thrown } = this.chewing
     return {
-      yaw: (this.yaw + thrown.yaw) * Math.sin(this.face),
-      nod: this.nod + thrown.nod + this.lift * over + this.gaping,
+      yaw: (this.yaw + thrown.yaw) * Math.sin(this.headRoll),
+      nod: this.nod + thrown.nod + this.lift * over + this.headThrownBack,
     }
   }
 
   /** Like a crocodile he throws his head back to open wide. */
-  private gape(seconds: number) {
+  private throwHeadBack(seconds: number) {
     const wanted = THROWS_BACK * rise(0.35, GAPE, this.jaw)
     const most = FASTEST_THROW * seconds
-    this.gaping += clamp(wanted - this.gaping, -most, most)
+    this.headThrownBack += clamp(wanted - this.headThrownBack, -most, most)
   }
 
   shift(dx: number, dy: number) {
     this.x += dx
     this.y += dy
-    for (const step of this.track) {
+    for (const step of this.flownTrack) {
       step.x += dx
       step.y += dy
     }
@@ -792,7 +825,7 @@ const stepBetween = (
   b: SpinePoint,
   t: number,
   turns: number
-): Step => ({
+): TrackPoint => ({
   x: mix(a.x, b.x, t),
   y: mix(a.y, b.y, t),
   z: mix(a.z, b.z, t),
@@ -800,7 +833,11 @@ const stepBetween = (
   perspective: mix(a.perspective, b.perspective, t),
 })
 
-const blendStep = (a: Step, b: Step, share: number): Step => ({
+const blendStep = (
+  a: TrackPoint,
+  b: TrackPoint,
+  share: number
+): TrackPoint => ({
   x: mix(a.x, b.x, share),
   y: mix(a.y, b.y, share),
   z: mix(a.z, b.z, share),
