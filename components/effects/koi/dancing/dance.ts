@@ -15,7 +15,7 @@ import {
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
-import type { View } from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 import { FINALE, type Move, SHOW, type Spot } from './dance-moves'
 import { Chase, steering } from './pearl-chase'
 import { PearlLine } from './pearl-path'
@@ -47,7 +47,7 @@ export interface Dancer extends Motion {
 
 /** Where he dances. All of it comes from the page. */
 export interface Floor extends AreaClaims {
-  view: View
+  view: WindowView
   emptySpace: EmptySpace
   /** His usual speed on this screen. */
   cruise: number
@@ -190,18 +190,18 @@ export class Dance {
 }
 
 /** Everything in the dance is measured from the top of the window. */
-function inWindow(dancer: Dancer, view: View): Dancer {
+function inWindow(dancer: Dancer, view: WindowView): Dancer {
   const { x, y, heading, turnSpeed, speed, radius } = dancer
   return { x, y: y - view.top, heading, turnSpeed, speed, radius }
 }
 
 /** A few spots of a line, back on the page. */
-const onPage = ({ spots }: PearlLine, view: View): Point[] =>
+const onPage = ({ spots }: PearlLine, view: WindowView): Point[] =>
   spots
     .filter((_, i) => i % 8 === 0)
     .map(({ x, y }) => ({ x, y: y + view.top }))
 
-const isInside = ({ x, y }: Point, view: View) =>
+const isInside = ({ x, y }: Point, view: WindowView) =>
   x > 0 && x < view.width && y > 0 && y < view.height
 
 /** Where he will be once he has slowed down for a pose. */
@@ -238,14 +238,14 @@ function pose(here: Dancer, floor: Floor) {
 }
 
 /** Half of the shorter side of his ground, which the moves are measured in. */
-const halfWidth = ({ wide, high }: FlyingArea, view: View) =>
+const halfWidth = ({ wide, high }: FlyingArea, view: WindowView) =>
   Math.min(view.width * wide, view.height * high) / 2
 
 /** A move on this ground, in pixels: turned upright where the ground is. */
 function laidOut(
   move: Move,
   way: Way,
-  { ground, view }: { ground: FlyingArea; view: View }
+  { ground, view }: { ground: FlyingArea; view: WindowView }
 ): Point[] {
   const one = halfWidth(ground, view)
   const wide = (view.width * ground.wide) / 2

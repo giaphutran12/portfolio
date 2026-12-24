@@ -2,7 +2,7 @@ import { TICK } from '@/components/effects/koi/shared/clock'
 import { mix } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
 
-import type { View } from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 import type { River } from '@/components/effects/koi/water/river'
 import { characterOf, type Pool, Swimmer } from './swimmer'
 
@@ -11,7 +11,7 @@ const UP = -Math.PI / 2
 
 /** What the other fish have to know about the water they are in. */
 export interface Waters {
-  readonly view: View
+  readonly view: WindowView
   readonly river: River
   readonly dice: Dice
   /** How big a creature is on this screen. */

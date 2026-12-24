@@ -4,7 +4,7 @@ import {
   rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import type { View } from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 
 import {
   type AreaClaims,
@@ -49,7 +49,7 @@ export class RoamingPath {
   private readonly field: FlyingArea = { ...WHOLE_WINDOW }
 
   /** The spot of the line at an angle of the whole figure. */
-  private spotAt(angle: number, view: View): Point {
+  private spotAt(angle: number, view: WindowView): Point {
     const { clock, field } = this
     const long = Math.sin(angle)
     const short = Math.sin(angle * 2 + 0.55 * Math.sin(clock * DRIFT * 2.7))
@@ -87,7 +87,7 @@ export class RoamingPath {
   }
 
   /** Where it joins the line: near, and without turning back. */
-  private join(flyer: Flyer, view: View): number {
+  private join(flyer: Flyer, view: WindowView): number {
     let best = 0
     let least = Number.POSITIVE_INFINITY
     for (let look = 0; look < LOOKS; look++) {
@@ -109,7 +109,7 @@ export class RoamingPath {
   }
 
   /** Its line moves over there slowly, so the flight never breaks. */
-  private moveField(calls: AreaClaims, view: View, seconds: number) {
+  private moveField(calls: AreaClaims, view: WindowView, seconds: number) {
     const { field } = this
     const wanted = flyingAreaFor(calls, view)
     const share = Math.min(1, seconds * 1.6)
@@ -121,7 +121,7 @@ export class RoamingPath {
   /** The next spot to fly to. It keeps ahead of the flyer. */
   ahead(
     flyer: Flyer,
-    view: View,
+    view: WindowView,
     seconds: number,
     calls: AreaClaims = { words: null, people: null }
   ): Point {

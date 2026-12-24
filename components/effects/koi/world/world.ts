@@ -26,7 +26,7 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import { type Dice, makeDice } from '@/components/effects/koi/shared/random'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
-import type { View } from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 import { Shoal } from '@/components/effects/koi/swimming/shoal'
 import {
   type Character,
@@ -115,7 +115,7 @@ export class World {
   private readonly shoal: Shoal
   private readonly pilot: Pilot
   private readonly wayHome: WayHome
-  view: View
+  view: WindowView
   span: Span | null = null
   /** How much of the scene is behind the reader, 0 to 1, smoothed. */
   storyProgress = 0
@@ -157,7 +157,7 @@ export class World {
   private readonly fullLength: number
 
   constructor(
-    view: View,
+    view: WindowView,
     stage: WaterEffects,
     {
       seed = 1,

@@ -17,7 +17,7 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
-import type { View } from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 
 export const CRUISE = 330
@@ -63,8 +63,8 @@ const UP = -Math.PI / 2
 const DOWN = Math.PI / 2
 
 /** What he sees from up there: the page, the reader and the food. */
-export interface Sky {
-  readonly view: View
+export interface PilotSurroundings {
+  readonly view: WindowView
   readonly emptySpace: EmptySpace
   readonly mainAnimal: Swimmer
   readonly dive: ScrollDive
@@ -88,7 +88,7 @@ export interface Sky {
 
 /** Flies the dragon over the page: where to, how fast, and never out of sight. */
 export class Pilot {
-  private readonly sky: Sky
+  private readonly surroundings: PilotSurroundings
   private readonly flight: Flight
   private readonly foodPlanner = new FoodPlanner()
   private readonly roamingPath = new RoamingPath()
@@ -113,8 +113,8 @@ export class Pilot {
   /** It comes in from the edge, and nothing holds it inside yet. */
   private isEntering = false
 
-  constructor(sky: Sky, flight: Flight) {
-    this.sky = sky
+  constructor(sky: PilotSurroundings, flight: Flight) {
+    this.surroundings = sky
     this.flight = flight
     this.dance = new Dance(sky.dice)
   }
@@ -132,8 +132,8 @@ export class Pilot {
 
   /** He comes in over the edge, where the page is empty. */
   comeIn(isUp: boolean) {
-    const { flight, sky } = this
-    const { view, emptySpace, dice } = sky
+    const { flight, surroundings } = this
+    const { view, emptySpace, dice } = surroundings
     const y = isUp ? view.top + view.height + 40 : view.top - 40
     const inside = isUp ? -1 : 1
     const spots = Array.from({ length: 9 }, (_, i) => {
@@ -156,7 +156,7 @@ export class Pilot {
 
   /** One tick over the page. */
   fly() {
-    const { dive } = this.sky
+    const { dive } = this.surroundings
     if (dive.isOn) this.plunge()
     else if (dive.braking > 0) this.brake()
     else this.cruise()
@@ -165,18 +165,18 @@ export class Pilot {
 
   /** The usual flight: over the page, softly along with the window. */
   private cruise() {
-    const { flight, air, sky } = this
-    const { view, moved } = sky
+    const { flight, air, surroundings } = this
+    const { view, moved } = surroundings
     if (this.wasDiving) {
       this.wasDiving = false
-      sky.pace = moved / TICK
+      surroundings.pace = moved / TICK
       air.settle(moved)
     }
-    const along = sky.hasLeapt
+    const along = surroundings.hasLeapt
       ? moved
       : air.follow(moved, view.height * SLACK) * GRIP
     this.follow(along)
-    flight.step(TICK, this.roam())
+    flight.step(TICK, this.chooseCourse())
   }
 
   /** It moves with the window, and so does the place it is on its way to. */
@@ -194,8 +194,8 @@ export class Pilot {
    * behind it.
    */
   private plunge() {
-    const { flight, sky } = this
-    const { dive, view, moved } = sky
+    const { flight, surroundings } = this
+    const { dive, view, moved } = surroundings
     const { direction, power } = dive
     if (!this.wasDiving) {
       this.wasDiving = true
@@ -208,7 +208,7 @@ export class Pilot {
     /** Let the old bend stream out behind him before he turns back across it.
      * Even a short dive should pull most of a body length through the turn. */
     const stream =
-      sky.mainAnimal.animalBody.length *
+      surroundings.mainAnimal.animalBody.length *
       1.15 *
       (1 - rise(0.53, 0.8, this.diving))
     const ahead = clamp(Math.sin(flight.heading) * direction)
@@ -250,8 +250,8 @@ export class Pilot {
 
   /** From outside a side he slants well in by himself, then dives straight. */
   private leanIn(): number {
-    const { flight, sky } = this
-    const { width } = sky.view
+    const { flight, surroundings } = this
+    const { width } = surroundings.view
     if (flight.x < 0 || flight.x > width) this.isLeaning = true
     const inner = width * COMES_IN
     const off = clamp(flight.x, inner, width - inner) - flight.x
@@ -272,10 +272,10 @@ export class Pilot {
   /** The page stops: one easy curve, out of the dive and into its usual way. */
   private brake() {
     this.diving = 0
-    const { flight, sky } = this
-    const { dive, moved } = sky
+    const { flight, surroundings } = this
+    const { dive, moved } = surroundings
     if (!this.exit) {
-      const { view } = sky
+      const { view } = surroundings
       this.exit = {
         left: 3.5,
         x: view.width * (flight.x < view.width / 2 ? 0.95 : 0.05),
@@ -284,7 +284,7 @@ export class Pilot {
       this.roamingPath.rejoin()
     }
     this.follow(moved)
-    const cruise = CRUISE * Math.max(0.7, sky.fit)
+    const cruise = CRUISE * Math.max(0.7, surroundings.fit)
     const { x, y } = this.exit
     flight.plunge(TICK, {
       heading: Math.atan2(y - flight.y, x - flight.x),
@@ -309,9 +309,9 @@ export class Pilot {
    * He may swim out over the edge and comes round by himself: nothing ever
    * pushes him. Only when all of him is gone does he turn for home, see `roam`.
    */
-  private watch() {
-    const { flight, sky } = this
-    const { view, mainAnimal } = sky
+  private noteWhetherOutside() {
+    const { flight, surroundings } = this
+    const { view, mainAnimal } = surroundings
     const isIn = ({ x, y }: Point) =>
       x > 0 &&
       x < view.width &&
@@ -327,15 +327,15 @@ export class Pilot {
 
   /** In a dive the head keeps its height in the window. Sideways nothing holds it. */
   private keepIn() {
-    const { flight, sky } = this
-    const { view, mainAnimal, dive } = sky
+    const { flight, surroundings } = this
+    const { view, mainAnimal, dive } = surroundings
     if (!(dive.isOn || this.isEntering)) {
-      this.watch()
+      this.noteWhetherOutside()
       return
     }
     this.isOut = false
     this.gone = 0
-    const isResting = sky.still > RESTS
+    const isResting = surroundings.still > RESTS
     const margin = isResting ? LOOSE : MARGIN
     /** Turning round in a dive, it would slip under the bar of the page. */
     const roof = dive.isBusy ? HEADER + MARGIN / 2 : margin
@@ -360,11 +360,11 @@ export class Pilot {
 
   /** Wind runs along its flanks when it is fast. */
   wind() {
-    const { flight, sky } = this
-    const { view, waterEffects, dice } = sky
+    const { flight, surroundings } = this
+    const { view, waterEffects, dice } = surroundings
     const fast = rise(560, 1300, flight.speed)
     if (dice() > TICK * 22 * fast) return
-    const side = (dice() - 0.5) * 260 * sky.fit
+    const side = (dice() - 0.5) * 260 * surroundings.fit
     const back = dice() * 420
     const { heading } = flight
     const x = flight.x - Math.cos(heading) * back - Math.sin(heading) * side
@@ -374,17 +374,17 @@ export class Pilot {
   }
 
   /** Over the page: food first, else long curves through the window. */
-  private roam(): FlightCourse {
-    const { flight, sky } = this
-    const { view, pace, gaze } = sky
-    const food = this.snap()
+  private chooseCourse(): FlightCourse {
+    const { flight, surroundings } = this
+    const { view, pace, gaze } = surroundings
+    const food = this.goForFood()
     if (food) {
       this.exit = null
       return food
     }
-    const cruise = CRUISE * Math.max(0.7, sky.fit)
+    const cruise = CRUISE * Math.max(0.7, surroundings.fit)
     const look = gaze ? { look: gaze } : {}
-    const isDancing = sky.still > DANCES && !flight.chewing.isFull
+    const isDancing = surroundings.still > DANCES && !flight.chewing.isFull
     if (this.gone > 0 || (!isDancing && (this.isOut || this.isLeaving))) {
       this.exit = null
       return this.comeBack(this.gone > 0 ? cruise * HURRY : cruise)
@@ -392,7 +392,7 @@ export class Pilot {
     if (isDancing) {
       this.exit = null
       this.roamingPath.rejoin()
-      const { emptySpace, words, people } = sky
+      const { emptySpace, words, people } = surroundings
       const floor = { view, room: emptySpace, words, people, cruise }
       return { ...this.dance.next(TICK, flight, floor), ...look }
     }
@@ -405,7 +405,7 @@ export class Pilot {
       const dy = this.exit.y - flight.y
       if (this.exit.left > 0 && Math.hypot(dx, dy) > radius * 0.8) {
         return {
-          heading: sky.emptySpace.steer(
+          heading: surroundings.emptySpace.steer(
             flight,
             Math.atan2(dy, dx),
             flight.speed / radius
@@ -420,12 +420,12 @@ export class Pilot {
     if (flight.chewing.isFull) {
       return { heading: this.stay(), speed: cruise * SAVOURS, steady: 1 }
     }
-    const goal = this.roamingPath.ahead(flight, view, TICK, sky)
+    const goal = this.roamingPath.ahead(flight, view, TICK, surroundings)
     const wish = Math.atan2(goal.y - flight.y, goal.x - flight.x)
     const vx = Math.cos(wish)
     const vy = Math.sin(wish) + clamp(pace / 2400, -0.35, 0.35)
     return {
-      heading: sky.emptySpace.steer(
+      heading: surroundings.emptySpace.steer(
         flight,
         Math.atan2(vy, vx),
         flight.speed / flight.radius
@@ -439,8 +439,8 @@ export class Pilot {
 
   /** On this course he will soon be out of the window. */
   private get isLeaving(): boolean {
-    const { flight, sky } = this
-    const { view } = sky
+    const { flight, surroundings } = this
+    const { view } = surroundings
     const far = flight.speed * FORESIGHT
     const x = flight.x + Math.cos(flight.heading) * far
     const y = flight.y + Math.sin(flight.heading) * far - view.top
@@ -449,8 +449,8 @@ export class Pilot {
 
   /** From outside he turns to the middle of the window. */
   private comeBack(speed: number): FlightCourse {
-    const { flight, sky } = this
-    const { view } = sky
+    const { flight, surroundings } = this
+    const { view } = surroundings
     const x = view.width / 2 - flight.x
     const y = view.top + view.height / 2 - flight.y
     return { heading: Math.atan2(y, x), steady: 1, speed }
@@ -458,8 +458,8 @@ export class Pilot {
 
   /** With his mouth full he keeps to the window, along it and to its middle. */
   private stay(): number {
-    const { flight, sky } = this
-    const { view } = sky
+    const { flight, surroundings } = this
+    const { view } = surroundings
     const across = flight.x / view.width - 0.5
     const down = (flight.y - view.top) / view.height - 0.5
     const isEdge = Math.abs(across) > 0.25
@@ -469,11 +469,11 @@ export class Pilot {
 
   /** How fast the neck reaches aside for food right before the jaws. */
   private strikeAt(maw: Point): number {
-    const { flight, sky } = this
-    const { unit } = sky.mainAnimal.animalBody
+    const { flight, surroundings } = this
+    const { unit } = surroundings.mainAnimal.animalBody
     const cos = Math.cos(flight.heading)
     const sin = Math.sin(flight.heading)
-    for (const { x, y } of sky.meal.foodPieces) {
+    for (const { x, y } of surroundings.meal.foodPieces) {
       const dx = x - maw.x
       const dy = y - maw.y
       const ahead = dx * cos + dy * sin
@@ -490,9 +490,9 @@ export class Pilot {
   }
 
   /** Food in the air: one plan, one approach, one bite. See `Feeding`. */
-  private snap(): FlightCourse | null {
-    const { flight, foodPlanner, sky } = this
-    const { meal, view, mainAnimal, pace } = sky
+  private goForFood(): FlightCourse | null {
+    const { flight, foodPlanner, surroundings } = this
+    const { meal, view, mainAnimal, pace } = surroundings
     const { jawTips, betweenJaws, heading } = flight
     const { unit, spine } = mainAnimal.animalBody
     const reach = unit * 1.3 + 14

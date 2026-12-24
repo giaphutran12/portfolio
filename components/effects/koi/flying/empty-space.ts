@@ -3,7 +3,7 @@ import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import type { View } from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 
 /** Something on the page that people came to read or see, in page pixels. */
 export interface OccupiedBox {
@@ -38,7 +38,11 @@ const EDGE_COST = 6
 const FACE = 56
 
 /** 0 well inside the window, more and more the farther out of it. */
-function beyond({ width, height, top }: View, x: number, y: number): number {
+function beyond(
+  { width, height, top }: WindowView,
+  x: number,
+  y: number
+): number {
   const out = Math.max(
     EDGE - x,
     x - width + EDGE,
@@ -131,7 +135,7 @@ export class EmptySpace {
     from: Point & { heading: number; speed: number },
     wish: number,
     turn: number,
-    view?: View
+    view?: WindowView
   ): number {
     let best = wish
     let least = Number.POSITIVE_INFINITY

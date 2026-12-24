@@ -1,6 +1,6 @@
 import type { Box } from '@/components/effects/koi/shared/box'
 import { clamp, type Point } from '@/components/effects/koi/shared/numbers'
-import type { View } from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 
 /** Above people on a tall window he keeps high up, so his body clears them. */
 const LIFTED = 0.05
@@ -42,7 +42,7 @@ export const WHOLE_WINDOW: FlyingArea = {
 /** The last words in shares of the window, while they are well inside it. */
 export function lastWordsInWindow(
   { words }: AreaClaims,
-  view: View
+  view: WindowView
 ): Point | null {
   if (!words) return null
   const y = (words.y - view.top) / view.height
@@ -51,7 +51,7 @@ export function lastWordsInWindow(
 }
 
 /** Where he may fly now: round the words, beside the people, or anywhere. */
-export function flyingAreaFor(calls: AreaClaims, view: View): FlyingArea {
+export function flyingAreaFor(calls: AreaClaims, view: WindowView): FlyingArea {
   const words = lastWordsInWindow(calls, view)
   if (words) return { ...WHOLE_WINDOW, ...words }
   const { people } = calls

@@ -8,7 +8,7 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
 import type { WaterEffects } from '@/components/effects/koi/shared/water-effects'
-import type { View } from '@/components/effects/koi/shared/window-view'
+import type { WindowView } from '@/components/effects/koi/shared/window-view'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
 import type { River } from '@/components/effects/koi/water/river'
 import { Appetite } from './appetite'
@@ -60,7 +60,7 @@ export class Meal {
 
   /** It sinks slowly. In the water the river takes it along as well. */
   drift(
-    view: View,
+    view: WindowView,
     {
       river,
       isFlying,
