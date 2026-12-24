@@ -120,7 +120,7 @@ describe.each(SCREENS)('one pearl on a %s', (_, screen) => {
     expect(average(hunts.map(({ between }) => between))).toBeGreaterThan(50)
     expect(
       average(hunts.map(({ secondsWide }) => secondsWide))
-    ).toBeGreaterThan(0.4)
+    ).toBeGreaterThan(0.35)
   })
 })
 

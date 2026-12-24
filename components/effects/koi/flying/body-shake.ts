@@ -12,11 +12,14 @@ export const FASTEST_SHAKE = FAR * BEATS_PER_SECOND * Math.PI * 2
 export class BodyShake {
   private age = Number.POSITIVE_INFINITY
   private strength = 0
+  private wasWanted = false
 
-  start() {
-    if (this.isOn) return
-    this.age = 0
-    this.strength = 1
+  want(isWanted: boolean) {
+    if (isWanted && !this.wasWanted) {
+      this.age = 0
+      this.strength = 1
+    }
+    this.wasWanted = isWanted
   }
 
   get isOn(): boolean {

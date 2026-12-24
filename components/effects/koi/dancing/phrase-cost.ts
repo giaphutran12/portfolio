@@ -5,37 +5,54 @@ import { lengthOf, type Phrase, type PhraseWish } from './phrase'
 import { DANCE_TURN, type LaidStroke, TOP_SPEED } from './strokes'
 
 const PASSES_THE_KING_AT = 0.5
-const COMES_TO_THE_KING_AT = 0.4
+const SLOW_AT = 0.4
 const LEAST_SPOTS = 6
+const LONGEST_STRETCH_BODIES = 0.4
 const COSTS = {
   outside: 60,
   rude: 30,
   overWords: 2,
   sameSide: 11,
-  turning: 14,
+  turning: 28,
+  turningRoundWords: 14,
   lead: 0.15,
 } as const
+
+interface Mood {
+  emptySpace: EmptySpace
+  sidePull: number
+  overKingPx: number
+}
 
 export function costOf(
   phrase: Phrase,
   wish: PhraseWish,
-  { emptySpace, sidePull }: { emptySpace: EmptySpace; sidePull: number }
+  { emptySpace, sidePull, overKingPx }: Mood
 ): number {
   const { move, strokes } = phrase
   const { ground, flight } = wish
   const spots = strokes.flatMap((stroke) => stroke.spots)
-  if (spots.length < LEAST_SPOTS) return Number.POSITIVE_INFINITY
+  if (spots.length < LEAST_SPOTS || hidesHisShow(strokes, ground)) {
+    return Number.POSITIVE_INFINITY
+  }
+  const turningCost = ground.words ? COSTS.turningRoundWords : COSTS.turning
   const middle = average(spots.map(({ x }) => x)) - ground.centre.x
   const leadPx = move.startAt ? lengthOf(flight, strokes[0]?.spots ?? []) : 0
   return (
     COSTS.outside * outsideShare(strokes, spots, ground) +
-    COSTS.rude * rudeSpots(phrase, wish) +
+    COSTS.rude * rudeSpots(phrase, wish, overKingPx) +
     COSTS.overWords * emptySpace.costAlong(spots) +
     COSTS.sameSide * (middle / ground.one) * sidePull +
-    COSTS.turning * turningShare(strokes) +
+    turningCost * turningShare(strokes) +
     COSTS.lead * (leadPx / ground.one)
   )
 }
+
+const hidesHisShow = (strokes: readonly LaidStroke[], ground: DanceGround) =>
+  strokes
+    .filter(({ isShow }) => isShow)
+    .flatMap(({ spots }) => spots)
+    .some((spot) => ground.hidesTheHead(spot))
 
 const average = (values: readonly number[]) =>
   values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length)
@@ -69,10 +86,12 @@ function pastTheEnd(strokes: readonly LaidStroke[], farPx: number): Point {
 
 function rudeSpots(
   { strokes }: Phrase,
-  { ground, flight }: PhraseWish
+  { ground, flight }: PhraseWish,
+  overKingPx: number
 ): number {
+  const mostPx = flight.animalBody.length * LONGEST_STRETCH_BODIES
   const spots = strokes.flatMap((stroke) => stroke.spots)
-  const slowOrBent = strokes.filter(
+  const tooSlow = strokes.filter(
     (stroke, i) =>
       !passesTheKingFast(
         stroke,
@@ -80,32 +99,50 @@ function rudeSpots(
         ground
       )
   )
-  const turnsPx = turnsWithinPx(strokes)
-  const ends = [0, turnsPx / 2, turnsPx].map((px) => pastTheEnd(strokes, px))
-  const nearTheKing = [...slowOrBent.flatMap((stroke) => stroke.spots), ...ends]
+  const nearTheKing = tooSlow.flatMap((stroke) => stroke.spots)
   return (
     nearTheKing.filter((spot) => ground.isOverTheKing(spot)).length +
     spots.filter((spot) => ground.isUnderTheHeader(spot)).length +
-    spots.filter((spot) => ground.outsidePx(spot) > ground.one).length +
-    unseenShow(strokes, ground)
+    spotsPastStretch(spots, mostPx, (spot) => ground.outsidePx(spot) > 0) +
+    spotsPastStretch(
+      spots,
+      mostPx,
+      (spot) => ground.isOverTheKing(spot),
+      overKingPx
+    ) +
+    slowUnseen(strokes, ground)
   )
 }
 
 function passesTheKingFast(
-  { isStraight, speedPx }: LaidStroke,
+  { speedPx }: LaidStroke,
   comesAtPx: number,
   { one }: DanceGround
 ): boolean {
   const topPx = TOP_SPEED * one
-  return (
-    isStraight &&
-    speedPx > PASSES_THE_KING_AT * topPx &&
-    comesAtPx > COMES_TO_THE_KING_AT * topPx
-  )
+  return speedPx > PASSES_THE_KING_AT * topPx && comesAtPx > SLOW_AT * topPx
 }
 
-const unseenShow = (strokes: readonly LaidStroke[], ground: DanceGround) =>
+function spotsPastStretch(
+  spots: readonly Point[],
+  mostPx: number,
+  isIn: (spot: Point) => boolean,
+  behindPx = 0
+): number {
+  let stretchPx = behindPx
+  let last = spots[0]
+  let count = 0
+  for (const spot of spots) {
+    const stepPx = last ? Math.hypot(spot.x - last.x, spot.y - last.y) : 0
+    stretchPx = isIn(spot) ? stretchPx + stepPx : 0
+    if (stretchPx > mostPx) count++
+    last = spot
+  }
+  return count
+}
+
+const slowUnseen = (strokes: readonly LaidStroke[], ground: DanceGround) =>
   strokes
-    .filter(({ gesture }) => gesture === 'shake' || gesture === 'stare')
+    .filter(({ speedPx }) => speedPx < SLOW_AT * TOP_SPEED * ground.one)
     .flatMap(({ spots }) => spots)
     .filter((spot) => ground.outsidePx(spot) > 0).length

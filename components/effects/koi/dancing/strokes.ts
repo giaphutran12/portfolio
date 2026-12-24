@@ -30,6 +30,7 @@ export type Stroke = Way & {
   speed: Range
   rolls?: Range
   gesture?: Gesture
+  isShow?: boolean
 }
 
 export interface LaidStroke {
@@ -40,6 +41,7 @@ export interface LaidStroke {
   rolls: number
   isStraight: boolean
   isGentle: boolean
+  isShow: boolean
   gesture?: Gesture | undefined
 }
 
@@ -80,7 +82,7 @@ function layStroke(
 ): LaidStroke {
   const { dice, tightestPx, speedPx: arrivesAtPx } = hand
   const least = Math.max(tightestPx, arrivesAtPx / DANCE_TURN)
-  const { rolls, gesture, speed } = stroke
+  const { rolls, gesture, speed, isShow = false } = stroke
   const { one, flat } = ground
   const turn = turnOf(stroke, from, hand)
   const radiusPx =
@@ -101,6 +103,7 @@ function layStroke(
     rolls: rolls ? Math.floor(Math.min(drawnFrom(rolls, dice), mostRolls)) : 0,
     isStraight: turn === 0,
     isGentle: speedPx / radiusPx < GENTLE_TURN,
+    isShow,
     gesture,
   }
 }
@@ -114,7 +117,7 @@ function turnOf(stroke: Stroke, { heading }: Pose, { side, dice }: Hand) {
 }
 
 function aheadPx(
-  stroke: { ahead: Range } | { untilEdge: Range },
+  stroke: Stroke & ({ ahead: Range } | { untilEdge: Range }),
   from: Pose,
   ground: DanceGround,
   dice: Dice
@@ -122,7 +125,7 @@ function aheadPx(
   const edgePx = ground.edgeAheadPx(from)
   if ('ahead' in stroke) {
     const wishPx = drawnFrom(stroke.ahead, dice) * ground.one
-    if (ground.words) return wishPx
+    if (ground.words || stroke.isShow) return wishPx
     return Math.min(wishPx, Math.max(0, edgePx - ROOM_TO_TURN * ground.one))
   }
   return Math.max(0, edgePx - drawnFrom(stroke.untilEdge, dice) * ground.one)

@@ -33,7 +33,7 @@ const canTurnSuddenly = (flow: Flow) => flow.isFast()
 const canGlide = (flow: Flow) => !flow.isRested()
 const canSkim = (flow: Flow) => flow.isFast() || flow.isHigh()
 const canSpring = (flow: Flow) => flow.isRested()
-const canShake = (flow: Flow) => flow.isInTheWindow() && flow.isTired()
+const canShake = (flow: Flow) => flow.isInTheWindow() && !flow.isRested()
 const canFreeze = (flow: Flow) => flow.isInTheWindow() && flow.isTired()
 const canWhip = (flow: Flow) => !(flow.isSlow() || flow.isTired())
 const canChase = (flow: Flow) => flow.isInTheWindow() && flow.isRested()
@@ -69,9 +69,9 @@ export const MOVES: readonly Move[] = [
     effort: 0.2,
     canStart: canPlay,
     strokes: [
-      { turn: [0.3, 0.9], radius: [1.1, 1.6], speed: QUICK, rolls: [1, 2] },
-      { turn: [-1.6, -0.7], radius: [1.1, 1.6], speed: QUICK, rolls: [1, 2] },
-      { ahead: [0.6, 1.3], speed: EASY },
+      { ahead: [0.9, 1.5], speed: QUICK, rolls: [1, 2] },
+      { turn: [-1, -0.5], radius: [1.2, 1.7], speed: QUICK, rolls: [1, 2] },
+      { ahead: [0.3, 0.8], speed: EASY },
     ],
   },
   {
@@ -178,8 +178,8 @@ export const MOVES: readonly Move[] = [
     effort: 0.4,
     canStart: canSpring,
     strokes: [
-      { turn: [0.7 * HALF, HALF], radius: [0.6, 0.75], speed: EASY },
-      { turn: [1.2 * HALF, 1.8 * HALF], radius: [0.36, 0.44], speed: LAZY },
+      { turn: [0.4 * HALF, 0.7 * HALF], radius: [0.6, 0.75], speed: EASY },
+      { turn: [0.9 * HALF, 1.4 * HALF], radius: [0.36, 0.44], speed: EASY },
       { ahead: [1.8, 3.2], speed: DASH },
     ],
   },
@@ -188,9 +188,14 @@ export const MOVES: readonly Move[] = [
     effort: 0.1,
     canStart: canShake,
     strokes: [
-      { climb: [-0.3, 0.3], radius: [0.6, 1], speed: EASY },
-      { ahead: [0.3, 0.6], speed: LAZY },
-      { ahead: [0.5, 0.65], speed: CREEP, gesture: 'shake' },
+      { climb: [-0.5, 0.5], radius: [0.5, 0.8], speed: EASY },
+      { ahead: [0.15, 0.35], speed: LAZY },
+      {
+        ahead: [0.77, 0.87],
+        speed: [0.08, 0.1],
+        gesture: 'shake',
+        isShow: true,
+      },
       { ahead: [0.8, 1.6], speed: QUICK },
     ],
   },
@@ -200,8 +205,8 @@ export const MOVES: readonly Move[] = [
     canStart: canFreeze,
     strokes: [
       { climb: [-0.2, 0.3], radius: [0.6, 1], speed: EASY },
-      { ahead: [0.3, 0.6], speed: LAZY, gesture: 'stare' },
-      { ahead: [0.07, 0.11], speed: FROZEN, gesture: 'stare' },
+      { ahead: [0.3, 0.6], speed: LAZY, gesture: 'stare', isShow: true },
+      { ahead: [0.07, 0.11], speed: FROZEN, gesture: 'stare', isShow: true },
       { ahead: [1.6, 3], speed: DASH },
     ],
   },
@@ -220,7 +225,12 @@ export const MOVES: readonly Move[] = [
     effort: 0.35,
     canStart: canChase,
     strokes: [
-      { turn: [2.6 * HALF, 3.6 * HALF], radius: [0.55, 0.68], speed: DASH },
+      {
+        turn: [2.6 * HALF, 3.6 * HALF],
+        radius: [0.48, 0.6],
+        speed: DASH,
+        isShow: true,
+      },
       { ahead: [1.4, 2.6], speed: DASH },
     ],
   },

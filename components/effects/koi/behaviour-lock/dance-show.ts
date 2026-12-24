@@ -4,6 +4,10 @@ import {
   type Point,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
+import {
+  HEADER_PX,
+  type WindowView,
+} from '@/components/effects/koi/shared/window-view'
 import { World } from '@/components/effects/koi/world/world'
 import { COMPUTER, PHONE, type Screen } from './page'
 
@@ -11,6 +15,7 @@ const TOP_PX = 40_000
 const SETTLES_SECONDS = 4
 const WINDOW_SECONDS = 12
 const TURNS = 1
+const AWAY_SECONDS = 0.5
 
 const HALF_WORDS = new Map<Screen, Point>([
   [COMPUTER, { x: 478, y: 60 }],
@@ -29,8 +34,9 @@ export interface RestShow {
   headOutShare: number
   longestGoneSeconds: number
   longestPassSeconds: number
-  bentOverKingShare: number
-  slowestOverKingPx: number
+  hiddenShowTicks: number
+  showOverKingTicks: number
+  entrances: string[]
 }
 
 export interface WordsShow {
@@ -77,7 +83,9 @@ export function openDance(screen: Screen, seed: number, place: Place) {
 export const tickAtRest = (world: World) => world.tick(TOP_PX)
 
 interface Dancer {
-  pilot: { dance: { name: string; phrase: { name: string } | null } }
+  pilot: {
+    dance: { name: string; phrase: { name: string; gesture?: string } | null }
+  }
 }
 
 const moveOf = (world: World): string =>
@@ -100,7 +108,7 @@ function fewestInAnyWindow<T>(
   return fewest
 }
 
-export function movesOf(world: World): () => string[] {
+function movesOf(world: World): () => string[] {
   const moves: string[] = []
   let last: unknown = null
   return () => {
@@ -108,6 +116,48 @@ export function movesOf(world: World): () => string[] {
     if (phrase && phrase !== last) moves.push(phrase.name)
     last = phrase
     return moves
+  }
+}
+
+const isShowing = (world: World): boolean => {
+  const { dance } = (world as unknown as Dancer).pilot
+  return dance.phrase?.gesture === 'stare' || world.flight.bodyShake.isOn
+}
+
+function isHeadHidden({ mainAnimal, view }: World): boolean {
+  const { head, unit } = mainAnimal.animalBody
+  const [x, y] = head.frame.at
+  const half = unit * 1.2
+  const isBelowTheHeader = y - half > view.top + HEADER_PX
+  const isAboveTheLowEdge = y + half < view.top + view.height
+  const isBetweenTheSides = x > half && x < view.width - half
+  return !(isBelowTheHeader && isAboveTheLowEdge && isBetweenTheSides)
+}
+
+function sideOf({ x, y }: Point, { width, height, top }: WindowView): string {
+  const down = y - top
+  const third = (at: number, whole: number) => Math.floor((3 * at) / whole)
+  const nearest = [
+    { far: x, name: `left ${third(down, height)}` },
+    { far: width - x, name: `right ${third(down, height)}` },
+    { far: down, name: `top ${third(x, width)}` },
+    { far: height - down, name: `bottom ${third(x, width)}` },
+  ].toSorted((a, b) => a.far - b.far)
+  return nearest[0]?.name ?? ''
+}
+
+const isIn = ({ x, y }: Point, { left, top, width, height }: Box) =>
+  x > left && x < left + width && y > top && y < top + height
+
+class Stretch {
+  ticks = 0
+  longestSeconds = 0
+  now = 0
+
+  note(isOn: boolean) {
+    this.now = isOn ? this.now + 1 : 0
+    if (isOn) this.ticks++
+    this.longestSeconds = Math.max(this.longestSeconds, this.now * TICK)
   }
 }
 
@@ -119,47 +169,49 @@ export function watchRest(
 ): RestShow {
   const world = openDance(screen, seed, place)
   const { flight, mainAnimal, view } = world
-  const king = place === 'in the last picture' ? kingIn(world, screen) : null
-  const isIn = ({ x, y }: Point, { left, top, width, height }: Box) =>
-    x > left && x < left + width && y > top && y < top + height
+  const king = kingIn(world, screen)
+  const hasKing = place === 'in the last picture'
   const window = { left: 0, top: view.top, ...screen }
   const noteMove = movesOf(world)
-  const seen = { turning: 0, left: 0, headOut: 0, overKing: 0, bent: 0 }
-  const longest = { gone: 0, pass: 0 }
-  let slowestOverKingPx = Number.POSITIVE_INFINITY
-  let gone = 0
-  let pass = 0
-  let { heading } = flight
+  const turning = new Stretch()
+  const onTheLeft = new Stretch()
+  const headOut = new Stretch()
+  const gone = new Stretch()
+  const overKing = new Stretch()
+  const hiddenShow = new Stretch()
+  const showOverKing = new Stretch()
+  const entrances: string[] = []
   const ticks = Math.round(seconds / TICK)
+  let { heading } = flight
   for (let i = 0; i < ticks; i++) {
     tickAtRest(world)
     noteMove()
     const isTurning =
       Math.abs(turnBetween(heading, flight.heading)) / TICK > TURNS
     heading = flight.heading
-    if (isTurning) seen.turning++
-    if (flight.x < screen.width / 2) seen.left++
-    if (!isIn(flight, window)) seen.headOut++
-    const isGone = !mainAnimal.animalBody.spine.some((at) => isIn(at, window))
-    gone = isGone ? gone + TICK : 0
-    longest.gone = Math.max(longest.gone, gone)
-    const isOverKing = king !== null && isIn(flight, king)
-    pass = isOverKing ? pass + TICK : 0
-    longest.pass = Math.max(longest.pass, pass)
-    if (!isOverKing) continue
-    seen.overKing++
-    if (isTurning) seen.bent++
-    slowestOverKingPx = Math.min(slowestOverKingPx, flight.speed)
+    const isOverKing = hasKing && isIn(flight, king)
+    turning.note(isTurning)
+    onTheLeft.note(flight.x < screen.width / 2)
+    const isOut = !isIn(flight, window)
+    if (!isOut && headOut.now * TICK >= AWAY_SECONDS) {
+      entrances.push(sideOf(flight, view))
+    }
+    headOut.note(isOut)
+    gone.note(!mainAnimal.animalBody.spine.some((at) => isIn(at, window)))
+    overKing.note(isOverKing)
+    hiddenShow.note(isShowing(world) && isHeadHidden(world))
+    showOverKing.note(isShowing(world) && isOverKing)
   }
   return {
     moves: noteMove(),
-    turningShare: seen.turning / ticks,
-    leftShare: seen.left / ticks,
-    headOutShare: seen.headOut / ticks,
-    longestGoneSeconds: longest.gone,
-    longestPassSeconds: longest.pass,
-    bentOverKingShare: seen.bent / Math.max(1, seen.overKing),
-    slowestOverKingPx,
+    turningShare: turning.ticks / ticks,
+    leftShare: onTheLeft.ticks / ticks,
+    headOutShare: headOut.ticks / ticks,
+    longestGoneSeconds: gone.longestSeconds,
+    longestPassSeconds: overKing.longestSeconds,
+    hiddenShowTicks: hiddenShow.ticks,
+    showOverKingTicks: showOverKing.ticks,
+    entrances,
   }
 }
 

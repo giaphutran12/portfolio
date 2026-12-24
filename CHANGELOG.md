@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- The dragon no longer works through a list of moves: what he does next follows from his speed, his room and his energy, every visit is different, and he has ten new moves, from a corkscrew to shaking himself like a wet dog.
 - Food calls the dragon at once, even out of his dance: he whips round and rushes in faster than he cruises, both jaws wide open. Every pearl gets its own hop, and the last of a series is a long feast.
 - The koi grows with every bite, up to 1.6 times, and a well-fed koi becomes a bigger dragon.
 - When the page moves, a koi that hangs at the border turns against the water by itself.

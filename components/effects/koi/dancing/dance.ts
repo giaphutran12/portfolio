@@ -6,7 +6,7 @@ import type { Dice } from '@/components/effects/koi/shared/random'
 import { DanceGround, type Floor } from './dance-ground'
 import { MOVES, MOVES_ROUND_WORDS, type Move } from './dance-moves'
 import { Flow } from './flow'
-import { type Phrase, type PhraseWish, phraseOf } from './phrase'
+import { entranceOf, type Phrase, type PhraseWish, phraseOf } from './phrase'
 import { costOf } from './phrase-cost'
 import { PhraseUnderWay } from './phrase-under-way'
 import { DANCE_TURN } from './strokes'
@@ -24,6 +24,7 @@ const SPEEDS_UP = 3
 interface Priced {
   phrase: Phrase
   cost: number
+  entrance: string | null
 }
 
 export class Dance {
@@ -60,7 +61,7 @@ export class Dance {
     most = Number.POSITIVE_INFINITY
   ) {
     this.noticeTheWords(floor)
-    this.flow.live(seconds, flight, floor.view)
+    this.flow.live(seconds, flight, floor)
     if (!this.phrase || this.phrase.isOver(flight.speed * seconds)) {
       this.phrase = this.nextPhrase(flight, floor)
       flight.startPath()
@@ -76,7 +77,7 @@ export class Dance {
     most: number
   ) {
     const { gesture, path } = phrase
-    if (gesture === 'shake') flight.bodyShake.start()
+    flight.bodyShake.want(gesture === 'shake')
     const planned = phrase.speedPx * this.fallAt(flight, floor)
     const isBraking = planned < flight.speed && planned < most
     const share = flight.follow(seconds, path, {
@@ -129,7 +130,7 @@ export class Dance {
     const isWise = felt && felt.cost < UNWISE
     const best = isWise ? felt : this.bestOf(isNew, wish, floor)
     if (!best) throw new Error('no move is left to choose from')
-    flow.remember(best.phrase.move)
+    flow.remember(best.phrase.move, best.entrance)
     return new PhraseUnderWay(best.phrase, flight)
   }
 
@@ -139,14 +140,22 @@ export class Dance {
     { emptySpace }: Floor
   ): Priced | null {
     const { dice, flow } = this
-    const { sidePull } = flow
+    const { sidePull, overKingPx } = flow
     let best: Priced | null = null
     for (const move of moves) {
       const whim = dice() * WHIM + flow.howLatelyDid(move) * BORES
       for (let way = 0; way < WAYS_TO_TRY; way++) {
         const phrase = phraseOf(move, wish)
-        const cost = whim + costOf(phrase, wish, { emptySpace, sidePull })
-        if (!best || cost < best.cost) best = { phrase, cost }
+        const entrance = entranceOf(phrase, wish)
+        const cost =
+          whim +
+          flow.howLatelyCameBy(entrance) * BORES +
+          costOf(phrase, wish, {
+            emptySpace,
+            sidePull,
+            overKingPx,
+          })
+        if (!best || cost < best.cost) best = { phrase, cost, entrance }
       }
     }
     return best

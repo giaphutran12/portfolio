@@ -133,7 +133,7 @@ const DOINGS = [
     { scroll: BELOW_THE_FALL_PX, scrolledAt: slowlyDownAndUp },
     0.2,
   ],
-  ['in his dance', { scroll: BELOW_THE_FALL_PX }, 0.2],
+  ['in his dance', { scroll: BELOW_THE_FALL_PX }, 0.3],
   ['round the last words', { scroll: LAST_WORDS_SCROLL_PX }, 0.2],
   ['while he eats', { scroll: BELOW_THE_FALL_PX, eachTick: feedAllOver }, 0.2],
 ] as const

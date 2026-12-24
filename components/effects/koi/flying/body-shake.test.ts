@@ -6,7 +6,7 @@ const PLACES = [0, 0.25, 0.5, 0.75, 1]
 
 function firstMoves(shake: BodyShake): number[] {
   const first = PLACES.map(() => Number.POSITIVE_INFINITY)
-  shake.start()
+  shake.want(true)
   for (let time = 0; shake.isOn; time += TICK) {
     shake.step(TICK)
     for (const [i, place] of PLACES.entries()) {
@@ -25,7 +25,7 @@ test('a shake starts at the head and runs to the tail', () => {
 
 test('it swings to both sides, no faster than it says, and ends still', () => {
   const shake = new BodyShake()
-  shake.start()
+  shake.want(true)
   const swings: number[] = []
   while (shake.isOn) {
     shake.step(TICK)

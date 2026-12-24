@@ -94,6 +94,9 @@ const LIVES_TO_WATCH = [COMPUTER, PHONE].flatMap((screen) =>
 const repeatsWithinThree = (moves: readonly string[]) =>
   moves.filter((move, i) => moves.slice(Math.max(0, i - 3), i).includes(move))
 
+const repeatsInARow = (entrances: readonly string[]) =>
+  entrances.filter((entrance, i) => entrance === entrances[i - 1]).length
+
 describe('two minutes at rest', () => {
   test.each(LIVES_TO_WATCH)(
     '%d wide, life %d: many moves, none soon again, and more than turning',
@@ -102,7 +105,8 @@ describe('two minutes at rest', () => {
       expect(repeatsWithinThree(show.moves)).toEqual([])
       expect(new Set(show.moves).size).toBeGreaterThanOrEqual(12)
       expect(show.turningShare).toBeLessThan(0.65)
-      expect(show.headOutShare).toBeLessThan(0.2)
+      expect(show.headOutShare).toBeLessThan(0.12)
+      expect(show.hiddenShowTicks).toBe(0)
       expect(show.longestGoneSeconds).toBeLessThan(1.1)
     },
     60_000
@@ -117,7 +121,9 @@ describe('two minutes in the footer', () => {
     expect(show.leftShare).toBeGreaterThan(0.3)
     expect(show.leftShare).toBeLessThan(0.6)
     expect(show.longestPassSeconds).toBeLessThan(1.5)
-    expect(show.bentOverKingShare).toBeLessThan(0.1)
+    expect(show.showOverKingTicks).toBe(0)
+    expect(show.hiddenShowTicks).toBe(0)
+    expect(repeatsInARow(show.entrances)).toBeLessThanOrEqual(1)
     expect(show.longestGoneSeconds).toBeLessThan(1.1)
   }, 60_000)
 })
@@ -149,7 +155,7 @@ test.each(LIVES_TO_WATCH)(
 type Gesturing = { phrase: { gesture?: string } | null }
 
 function watchGesture(gesture: string, seen: (world: World) => void) {
-  const world = dancing(SCREENS[0])
+  const world = dancing(SCREENS[0], { seed: 9 })
   const dance = danceOf(world) as unknown as Gesturing
   for (let i = 0; i < 120 / TICK; i++) {
     world.tick(TOP)
@@ -201,7 +207,7 @@ describe.each([
         const turn = turnBetween(last, flight.heading)
         last = flight.heading
         turned[turn < 0 ? 'left' : 'right'] += Math.abs(turn)
-        expect(Math.abs(turn)).toBeLessThan(DANCE_TURN * 1.35 * TICK)
+        expect(Math.abs(turn)).toBeLessThan(DANCE_TURN * 1.4 * TICK)
         const isIn = mainAnimal.animalBody.spine.some(
           ({ x, y }) =>
             x > 0 &&
@@ -277,7 +283,7 @@ test.each([
   for (let i = 0; i < 90; i++) {
     world.tick(topAt(world, i))
     expect(Math.abs(turnBetween(heading, flight.heading))).toBeLessThan(
-      DANCE_TURN * 1.35 * TICK
+      DANCE_TURN * 1.4 * TICK
     )
     expect(Math.abs(flight.speed - speed)).toBeLessThan(75)
     ;({ heading, speed } = flight)

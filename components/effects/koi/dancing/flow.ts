@@ -1,31 +1,46 @@
 import type { Flight } from '@/components/effects/koi/flying/flight'
+import { peopleBeside } from '@/components/effects/koi/flying/flying-area'
 import { easeToward } from '@/components/effects/koi/shared/easing'
 import { clamp } from '@/components/effects/koi/shared/numbers'
-import type { WindowView } from '@/components/effects/koi/shared/window-view'
-import type { DanceGround } from './dance-ground'
+import { type DanceGround, type Floor, isOver } from './dance-ground'
 import { GENTLE_TURN, TOP_SPEED } from './strokes'
 
 const NEVER_AGAIN_WITHIN = 3
 const FORGETS_AFTER = 16
 const TIRED = 0.18
 const RESTED = 0.4
-const FRESH = 0.9
 const RESTS_PER_SECOND = 0.33
 const SLOW = 0.25
 const FAST = 0.45
 const ROOM = 1.2
 const REMEMBERS_SECONDS = 5
 
+interface Feat {
+  name: string
+  effort: number
+}
+
+function howLately(name: string, lately: readonly string[]): number {
+  const ago = lately.indexOf(name)
+  return ago < 0 ? 0 : 1 - ago / FORGETS_AFTER
+}
+
 export class Flow {
   private energy = 0.6
   private lately: string[] = []
+  private entrances: string[] = []
   sidePull = 0
+  overKingPx = 0
   private speed = 0
   private edgeAhead = 0
   private outside = 0
   private height = 0
 
-  live(seconds: number, { x, turnSpeed }: Flight, { width }: WindowView) {
+  live(seconds: number, flight: Flight, floor: Floor) {
+    const { x, turnSpeed, speed } = flight
+    const { width } = floor.view
+    const isOverTheKing = isOver(flight, peopleBeside(floor, floor.view))
+    this.overKingPx = isOverTheKing ? this.overKingPx + speed * seconds : 0
     if (Math.abs(turnSpeed) < GENTLE_TURN) this.gain(seconds * RESTS_PER_SECOND)
     this.sidePull = easeToward(
       this.sidePull,
@@ -43,9 +58,11 @@ export class Flow {
     this.height = centre.y - flight.y
   }
 
-  remember({ name, effort }: { name: string; effort: number }) {
+  remember({ name, effort }: Feat, entrance: string | null) {
     this.gain(-effort)
     this.lately = [name, ...this.lately].slice(0, FORGETS_AFTER)
+    if (!entrance) return
+    this.entrances = [entrance, ...this.entrances].slice(0, FORGETS_AFTER)
   }
 
   didLately({ name }: { name: string }): boolean {
@@ -53,8 +70,11 @@ export class Flow {
   }
 
   howLatelyDid({ name }: { name: string }): number {
-    const ago = this.lately.indexOf(name)
-    return ago < 0 ? 0 : 1 - ago / FORGETS_AFTER
+    return howLately(name, this.lately)
+  }
+
+  howLatelyCameBy(entrance: string | null): number {
+    return entrance ? howLately(entrance, this.entrances) : 0
   }
 
   isTired(): boolean {
@@ -63,10 +83,6 @@ export class Flow {
 
   isRested(): boolean {
     return this.energy > RESTED
-  }
-
-  isFresh(): boolean {
-    return this.energy > FRESH
   }
 
   isSlow(): boolean {

@@ -99,3 +99,8 @@ export function lengthOf(from: Point, spots: readonly Point[]): number {
   }
   return sum
 }
+
+export const entranceOf = (
+  { strokes }: Phrase,
+  { ground, flight }: PhraseWish
+) => ground.entranceOf([flight, ...strokes.flatMap(({ spots }) => spots)])

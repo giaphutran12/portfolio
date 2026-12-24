@@ -24,6 +24,13 @@ export interface Floor extends AreaClaims {
   gaze: Point | null
 }
 
+interface Edges {
+  left: number
+  right: number
+  top: number
+  low: number
+}
+
 export class DanceGround {
   readonly one: number
   readonly centre: Point
@@ -31,10 +38,8 @@ export class DanceGround {
   readonly king: Box | null
   readonly flat: number = 1
   readonly isTall: boolean
-  private readonly left: number
-  private readonly right: number
-  private readonly top: number
-  private readonly low: number
+  private readonly edges: Edges
+  private readonly inSight: Edges
 
   constructor(floor: Floor, flight: Flight) {
     const { view } = floor
@@ -47,42 +52,94 @@ export class DanceGround {
     this.one = Math.min(wide, high) / 2
     this.isTall = high > wide
     this.centre = { x: view.width * area.x, y: view.top + view.height * middle }
-    this.left = this.centre.x - wide / 2
-    this.right = this.centre.x + wide / 2
-    this.top = this.centre.y - high / 2
-    this.low = this.centre.y + high / 2
+    this.inSight = edgesInSight(view, flight.animalBody.unit * HEAD_UNITS)
+    this.edges =
+      area === WHOLE_WINDOW ? this.inSight : edgesOf(this.centre, wide, high)
     if (!this.words) return
     const { flat, lower } = lapBelowTheHeader(this.one, middle, view, flight)
     this.flat = flat
     this.centre.y += lower
-    this.top = view.top + HEADER_PX + flight.animalBody.unit * HEAD_UNITS
-    this.low = view.top + view.height
+    this.edges.top = this.inSight.top
+    this.edges.low = view.top + view.height
   }
 
-  outsidePx({ x, y }: Point): number {
-    const across = Math.max(this.left - x, x - this.right, 0)
-    const down = Math.max(this.top - y, y - this.low, 0)
-    return Math.hypot(across, down)
+  outsidePx(spot: Point): number {
+    return pxOutside(spot, this.edges)
+  }
+
+  hidesTheHead(spot: Point): boolean {
+    return pxOutside(spot, this.inSight) > 0
   }
 
   isUnderTheHeader({ y }: Point): boolean {
-    return this.words !== null && y < this.top
+    return this.words !== null && y < this.edges.top
   }
 
-  isOverTheKing({ x, y }: Point): boolean {
-    const { king } = this
-    if (!king) return false
-    const isBeside = x > king.left && x < king.left + king.width
-    return isBeside && y > king.top && y < king.top + king.height
+  isOverTheKing(spot: Point): boolean {
+    return isOver(spot, this.king)
+  }
+
+  entranceOf(spots: readonly Point[]): string | null {
+    const { edges, inSight } = this
+    if (edges !== inSight) return null
+    const into = spots.findIndex(
+      (spot, i) => this.outsidePx(spot) === 0 && this.isOutside(spots[i - 1])
+    )
+    const from = spots[into - 1]
+    if (!from) return null
+    const across = placeAlong(from.x, edges.left, edges.right)
+    const down = placeAlong(from.y, edges.top, edges.low)
+    return `${across} ${down}`
+  }
+
+  private isOutside(spot: Point | undefined): boolean {
+    return spot !== undefined && this.outsidePx(spot) > 0
   }
 
   edgeAheadPx({ x, y, heading }: Pose): number {
     const across = Math.cos(heading)
     const down = Math.sin(heading)
-    const toSide = ((across > 0 ? this.right : this.left) - x) / across
-    const toEnd = ((down > 0 ? this.low : this.top) - y) / down
+    const toSide =
+      ((across > 0 ? this.edges.right : this.edges.left) - x) / across
+    const toEnd = ((down > 0 ? this.edges.low : this.edges.top) - y) / down
     return Math.max(0, Math.min(toSide || 0, toEnd || 0))
   }
+}
+
+function placeAlong(at: number, from: number, to: number): string {
+  if (at < from) return 'before'
+  if (at > to) return 'after'
+  return `third ${Math.floor((3 * (at - from)) / (to - from))}`
+}
+
+export function isOver({ x, y }: Point, box: Box | null): boolean {
+  if (!box) return false
+  const isBeside = x > box.left && x < box.left + box.width
+  return isBeside && y > box.top && y < box.top + box.height
+}
+
+const edgesInSight = (
+  { width, height, top }: WindowView,
+  headPx: number
+): Edges => ({
+  left: headPx,
+  right: width - headPx,
+  top: top + HEADER_PX + headPx,
+  low: top + height - headPx,
+})
+
+const edgesOf = ({ x, y }: Point, wide: number, high: number): Edges => ({
+  left: x - wide / 2,
+  right: x + wide / 2,
+  top: y - high / 2,
+  low: y + high / 2,
+})
+
+function pxOutside({ x, y }: Point, { left, right, top, low }: Edges): number {
+  return Math.hypot(
+    Math.max(left - x, x - right, 0),
+    Math.max(top - y, y - low, 0)
+  )
 }
 
 function lapBelowTheHeader(
