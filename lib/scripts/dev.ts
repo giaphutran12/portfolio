@@ -1,3 +1,5 @@
+export {}
+
 const bun = process.execPath
 const env = { ...process.env, FORCE_COLOR: '1' }
 const { stdout, stderr } = { stdout: 'inherit', stderr: 'inherit' } as const
