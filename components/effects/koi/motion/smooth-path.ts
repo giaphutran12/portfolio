@@ -6,20 +6,16 @@ import {
 import type { Vec } from '@/components/effects/koi/shared/vectors'
 
 const STEPS = 26
-/** Pixels between two places, and how often a tight turn is opened. */
-const GAP = 8
-const ROUNDS = 90
 
 /**
  * A designed path for the head: a smooth curve through a few spots, walked by
- * distance so the speed stays in the hands of the flyer. With `least` no turn is
- * tighter than that many pixels.
+ * distance so the speed stays in the hands of the flyer.
  */
 export class SmoothPath {
   private spots: Vec[] = []
   private far: number[] = [0]
 
-  constructor(through: readonly Vec[], least = 0) {
+  constructor(through: readonly Vec[]) {
     for (let i = 0; i < through.length - 1; i++) {
       const b = through[i]
       const c = through[i + 1]
@@ -33,7 +29,6 @@ export class SmoothPath {
     const last = through.at(-1)
     if (last) this.spots.push(last)
     this.measure()
-    if (least > 0) this.widen(least)
   }
 
   /** The whole path moves along with the window. */
@@ -52,36 +47,6 @@ export class SmoothPath {
           Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
       )
     }
-  }
-
-  /** Opens every turn that is tighter than `least`, but keeps both ends. */
-  private widen(least: number) {
-    const count = Math.ceil(this.length / GAP)
-    const spots = Array.from({ length: count + 1 }, (_, i) =>
-      this.at((i / count) * this.length)
-    )
-    const reach = Math.max(2, Math.round((least * 0.5) / GAP))
-    for (let round = 0; round < ROUNDS; round++) {
-      for (let i = reach; i < spots.length - reach; i++) {
-        const a = spots[i - reach]
-        const b = spots[i]
-        const c = spots[i + reach]
-        if (!(a && b && c)) continue
-        const first = Math.atan2(b[1] - a[1], b[0] - a[0])
-        const second = Math.atan2(c[1] - b[1], c[0] - b[0])
-        const turn = Math.abs(turnBetween(first, second))
-        const need = clamp((turn * least) / (reach * GAP) - 1)
-        if (need <= 0) continue
-        const by = need * 0.5
-        spots[i] = [
-          mix(b[0], (a[0] + c[0]) / 2, by),
-          mix(b[1], (a[1] + c[1]) / 2, by),
-          b[2],
-        ]
-      }
-    }
-    this.spots = spots
-    this.measure()
   }
 
   get length() {
