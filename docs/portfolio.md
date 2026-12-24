@@ -204,6 +204,8 @@ All sizes are in pixels of a sheet 2688 by 1520.
   After a change run `bun lib/scripts/beast/bake.ts`. It writes
   `public/pond/dragon-head.bin` and `dragon-leg.bin`, 326 KB together. Every
   corner of the head also has a home on the head of the koi, so it grows out of it.
+  The head is hollow and open where the neck was cut off. From below we see its far
+  wall, which `HEAD_FRAGMENT` paints as skin (`isInside`). No test sees that: look at him rolled over.
   `lib/scripts/beast/bake.test.ts` bakes them again and compares them with the committed files.
 - `falling/fall-scene.test.ts` checks 200 steps of the scroll: one spine without gaps, length
   only by growth, the body on the path of the head, no bend tighter than 1.2 body
