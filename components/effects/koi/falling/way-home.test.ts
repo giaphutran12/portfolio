@@ -23,7 +23,7 @@ const BODY = { home: 1, scene: 0.85 } as const
 
 /** The sharpest turn of the body within three of its own widths, in degrees. */
 function sharpest(
-  { spine, halfAt }: Pick<AnimalBody, 'line' | 'halfAt'>,
+  { spine, halfAt }: Pick<AnimalBody, 'spine' | 'halfAt'>,
   body: number
 ): number {
   const far = [0]
