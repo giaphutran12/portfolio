@@ -23,7 +23,7 @@ import {
 } from '@/components/effects/koi/shared/numbers'
 import { makeDice, Wander } from '@/components/effects/koi/shared/random'
 import type { Vec3 } from '@/components/effects/koi/shared/vectors'
-import { heightOver } from './body-crossing'
+import { BodyCrossing, heightOver } from './body-crossing'
 import { bendLead, DragonHead } from './dragon-head'
 import { FlownTrack, STRIDE_PX, type TrackPoint } from './flown-track'
 
@@ -35,8 +35,6 @@ const FASTEST_ROLL = 2.2
 const UPRIGHT = 1.42
 /** In a dive the page flies past, and it may turn as quickly as this. */
 export const DIVE_TURN = 13
-/** The track of a dive is laid in pieces of so many pixels. */
-const FINE_PX = 12
 /** The body evens out what the head did over so many units, to either side. */
 const HEAVY = 3.4
 /** The tightest bend of a dive, in half widths of its body. */
@@ -45,12 +43,6 @@ const DIVE_BEND = 5
 const WHIP = 1.2
 /** The neck takes up the difference between head and body over this share. */
 const NECK = 0.2
-/** Half the width of the head with its mouth open, in units of the body. */
-const HEAD = 0.9
-/** How firmly the head rises over its body, and how softly it comes down. */
-const RISE_PULL = 90
-const SINK_PULL = 5
-const HOME_PULL = 40
 const SECONDS_TO_FLY_FREELY = 2.6
 
 /** What a dive asks for in one tick. */
@@ -88,9 +80,7 @@ export class Flight {
   x = 0
   y = 0
   z = 0
-  /** How far it has risen, and how fast, to roll over its own body. */
-  private crossingHeight = 0
-  private crossingRiseSpeed = 0
+  private readonly crossing = new BodyCrossing()
   heading = 0
   turnSpeed = 0
   speed = 200
@@ -137,8 +127,7 @@ export class Flight {
     this.x = neck.x
     this.y = neck.y
     this.z = neck.z
-    this.crossingHeight = 0
-    this.crossingRiseSpeed = 0
+    this.crossing.begin()
     this.heading = heading ?? Math.atan2(neck.y - second.y, neck.x - second.x)
     this.turnSpeed = 0
     this.speed = speed
@@ -207,7 +196,7 @@ export class Flight {
     this.diveBlend = easeToward(this.diveBlend, stretch, 14, seconds)
     this.tailWhip = easeToward(this.tailWhip, stretch, 3.5, seconds)
     /** In one tick it may fly 150 pixels, and the body wants a round bend. */
-    const parts = Math.ceil((this.speed * seconds) / FINE_PX)
+    const parts = Math.ceil((this.speed * seconds) / STRIDE_PX)
     for (let i = 0; i < parts; i++) this.flyPartOfDive(seconds / parts, course)
     /** A stretched dive looks straight ahead, or a quick reversal turns the head twice. */
     const lead = stretch ? 0 : bendLead(this.turnSpeed)
@@ -342,13 +331,9 @@ export class Flight {
   private rollUpright(seconds: number) {
     this.chooseBackSide(seconds)
     const lean = clamp(this.turnSpeed * 0.12, -0.25, 0.25)
-    const pull =
-      (this.backSide * UPRIGHT + lean - this.roll) * 9 - this.rollSpeed * 6.4
-    this.rollSpeed = clamp(
-      this.rollSpeed + pull * seconds,
-      -FASTEST_ROLL,
-      FASTEST_ROLL
-    )
+    const wanted = this.backSide * UPRIGHT + lean
+    const speed = springSpeed(wanted - this.roll, this.rollSpeed, 9, seconds)
+    this.rollSpeed = clamp(speed, -FASTEST_ROLL, FASTEST_ROLL)
     this.roll += this.rollSpeed * seconds
   }
 
@@ -362,34 +347,13 @@ export class Flight {
     this.secondsOnWrongSide = 0
   }
 
-  /** Like a snake: where its way leads over its own body, the head goes higher. */
-  private riseOverBody(seconds: number) {
-    const wanted = this.heightToRise()
-    const free = wanted > this.crossingHeight ? RISE_PULL : SINK_PULL
-    this.crossingRiseSpeed = springSpeed(
-      wanted - this.crossingHeight,
-      this.crossingRiseSpeed,
-      this.isOnFallPath ? HOME_PULL : free,
-      seconds
-    )
-    this.crossingHeight += this.crossingRiseSpeed * seconds
-  }
-
   /** The track home has its own depth, and its loops are clear of each other. */
-  private heightToRise(): number {
-    if (this.isOnFallPath) return 0
-    const { animalBody, x, y, heading, turnSpeed, speed } = this
-    const half = Math.max(animalBody.halfAt(0.1), animalBody.unit * HEAD)
-    const height = heightOver(
-      { x, y, heading, turnSpeed, speed, half },
-      this.flownTrack.points,
-      {
-        stride: STRIDE_PX,
-        length: animalBody.length,
-        halfAt: (share) => animalBody.halfAt(share),
-      }
-    )
-    return height === null ? 0 : Math.max(0, height - this.z)
+  private riseOverBody(seconds: number) {
+    const { isOnFallPath, flownTrack, animalBody, z } = this
+    const wanted = isOnFallPath
+      ? 0
+      : Math.max(0, heightOver(this, flownTrack.points, animalBody) - z)
+    this.crossing.rise(seconds, wanted, isOnFallPath)
   }
 
   // --------------------------------------------------------------- way home
@@ -425,7 +389,7 @@ export class Flight {
 
   private extendTrack(far: number) {
     const { x, y, roll, perspectiveNow: perspective } = this
-    const z = this.z + this.crossingHeight
+    const z = this.z + this.crossing.height
     this.flownTrack.extend({ x, y, z, roll, perspective }, far)
   }
 
