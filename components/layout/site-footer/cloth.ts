@@ -1,4 +1,5 @@
 import { mix, noiseBetween, smoothstep } from './numbers'
+import { StepClock } from './step-clock'
 
 /** Points along the flag from the pole, and points down it. */
 export const ACROSS = 24
@@ -111,7 +112,7 @@ export class Cloth {
   private readonly isFree = new Uint8Array(POINTS).fill(1)
   private readonly threads = weave()
   private time = 0
-  private owed = 0
+  private readonly clock = new StepClock(STEP, MOST_STEPS)
   private readonly settling = this.settle()
 
   constructor() {
@@ -144,21 +145,16 @@ export class Cloth {
     return this.settling.next().done === true
   }
 
-  /** Moves the cloth on. A long pause counts as a short one. */
   move(seconds: number) {
     while (!this.isSettled());
-    this.owed = Math.min(this.owed + seconds, STEP * MOST_STEPS)
-    while (this.owed >= STEP) {
-      this.owed -= STEP
-      this.step()
-    }
+    this.clock.pass(seconds, () => this.step())
     this.show()
   }
 
   /** Between two steps, by the time that has passed since the last one. */
   private show() {
-    const { points, now, before, owed } = this
-    const share = owed / STEP
+    const { points, now, before } = this
+    const { share } = this.clock
     for (let i = 0; i < points.length; i++) {
       points[i] = mix(before[i] as number, now[i] as number, share)
     }

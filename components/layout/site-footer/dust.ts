@@ -1,4 +1,5 @@
 import { clamp, mix, noiseBetween, scatter, smoothstep } from './numbers'
+import { StepClock } from './step-clock'
 
 /** The part of the picture the canvas covers, from its top, in heights. */
 export const BOX = { top: 0.66, height: 0.28 } as const
@@ -96,7 +97,7 @@ export class Dust {
   private readonly puffs: Puff[] = []
   private time = 0
   private calm = 0
-  private owed = 0
+  private readonly clock = new StepClock(TICK, MOST_TICKS)
 
   constructor(wide: number, dice: () => number = Math.random) {
     this.wide = wide
@@ -107,11 +108,7 @@ export class Dust {
   }
 
   move(seconds: number) {
-    this.owed = Math.min(this.owed + seconds, TICK * MOST_TICKS)
-    while (this.owed >= TICK) {
-      this.owed -= TICK
-      this.step()
-    }
+    this.clock.pass(seconds, () => this.step())
     this.write()
   }
 
