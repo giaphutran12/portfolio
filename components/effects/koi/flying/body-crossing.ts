@@ -1,4 +1,4 @@
-import { clamp } from './shared/numbers'
+import { clamp } from '@/components/effects/koi/shared/numbers'
 
 /** A place on a body that is already laid, seen from the head. */
 export interface Laid {

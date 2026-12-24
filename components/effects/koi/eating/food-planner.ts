@@ -1,4 +1,8 @@
-import { type Course, fly, type Motion } from '@/components/effects/koi/flight'
+import {
+  type Course,
+  fly,
+  type Motion,
+} from '@/components/effects/koi/flying/flight'
 import {
   mix,
   type Point,

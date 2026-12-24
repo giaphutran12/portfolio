@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBeast } from './beast/scene'
-import { Lag } from './dive'
+import { makeBeast } from '@/components/effects/koi/beast/scene'
+import {
+  type Point,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { type Beat, World } from '@/components/effects/koi/world'
 import { DIVE_TURN, FASTEST_TURN } from './flight'
-import { type Point, turnBetween } from './shared/numbers'
-import { type Stage, TICK } from './shared/water-effects'
-import { type Beat, World } from './world'
+import { Lag } from './scroll-dive'
 
 const SCREEN = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }

@@ -1,4 +1,4 @@
-import type { View } from '@/components/effects/koi/room'
+import type { View } from '@/components/effects/koi/flying/empty-space'
 import {
   clamp,
   mix,

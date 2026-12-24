@@ -1,6 +1,6 @@
 import type { Scene } from './beast/scene'
 import type { Vec } from './drawing/sculpt/clay'
-import type { Flight } from './flight'
+import type { Flight } from './flying/flight'
 import { roundWay } from './motion/shortest-turn-path'
 import { Ride } from './motion/smooth-path'
 import { clamp, mix, rise } from './shared/numbers'

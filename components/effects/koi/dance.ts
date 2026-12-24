@@ -1,9 +1,14 @@
 import { Chase, steering } from './chase'
-import type { Course, Motion } from './flight'
-import { type Calls, type Ground, groundFor, wordsIn } from './ground'
+import type { Room, View } from './flying/empty-space'
+import type { Course, Motion } from './flying/flight'
+import {
+  type Calls,
+  type Ground,
+  groundFor,
+  wordsIn,
+} from './flying/flying-area'
 import { FINALE, type Move, SHOW, type Spot } from './moves'
 import { PearlLine } from './pearl'
-import type { Room, View } from './room'
 import { clamp, type Point, turnBetween } from './shared/numbers'
 import type { Dice } from './shared/random'
 

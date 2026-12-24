@@ -1,4 +1,4 @@
-import type { View } from '@/components/effects/koi/room'
+import type { View } from '@/components/effects/koi/flying/empty-space'
 import { mix } from '@/components/effects/koi/shared/numbers'
 import type { Dice } from '@/components/effects/koi/shared/random'
 import { TICK } from '@/components/effects/koi/shared/water-effects'

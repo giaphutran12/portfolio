@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { turnBetween } from './shared/numbers'
-import { Spine } from './spine'
+import { turnBetween } from '@/components/effects/koi/shared/numbers'
+import { Spine } from './trailing-spine'
 
 const PIECES = 160
 const LONG = 10

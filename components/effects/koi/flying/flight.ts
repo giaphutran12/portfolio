@@ -3,14 +3,23 @@ import {
   type Figure,
   SAMPLES,
   type Sample,
-} from './body/animal-body'
-import { Bite, GAPE } from './eating/chewing'
-import type { Ride } from './motion/smooth-path'
-import { heightOver } from './over'
-import { clamp, mix, rise, turnBetween } from './shared/numbers'
-import { type Dice, makeDice, Wander } from './shared/random'
-import type { Vec3 } from './shared/vectors'
-import { Spine } from './spine'
+} from '@/components/effects/koi/body/animal-body'
+import { Bite, GAPE } from '@/components/effects/koi/eating/chewing'
+import type { Ride } from '@/components/effects/koi/motion/smooth-path'
+import {
+  clamp,
+  mix,
+  rise,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import {
+  type Dice,
+  makeDice,
+  Wander,
+} from '@/components/effects/koi/shared/random'
+import type { Vec3 } from '@/components/effects/koi/shared/vectors'
+import { heightOver } from './body-crossing'
+import { Spine } from './trailing-spine'
 
 /** One place the head has been. The body comes through the same place. */
 interface Step {

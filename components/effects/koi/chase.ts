@@ -1,4 +1,4 @@
-import { fly, type Motion } from './flight'
+import { fly, type Motion } from './flying/flight'
 import type { PearlLine } from './pearl'
 import { clamp, mix, type Point, rise, turnBetween } from './shared/numbers'
 

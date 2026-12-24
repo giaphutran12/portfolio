@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBeast } from './beast/scene'
-import { type Figure, SAMPLES } from './body/animal-body'
-import { type Stage, TICK } from './shared/water-effects'
-import { World } from './world'
+import { makeBeast } from '@/components/effects/koi/beast/scene'
+import { type Figure, SAMPLES } from '@/components/effects/koi/body/animal-body'
+import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { World } from '@/components/effects/koi/world'
 
 const SPAN = { start: 9940, travel: 7200 }
 const FAR = SPAN.start + SPAN.travel + 5000

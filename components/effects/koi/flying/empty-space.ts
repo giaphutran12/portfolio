@@ -1,4 +1,8 @@
-import { clamp, type Point, turnBetween } from './shared/numbers'
+import {
+  clamp,
+  type Point,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
 
 /** Something on the page that people came to read or see, in page pixels. */
 export interface Taken {

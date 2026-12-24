@@ -1,6 +1,11 @@
-import { type Calls, type Ground, groundFor, WHOLE } from './ground'
-import type { View } from './room'
-import { mix, type Point, rise, turnBetween } from './shared/numbers'
+import {
+  mix,
+  type Point,
+  rise,
+  turnBetween,
+} from '@/components/effects/koi/shared/numbers'
+import type { View } from './empty-space'
+import { type Calls, type Ground, groundFor, WHOLE } from './flying-area'
 
 /**
  * How the flight fills the window: shares of its width and height. The loops
