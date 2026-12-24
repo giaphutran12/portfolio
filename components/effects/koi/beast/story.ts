@@ -14,13 +14,13 @@ export const SLICES = {
   girth: [0.1, 0.46],
   coat: [0.08, 0.44],
   ridge: [0.08, 0.36],
-  skull: [0.34, 0.47],
+  skull: [0.33, 0.5],
   /** From seen from above to seen from the side. */
   side: [0.35, 0.47],
   fins: [0.2, 0.46],
-  antlers: [0.06, 0.54],
+  antlers: [0.06, 0.74],
   mark: [0.37, 0.45],
-  mane: [0.32, 0.52],
+  mane: [0.32, 0.78],
   tail: [0.36, 0.66],
   eyes: [0.8, 0.88],
   jaw: [0.76, 0.88],
@@ -28,6 +28,10 @@ export const SLICES = {
   settle: [0.72, 0.9],
   /** They let go of it again. */
   leave: [0.93, 1],
+  /** A koi that has eaten a lot is longer. From here on it is only thicker. */
+  longer: [0.02, 0.3],
+  /** And that gives way to the size of the pose. */
+  fed: [0.3, 0.84],
 } as const satisfies Record<string, readonly [number, number]>
 
 export type Slice = keyof typeof SLICES
@@ -157,12 +161,43 @@ export function lengthAt(rail: Rail, at: number): number {
  */
 const LEGS_GROW = [
   [0.18, 0],
-  [0.34, 0.26],
-  [0.47, 0.4],
-  [0.62, 0.58],
-  [0.74, 0.8],
+  [0.34, 0.28],
+  [0.47, 0.54],
+  [0.62, 0.82],
+  [0.74, 0.93],
   [0.84, 1],
 ] as const
+
+/** The new head starts small. It is full grown with the legs, not before. */
+const HEAD_GROWS = [
+  [0.33, 1],
+  [0.47, 0.94],
+  [0.6, 0.8],
+  [0.72, 0.86],
+  [0.84, 1],
+] as const
+
+/**
+ * How much the far parts of the body are filled out, 0 to 1. A tail far away
+ * is thin, and so he would be all front for as long as he grows.
+ */
+const EVEN = [
+  [0.4, 0],
+  [0.6, 0.48],
+  [0.7, 0.37],
+  [0.84, 0],
+] as const
+
+export const evenAt = (at: number) => through(EVEN, at)
+
+/**
+ * What he has eaten makes the koi bigger, and the dragon thicker: a longer one
+ * would not fit his track. In the finished pose it shows in neither.
+ */
+export const koiSizeAt = (size: number, at: number) =>
+  size ** (1 - partOf(at, 'longer'))
+export const stoutAt = (size: number, at: number) =>
+  size ** (partOf(at, 'longer') - partOf(at, 'fed') + partOf(at, 'leave'))
 
 const legAt = (at: number): LegGrowth => ({
   grown: through(LEGS_GROW, at),
@@ -179,6 +214,7 @@ export function growthAt(rail: Rail, at: number): Growth {
     girth: partOf(at, 'girth'),
     coat: partOf(at, 'coat'),
     skull: partOf(at, 'skull'),
+    head: through(HEAD_GROWS, at),
     antlers: partOf(at, 'antlers'),
     mane: partOf(at, 'mane'),
     whiskers: partOf(at, 'whiskers'),

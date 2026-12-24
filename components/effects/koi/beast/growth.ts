@@ -23,6 +23,8 @@ export interface Growth {
   /** What is painted on the skin. */
   coat: number
   skull: number
+  /** Size of the head against that of the finished pose, 1 is all of it. */
+  head: number
   antlers: number
   mane: number
   whiskers: number
@@ -48,6 +50,7 @@ export const KOI: Growth = {
   girth: 0,
   coat: 0,
   skull: 0,
+  head: 1,
   antlers: 0,
   mane: 0,
   whiskers: 0,
@@ -68,6 +71,7 @@ export const DRAGON: Growth = {
   girth: 1,
   coat: 1,
   skull: 1,
+  head: 1,
   antlers: 1,
   mane: 1,
   whiskers: 1,

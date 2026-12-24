@@ -1,3 +1,4 @@
+import { Appetite } from './appetite'
 import type { Bite } from './bite'
 import { clamp, mix, type Point, rise } from './numbers'
 import type { Dice } from './random'
@@ -19,6 +20,8 @@ const TUCKED = 7
 export class Meal {
   crumbs: Crumb[] = []
   bites = 0
+  /** Of the one animal. The small koi eat and stay small. */
+  readonly appetite = new Appetite()
   /** What lies between his jaws. Every last slam takes one of them. */
   mouthfuls: (Crumb & { left: number })[] = []
   private slams = 0
@@ -77,6 +80,12 @@ export class Meal {
     this.stage.ring(x, y, 1.6)
   }
 
+  /** The one animal has eaten a grain, as a koi. */
+  fed(leader: Swimmer, crumb: Point) {
+    this.appetite.take(1)
+    this.taken(leader, crumb)
+  }
+
   /** How many pieces his jaws have caught there. */
   eatAt({ x, y }: Point, reach: number): number {
     let caught = 0
@@ -88,6 +97,7 @@ export class Meal {
       this.bites += 1
       this.mouthfuls.push({ ...crumb, age: 0, left: 1 })
     }
+    this.appetite.take(caught)
     return caught
   }
 

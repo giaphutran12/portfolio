@@ -256,6 +256,8 @@ export class World {
     }
 
     this.meal.drift(this.view, this)
+    this.meal.appetite.digest(TICK, view.width)
+    this.scene.size = this.meal.appetite.size
     this.shoal.stock(this.wanted(), false)
     this.lead(scroll)
     if (this.isAir) this.meal.chew(this.flight.held, this.flight.bite)
@@ -304,7 +306,8 @@ export class World {
   /** It comes closer to the eye on the way to the fall. */
   private koiScale(): number {
     const { scale } = this.scene.start
-    return this.fit * (scale / this.fit) ** this.nearness
+    const { size } = this.meal.appetite
+    return size * this.fit * (scale / this.fit) ** this.nearness
   }
 
   private swim(scroll: number) {
@@ -333,7 +336,7 @@ export class World {
     for (let i = 0; i < 2; i++) leader.step(PART, pool)
     this.keepKoiIn()
     leader.pose(TICK)
-    if (leader.ate) this.meal.taken(leader, leader.ate)
+    if (leader.ate) this.meal.fed(leader, leader.ate)
     if (at >= 0) this.enterScene(this.isOutOfSight() ? clamp(at) : 0)
   }
 
@@ -530,6 +533,7 @@ export class World {
       figure.scale += (this.airScale - figure.scale) * 0.009
     }
 
+    figure.stout = this.meal.appetite.size
     this.leader.figure.air.over(view)
     if (this.beat === 'home') {
       if (wasHome && this.moved !== 0) {
@@ -583,6 +587,7 @@ export class World {
   private backToKoi() {
     const { leader } = this
     leader.figure.growth = KOI
+    leader.figure.stout = 1
     leader.figure.scale = this.koiScale()
     this.go('swim')
     this.catchUp(leader)
