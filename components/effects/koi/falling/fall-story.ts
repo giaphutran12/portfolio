@@ -118,7 +118,7 @@ const COIL = [
 export function headDistanceAt(rail: FallPath, at: number): number {
   if (at > COIL_FROM && at < POSED[0]) return rail.coilAt(through(COIL, at))
   const { foot, top } = CLIMB
-  const neck = rail.distanceAt(rail.neck)
+  const neck = rail.neckDistance
   const marks = [
     [0, rail.climbTo(foot - 60)],
     [0.17, rail.climbTo(mix(foot, top, 0.52))],
@@ -146,13 +146,13 @@ const EARLY = [
  */
 export function lengthAt(rail: FallPath, at: number): number {
   if (at <= COIL_FROM) return through(EARLY, at)
-  const tip = rail.distanceAt(rail.tip)
+  const tip = rail.tipDistance
   const start =
     headDistanceAt(rail, COIL_FROM) -
     through(EARLY, COIL_FROM) * unitAt(COIL_FROM)
   const share = clamp((at - COIL_FROM) / (POSED[0] - COIL_FROM))
   const tail = mix(start, tip, share ** 1.5 * (2.5 - 1.5 * share))
-  const head = Math.min(headDistanceAt(rail, at), rail.distanceAt(rail.neck))
+  const head = Math.min(headDistanceAt(rail, at), rail.neckDistance)
   return (head - tail) / unitAt(at)
 }
 

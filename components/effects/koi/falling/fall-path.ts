@@ -241,6 +241,21 @@ function averaged(
 const smoothed = (line: Float64Array, reachAt: (i: number) => number) =>
   [1, 2, 3].reduce((smoother) => averaged(smoother, reachAt), line)
 
+/** A value between two places of a line. */
+function mixAt(line: Float64Array, place: number): number {
+  const i = Math.min(line.length - 2, Math.floor(place))
+  return mix(line[i] ?? 0, line[i + 1] ?? 0, place - i)
+}
+
+export const newPlace = (): Place => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  roll: 0,
+  perspective: 1,
+  faded: 0,
+})
+
 export class FallPath {
   readonly count: number
   /** Index of the tip of the tail and of the neck in the finished pose. */
@@ -252,15 +267,9 @@ export class FallPath {
   readonly roll: Float64Array
   perspective: Float64Array
   readonly faded: Float64Array
-  /**
-   * Turn of the head at each place. It follows the body until the last bend.
-   * There it goes over its back, so nobody ever sees it from below.
-   */
-  face: Float64Array
+  readonly face: Float64Array
   /** Distance ridden, in pixels of something near the eye. */
   readonly far: Float64Array
-  /** Length of the finished body, in units. */
-  length = 1
   /** Half the width the drawing asks for, 0 where it asks nothing. */
   readonly halves: Float64Array
 
@@ -291,7 +300,7 @@ export class FallPath {
     this.faded = column(({ faded }) => faded)
     this.perspective = new Float64Array(count).fill(FAR)
     this.halves = column(({ half }) => half)
-    this.face = this.roll
+    this.face = this.turnedFace()
     this.far = new Float64Array(count)
     this.swingTheClimb(rows)
     this.measure()
@@ -300,12 +309,9 @@ export class FallPath {
   /** The rest of the work, in small slices. */
   *finish(): Generator<void> {
     for (let round = 0; round < 9; round++) {
-      this.size()
+      this.sizeByDistance()
       yield
     }
-    const { far, neck, tip } = this
-    this.length = ((far[neck] ?? 0) - (far[tip] ?? 0)) / FULL_UNIT
-    this.turnFace()
   }
 
   private swingTheClimb(rows: readonly Draft[]) {
@@ -319,44 +325,46 @@ export class FallPath {
     }
   }
 
-  /** Sizes by distance, so the finished body has the widths of the drawing. */
-  private size() {
-    const { count, far, perspective, neck, tip, halves } = this
-    {
-      const whole = (far[neck] ?? 0) - (far[tip] ?? 0)
-      for (let i = 0; i < count; i++) {
-        const share = ((far[neck] ?? 0) - (far[i] ?? 0)) / whole
-        const half = halves[i] ?? 0
-        if (!half || share < 0 || share > 1) continue
-        perspective[i] = clamp(
-          half / (FULL_UNIT * Math.max(0.05, ropeAt(share))),
-          0.16,
-          1
-        )
-      }
-      const last = perspective[neck] ?? 1
-      for (let i = neck + 1; i < count; i++) {
-        perspective[i] = mix(last, last * 1.16, rise(neck, neck + 260, i))
-      }
-      const first = perspective[tip] ?? FAR
-      for (let i = 0; i < tip; i++) {
-        perspective[i] = mix(FAR, first, rise(tip - 60, tip, i))
-      }
-      this.perspective = averaged(perspective, () => 24)
-      this.measure()
-    }
+  /** Share of the finished body between the neck and this place. */
+  private shareAt(i: number): number {
+    return (this.neckDistance - (this.far[i] ?? 0)) / this.finishedDistance
   }
 
-  private turnFace() {
-    const { count } = this
-    this.face = this.roll.slice()
+  /** Size by distance that gives the body the width of the drawing here. */
+  private drawnPerspectiveAt(i: number): number {
+    const half = this.halves[i]
+    if (!half) return this.perspective[i] ?? 1
+    const width = FULL_UNIT * Math.max(0.05, ropeAt(this.shareAt(i)))
+    return clamp(half / width, 0.16, 1)
+  }
+
+  private sizeByDistance() {
+    const { neck, tip } = this
+    const first = this.drawnPerspectiveAt(tip)
+    const last = this.drawnPerspectiveAt(neck)
+    const sized = this.perspective.map((_, i) => {
+      if (i < tip) return mix(FAR, first, rise(tip - 60, tip, i))
+      if (i > neck) return mix(last, last * 1.16, rise(neck, neck + 260, i))
+      return this.drawnPerspectiveAt(i)
+    })
+    this.perspective = averaged(sized, () => 24)
+    this.measure()
+  }
+
+  /**
+   * Turn of the head at each place. It follows the body until the last bend.
+   * There it goes over its back, so nobody ever sees it from below.
+   */
+  private turnedFace(): Float64Array {
+    const { roll } = this
     const from = this.nearest(1240, 1052)
     const to = this.nearest(1300, 505)
-    const start = this.roll[from] ?? 0
-    for (let i = from; i < count; i++) {
-      const last = (this.roll[Math.max(i, to)] ?? 0) + Math.PI * 2
-      this.face[i] = mix(start, last, rise(from, to, i))
-    }
+    const start = roll[from] ?? 0
+    return roll.map((own, i) => {
+      if (i < from) return own
+      const upright = (roll[Math.max(i, to)] ?? 0) + Math.PI * 2
+      return mix(start, upright, rise(from, to, i))
+    })
   }
 
   private measure() {
@@ -372,8 +380,8 @@ export class FallPath {
     }
   }
 
-  /** Index and share between two places, at a distance ridden. */
-  private find(distance: number): number {
+  /** Index of the place at a distance ridden, with the share to the next. */
+  private placeAt(distance: number): number {
     const { far, count } = this
     let low = 0
     let high = count - 1
@@ -386,39 +394,42 @@ export class FallPath {
     return low + clamp((distance - start) / ((far[high] ?? 0) - start || 1))
   }
 
-  read(distance: number, into: Place): Place {
-    const place = this.find(distance)
-    const i = Math.min(this.count - 2, Math.floor(place))
-    const t = place - i
-    const at = (from: Float64Array) => mix(from[i] ?? 0, from[i + 1] ?? 0, t)
-    into.y = at(this.y)
-    into.x = at(this.x)
-    into.z = at(this.z)
-    into.roll = at(this.roll)
-    into.perspective = at(this.perspective)
-    into.faded = at(this.faded)
+  read(distance: number, into: Place = newPlace()): Place {
+    const place = this.placeAt(distance)
+    into.x = mixAt(this.x, place)
+    into.y = mixAt(this.y, place)
+    into.z = mixAt(this.z, place)
+    into.roll = mixAt(this.roll, place)
+    into.perspective = mixAt(this.perspective, place)
+    into.faded = mixAt(this.faded, place)
     return into
   }
 
   /** Turn of the head when it is here. */
   faceAt(distance: number): number {
-    const place = this.find(distance)
-    const i = Math.min(this.count - 2, Math.floor(place))
-    return mix(this.face[i] ?? 0, this.face[i + 1] ?? 0, place - i)
+    return mixAt(this.face, this.placeAt(distance))
   }
 
   /** Distance ridden at a share of the way through the pose, on the sheet. */
   coilAt(share: number): number {
-    return this.farAt(mix(this.tip, this.neck, clamp(share)))
+    return mixAt(this.far, mix(this.tip, this.neck, clamp(share)))
   }
 
-  private farAt(place: number): number {
-    const i = Math.min(this.count - 2, Math.floor(place))
-    return mix(this.far[i] ?? 0, this.far[i + 1] ?? 0, place - i)
+  get neckDistance() {
+    return this.far[this.neck] ?? 0
   }
 
-  distanceAt(index: number) {
-    return this.far[Math.round(clamp(index, 0, this.count - 1))] ?? 0
+  get tipDistance() {
+    return this.far[this.tip] ?? 0
+  }
+
+  private get finishedDistance() {
+    return this.neckDistance - this.tipDistance
+  }
+
+  /** Length of the finished body, in units. */
+  get length() {
+    return this.finishedDistance / FULL_UNIT
   }
 
   /** Distance ridden to the place on the climb at this height. */
@@ -444,12 +455,7 @@ export class FallPath {
 
   /** Where the four legs sit, as shares of the body from the neck. */
   seats(): number[] {
-    const { far, neck, tip } = this
-    const whole = (far[neck] ?? 0) - (far[tip] ?? 0)
-    return LEG_SPOTS.map(([x, y]) => {
-      const i = this.nearest(x, y)
-      return ((far[neck] ?? 0) - (far[i] ?? 0)) / whole
-    })
+    return LEG_SPOTS.map(([x, y]) => this.shareAt(this.nearest(x, y)))
   }
 }
 

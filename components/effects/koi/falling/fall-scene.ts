@@ -13,7 +13,7 @@ import {
   rise,
   turnBetween,
 } from '@/components/effects/koi/shared/numbers'
-import { DEPTH, FallPath, FULL_UNIT, type Place, SHEET } from './fall-path'
+import { DEPTH, FallPath, FULL_UNIT, newPlace, SHEET } from './fall-path'
 import {
   ease,
   effortAt,
@@ -86,22 +86,13 @@ const RAIL_SOON = 0.6
 /** Looks between two samples of the body for the nearest place. */
 const FINER = 6
 
-const newPlace = (): Place => ({
-  x: 0,
-  y: 0,
-  z: 0,
-  roll: 0,
-  perspective: 1,
-  faded: 0,
-})
-
 /** The body of the finished pose where a leg grows. */
 function holdOn(rail: FallPath, share: number): Hold {
-  const end = rail.distanceAt(rail.neck)
-  const whole = end - rail.distanceAt(rail.tip)
-  const here = rail.read(end - share * whole, newPlace())
-  const ahead = rail.read(end - share * whole + 12, newPlace())
-  const back = rail.read(end - share * whole - 12, newPlace())
+  const end = rail.neckDistance
+  const whole = end - rail.tipDistance
+  const here = rail.read(end - share * whole)
+  const ahead = rail.read(end - share * whole + 12)
+  const back = rail.read(end - share * whole - 12)
   const dx = ahead.x - back.x
   const dy = ahead.y - back.y
   const size = Math.hypot(dx, dy) || 1
@@ -284,10 +275,7 @@ export class FallScene {
     const { fallPath, animalBody, window: view } = this
     const shot = this.shotAt(0)
     const unit = unitAt(0)
-    const spot = fallPath.read(
-      headDistanceAt(fallPath, 0) - unit * 1.2,
-      newPlace()
-    )
+    const spot = fallPath.read(headDistanceAt(fallPath, 0) - unit * 1.2)
     return {
       x: (spot.x - shot.x) * shot.zoom + view.width / 2,
       y: (spot.y - shot.y) * shot.zoom + view.height / 2,
@@ -304,7 +292,7 @@ export class FallScene {
     const head = headDistanceAt(fallPath, 1)
     const long = lengthAt(fallPath, 1) * unitAt(1)
     return Array.from({ length: 131 }, (_, i) => {
-      const spot = fallPath.read(head - long + (i / 130) * long, newPlace())
+      const spot = fallPath.read(head - long + (i / 130) * long)
       return {
         x: (spot.x - shot.x) * shot.zoom + view.width / 2,
         y: (spot.y - shot.y) * shot.zoom + view.height / 2 + top,
@@ -400,8 +388,8 @@ export class FallScene {
     this.lastAt = at
     this.rest = clamp(this.rest + seconds * (isMoving ? -4 : 0.7))
     this.breathe(at, unit * shot.zoom)
-    const neck = fallPath.read(head, newPlace())
-    const nose = fallPath.read(head + unit * 0.9, newPlace())
+    const neck = fallPath.read(head)
+    const nose = fallPath.read(head + unit * 0.9)
     const heading = Math.atan2(nose.y - neck.y, nose.x - neck.x)
     if (was) {
       const slides =
