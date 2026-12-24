@@ -9,7 +9,7 @@ import type { Room, View } from './room'
 import { clamp, mix, type Point, rise } from './shared/numbers'
 import type { Dice } from './shared/random'
 import { type Stage, TICK } from './shared/water-effects'
-import type { Swimmer } from './swimmer'
+import type { Swimmer } from './swimming/swimmer'
 
 export const CRUISE = 330
 /** One unit of its body on a desktop, where its feeding was tuned. */

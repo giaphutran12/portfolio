@@ -10,15 +10,15 @@ import { Room, type View } from './room'
 import { clamp, mix, type Point, rise } from './shared/numbers'
 import { type Dice, makeDice } from './shared/random'
 import { type Morsel, type Stage, TICK } from './shared/water-effects'
-import { Shoal } from './shoal'
 import { inStride } from './stride'
+import { Shoal } from './swimming/shoal'
 import {
   type Character,
   type Crumb,
   type Pool,
   type Rush,
   Swimmer,
-} from './swimmer'
+} from './swimming/swimmer'
 import { River } from './water/river'
 import { WayHome } from './way-home'
 

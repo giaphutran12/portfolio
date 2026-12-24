@@ -1,5 +1,8 @@
-import { Body, type Drive } from './body'
-import { type Bearing, Figure, SAMPLES } from './body/animal-body'
+import {
+  type Bearing,
+  Figure,
+  SAMPLES,
+} from '@/components/effects/koi/body/animal-body'
 import {
   chance,
   clamp,
@@ -7,9 +10,14 @@ import {
   type Point,
   rise,
   turnBetween,
-} from './shared/numbers'
-import { type Dice, makeDice, Wander } from './shared/random'
-import type { Flow, River } from './water/river'
+} from '@/components/effects/koi/shared/numbers'
+import {
+  type Dice,
+  makeDice,
+  Wander,
+} from '@/components/effects/koi/shared/random'
+import type { Flow, River } from '@/components/effects/koi/water/river'
+import { Body, type Drive } from './swimming-body'
 
 /** Head of a koi, in its own units. */
 const KOI_HEAD = 1.05

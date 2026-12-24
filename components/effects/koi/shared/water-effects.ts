@@ -1,4 +1,4 @@
-import type { Crumb } from '@/components/effects/koi/swimmer'
+import type { Crumb } from '@/components/effects/koi/swimming/swimmer'
 import type { Point } from './numbers'
 
 export const TICK = 1 / 60

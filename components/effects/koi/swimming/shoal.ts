@@ -1,9 +1,9 @@
-import type { View } from './room'
-import { mix } from './shared/numbers'
-import type { Dice } from './shared/random'
-import { TICK } from './shared/water-effects'
+import type { View } from '@/components/effects/koi/room'
+import { mix } from '@/components/effects/koi/shared/numbers'
+import type { Dice } from '@/components/effects/koi/shared/random'
+import { TICK } from '@/components/effects/koi/shared/water-effects'
+import type { River } from '@/components/effects/koi/water/river'
 import { characterOf, type Pool, Swimmer } from './swimmer'
-import type { River } from './water/river'
 
 const PART = 1 / 120
 const UP = -Math.PI / 2

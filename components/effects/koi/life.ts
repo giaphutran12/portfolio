@@ -23,7 +23,7 @@ import {
 } from './page-parts/word-pictures'
 import { clamp, mix, rise } from './shared/numbers'
 import { type Stage, TICK } from './shared/water-effects'
-import type { Swimmer } from './swimmer'
+import type { Swimmer } from './swimming/swimmer'
 import {
   type Band,
   type Calm,

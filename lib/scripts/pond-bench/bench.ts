@@ -1,6 +1,6 @@
-import { TUNE } from '@/components/effects/koi/body'
 import { clamp } from '@/components/effects/koi/shared/numbers'
 import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
+import { TUNE } from '@/components/effects/koi/swimming/swimming-body'
 import { World } from '@/components/effects/koi/world'
 
 /**

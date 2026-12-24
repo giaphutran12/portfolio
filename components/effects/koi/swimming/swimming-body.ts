@@ -1,7 +1,7 @@
-import { type Beat, Rhythm } from './rhythm'
-import { clamp, mix, rise } from './shared/numbers'
+import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
+import type { Flow } from '@/components/effects/koi/water/river'
+import { type Beat, Rhythm } from './tail-rhythm'
 import { type Mark, Trail } from './trail'
-import type { Flow } from './water/river'
 
 /** Found by search on the bench, against measured fish. See docs. */
 export const TUNE = {

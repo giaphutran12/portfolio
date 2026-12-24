@@ -4,7 +4,7 @@ import type { View } from './room'
 import { clamp, mix, type Point, rise } from './shared/numbers'
 import type { Dice } from './shared/random'
 import { type Morsel, type Stage, TICK } from './shared/water-effects'
-import type { Crumb, Swimmer } from './swimmer'
+import type { Crumb, Swimmer } from './swimming/swimmer'
 import type { River } from './water/river'
 
 const MOST_CRUMBS = 9

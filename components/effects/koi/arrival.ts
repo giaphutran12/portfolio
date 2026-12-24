@@ -1,6 +1,6 @@
 import type { LoaderKoi } from './page-parts/loader-koi'
 import { TICK } from './shared/water-effects'
-import type { Swimmer } from './swimmer'
+import type { Swimmer } from './swimming/swimmer'
 
 /** So long it glides on straight before it goes its own way. */
 const GLIDES = 1.6
