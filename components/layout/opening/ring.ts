@@ -21,7 +21,7 @@ var root=document.documentElement;if(root.dataset.opening!=='yes')return;
 var cover=document.querySelector('[data-cover]'),dark=cover.firstElementChild,canvas=cover.querySelector('canvas'),pen=canvas.getContext('2d');
 var paper=getComputedStyle(cover).color,picture=new Image();picture.src='${KOI_PICTURE}';
 var TAU=Math.PI*2,ROUND=.5875,ARRIVES_AT=.75,CREEPS_TO=.92,CREEPS_FOR=9;
-var PUSH=14,FASTEST=3.4,AWAY=5.5,WATER=4.2,SPREADS=1.05,FADES=.14,BRUSH=.95,CLOSES=.25;
+var PUSH=14,FASTEST=3.4,AWAY=5.5,WATER=5,SPREADS=1.05,FADES=.14,BRUSH=.95,CLOSES=.25;
 var sharp=Math.min(devicePixelRatio||1,2),width,height,long,radius,around;
 function measure(){
 width=canvas.clientWidth;height=canvas.clientHeight;

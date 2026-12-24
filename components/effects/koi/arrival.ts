@@ -5,7 +5,7 @@ import type { Swimmer } from './swimmer'
 /** So long it glides on straight before it goes its own way. */
 const GLIDES = 1.6
 /** How slowly, in lengths a second. */
-const GLIDE = 0.16
+const GLIDE = 0.06
 const UP = -Math.PI / 2
 
 interface Waters {
@@ -60,10 +60,12 @@ export class Arrival {
 }
 
 function layUnder({ leader, view }: Waters, { spine, speed }: LoaderKoi) {
-  const { body, length, skull } = leader
+  const { body, figure, length, skull } = leader
   const way = spine.map(({ x, y }) => ({ x, y: y + view.top }))
   body.reshape({ length, skull, dragon: 0 })
   body.lay(way, speed)
   body.through = body.velocity
   leader.pose(TICK)
+  /** Its photo has quiet fins. They would fly forward when it slows down. */
+  figure.settle()
 }
