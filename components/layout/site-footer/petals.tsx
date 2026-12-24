@@ -76,7 +76,7 @@ function petalStage(
   return {
     /** Lets them fall until what it returns is called. */
     run() {
-      if (isCalm) return
+      if (isCalm) return undefined
       let last = performance.now()
       const tick = (now: number) => {
         frame = requestAnimationFrame(tick)
