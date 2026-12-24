@@ -1,5 +1,8 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { AnimalBody, SAMPLES } from '@/components/effects/koi/body/animal-body'
+import {
+  AnimalBody,
+  SPINE_POINTS,
+} from '@/components/effects/koi/body/animal-body'
 import { LEGS, LIMITS, seatOf } from '@/components/effects/koi/body/leg'
 import {
   cross,
@@ -93,11 +96,11 @@ describe('one rope, at 200 steps through the whole change', () => {
       const at = step / STEPS
       scene.pose(at, 0, { top: 0 })
       const own = unitAt(at)
-      const line = figure.line.map((spot) => ({
+      const line = figure.spine.map((spot) => ({
         ...onSheet(scene, spot.x, spot.y),
         near: spot.near,
       }))
-      const usual = (figure.growth.length * own) / (SAMPLES - 1)
+      const usual = (figure.growth.length * own) / (SPINE_POINTS - 1)
       let gap = 0
       let length = 0
       let off = 0
@@ -110,7 +113,7 @@ describe('one rope, at 200 steps through the whole change', () => {
           length += here
           gap = Math.max(gap, here / usual)
         }
-        const half = figure.halfAt(i / (SAMPLES - 1)) / scene.shot.zoom
+        const half = figure.halfAt(i / (SPINE_POINTS - 1)) / scene.shot.zoom
         if (i % 4 === 0) {
           const gap_ = toWay(way, spot)
           off = Math.max(off, gap_ / Math.max(4, half))
@@ -135,7 +138,7 @@ describe('one rope, at 200 steps through the whole change', () => {
   })
 
   test('there is one spine and no gap in it', () => {
-    expect(made.figure.line).toHaveLength(SAMPLES)
+    expect(made.figure.spine).toHaveLength(SPINE_POINTS)
     for (const { gap } of seen) expect(gap).toBeLessThan(1.3)
   })
 
@@ -182,7 +185,7 @@ describe('one rope, at 200 steps through the whole change', () => {
     const { figure, scene } = made
     const lineAt = (at: number) => {
       scene.pose(at, 0, { top: 0 })
-      return figure.line.map(({ x, y, roll }) => [x, y, roll])
+      return figure.spine.map(({ x, y, roll }) => [x, y, roll])
     }
     const some = Array.from({ length: 21 }, (_, i) => i / 20)
     const on = some.map(lineAt)
@@ -327,8 +330,8 @@ describe('the change', () => {
     const { figure, scene } = animal()
     const thin = (at: number) => {
       scene.pose(at, 0, { top: 0 })
-      const [head] = figure.line
-      const back = figure.line[Math.round(SAMPLES * 0.6)]
+      const [head] = figure.spine
+      const back = figure.spine[Math.round(SPINE_POINTS * 0.6)]
       return back && head ? back.heft / head.heft : 0
     }
     expect(thin(0.62)).toBeGreaterThan(1.2)
@@ -338,7 +341,7 @@ describe('the change', () => {
       scene.pose(step / 1000, 0, { top: 0 })
       const now = [
         figure.head.frame.unit / figure.unit,
-        ...figure.line.map(({ heft }) => heft),
+        ...figure.spine.map(({ heft }) => heft),
       ]
       for (const [i, value] of now.entries()) {
         const was = last[i] ?? value
@@ -356,15 +359,15 @@ describe('the change', () => {
       scene.size = size
       for (let step = 0; step <= 186; step += 3) {
         scene.pose(step / STEPS, 0, { top: 0 })
-        const [head] = figure.line
+        const [head] = figure.spine
         expect(head?.x).toBeGreaterThan(0)
         expect(head?.x).toBeLessThan(window.width)
         expect(head?.y).toBeGreaterThan(0)
         expect(head?.y).toBeLessThan(window.height)
-        const inside = figure.line.filter(
+        const inside = figure.spine.filter(
           ({ x, y }) => x > 0 && x < window.width && y > 0 && y < window.height
         )
-        expect(inside.length / SAMPLES).toBeGreaterThan(0.8)
+        expect(inside.length / SPINE_POINTS).toBeGreaterThan(0.8)
       }
     }
   })

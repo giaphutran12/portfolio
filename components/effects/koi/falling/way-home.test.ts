@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   type AnimalBody,
-  SAMPLES,
+  SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
 import { roundWay } from '@/components/effects/koi/motion/shortest-turn-path'
 import { TICK } from '@/components/effects/koi/shared/clock'
@@ -23,32 +23,32 @@ const BODY = { home: 1, scene: 0.85 } as const
 
 /** The sharpest turn of the body within three of its own widths, in degrees. */
 function sharpest(
-  { line, halfAt }: Pick<AnimalBody, 'line' | 'halfAt'>,
+  { spine, halfAt }: Pick<AnimalBody, 'line' | 'halfAt'>,
   body: number
 ): number {
   const far = [0]
-  for (let i = 1; i < SAMPLES; i++) {
-    const a = line[i - 1]
-    const b = line[i]
+  for (let i = 1; i < SPINE_POINTS; i++) {
+    const a = spine[i - 1]
+    const b = spine[i]
     if (!(a && b)) continue
     far.push((far[i - 1] ?? 0) + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z))
   }
-  const even = ((far.at(-1) ?? 0) / (SAMPLES - 1)) * 2.01
+  const even = ((far.at(-1) ?? 0) / (SPINE_POINTS - 1)) * 2.01
   const after = (from: number, by: number) => {
     let i = from
-    while (i < SAMPLES - 1 && (far[i] ?? 0) - (far[from] ?? 0) < by) i++
+    while (i < SPINE_POINTS - 1 && (far[i] ?? 0) - (far[from] ?? 0) < by) i++
     return i
   }
   const way = (from: number, to: number) => {
-    const a = line[from]
-    const b = line[to]
+    const a = spine[from]
+    const b = spine[to]
     if (!(a && b)) return [0, 0, 0] as const
     const long = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1
     return [(b.x - a.x) / long, (b.y - a.y) / long, (b.z - a.z) / long] as const
   }
   let most = 0
-  for (let i = 1; i < SAMPLES * body; i++) {
-    const wide = Math.max(halfAt(i / (SAMPLES - 1)) * 2, even)
+  for (let i = 1; i < SPINE_POINTS * body; i++) {
+    const wide = Math.max(halfAt(i / (SPINE_POINTS - 1)) * 2, even)
     const [j, k, l] = [after(i, wide), after(i, wide * 2), after(i, wide * 3)]
     if ((far[l] ?? 0) - (far[i] ?? 0) < wide * 2.9) break
     const [ax, ay, az] = way(i, j)
@@ -91,7 +91,7 @@ function goesBack(
       most = Math.max(
         most,
         sharpest(
-          { line: animalBody.line, halfAt: (at) => animalBody.halfAt(at) },
+          { spine: animalBody.spine, halfAt: (at) => animalBody.halfAt(at) },
           BODY[world.beat]
         )
       )

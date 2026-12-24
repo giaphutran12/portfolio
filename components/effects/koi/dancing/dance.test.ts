@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { SAMPLES } from '@/components/effects/koi/body/animal-body'
+import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
 import { crosses } from '@/components/effects/koi/eating/food-planner'
 import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
 import { Room } from '@/components/effects/koi/flying/empty-space'
@@ -131,7 +131,7 @@ describe.each([
           last = flight.heading
           turned[turn < 0 ? 'left' : 'right'] += Math.abs(turn)
           expect(Math.abs(turn)).toBeLessThan(FASTEST_TURN * TICK + 1e-6)
-          const isIn = leader.animalBody.line.some(
+          const isIn = leader.animalBody.spine.some(
             ({ x, y }) =>
               x > 0 &&
               x < view.width &&
@@ -141,7 +141,7 @@ describe.each([
           gone = isIn ? 0 : gone + TICK
           expect(gone).toBeLessThan(1)
           if (i % 20 === 0)
-            loop = Math.min(loop, smallestLoop(leader.animalBody.line))
+            loop = Math.min(loop, smallestLoop(leader.animalBody.spine))
         }
         const fastest = Math.max(...speeds)
         /** He crosses the window in two seconds, and he never stops. */
@@ -170,11 +170,12 @@ test.each(SCREENS.map((screen) => [screen.width, screen] as const))(
       const ticks = 60 / TICK
       for (let i = 0; i < ticks; i++) {
         world.tick(TOP)
-        const { line } = leader.animalBody
-        const half = (k: number) => flight.animalBody.halfAt(k / (SAMPLES - 1))
+        const { spine } = leader.animalBody
+        const half = (k: number) =>
+          flight.animalBody.halfAt(k / (SPINE_POINTS - 1))
         /** Shares of the words with some of him over them, left to right. */
         const covered = new Set<number>()
-        for (const [k, spot] of line.entries()) {
+        for (const [k, spot] of spine.entries()) {
           if (Math.abs(spot.y - y) > high + half(k)) continue
           const from = Math.floor(((spot.x - half(k) - x) / wide + 1) * 10)
           const to = Math.floor(((spot.x + half(k) - x) / wide + 1) * 10)

@@ -28,7 +28,7 @@ import {
   JAW_SHUTS,
   KNOTS,
   type Rows,
-  SAMPLES,
+  SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
 import { BONES } from '@/components/effects/koi/body/leg-skeleton'
 import type { Morsel } from '@/components/effects/koi/shared/food'
@@ -146,7 +146,7 @@ export class Painter {
   private camera = new Camera()
   private target: WebGLRenderTarget | null = null
   readonly brush: ExternalTexture
-  private bones = new Notes(SAMPLES, MOST_FIGURES * 2)
+  private bones = new Notes(SPINE_POINTS, MOST_FIGURES * 2)
   private ropes = new Notes(KNOTS, ROPE_ROWS)
   private tube: BufferGeometry
   private headShape: BufferGeometry
@@ -528,7 +528,7 @@ export class Painter {
     set(head, 'skull', growth.skull)
     set(head, 'fire', growth.eyes)
     set(head, 'mark', figure.canGrow ? growth.mark : 0)
-    set(head, 'lost', figure.line[0]?.lost ?? 0)
+    set(head, 'lost', figure.spine[0]?.lost ?? 0)
     for (const [i, own] of legs.entries()) {
       const isThere = (growth.legs[i]?.grown ?? 0) > 0.001
       for (const mesh of legMeshes.slice(i * 2, i * 2 + 2)) {
@@ -542,8 +542,8 @@ export class Painter {
         into[k] = mix(from[k] ?? 0, to[k] ?? 0, share)
       }
       set(own, 'reach_', figure.halfAt(figure.seatOf(i)) * 0.35)
-      const at = Math.round(figure.seatOf(i) * (SAMPLES - 1))
-      set(own, 'lost', figure.line[at]?.lost ?? 0)
+      const at = Math.round(figure.seatOf(i) * (SPINE_POINTS - 1))
+      set(own, 'lost', figure.spine[at]?.lost ?? 0)
     }
   }
 

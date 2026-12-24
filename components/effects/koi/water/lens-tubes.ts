@@ -50,7 +50,7 @@ interface Spot {
  * there is no seam where the neck begins.
  */
 export function bodySpots(figure: AnimalBody): Spot[] {
-  const { head, line, growth } = figure
+  const { head, spine, growth } = figure
   const { at, ahead, up, unit } = head.frame
   const spots: Spot[] = []
   for (let i = 0; i < HEAD_SPOTS; i++) {
@@ -68,10 +68,10 @@ export function bodySpots(figure: AnimalBody): Spot[] {
   const rest = SPOTS - HEAD_SPOTS
   for (let i = 0; i < rest; i++) {
     const share = mix(start, 1, i / (rest - 1))
-    const place = share * (line.length - 1)
-    const k = Math.min(line.length - 2, Math.floor(place))
-    const from = line[k]
-    const to = line[k + 1]
+    const place = share * (spine.length - 1)
+    const k = Math.min(spine.length - 2, Math.floor(place))
+    const from = spine[k]
+    const to = spine[k + 1]
     if (!(from && to)) continue
     const t = place - k
     const gone = 1 - clamp(mix(from.lost, to.lost, t) * 1.6)

@@ -1,9 +1,9 @@
 import type {
   AnimalBody,
   Bearing,
-  Sample,
+  SpinePoint,
 } from '@/components/effects/koi/body/animal-body'
-import { SAMPLES } from '@/components/effects/koi/body/animal-body'
+import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
 import { ropeAt } from '@/components/effects/koi/body/growth'
 import { type Hold, LEGS, Leg } from '@/components/effects/koi/body/leg'
 import type { Shot } from '@/components/effects/koi/shared/camera-shot'
@@ -355,7 +355,9 @@ export class Scene {
     this.now = at
     if (this.join) this.join.age += seconds
     const growth = growthAt(rail, at)
-    const was = this.isNew ? animalBody.line.map((spot) => ({ ...spot })) : null
+    const was = this.isNew
+      ? animalBody.spine.map((spot) => ({ ...spot }))
+      : null
     const wasScale = animalBody.scale
     animalBody.growth = growth
     const unit = unitAt(at) * koiSizeAt(this.size, at)
@@ -367,18 +369,18 @@ export class Scene {
     const face = rail.faceAt(head)
     /** The far loop dries out only once the near coil has closed over it. */
     const drying = mix(0.35, 1.3, rise(0.82, 0.9, at))
-    for (const [i, spot] of animalBody.line.entries()) {
-      const behind = this.behindOf(i, (i / (SAMPLES - 1)) * long)
+    for (const [i, spot] of animalBody.spine.entries()) {
+      const behind = this.behindOf(i, (i / (SPINE_POINTS - 1)) * long)
       rail.read(head - behind, place)
       spot.x = toX(place.x)
       spot.y = toY(place.y)
       spot.z = place.z * shot.zoom
-      const twist = rise(NECK, 0.004, i / (SAMPLES - 1))
+      const twist = rise(NECK, 0.004, i / (SPINE_POINTS - 1))
       spot.roll = mix(place.roll, face, twist) * side
       spot.near = place.near
       spot.lost = place.dry * drying
     }
-    fillOut(animalBody.line, evenAt(at))
+    fillOut(animalBody.spine, evenAt(at))
     const isMoving = Math.abs(at - this.lastAt) > 1e-5
     this.lastAt = at
     this.rest = clamp(this.rest + seconds * (isMoving ? -4 : 0.7))
@@ -421,7 +423,7 @@ export class Scene {
 
   /** The finished dragon is never quite still. The head keeps its place. */
   private breathe(at: number, unit: number) {
-    const { line, clock } = this.animalBody
+    const { spine, clock } = this.animalBody
     const high =
       BREATH.high *
       unit *
@@ -429,13 +431,13 @@ export class Scene {
       rise(0.72, 0.88, at) *
       rise(0.995, 0.95, at)
     if (high <= 0) return
-    const ways = line.map((_, i) => {
-      const a = line[Math.max(0, i - 1)]
-      const b = line[Math.min(line.length - 1, i + 1)]
+    const ways = spine.map((_, i) => {
+      const a = spine[Math.max(0, i - 1)]
+      const b = spine[Math.min(spine.length - 1, i + 1)]
       return a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0
     })
-    for (const [i, spot] of line.entries()) {
-      const share = i / (SAMPLES - 1)
+    for (const [i, spot] of spine.entries()) {
+      const share = i / (SPINE_POINTS - 1)
       const by =
         high *
         rise(0.02, 0.2, share) *
@@ -466,7 +468,7 @@ export class Scene {
       slides: readonly Landing[] | null
     }
   ) {
-    const { line, head } = this.animalBody
+    const { spine, head } = this.animalBody
     const [ax, ay] = head.frame.ahead
     this.isNew = false
     const landed = slides?.[0]?.far ?? 0
@@ -475,7 +477,7 @@ export class Scene {
       ahead: slides ? landed - from : 0,
       isAlong: slides !== null,
       turn: turnBetween(heading, Math.atan2(ay, ax)),
-      spots: line.map((to, i) => {
+      spots: spine.map((to, i) => {
         const from = was[i] ?? to
         const on = slides?.[i] ?? { ...to, far: 0 }
         return {
@@ -499,7 +501,7 @@ export class Scene {
     { head, long, toX, toY, zoom }: Laid
   ): Landing[] {
     const { rail, place } = this
-    const step = long / (SAMPLES - 1) / FINER
+    const step = long / (SPINE_POINTS - 1) / FINER
     /** It landed at the very end, and the story may have gone on since. */
     let last = Math.max(head, riddenAt(rail, 1)) + step * FINER * 2
     const first = Math.ceil((last - head) / step) + FINER * 4
@@ -559,7 +561,7 @@ export class Scene {
     const { join, animalBody } = this
     if (!join) return 0
     const left = this.joinLeft
-    for (const [i, spot] of animalBody.line.entries()) {
+    for (const [i, spot] of animalBody.spine.entries()) {
       const off = join.spots[i]
       if (!off) continue
       spot.x += off.x * left
@@ -574,7 +576,7 @@ export class Scene {
 }
 
 /** Far parts are drawn thicker than they would look, up to as thick as near ones. */
-function fillOut(line: readonly Sample[], share: number) {
+function fillOut(line: readonly SpinePoint[], share: number) {
   const nearest = Math.max(...line.map(({ near }) => near))
   for (const spot of line) spot.heft = (nearest / spot.near) ** share
 }

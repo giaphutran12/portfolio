@@ -1,7 +1,7 @@
 import {
   AnimalBody,
   type Bearing,
-  SAMPLES,
+  SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
 import type { Crumb } from '@/components/effects/koi/shared/food'
 import {
@@ -191,8 +191,8 @@ export class Swimmer {
     this.rate = clamp(speed / (this.length * 0.85), 0.6, 4)
     this.power = 0.8
     swimmingBody.rhythm.settle(0.95, this.power)
-    for (const [i, spot] of animalBody.line.entries()) {
-      const far = this.length * mix(this.skull, 1, i / (SAMPLES - 1))
+    for (const [i, spot] of animalBody.spine.entries()) {
+      const far = this.length * mix(this.skull, 1, i / (SPINE_POINTS - 1))
       Object.assign(spot, swimmingBody.at(far), { roll: 0, near: 1, lost: 0 })
     }
     animalBody.settle()
@@ -211,15 +211,15 @@ export class Swimmer {
    */
   takeOver(speed: number) {
     const { swimmingBody, animalBody } = this
-    const { line, head } = animalBody
-    const [neck] = line
+    const { spine, head } = animalBody
+    const [neck] = spine
     if (!neck) return
     animalBody.scale *= neck.near
     const { ahead, at } = head.frame
     const nose = KOI_HEAD * animalBody.unit
     const way = [
       { x: at[0] + ahead[0] * nose, y: at[1] + ahead[1] * nose },
-      ...line.map(({ x, y }) => ({ x, y })),
+      ...spine.map(({ x, y }) => ({ x, y })),
     ]
     swimmingBody.reshape({ length: this.length, skull: this.skull, dragon: 0 })
     swimmingBody.lay(way, speed)
@@ -573,10 +573,10 @@ export class Swimmer {
   /** Hands the swimming line to the figure, for the skin and the fins. */
   pose(seconds: number) {
     const { swimmingBody, animalBody, length, skull, wish } = this
-    const { line } = animalBody
+    const { spine } = animalBody
     const from = skull * length
-    for (const [i, spot] of line.entries()) {
-      const far = from + ((length - from) * i) / (SAMPLES - 1)
+    for (const [i, spot] of spine.entries()) {
+      const far = from + ((length - from) * i) / (SPINE_POINTS - 1)
       const { x, y } = swimmingBody.at(far)
       const mark = swimmingBody.trail.read(far)
       spot.x = x

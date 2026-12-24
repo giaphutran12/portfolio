@@ -581,8 +581,8 @@ export class World {
 
   private isOutOfSight(): boolean {
     const { view, leader } = this
-    const { line, unit } = leader.animalBody
-    return !line.some(
+    const { spine, unit } = leader.animalBody
+    return !spine.some(
       ({ x, y }) =>
         x > -unit &&
         x < view.width + unit &&

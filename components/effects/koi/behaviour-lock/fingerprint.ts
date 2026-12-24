@@ -37,9 +37,9 @@ const written = (...values: number[]) =>
 const hundredths = (value: number) => value * 100
 
 function bodySpots({ leader }: World) {
-  const { line } = leader.animalBody
+  const { spine } = leader.animalBody
   return BODY_SPOTS.flatMap(
-    (share) => line[Math.round(share * (line.length - 1))] ?? []
+    (share) => spine[Math.round(share * (spine.length - 1))] ?? []
   )
 }
 

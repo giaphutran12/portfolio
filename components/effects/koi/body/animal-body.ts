@@ -47,12 +47,12 @@ import {
 import { Air } from './wind'
 
 /** Places along the body that are written down for the painter. */
-export const SAMPLES = 160
+export const SPINE_POINTS = 160
 export const KNOTS = 25
 const NOSE_IN = 0.16
 
 /** One sample of the body line, from the head to the tail. */
-export interface Sample {
+export interface SpinePoint {
   x: number
   y: number
   z: number
@@ -191,7 +191,7 @@ export class AnimalBody {
   /** How much thicker it is than it was drawn, no longer for that. */
   stout = 1
   growth: Growth = KOI
-  readonly line: Sample[]
+  readonly spine: SpinePoint[]
   /** Sideways lean of the short hair along the body, and its speed. */
   private lean: { at: number; pace: number; x: number; y: number }[]
   private rooted: Rooted[]
@@ -224,7 +224,7 @@ export class AnimalBody {
     this.size = size
     this.legs = legs
     this.seats = seats
-    this.line = Array.from({ length: SAMPLES }, () => ({
+    this.spine = Array.from({ length: SPINE_POINTS }, () => ({
       x: 0,
       y: 0,
       z: 0,
@@ -233,7 +233,7 @@ export class AnimalBody {
       near: 1,
       heft: 1,
     }))
-    this.lean = this.line.map(() => ({ at: 0, pace: 0, x: 0, y: 0 }))
+    this.lean = this.spine.map(() => ({ at: 0, pace: 0, x: 0, y: 0 }))
     const groups: StrandGroup[] = [...finsOf(), tailOf(), ...whiskersOf()]
     if (this.canGrow) groups.push(...maneOf(seed), ...beardOf(seed))
     this.rooted = groups.map((group, at) => {
@@ -288,30 +288,30 @@ export class AnimalBody {
     return wide * this.unit * this.bulkAt(share)
   }
 
-  private bulkOf(spot?: Sample): number {
+  private bulkOf(spot?: SpinePoint): number {
     return this.stout * (spot ? spot.near * spot.heft : 1)
   }
 
   /** How big it looks there, by distance and by how it is filled out. */
   private bulkAt(share: number): number {
-    const place = clamp(share) * (SAMPLES - 1)
-    const i = Math.min(SAMPLES - 2, Math.floor(place))
+    const place = clamp(share) * (SPINE_POINTS - 1)
+    const i = Math.min(SPINE_POINTS - 2, Math.floor(place))
     return mix(
-      this.bulkOf(this.line[i]),
-      this.bulkOf(this.line[i + 1]),
+      this.bulkOf(this.spine[i]),
+      this.bulkOf(this.spine[i + 1]),
       place - i
     )
   }
 
   frameAt(share: number): Frame {
-    const { line } = this
-    const place = clamp(share) * (SAMPLES - 1)
-    const i = Math.min(SAMPLES - 2, Math.floor(place))
+    const { spine } = this
+    const place = clamp(share) * (SPINE_POINTS - 1)
+    const i = Math.min(SPINE_POINTS - 2, Math.floor(place))
     const t = place - i
-    const a = line[i]
-    const b = line[i + 1]
-    const near = line[Math.max(0, i - 1)]
-    const far = line[Math.min(SAMPLES - 1, i + 2)]
+    const a = spine[i]
+    const b = spine[i + 1]
+    const near = spine[Math.max(0, i - 1)]
+    const far = spine[Math.min(SPINE_POINTS - 1, i + 2)]
     if (!(a && b && near && far)) return this.head.frame
     return frameOf(
       [mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)],
@@ -365,10 +365,10 @@ export class AnimalBody {
 
   /** Follows the line it was given: head, legs, fins and hair, in that order. */
   follow(seconds: number, bearing: Bearing) {
-    const { line, growth, head } = this
+    const { spine, growth, head } = this
     this.clock += seconds
     this.stroke += seconds * mix(1, 3.4, clamp(bearing.pace))
-    const neck = line[0]
+    const neck = spine[0]
     if (!neck) return
     const base = frameOf(
       [neck.x, neck.y, neck.z],
@@ -416,14 +416,18 @@ export class AnimalBody {
    * much it flies: in the coil the tail may curl as it likes.
    */
   easeTip(share: number) {
-    const { line } = this
+    const { spine } = this
     const bends = mix(Math.PI, TIP_BENDS, Math.sqrt(share))
     for (let round = 0; round < TIP_ROUNDS; round++) {
       let isRound = true
-      for (let i = Math.floor(SAMPLES * TIP); i < SAMPLES - TIP_REACH; i++) {
-        const a = line[i - TIP_REACH]
-        const b = line[i]
-        const c = line[i + TIP_REACH]
+      for (
+        let i = Math.floor(SPINE_POINTS * TIP);
+        i < SPINE_POINTS - TIP_REACH;
+        i++
+      ) {
+        const a = spine[i - TIP_REACH]
+        const b = spine[i]
+        const c = spine[i + TIP_REACH]
         if (!(a && b && c)) continue
         const first: Vec = [b.x - a.x, b.y - a.y, b.z - a.z]
         const next: Vec = [c.x - b.x, c.y - b.y, c.z - b.z]
@@ -442,20 +446,20 @@ export class AnimalBody {
 
   /** The air moves on, around the body, and with it. */
   private stirAir(seconds: number, wind: number) {
-    const { air, line, breeze, blown } = this
+    const { air, spine, breeze, blown } = this
     breeze.x = 0
     breeze.y = 0
     if (wind <= 0) return
-    const bodies = line.map(({ x, y }, i) => ({
+    const bodies = spine.map(({ x, y }, i) => ({
       x,
       y,
-      solid: clamp((this.halfAt(i / (SAMPLES - 1)) * 1.6) / air.grain),
+      solid: clamp((this.halfAt(i / (SPINE_POINTS - 1)) * 1.6) / air.grain),
     }))
     air.step(seconds, bodies)
-    for (const { x, y } of line) {
+    for (const { x, y } of spine) {
       air.at(x, y, blown)
-      breeze.x += (blown.x * wind) / line.length
-      breeze.y += (blown.y * wind) / line.length
+      breeze.x += (blown.x * wind) / spine.length
+      breeze.y += (blown.y * wind) / spine.length
     }
   }
 
@@ -480,11 +484,11 @@ export class AnimalBody {
   }
 
   private bendFur(seconds: number, wind: number) {
-    const { line, lean, air, blown } = this
+    const { spine, lean, air, blown } = this
     for (const [i, hair] of lean.entries()) {
-      const spot = line[i]
-      const next = line[Math.min(SAMPLES - 1, i + 1)]
-      const last = line[Math.max(0, i - 1)]
+      const spot = spine[i]
+      const next = spine[Math.min(SPINE_POINTS - 1, i + 1)]
+      const last = spine[Math.max(0, i - 1)]
       if (!(spot && next && last)) continue
       if (this.isFresh) {
         hair.x = spot.x
@@ -645,7 +649,7 @@ export class AnimalBody {
    * leads away from it. Below 0 they are inside the body.
    */
   gapAt(shape: LegShape, share: number): { gap: number; way: Vec3 } {
-    const { line } = this
+    const { spine } = this
     let gap = Number.POSITIVE_INFINITY
     let way: Vec3 = [0, 0, 1]
     const spots = [
@@ -653,8 +657,8 @@ export class AnimalBody {
       shape.palm,
       ...shape.toes.map(({ knuckle }) => knuckle),
     ]
-    for (let i = 0; i < SAMPLES; i += 2) {
-      const at = line[i]
+    for (let i = 0; i < SPINE_POINTS; i += 2) {
+      const at = spine[i]
       if (!at) continue
       const half = this.halves[i] ?? 0
       for (const [px, py, pz] of spots) {
@@ -664,7 +668,7 @@ export class AnimalBody {
         const here = Math.sqrt(dx * dx + dy * dy + dz * dz) - half
         if (here >= gap) continue
         gap = here
-        const isNear = Math.abs(i / (SAMPLES - 1) - share) < 0.12
+        const isNear = Math.abs(i / (SPINE_POINTS - 1) - share) < 0.12
         way = unitWay([dx, dy, isNear ? dz : dz * 3])
       }
     }
@@ -672,7 +676,7 @@ export class AnimalBody {
   }
 
   /** Half the width at every sample, from the last time it was written. */
-  readonly halves = new Float32Array(SAMPLES)
+  readonly halves = new Float32Array(SPINE_POINTS)
 
   /** Points the rays of the fins: open in a glide, shut in a sprint. */
   private aimFins({ spread, steer }: Bearing) {
@@ -744,7 +748,7 @@ export class AnimalBody {
   carry(by: number, dx: number, dy: number) {
     const x = (v: number) => v * by + dx
     const y = (v: number) => v * by + dy
-    for (const spot of this.line) {
+    for (const spot of this.spine) {
       spot.x = x(spot.x)
       spot.y = y(spot.y)
       spot.z *= by
@@ -808,12 +812,12 @@ export class AnimalBody {
 
   /** Writes the body, two rows. */
   writeBones({ data, width }: Rows, row: number) {
-    const { line, lean, growth, head } = this
+    const { spine, lean, growth, head } = this
     const size = this.unit
     const { frame } = head
     const inside = plus(frame.at, frame.ahead, NOSE_IN * frame.unit)
     for (let i = 0; i < width; i++) {
-      const spot = line[i]
+      const spot = spine[i]
       if (!spot) continue
       const [wide, deep] = girthAt(growth.girth, i / (width - 1))
       const at = (row * width + i) * 4

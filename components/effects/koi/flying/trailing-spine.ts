@@ -18,7 +18,7 @@ const LEFT = 0.35
  * keeps of the bends the head has flown. So it never runs through them again,
  * and no loop is ever pulled tight.
  */
-export class Spine {
+export class TrailingSpine {
   /** The way the head flew at this place, and the way the body lies there. */
   private flown: number
   private lies: number

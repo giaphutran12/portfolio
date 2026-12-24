@@ -100,13 +100,13 @@ function flick(world: World, from: number, parts: readonly Part[], after = 1) {
         head,
         mouth: { x: flight.mouth.x, y: flight.mouth.y - view.top },
         step: last ? Math.hypot(head.x - last.x, head.y - last.y) : 0,
-        length: lengthOf(animalBody.line),
+        length: lengthOf(animalBody.spine),
         heading: flight.heading,
         spin: flight.spin,
         speed: flight.speed,
         isDiving: dive.isOn,
         at,
-        line: animalBody.line.map((spot) => ({
+        line: animalBody.spine.map((spot) => ({
           x: spot.x,
           y: spot.y - view.top,
         })),
@@ -166,7 +166,7 @@ describe('the dragon at any speed of the wheel', () => {
   test.each(flicks)('%s %d px, life %d', (name, _, seed, parts) => {
     const from = startOf(name)
     const world = worldAt(from, { seed })
-    const before = lengthOf(world.leader.animalBody.line)
+    const before = lengthOf(world.leader.animalBody.spine)
     const seen = flick(world, from, parts, 1.6)
 
     expect(seen.every(({ beat }) => beat === 'fly')).toBe(true)

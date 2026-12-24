@@ -1,8 +1,8 @@
 import {
   type AnimalBody,
   type Bearing,
-  SAMPLES,
-  type Sample,
+  SPINE_POINTS,
+  type SpinePoint,
 } from '@/components/effects/koi/body/animal-body'
 import { Bite, GAPE } from '@/components/effects/koi/eating/chewing'
 import {
@@ -24,7 +24,7 @@ import {
 } from '@/components/effects/koi/shared/random'
 import type { Vec3 } from '@/components/effects/koi/shared/vectors'
 import { heightOver } from './body-crossing'
-import { Spine } from './trailing-spine'
+import { TrailingSpine } from './trailing-spine'
 
 /** One place the head has been. The body comes through the same place. */
 interface Step {
@@ -160,7 +160,7 @@ export class Flight {
   /** The same for its sizes alone. Homeward they belong to the places it passes. */
   private sized = 1
   /** How far back on the track each sample of the body lies. */
-  private readonly spans = new Float64Array(SAMPLES)
+  private readonly spans = new Float64Array(SPINE_POINTS)
   /** On its way back to the rail: it takes the sizes from there again. */
   isHoming = false
   /** The end of the way home, along the rail itself. */
@@ -180,16 +180,16 @@ export class Flight {
 
   /** Flies on from the line it lies on right now, head first. */
   begin(speed: number, heading?: number) {
-    const { line } = this.animalBody
-    const [neck, second] = line
+    const { spine } = this.animalBody
+    const [neck, second] = spine
     if (!(neck && second)) return
     const turns = Math.round(neck.roll / (Math.PI * 2)) * Math.PI * 2
     const track: Step[] = []
     let far = 0
     let next = 0
-    for (let i = 1; i < line.length; i++) {
-      const a = line[i - 1]
-      const b = line[i]
+    for (let i = 1; i < spine.length; i++) {
+      const a = spine[i - 1]
+      const b = spine[i]
       if (!(a && b)) continue
       const gap = Math.hypot(b.x - a.x, b.y - a.y)
       while (next <= far + gap && gap > 0) {
@@ -233,8 +233,8 @@ export class Flight {
     const { animalBody } = this
     this.flank = Math.cos(heading) <= 0 ? 1 : -1
     const roll = this.flank * UPRIGHT
-    for (const [i, spot] of animalBody.line.entries()) {
-      const share = i / (SAMPLES - 1)
+    for (const [i, spot] of animalBody.spine.entries()) {
+      const share = i / (SPINE_POINTS - 1)
       const far = share * animalBody.length * 0.7
       const bend = Math.sin(far / 230) * 46 * rise(0, 300, far)
       spot.x = x - Math.cos(heading) * far - Math.sin(heading) * bend
@@ -471,12 +471,12 @@ export class Flight {
     let i = 0
     for (const [k, step] of track.entries()) {
       const far = this.since + (k - 1) * STRIDE
-      while (i < SAMPLES - 2 && (spans[i + 1] ?? 0) < far) i++
+      while (i < SPINE_POINTS - 2 && (spans[i + 1] ?? 0) < far) i++
       const start = spans[i] ?? 0
       const gap = (spans[i + 1] ?? 0) - start
       const share = gap > 0 ? clamp((far - start) / gap) : 0
-      const { line } = animalBody
-      step.near = mix(line[i]?.near ?? 1, line[i + 1]?.near ?? 1, share)
+      const { spine } = animalBody
+      step.near = mix(spine[i]?.near ?? 1, spine[i + 1]?.near ?? 1, share)
     }
     this.isHoming = true
     this.sized = 0
@@ -643,8 +643,8 @@ export class Flight {
   /** Lays the body out behind the head. A slow wave runs down it. */
   pose(seconds: number) {
     const { animalBody, speed, airy, sized, spans, clock, stretch } = this
-    const { line, unit } = animalBody
-    const gap = animalBody.length / (SAMPLES - 1)
+    const { spine: line, unit } = animalBody
+    const gap = animalBody.length / (SPINE_POINTS - 1)
     const calm = clamp(1.1 - speed / 1100, 0.2, 1) * airy
     let far = 0
     let last = this.placeAt(0)
@@ -654,9 +654,9 @@ export class Flight {
     const loose = Math.min(rise(0, 1, this.loose), airy)
     /** On the rail he lies exactly where it leads, not nearly. */
     const hangs = rise(0, 0.3, loose)
-    const spine = new Spine(last, this.wayAt(0), loose)
+    const spine = new TrailingSpine(last, this.wayAt(0), loose)
     for (const [i, spot] of line.entries()) {
-      const share = i / (SAMPLES - 1)
+      const share = i / (SPINE_POINTS - 1)
       const near = mix(last.near, airNear(share), sized)
       if (i > 0) {
         const there = this.placeAt(far + gap * near)
@@ -781,7 +781,12 @@ export class Flight {
   }
 }
 
-const stepBetween = (a: Sample, b: Sample, t: number, turns: number): Step => ({
+const stepBetween = (
+  a: SpinePoint,
+  b: SpinePoint,
+  t: number,
+  turns: number
+): Step => ({
   x: mix(a.x, b.x, t),
   y: mix(a.y, b.y, t),
   z: mix(a.z, b.z, t),

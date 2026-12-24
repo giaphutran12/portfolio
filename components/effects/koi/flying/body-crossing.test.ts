@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   type AnimalBody,
-  SAMPLES,
+  SPINE_POINTS,
 } from '@/components/effects/koi/body/animal-body'
 import { makeBeast } from '@/components/effects/koi/falling/fall-scene'
 import { TICK } from '@/components/effects/koi/shared/clock'
@@ -20,17 +20,17 @@ const quiet: Stage = {
 /** How deep two pieces of the body stand in each other: 1 is all the way. */
 function worstBite(figure: AnimalBody): number {
   let worst = 0
-  const { line } = figure
-  for (let i = 0; i < SAMPLES; i += 2) {
-    const a = line[i]
-    const wideA = figure.halfAt(i / (SAMPLES - 1))
+  const { spine } = figure
+  for (let i = 0; i < SPINE_POINTS; i += 2) {
+    const a = spine[i]
+    const wideA = figure.halfAt(i / (SPINE_POINTS - 1))
     let far = 0
-    for (let j = i + 1; j < SAMPLES; j++) {
-      const from = line[j - 1]
-      const b = line[j]
+    for (let j = i + 1; j < SPINE_POINTS; j++) {
+      const from = spine[j - 1]
+      const b = spine[j]
       if (!(a && b && from)) continue
       far += Math.hypot(b.x - from.x, b.y - from.y)
-      const both = wideA + figure.halfAt(j / (SAMPLES - 1))
+      const both = wideA + figure.halfAt(j / (SPINE_POINTS - 1))
       if (far < both * 4) continue
       const apart = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
       worst = Math.max(worst, 1 - apart / both)
@@ -59,7 +59,7 @@ function fliesFor(seconds: number, screen: { width: number; height: number }) {
       seen.frames++
       if (bite > 0.15) seen.bites++
       seen.worst = Math.max(seen.worst, bite)
-      for (const { z } of animalBody.line) seen.high = Math.max(seen.high, z)
+      for (const { z } of animalBody.spine) seen.high = Math.max(seen.high, z)
     }
   }
   return seen

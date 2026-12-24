@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test'
 import { turnBetween } from '@/components/effects/koi/shared/numbers'
-import { Spine } from './trailing-spine'
+import { TrailingSpine } from './trailing-spine'
 
 const PIECES = 160
 const LONG = 10
 
 /** How far a body has turned from head to tail, behind a head that flew a ring. */
 function turnedBehind(loose: number): number {
-  const spine = new Spine({ x: 0, y: 0 }, 0, loose)
+  const spine = new TrailingSpine({ x: 0, y: 0 }, 0, loose)
   let turned = 0
   for (let i = 1; i < PIECES; i++) {
     const before = spine.way
@@ -27,7 +27,7 @@ test('in free flight it opens that ring instead of flying it again', () => {
 })
 
 test('it never stretches', () => {
-  const spine = new Spine({ x: 0, y: 0 }, 0, 1)
+  const spine = new TrailingSpine({ x: 0, y: 0 }, 0, 1)
   let last = { x: 0, y: 0 }
   for (let i = 1; i < PIECES; i++) {
     const share = i / (PIECES - 1)

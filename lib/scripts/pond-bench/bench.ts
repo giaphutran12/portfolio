@@ -132,7 +132,7 @@ function strokeLine(points: readonly (readonly [number, number])[]) {
 
 function drawBody(top: number) {
   const { leader, isAir, flight } = world
-  const spots = isAir ? flight.animalBody.line : leader.swimmingBody.links
+  const spots = isAir ? flight.animalBody.spine : leader.swimmingBody.links
   const { girths } = isAir ? { girths: 46 } : { girths: leader.length * 0.115 }
   pen.lineCap = 'round'
   pen.strokeStyle = '#f0e8da'

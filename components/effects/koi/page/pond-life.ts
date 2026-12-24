@@ -385,7 +385,7 @@ export class PondLife {
       if (ink > 0.004) drips.push([tail.x, tail.y, length * 0.045, ink])
     }
     if (world.isAir) {
-      const tail = world.leader.animalBody.line.at(-1)
+      const tail = world.leader.animalBody.spine.at(-1)
       const fast = clamp(world.flight.speed / 1100 - 0.2, 0, 1)
       if (tail && fast > 0) drips.push([tail.x, tail.y, 11, 0.12 * fast])
     }

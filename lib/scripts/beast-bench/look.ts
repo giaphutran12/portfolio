@@ -68,8 +68,8 @@ function fly(air: NonNullable<Ask['air']>, width: number, height: number) {
     x: width / 2 - way.x * figure.unit * 0.4,
     y: height / 2 - way.y * figure.unit * 0.4,
   }
-  for (const [i, spot] of figure.line.entries()) {
-    const far = (i / (figure.line.length - 1)) * figure.length * 0.7
+  for (const [i, spot] of figure.spine.entries()) {
+    const far = (i / (figure.spine.length - 1)) * figure.length * 0.7
     const bend = Math.sin(far / (figure.unit * 5)) * figure.unit * 1.2
     Object.assign(spot, {
       x: start.x - way.x * far - way.y * bend,

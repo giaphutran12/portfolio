@@ -112,17 +112,17 @@ function minuteOf(seed: number, drops: Drops) {
     }
     ahead = now
     if (isHungry && tick % 6 === 0) {
-      seen.ring = Math.min(seen.ring, smallestRing(animalBody.line))
+      seen.ring = Math.min(seen.ring, smallestRing(animalBody.spine))
     }
   }
-  const inside = animalBody.line.filter(
+  const inside = animalBody.spine.filter(
     ({ x, y }) =>
       x > 0 && x < view.width && y > view.top && y < view.top + view.height
   )
   return {
     ...seen,
     world,
-    share: inside.length / animalBody.line.length,
+    share: inside.length / animalBody.spine.length,
   }
 }
 
@@ -142,7 +142,7 @@ describe('a minute of feeding', () => {
       3,
       ({ leader }, tick) =>
         tick < 960 && tick % 240 === 0
-          ? { ...(leader.animalBody.line[60] as Point) }
+          ? { ...(leader.animalBody.spine[60] as Point) }
           : null,
     ],
     [

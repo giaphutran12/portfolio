@@ -317,7 +317,7 @@ export class Pilot {
       y < view.top + view.height
     this.isOut = !isIn(flight.mouth)
     this.gone =
-      this.isOut && !leader.animalBody.line.some(isIn) ? this.gone + TICK : 0
+      this.isOut && !leader.animalBody.spine.some(isIn) ? this.gone + TICK : 0
     this.holding = 0
   }
 
@@ -489,7 +489,7 @@ export class Pilot {
     const { flight, feeding, sky } = this
     const { meal, view, leader, pace } = sky
     const { mouth, maw, heading } = flight
-    const { unit, line } = leader.animalBody
+    const { unit, spine } = leader.animalBody
     const reach = unit * 1.3 + 14
     const caught = meal.eatAt(flight.maw, unit * BITES + 6)
     flight.bite.isMore = meal.crumbs.some(({ isEaten }) => !isEaten)
@@ -510,7 +510,7 @@ export class Pilot {
         (maw.x - flight.x) * Math.sin(heading),
       isOut: this.isOut,
       reach,
-      body: line,
+      body: spine,
       size: Math.min(1, unit / DESKTOP_UNIT),
     })
   }

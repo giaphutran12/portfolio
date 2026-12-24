@@ -68,12 +68,12 @@ function beatsOf(
 
 /** Share of the body that is in the window. */
 function seenOf({ leader, view }: World): number {
-  const { line } = leader.animalBody
-  const inside = line.filter(
+  const { spine } = leader.animalBody
+  const inside = spine.filter(
     ({ x, y }) =>
       x > 0 && x < view.width && y > view.top && y < view.top + view.height
   )
-  return inside.length / line.length
+  return inside.length / spine.length
 }
 
 const degrees = (angle: number) => (angle * 180) / Math.PI
@@ -250,7 +250,7 @@ describe('one animal', () => {
     beatsOf(world, 4, () => start)
     expect(world.others.length).toBeGreaterThan(1)
     const isSeen = ({ animalBody }: (typeof world.others)[number]) =>
-      animalBody.line.some(({ y }) => y < world.view.top + world.view.height)
+      animalBody.spine.some(({ y }) => y < world.view.top + world.view.height)
     beatsOf(
       world,
       5,
@@ -266,7 +266,7 @@ describe('one animal', () => {
 
   test('nothing jumps where one way of moving hands over to the next', () => {
     const world = worldAt(7000)
-    const { line } = world.leader.animalBody
+    const { spine } = world.leader.animalBody
     let last: { x: number; y: number }[] | null = null
     let top = 0
     let worst = 0
@@ -277,7 +277,7 @@ describe('one animal', () => {
       27,
       (time) => 7000 + time * 420,
       ({ view, leader }) => {
-        const now = line.map(({ x, y }) => ({ x, y: y - view.top }))
+        const now = spine.map(({ x, y }) => ({ x, y: y - view.top }))
         if (last && !world.takeJump()) {
           for (const [i, spot] of now.entries()) {
             const was = last[i]
@@ -456,7 +456,7 @@ describe('the dragon stays with the reader', () => {
             if (!(isIn(flight.mouth) || isOut)) trips += 1
             isOut = !isIn(flight.mouth)
             /** Seconds that nothing of him is to be seen. */
-            gone = leader.animalBody.line.some(isIn) ? 0 : gone + TICK
+            gone = leader.animalBody.spine.some(isIn) ? 0 : gone + TICK
             expect(gone).toBeLessThan(1)
           }
         )
@@ -557,7 +557,7 @@ describe('the dragon stays with the reader', () => {
         ({ leader }) => {
           ticks++
           const low = Math.max(
-            ...leader.animalBody.line.map(({ x, y }) =>
+            ...leader.animalBody.spine.map(({ x, y }) =>
               x > 0 && x < width && y < top + height / 2 ? y : 0
             )
           )
@@ -623,7 +623,7 @@ describe('the face on the way down', () => {
     let ticks = 0
     let shown = 0
     const { animalBody } = world.leader
-    let { roll } = animalBody.line[0] ?? { roll: 0 }
+    let { roll } = animalBody.spine[0] ?? { roll: 0 }
     beatsOf(
       world,
       pace === 0 ? 40 : 9000 / pace,
@@ -636,7 +636,7 @@ describe('the face on the way down', () => {
         expect(up[2]).toBeGreaterThan(-0.6)
         ticks += 1
         if (Math.abs(side[2]) > 0.6) shown += 1
-        const now = animalBody.line[0]?.roll ?? 0
+        const now = animalBody.spine[0]?.roll ?? 0
         expect(Math.abs(now - roll)).toBeLessThan(FASTEST_FACE * TICK * 1.01)
         roll = now
       }
@@ -737,7 +737,7 @@ describe('life', () => {
     const lives = [1, 2].map(() => {
       const world = worldAt(0, 9)
       beatsOf(world, 6, (time) => time * 150)
-      return world.leader.animalBody.line.map(({ x, y }) => [x, y])
+      return world.leader.animalBody.spine.map(({ x, y }) => [x, y])
     })
     expect(lives[0]).toEqual(lives[1] ?? [])
   })

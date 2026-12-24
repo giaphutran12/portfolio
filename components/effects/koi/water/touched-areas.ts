@@ -48,13 +48,13 @@ export function around(
 }
 
 /** Where a long body bends the page: a chain of small boxes, not one large. */
-export function alongBody({ line, unit, head }: AnimalBody): Box[] {
+export function alongBody({ spine, unit, head }: AnimalBody): Box[] {
   const step = 10
   const room = unit + LENS_REACH
   const [x, y] = head.frame.at
   const boxes = [around([{ x, y }], unit * 2.6 + LENS_REACH)]
-  for (let i = 0; i < line.length - 1; i += step) {
-    boxes.push(around(line.slice(i, i + step + 1), room))
+  for (let i = 0; i < spine.length - 1; i += step) {
+    boxes.push(around(spine.slice(i, i + step + 1), room))
   }
   return boxes
 }
@@ -70,20 +70,20 @@ export const calmFor = (box: Box): Calm => ({
 
 /** Narrow pushes along a body, stronger and weaker as its skin runs by. */
 export function flanksOf(figure: AnimalBody, clock: number): Push[] {
-  const { line } = figure
+  const { spine } = figure
   const found: Push[] = []
   let far: number = CREST.gap
   let run = 0
-  for (let i = 1; i < line.length; i++) {
-    const spot = line[i]
-    const last = line[i - 1]
+  for (let i = 1; i < spine.length; i++) {
+    const spot = spine[i]
+    const last = spine[i - 1]
     if (!(spot && last)) continue
     const step = Math.hypot(spot.x - last.x, spot.y - last.y)
     far += step
     run += step
     if (far < CREST.gap) continue
     far = 0
-    const half = figure.halfAt(i / (line.length - 1))
+    const half = figure.halfAt(i / (spine.length - 1))
     const swell = Math.sin(
       (clock * CREST.beat + run / CREST.length) * Math.PI * 2
     )

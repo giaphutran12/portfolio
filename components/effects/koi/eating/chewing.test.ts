@@ -103,7 +103,7 @@ test('with his catch he leaps, shakes it, and lands on his way again', () => {
   let aside = 0
   for (let time = 0; time < 1.8; time += TICK) {
     world.tick(TOP)
-    const [head] = animalBody.line
+    const [head] = animalBody.spine
     const { x, y, heading } = flight
     const dx = (head?.x ?? 0) - x
     const dy = (head?.y ?? 0) - y
@@ -119,21 +119,21 @@ test('with his catch he leaps, shakes it, and lands on his way again', () => {
 test('the head leaps, and the body behind it does not go through that', () => {
   const world = flying()
   const { flight, leader } = world
-  const { line, unit } = leader.animalBody
+  const { spine, unit } = leader.animalBody
   for (let i = 0; i < 5; i++) world.feed(720, world.view.top + 400)
   let head = 0
   let body = 0
   let sway: number | null = null
   for (let time = 0; time < 40 && flight.bite.eaten < 5; time += TICK) {
-    const was = line.map(({ x, y }) => ({ x, y }))
+    const was = spine.map(({ x, y }) => ({ x, y }))
     world.tick(TOP)
     for (const [i, most] of [
       [0, 'head'],
       [80, 'body'],
     ] as const) {
       const from = was[i]
-      const to = line[i]
-      const next = line[i + 1]
+      const to = spine[i]
+      const next = spine[i + 1]
       if (!(from && to && next)) continue
       const way = Math.atan2(to.y - next.y, to.x - next.x)
       const aside =
