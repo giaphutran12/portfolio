@@ -21,7 +21,9 @@ A folder may import the folders above it in this table, never one below.
 | `world/` | Who does what now. The whole story without a page. | `world.ts`, `pilot.ts` | `world/` |
 | `page/` | Joins the world to the page: start, stop, layout, frames, loading. | `open-pond.ts`, `pond-life.ts` | `page/` |
 
-Run one with `bun test components/effects/koi/<folder>`.
+Run one with `bun test components/effects/koi/<folder>`. The whole suite needs
+`bun run test`: it gives every file its own globals. The page tests install a fake
+browser, and a dragon test that shares a process with it runs six times slower.
 
 ## The behaviour lock
 
