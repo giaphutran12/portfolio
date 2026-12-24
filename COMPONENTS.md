@@ -9,15 +9,19 @@ Quick-reference for every component, hook, and utility in the Satus starter kit.
 | Component | Import | Type | Description |
 |-----------|--------|------|-------------|
 | Accordion | `@/components/ui/accordion` | Client, Compound | Collapsible sections with Base UI Collapsible + Activity |
+| AiAssistant | `@/components/ui/ai-assistant` | Client | The dragon's eye and the chat about Edward behind it |
 | AlertDialog | `@/components/ui/alert-dialog` | Client, Compound | Confirmation dialogs for destructive actions |
 | Checkbox | `@/components/ui/checkbox` | Client, Compound | Toggle checkbox with optional label |
+| DemoClip | `@/components/ui/demo-clip` | Client | Project film: poster first, plays in view, sound button when the film has sound |
 | Dropdown | `@/components/ui/dropdown` | Client | Simple dropdown selector with Activity |
+| Emphasis | `@/components/ui/emphasis` | Server | Bold words and links inside a line from `lib/content/portfolio.ts` |
 | Fold | `@/components/ui/fold` | Client | Scroll-driven parallax fold transitions |
 | Form | `@/components/ui/form` | Client | Server action form with validation, auto-reset. Sub-imports: `@/components/ui/form/fields` |
 | Image | `@/components/ui/image` | Client | Enhanced Next.js Image with responsive sizing. **Always use this instead of next/image** |
 | Link | `@/components/ui/link` | Client | Smart link: Next Link for internal, `<a>` for external, `<button>` for onClick |
 | Marquee | `@/components/ui/marquee` | Client | Infinite scrolling ticker synced with Lenis scroll velocity |
 | Menu | `@/components/ui/menu` | Client, Compound | Dropdown menu with keyboard nav, radio/checkbox items |
+| MessagePage | `@/components/ui/message-page` | Server | Heading and one line for the error and not-found pages |
 | NotConfigured | `@/components/ui/not-configured` | Server | Setup instructions for unconfigured integrations |
 | RealViewport | `@/components/ui/real-viewport` | Client | Sets CSS viewport custom properties (--vw, --dvh, etc.) |
 | SanityImage | `@/components/ui/sanity-image` | Server | Sanity CMS image wrapper with auto dimensions |
@@ -28,6 +32,7 @@ Quick-reference for every component, hook, and utility in the Satus starter kit.
 | Tabs | `@/components/ui/tabs` | Client, Compound | Tabbed navigation with animated indicator |
 | Toast | `@/components/ui/toast` | Client, Compound | Notification system with typed messages (success/error/info) |
 | Tooltip | `@/components/ui/tooltip` | Client, Compound | Hover tooltip with positioning |
+| WaterPhoto | `@/components/ui/water-photo` | Client | Photo the pond can bend like water; a plain picture without WebGL |
 
 ---
 
@@ -41,6 +46,9 @@ Quick-reference for every component, hook, and utility in the Satus starter kit.
 | SiteFooter | `@/components/layout/site-footer` | Server, scene is Client | Links in a black sky over an engraved scene |
 | Lenis | `@/components/layout/lenis` | Client | Smooth scroll provider synced with Tempus |
 | Climb | `@/components/layout/climb` | Client | Turns wheel and keys over on a page that climbs, and keeps the reader in place. See "The page climbs" in `docs/portfolio.md` |
+| Opening | `@/components/layout/opening` | Server | The count shown while the pond loads |
+| PicturesAhead | `@/components/layout/pictures-ahead` | Client | Fetches the lazy pictures three at a time once the page is up |
+| PortfolioShell | `@/components/layout/portfolio-shell` | Server | Everything around the sections: opening, field, header, footer, koi, chat |
 | Theme | `@/components/layout/theme` | Client | Theme context provider (`useTheme` hook) |
 
 ---
