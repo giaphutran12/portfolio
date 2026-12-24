@@ -1,6 +1,7 @@
 import {
   dropSurface,
   type Mesh,
+  makeSurface,
   type Shader,
   type Surface,
   sendCopies,
@@ -91,6 +92,15 @@ export function advance(
   drawScreen(gl, shader, { ...values, before, texel })
   pair.reverse()
 }
+
+export const makePair = (
+  gl: Gl,
+  size: Size,
+  numbers: 'halves' | 'pair'
+): SurfacePair => [
+  makeSurface(gl, ...size, numbers),
+  makeSurface(gl, ...size, numbers),
+]
 
 export function dropSurfaces(gl: Gl, surfaces: readonly Surface[]) {
   for (const surface of surfaces) dropSurface(gl, surface)

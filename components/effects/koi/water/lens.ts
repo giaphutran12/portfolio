@@ -6,7 +6,6 @@ import {
   makeSurface,
   Shader,
   Sheet,
-  type Surface,
 } from '@/components/effects/koi/drawing/graphics'
 import * as shaders from './lens-shaders'
 import { ROWS, SPOTS, type Tubes, writeTubes } from './lens-tubes'
@@ -15,9 +14,9 @@ import {
   cellsOf,
   drawCopies,
   dropSurfaces,
+  makePair,
   openPicture,
   type Size,
-  type SurfacePair,
   startBlending,
 } from './passes'
 
@@ -31,18 +30,7 @@ const PULL_CELL = 4
  */
 const PACE = [0.075, 0.34] as const
 
-interface LensSurfaces {
-  skin: Surface
-  depth: WebGLRenderbuffer
-  /** Where the page should be pulled to, and on its way there. */
-  aim: Surface
-  pull: SurfacePair
-}
-
-function makeLensSurfaces(
-  gl: WebGL2RenderingContext,
-  size: Size
-): LensSurfaces {
+function makeLensSurfaces(gl: WebGL2RenderingContext, size: Size) {
   const skin = makeSurface(gl, ...cellsOf(size, 1), 'halves')
   const depth = gl.createRenderbuffer()
   gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
@@ -60,11 +48,7 @@ function makeLensSurfaces(
   )
   const cells = cellsOf(size, PULL_CELL)
   const aim = makeSurface(gl, ...cells, 'halves')
-  const pull: SurfacePair = [
-    makeSurface(gl, ...cells, 'pair'),
-    makeSurface(gl, ...cells, 'pair'),
-  ]
-  return { skin, depth, aim, pull }
+  return { skin, depth, aim, pull: makePair(gl, cells, 'pair') }
 }
 
 /**
@@ -79,7 +63,7 @@ export class Lens {
   private readonly last = new Float32Array(SPOTS * MOST_TUBES * ROWS * 4)
   private tubes: Tubes = { bodies: 0, all: 0 }
   private size: Size = [1, 1]
-  private surfaces: LensSurfaces
+  private surfaces: ReturnType<typeof makeLensSurfaces>
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl

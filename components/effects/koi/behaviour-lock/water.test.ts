@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Words } from '@/components/effects/koi/page-parts/find-words'
 import { TICK } from '@/components/effects/koi/shared/clock'
 import type { Film } from '@/components/effects/koi/water/film-pictures'
 import { Pond } from '@/components/effects/koi/water/pond'

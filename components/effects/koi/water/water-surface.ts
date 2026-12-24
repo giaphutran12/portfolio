@@ -11,8 +11,8 @@ import {
   cellsOf,
   drawSpots,
   dropSurfaces,
+  makePair,
   type Size,
-  type SurfacePair,
 } from './passes'
 import * as shaders from './pond-shaders'
 
@@ -36,15 +36,11 @@ interface Moment {
 function makeSurfaces(gl: WebGL2RenderingContext, size: Size) {
   const waveCells = cellsOf(size, WAVE_CELL)
   const traceCells = cellsOf(size, TRACE_CELL)
-  const waves: SurfacePair = [
-    makeSurface(gl, ...waveCells, 'halves'),
-    makeSurface(gl, ...waveCells, 'halves'),
-  ]
-  const traces: SurfacePair = [
-    makeSurface(gl, ...traceCells, 'pair'),
-    makeSurface(gl, ...traceCells, 'pair'),
-  ]
-  return { waves, traces, touches: makeSurface(gl, ...waveCells, 'halves') }
+  return {
+    waves: makePair(gl, waveCells, 'halves'),
+    traces: makePair(gl, traceCells, 'pair'),
+    touches: makeSurface(gl, ...waveCells, 'halves'),
+  }
 }
 
 /** The skin of the water: the travelling wave, and loose ink that drifts on it. */
