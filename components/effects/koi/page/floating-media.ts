@@ -1,5 +1,6 @@
 import type { Lids } from '@/components/effects/koi/page-parts/covers'
-import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
+
 import type { Film, Float } from '@/components/effects/koi/water/pond'
 import { touches } from '@/components/effects/koi/water/touched-areas'
 

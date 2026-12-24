@@ -1,4 +1,5 @@
-import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
+
 import { clamp, type Point } from '@/components/effects/koi/shared/numbers'
 import type { View } from './empty-space'
 

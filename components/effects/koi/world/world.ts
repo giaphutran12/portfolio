@@ -11,7 +11,8 @@ import { WayHome } from '@/components/effects/koi/falling/way-home'
 import { Room, type View } from '@/components/effects/koi/flying/empty-space'
 import { Flight } from '@/components/effects/koi/flying/flight'
 import { Dive, Lag, SLIP } from '@/components/effects/koi/flying/scroll-dive'
-import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
+
 import {
   clamp,
   mix,

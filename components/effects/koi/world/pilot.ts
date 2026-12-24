@@ -9,7 +9,8 @@ import {
 } from '@/components/effects/koi/flying/flight'
 import { Brushwork } from '@/components/effects/koi/flying/roaming-path'
 import { type Dive, Lag } from '@/components/effects/koi/flying/scroll-dive'
-import type { Box } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
+
 import {
   clamp,
   mix,

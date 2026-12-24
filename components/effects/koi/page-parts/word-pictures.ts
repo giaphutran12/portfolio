@@ -1,3 +1,4 @@
+import type { Box } from '@/components/effects/koi/shared/box'
 export const PADDING = 44
 const SHARPEST = 2
 /** Letters are drawn finer than the screen, as the lens makes them larger. */
@@ -7,13 +8,6 @@ const MOST_PIXELS = 7.5e6
 /** Samples along the squeezed side of a letter. */
 const ALONG = 8
 const UNDER_WATER = 'data-under-water'
-
-export interface Box {
-  left: number
-  top: number
-  width: number
-  height: number
-}
 
 /** One block of real text, and a picture of it for the water to bend. */
 export interface Words {

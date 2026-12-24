@@ -1,7 +1,5 @@
-import type {
-  Box,
-  Words,
-} from '@/components/effects/koi/page-parts/word-pictures'
+import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
 import type { Band } from '@/components/effects/koi/water/pond'
 import { spanOf } from '@/components/effects/koi/world/climbing-world'
 import type { World } from '@/components/effects/koi/world/world'

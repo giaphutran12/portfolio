@@ -12,10 +12,8 @@ import {
   type Texture,
 } from '@/components/effects/koi/drawing/graphics'
 import type { Rule } from '@/components/effects/koi/page-parts/border-lines'
-import type {
-  Box,
-  Words,
-} from '@/components/effects/koi/page-parts/word-pictures'
+import type { Words } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import type { Morsel } from '@/components/effects/koi/shared/water-effects'
 import { Lens } from './lens'

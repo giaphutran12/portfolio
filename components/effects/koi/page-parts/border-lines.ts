@@ -1,4 +1,4 @@
-import type { Box } from './word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
 
 const UNDER_LENS = 'data-under-lens'
 type Edge = 'Top' | 'Bottom'

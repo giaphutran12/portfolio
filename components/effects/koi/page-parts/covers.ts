@@ -1,4 +1,4 @@
-import type { Box } from './word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
 
 /**
  * On a page that climbs a headline waits under the bar, and its rows come down

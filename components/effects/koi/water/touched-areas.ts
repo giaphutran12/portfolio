@@ -1,8 +1,6 @@
 import type { Figure } from '@/components/effects/koi/body/animal-body'
-import {
-  type Box,
-  PADDING,
-} from '@/components/effects/koi/page-parts/word-pictures'
+import { PADDING } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
 import { rise } from '@/components/effects/koi/shared/numbers'
 import type { Calm, Push } from './pond'
 

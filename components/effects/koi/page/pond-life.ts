@@ -10,12 +10,12 @@ import {
 } from '@/components/effects/koi/page-parts/border-lines'
 import { Lids } from '@/components/effects/koi/page-parts/covers'
 import {
-  type Box,
   boxOf,
   findWords,
   WordPictures,
   type Words,
 } from '@/components/effects/koi/page-parts/word-pictures'
+import type { Box } from '@/components/effects/koi/shared/box'
 import { clamp, mix, rise } from '@/components/effects/koi/shared/numbers'
 import { type Stage, TICK } from '@/components/effects/koi/shared/water-effects'
 import type { Swimmer } from '@/components/effects/koi/swimming/swimmer'
