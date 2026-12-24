@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { everyFrame, keepFitted } from './canvas'
+import { everyFrame, fitCanvas, onResize } from './canvas'
 import type { Painter } from './gl'
 import { prefersStillness } from './screen'
 import { tonesOf } from './tones'
@@ -13,7 +13,6 @@ interface Painting {
   hasCalm: boolean
 }
 
-/** Paints in the holder until what it returns is called. */
 function paintIn(
   holder: HTMLElement,
   picture: Element,
@@ -34,8 +33,8 @@ function paintIn(
   /** A canvas that changes its size is empty, also while nobody looks. */
   let isEmpty = true
   const isMoving = () => !isCalm && picture.closest('[data-seen]') !== null
-  const stopFitting = keepFitted([canvas], holder, { sharpest }, () => {
-    isEmpty = true
+  const stopFitting = onResize(holder, () => {
+    if (fitCanvas(canvas, holder, sharpest)) isEmpty = true
   })
   const stopClock = everyFrame((seconds) => {
     if (!(isEmpty || isMoving())) return

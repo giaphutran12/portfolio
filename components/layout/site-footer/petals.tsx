@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { everyFrame, keepFitted } from './canvas'
+import { everyFrame, fitCanvas, onResize } from './canvas'
 import s from './details.module.css'
 import { FLOORS, type Floor } from './fallen'
 import { PetalFall } from './falling'
@@ -9,7 +9,8 @@ import { PetalPainter } from './petal-paint'
 import { prefersStillness, shapeNow } from './screen'
 
 /** The floor and the air are pictures of at most so many pixels across. */
-const SIZE = { sharpest: 2, widest: 2048 } as const
+const SHARPEST = 2
+const WIDEST = 2048
 /** With reduced motion nothing falls, and so many petals simply lie there. */
 const CALM_PETALS = Array.from({ length: 90 }, (_, petal) => petal)
 
@@ -27,14 +28,8 @@ class PetalStage {
     private readonly ground: PetalPainter,
     private readonly air: PetalPainter
   ) {
-    const { canvas } = ground
-    this.stopFitting = keepFitted(
-      [canvas, air.canvas],
-      canvas,
-      SIZE,
-      this.drawAll
-    )
-    canvas.addEventListener('contextrestored', this.drawAll)
+    this.stopFitting = onResize(ground.canvas, () => this.fit())
+    ground.canvas.addEventListener('contextrestored', this.drawAll)
   }
 
   static on(ground: HTMLCanvasElement, air: HTMLCanvasElement) {
@@ -61,6 +56,14 @@ class PetalStage {
     ground.canvas.removeEventListener('contextrestored', this.drawAll)
     ground.canvas.width = 0
     air.canvas.width = 0
+  }
+
+  private fit() {
+    const box = this.ground.canvas
+    const emptied = [box, this.air.canvas].filter((canvas) =>
+      fitCanvas(canvas, box, SHARPEST, WIDEST)
+    )
+    if (emptied.length > 0) this.drawAll()
   }
 
   private readonly drawAll = () => {

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { crossOver, type Shot } from './crossing'
+import { crossOver } from './crossing'
 import { Dust, Flag, Glint, Motes, Window } from './details'
 import { Petals } from './petals'
 import s from './scene.module.css'
@@ -21,15 +21,34 @@ import {
   sceneAt,
   urlOf,
 } from './scenes'
-import { shapeNow } from './screen'
-import type { Way } from './veil-ways'
 
 /** The picture loads once this much of the page is left above the scene. */
 const LOAD_AHEAD = '1200px 0px'
 
+const DETAILS = {
+  chess: (
+    <>
+      <div className={s.glow} />
+      <div className={s.flame} />
+    </>
+  ),
+  parley: (
+    <>
+      <Window />
+      <Dust />
+    </>
+  ),
+  upright: <Motes />,
+  baldwin: (
+    <>
+      <Flag />
+      <Glint />
+    </>
+  ),
+}
+
 interface Show {
   phase: 'far' | 'resting' | 'crossing' | 'uncovering' | 'faded'
-  /** The scene one sees. */
   scene: number
 }
 
@@ -57,31 +76,6 @@ function watchView(
   )
   watcher.observe(stage)
   return () => watcher.disconnect()
-}
-
-function shotOf(stage: Element, scene: number): Shot | null {
-  const { file } = sceneAt(scene)
-  const box = stage.querySelector(`[data-scene="${file}"]`)?.parentElement
-  return box ? { way: file, box } : null
-}
-
-function startVeil(
-  stage: HTMLElement,
-  coming: number,
-  onCovered: () => void,
-  onEnd: () => void
-): (() => void) | null {
-  const leaving = shotOf(stage, before(coming))
-  const arriving = shotOf(stage, coming)
-  if (!(leaving && arriving)) return null
-  const shape = shapeNow()
-  const stop = crossOver(stage, { shape, leaving, arriving, onCovered, onEnd })
-  if (!stop) return null
-  stage.dataset.veiled = 'true'
-  return () => {
-    stop()
-    delete stage.dataset.veiled
-  }
 }
 
 export function Scene() {
@@ -135,9 +129,10 @@ export function Scene() {
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || coming === null) return
-    const stop = startVeil(
+    const stop = crossOver(
       stage,
-      coming,
+      sceneAt(before(coming)).file,
+      sceneAt(coming).file,
       () => setShow({ phase: 'uncovering', scene: coming }),
       () => setShow({ phase: 'resting', scene: coming })
     )
@@ -165,36 +160,29 @@ export function Scene() {
             key={scene}
             scene={scene}
             isShown={isShown}
+            petals={isDrawn && <Petals isFalling={isSeen && isShown} />}
             onMoveEnd={isShown && coming === null ? turn : undefined}
-          >
-            <Details
-              file={sceneAt(scene).file}
-              isDrawn={isDrawn}
-              isLive={isSeen && isShown}
-            />
-          </Picture>
+          />
         )
       })}
     </div>
   )
 }
 
-function Picture({
-  scene,
-  isShown,
-  onMoveEnd,
-  children,
-}: {
+interface PictureProps {
   scene: number
   isShown: boolean
+  petals: ReactNode
   onMoveEnd: (() => void) | undefined
-  children: ReactNode
-}) {
+}
+
+function Picture({ scene, isShown, petals, onMoveEnd }: PictureProps) {
+  const { file } = sceneAt(scene)
   return (
     <div className={s.shot}>
       <div
         className={s.picture}
-        data-scene={sceneAt(scene).file}
+        data-scene={file}
         data-shown={isShown || undefined}
         onAnimationEnd={({ target, currentTarget }) => {
           if (target === currentTarget) onMoveEnd?.()
@@ -213,46 +201,8 @@ function Picture({
             }
           />
         ))}
-        {children}
+        {file === 'around' ? petals : DETAILS[file]}
       </div>
     </div>
   )
-}
-
-function Details({
-  file,
-  isDrawn,
-  isLive,
-}: {
-  file: Way
-  isDrawn: boolean
-  isLive: boolean
-}) {
-  switch (file) {
-    case 'chess':
-      return (
-        <>
-          <div className={s.glow} />
-          <div className={s.flame} />
-        </>
-      )
-    case 'parley':
-      return (
-        <>
-          <Window />
-          <Dust />
-        </>
-      )
-    case 'around':
-      return isDrawn && <Petals isFalling={isLive} />
-    case 'upright':
-      return <Motes />
-    case 'baldwin':
-      return (
-        <>
-          <Flag />
-          <Glint />
-        </>
-      )
-  }
 }

@@ -1,6 +1,6 @@
 import { everyFrame, fitCanvas } from './canvas'
-import type { Shape } from './screen'
-import { type Spot, type Veil, veilOn } from './veil-paint'
+import { type Shape, shapeNow } from './screen'
+import { type Spot, veilOn } from './veil-paint'
 import { CLOSES, OPENS, type Way } from './veil-ways'
 
 interface Passage {
@@ -28,96 +28,50 @@ const PASSAGES: Record<Way, Passage> = {
 /** The next scene comes to rest from so much closer. */
 const STARTS_AT = 1.22
 const SETTLES = OPENS + 0.8
+const COMES_CLOSER = {
+  duration: CLOSES * 1000,
+  easing: 'cubic-bezier(0.55, 0, 0.8, 0.45)',
+}
+const COMES_TO_REST = {
+  duration: SETTLES * 1000,
+  delay: CLOSES * 1000,
+  easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+}
 /** The veil is soft, so a phone need not draw every pixel of it. */
 const MOST_PIXELS = { tall: 600_000, wide: 1_200_000 } as const
 const LONGEST_TICK_SECONDS = 0.1
 
-/** A scene on the stage: the drawing, and the box around it that moves. */
-export interface Shot {
-  way: Way
+interface Shot {
   box: HTMLElement
+  spot: Spot
 }
 
-/** Where a spot of the drawing is, once the slow move over it has ended. */
-function spotOn(stage: HTMLElement, { box }: Shot, spot: Spot): Spot {
-  const drawing = box.firstElementChild ?? box
+function shotOf(stage: HTMLElement, way: Way): Shot | null {
+  const drawing = stage.querySelector(`[data-scene="${way}"]`)
+  const box = drawing?.parentElement
+  if (!(drawing && box)) return null
+  const focus = PASSAGES[way].focus[shapeNow()]
   const seen = drawing.getBoundingClientRect()
   const whole = stage.getBoundingClientRect()
-  return {
-    x: (seen.left + seen.width * spot.x - whole.left) / whole.width,
-    y: (seen.top + seen.height * spot.y - whole.top) / whole.height,
-  }
+  const x = (seen.left + seen.width * focus.x - whole.left) / whole.width
+  const y = (seen.top + seen.height * focus.y - whole.top) / whole.height
+  return { box, spot: { x, y } }
 }
 
 const percent = (share: number) => `${(share * 100).toFixed(2)}%`
 
-/** Turns the spot into the fixed point of every zoom of this box. */
-function holdAt(stage: HTMLElement, box: HTMLElement, { x, y }: Spot) {
-  const left = x * stage.clientWidth - box.offsetLeft
-  const top = y * stage.clientHeight - box.offsetTop
-  box.style.transformOrigin = `${percent(left / box.offsetWidth)} ${percent(top / box.offsetHeight)}`
-}
-
-/** A zoom that waits for the clock of the veil to move it on. */
 function zoom(
-  box: HTMLElement,
-  [from, to]: readonly [string, string],
+  stage: HTMLElement,
+  { box, spot }: Shot,
+  transform: string[],
   timing: KeyframeAnimationOptions
 ): Animation {
-  const move = box.animate([{ transform: from }, { transform: to }], {
-    ...timing,
-    fill: 'both',
-  })
+  const left = spot.x * stage.clientWidth - box.offsetLeft
+  const top = spot.y * stage.clientHeight - box.offsetTop
+  box.style.transformOrigin = `${percent(left / box.offsetWidth)} ${percent(top / box.offsetHeight)}`
+  const move = box.animate({ transform }, { ...timing, fill: 'both' })
   move.pause()
   return move
-}
-
-const comeCloser = ({ box, way }: Shot) =>
-  zoom(box, ['none', `scale(${PASSAGES[way].zoom})`], {
-    duration: CLOSES * 1000,
-    easing: 'cubic-bezier(0.55, 0, 0.8, 0.45)',
-  })
-
-const comeToRest = ({ box }: Shot) =>
-  zoom(box, [`scale(${STARTS_AT})`, 'none'], {
-    duration: SETTLES * 1000,
-    delay: CLOSES * 1000,
-    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-  })
-
-/** A veil over the whole stage, on a canvas of its own. */
-function hangVeil(
-  stage: HTMLElement,
-  shape: Shape,
-  way: Way,
-  from: Spot,
-  to: Spot
-): Veil | null {
-  const canvas = document.createElement('canvas')
-  const pixels = stage.clientWidth * stage.clientHeight
-  fitCanvas(canvas, stage, { sharpest: Math.sqrt(MOST_PIXELS[shape] / pixels) })
-  const veil = veilOn(canvas, way, from, to)
-  if (!veil) return null
-  stage.append(canvas)
-  return {
-    draw(time) {
-      if (time < CLOSES + OPENS) veil.draw(time)
-      else canvas.style.visibility = 'hidden'
-    },
-    end() {
-      veil.end()
-      canvas.remove()
-    },
-  }
-}
-
-interface Crossing {
-  shape: Shape
-  leaving: Shot
-  arriving: Shot
-  /** Nothing of either scene can be seen: they change places. */
-  onCovered: () => void
-  onEnd: () => void
 }
 
 /**
@@ -127,15 +81,30 @@ interface Crossing {
  */
 export function crossOver(
   stage: HTMLElement,
-  { shape, leaving, arriving, onCovered, onEnd }: Crossing
+  leaving: Way,
+  arriving: Way,
+  /** Nothing of either scene can be seen: they change places. */
+  onCovered: () => void,
+  onEnd: () => void
 ): (() => void) | null {
-  const from = spotOn(stage, leaving, PASSAGES[leaving.way].focus[shape])
-  const to = spotOn(stage, arriving, PASSAGES[arriving.way].focus[shape])
-  const veil = hangVeil(stage, shape, leaving.way, from, to)
+  const [from, to] = [shotOf(stage, leaving), shotOf(stage, arriving)]
+  if (!(from && to)) return null
+  const canvas = document.createElement('canvas')
+  const pixels = stage.clientWidth * stage.clientHeight
+  fitCanvas(canvas, stage, Math.sqrt(MOST_PIXELS[shapeNow()] / pixels))
+  const veil = veilOn(canvas, leaving, from.spot, to.spot)
   if (!veil) return null
-  holdAt(stage, leaving.box, from)
-  holdAt(stage, arriving.box, to)
-  const moves = [comeCloser(leaving), comeToRest(arriving)]
+  stage.append(canvas)
+  stage.dataset.veiled = 'true'
+  const moves = [
+    zoom(
+      stage,
+      from,
+      ['none', `scale(${PASSAGES[leaving].zoom})`],
+      COMES_CLOSER
+    ),
+    zoom(stage, to, [`scale(${STARTS_AT})`, 'none'], COMES_TO_REST),
+  ]
 
   /** One clock for the veil and both scenes, so a slow moment cannot part them. */
   let time = 0
@@ -143,7 +112,8 @@ export function crossOver(
     const wasCovered = time >= CLOSES
     time += seconds
     for (const move of moves) move.currentTime = time * 1000
-    veil.draw(time)
+    if (time < CLOSES + OPENS) veil.draw(time)
+    else canvas.style.visibility = 'hidden'
     if (!wasCovered && time >= CLOSES) onCovered()
     if (time < CLOSES + SETTLES) return
     stop()
@@ -154,6 +124,8 @@ export function crossOver(
     stopClock()
     for (const move of moves) move.cancel()
     veil.end()
+    canvas.remove()
+    delete stage.dataset.veiled
   }
   return stop
 }

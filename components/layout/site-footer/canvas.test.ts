@@ -62,14 +62,15 @@ describe('the clock of the pictures', () => {
 
 describe('the size of a canvas', () => {
   const box = { clientWidth: 1440, clientHeight: 729 } as Element
-  const sizeOf = (sharpness: { sharpest: number; widest?: number }) => {
+  const sizeOf = (sharpest: number, widest?: number) => {
     const canvas = { width: 300, height: 150 } as HTMLCanvasElement
-    const hasChanged = fitCanvas(canvas, box, sharpness)
-    return { ...canvas, hasChanged, again: fitCanvas(canvas, box, sharpness) }
+    const hasChanged = fitCanvas(canvas, box, sharpest, widest)
+    const again = fitCanvas(canvas, box, sharpest, widest)
+    return { ...canvas, hasChanged, again }
   }
 
   test('is as sharp as the screen, and tells once that it is empty', () => {
-    expect(sizeOf({ sharpest: 3 })).toEqual({
+    expect(sizeOf(3)).toEqual({
       width: 2880,
       height: 1458,
       hasChanged: true,
@@ -78,7 +79,7 @@ describe('the size of a canvas', () => {
   })
 
   test('stays under the widest picture', () => {
-    const { width, height } = sizeOf({ sharpest: 2, widest: 2048 })
+    const { width, height } = sizeOf(2, 2048)
     expect([width, height]).toEqual([2048, 1037])
   })
 })
