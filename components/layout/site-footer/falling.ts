@@ -37,7 +37,7 @@ export class PetalFall {
 
   private fillAir(inAir: number) {
     while (this.air.length < inAir) {
-      this.air.push(this.letGo(chance(this.next, 156) * FIRST_ARE_AT_MOST))
+      this.air.push(this.letGo(chance(this.next, 'start') * FIRST_ARE_AT_MOST))
     }
   }
 
