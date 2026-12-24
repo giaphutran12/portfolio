@@ -1,10 +1,10 @@
 import { directionAlong } from '@/components/effects/koi/body/along-line'
-import type {
-  AnimalBody,
-  Bearing,
-  SpinePoint,
+import {
+  type AnimalBody,
+  type Bearing,
+  SPINE_POINTS,
+  type SpinePoint,
 } from '@/components/effects/koi/body/animal-body'
-import { SPINE_POINTS } from '@/components/effects/koi/body/animal-body'
 import { KOI, ropeAt } from '@/components/effects/koi/body/growth'
 import { type Hold, Leg } from '@/components/effects/koi/body/leg'
 import { LEGS } from '@/components/effects/koi/body/leg-drawings'

@@ -43,7 +43,7 @@ export interface Knot {
   last: Vec
 }
 
-export interface StrandWeather {
+interface StrandWeather {
   growth: number
   clock: number
   /** 0 at rest, 1 at full speed: the hair flutters more. */

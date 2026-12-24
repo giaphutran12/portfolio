@@ -122,41 +122,34 @@ export function beardOf(seed: number): StrandGroup[] {
   }))
 }
 
-const PECTORAL_RAYS = 7
-const PELVIC_RAYS = 4
+/** Two long fins in front, two short ones behind. */
+const FINS = [
+  { leg: 0, side: -1, rays: 7, length: 1.15, out: 0.5 },
+  { leg: 1, side: 1, rays: 7, length: 1.15, out: 0.5 },
+  { leg: 2, side: 1, rays: 4, length: 0.62, out: 0.4 },
+  { leg: 3, side: -1, rays: 4, length: 0.62, out: 0.4 },
+] as const
 const TAIL_RAYS = 11
 
 /** Rays of a fin. `aimStrands` opens and shuts them. */
 export function finsOf(): StrandGroup[] {
-  const fan = (
-    leg: number,
-    rays: number,
-    length: number,
-    side: number,
-    [out, low]: readonly [number, number]
-  ): StrandGroup => ({
+  return FINS.map(({ leg, side, rays, length, out }) => ({
     place: { leg },
     grows: 'fins',
     plans: Array.from({ length: rays }, (_, i) => {
       const share = i / (rays - 1)
+      const arch = Math.sin((0.25 + share * 0.6) * Math.PI)
       return {
-        root: [0.12 - share * 0.24, -low, side * (out - share * 0.05)],
+        root: [0.12 - share * 0.24, -0.12, side * (out - share * 0.05)],
         way: unit([-0.4, -0.1, side]),
         tip: unit([-1, 0, side * 0.4]),
-        length:
-          length * (0.62 + 0.38 * Math.sin((0.25 + share * 0.6) * Math.PI)),
+        length: length * (0.62 + 0.38 * arch),
         knots: 7,
         firm: 0.5,
         drag: 6,
       }
     }),
-  })
-  return [
-    fan(0, PECTORAL_RAYS, 1.15, -1, [0.5, 0.12]),
-    fan(1, PECTORAL_RAYS, 1.15, 1, [0.5, 0.12]),
-    fan(2, PELVIC_RAYS, 0.62, 1, [0.4, 0.12]),
-    fan(3, PELVIC_RAYS, 0.62, -1, [0.4, 0.12]),
-  ]
+  }))
 }
 
 export function tailOf(): StrandGroup {

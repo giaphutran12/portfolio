@@ -43,7 +43,7 @@ export type Slice = keyof typeof SLICES
 /** The finished pose stands still between these two. */
 export const POSED = [0.9, 0.93] as const
 /** The coil begins here, right after the run to the side. */
-export const COIL_FROM = 0.47
+const COIL_FROM = 0.47
 const CLIMB_ENDS = 0.34
 
 /** Starts and ends without a jolt. */

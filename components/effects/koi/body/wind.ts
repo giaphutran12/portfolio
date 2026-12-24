@@ -19,7 +19,7 @@ const slope = (field: Float32Array, at: number, stride: number) =>
   ((field[at + stride] ?? 0) - (field[at - stride] ?? 0)) / 2
 
 /** Where the air is: the window, on the page. */
-export interface WindowArea {
+interface WindowArea {
   width: number
   height: number
   top: number
@@ -39,21 +39,13 @@ interface Bulk extends Point {
 export class WindField {
   private wide = 0
   private high = 0
-  private cell = 1
+  /** Pixels across one cell. */
+  grain = 1
   private sky: WindowArea = { width: 1, height: 1, top: 0 }
   private u = new Float32Array(0)
   private v = new Float32Array(0)
-  private nextU = new Float32Array(0)
-  private nextV = new Float32Array(0)
-  private press = new Float32Array(0)
-  private spin = new Float32Array(0)
   private last: Point[] = []
   time = 0
-
-  /** Pixels across one cell. */
-  get grain() {
-    return this.cell
-  }
 
   /** Follows the window. A window of another shape starts with fresh air. */
   over(sky: WindowArea) {
@@ -61,17 +53,13 @@ export class WindField {
       this.sky.width === sky.width && this.sky.height === sky.height
     this.sky = sky
     if (isSame && this.wide > 0) return
-    this.cell = Math.sqrt((sky.width * sky.height) / CELLS)
-    this.wide = Math.ceil(sky.width / this.cell) + 2
-    this.high = Math.ceil(sky.height / this.cell) + 2
+    this.grain = Math.sqrt((sky.width * sky.height) / CELLS)
+    this.wide = Math.ceil(sky.width / this.grain) + 2
+    this.high = Math.ceil(sky.height / this.grain) + 2
     const size = this.wide * this.high
     const { x, y } = this.wind(0.5)
     this.u = new Float32Array(size).fill(x)
     this.v = new Float32Array(size).fill(y)
-    this.nextU = new Float32Array(size)
-    this.nextV = new Float32Array(size)
-    this.press = new Float32Array(size)
-    this.spin = new Float32Array(size)
     this.last = []
   }
 
@@ -104,9 +92,9 @@ export class WindField {
 
   /** Reads the air at a place on the page. */
   at(x: number, y: number): Point {
-    const { cell, sky } = this
-    const gx = x / cell + 0.5
-    const gy = (y - sky.top) / cell + 0.5
+    const { grain, sky } = this
+    const gx = x / grain + 0.5
+    const gy = (y - sky.top) / grain + 0.5
     return { x: this.read(this.u, gx, gy), y: this.read(this.v, gx, gy) }
   }
 
@@ -156,7 +144,8 @@ export class WindField {
 
   /** Gives swirls back what the coarse grid takes from them. */
   private turn(seconds: number) {
-    const { wide, u, v, spin } = this
+    const { wide, u, v } = this
+    const spin = new Float32Array(u.length)
     this.eachInside(1, (at) => {
       spin[at] = slope(v, at, 1) - slope(u, at, wide)
     })
@@ -173,16 +162,16 @@ export class WindField {
 
   /** Where a body is, the air moves as it does. */
   private block(seconds: number, bodies: readonly Bulk[]) {
-    const { wide, high, cell, sky } = this
+    const { wide, high, grain, sky } = this
     const last = this.last.length === bodies.length ? this.last : []
     const share = 1 - Math.exp(-seconds * HOLDS)
     const speedOf = (now: number, before: number) =>
-      clamp((now - before) / (seconds * cell * PACE), -2, 2)
+      clamp((now - before) / (seconds * grain * PACE), -2, 2)
     this.last = bodies.map(({ x, y, solid }, k) => {
       const here = { x, y: y - sky.top }
       const before = last[k] ?? here
-      const i = Math.round(here.x / cell + 0.5)
-      const j = Math.round(here.y / cell + 0.5)
+      const i = Math.round(here.x / grain + 0.5)
+      const j = Math.round(here.y / grain + 0.5)
       const isInside = i >= 1 && j >= 1 && i <= wide - 2 && j <= high - 2
       const speed = {
         x: speedOf(here.x, before.x),
@@ -195,8 +184,8 @@ export class WindField {
 
   /** What flows into a cell has to flow out of it. */
   private even() {
-    const { wide, u, v, press } = this
-    press.fill(0)
+    const { wide, u, v } = this
+    const press = new Float32Array(u.length)
     for (let round = 0; round < ROUNDS; round++) {
       this.eachInside(1, (at) => {
         const around =
@@ -215,18 +204,18 @@ export class WindField {
 
   /** The air carries its own motion along. */
   private drift(seconds: number) {
-    const { wide, high, u, v, nextU, nextV } = this
+    const { wide, high, u, v } = this
+    this.u = new Float32Array(u.length)
+    this.v = new Float32Array(v.length)
     const by = seconds * PACE
     for (let j = 0; j < high; j++) {
       for (let i = 0; i < wide; i++) {
         const at = j * wide + i
         const x = i - (u[at] ?? 0) * by
         const y = j - (v[at] ?? 0) * by
-        nextU[at] = this.read(u, x, y)
-        nextV[at] = this.read(v, x, y)
+        this.u[at] = this.read(u, x, y)
+        this.v[at] = this.read(v, x, y)
       }
     }
-    ;[this.u, this.nextU] = [nextU, u]
-    ;[this.v, this.nextV] = [nextV, v]
   }
 }

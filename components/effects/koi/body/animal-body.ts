@@ -56,6 +56,16 @@ export interface SpinePoint {
   heft: number
 }
 
+const newSpinePoint = (): SpinePoint => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  roll: 0,
+  faded: 0,
+  perspective: 1,
+  heft: 1,
+})
+
 export interface Bearing {
   /** Which way the face looks, on the page. */
   heading: number
@@ -179,28 +189,10 @@ export class AnimalBody {
     this.size = size
     this.legs = legs
     this.seats = seats
-    this.spine = Array.from({ length: SPINE_POINTS }, () => ({
-      x: 0,
-      y: 0,
-      z: 0,
-      roll: 0,
-      faded: 0,
-      perspective: 1,
-      heft: 1,
-    }))
+    this.spine = Array.from({ length: SPINE_POINTS }, newSpinePoint)
     const groups: StrandGroup[] = [...finsOf(), tailOf(), ...whiskersOf()]
     if (this.canGrow) groups.push(...maneOf(seed), ...beardOf(seed))
-    this.rooted = groups.map((group, at) => {
-      const row = this.strandCount
-      this.strandCount += group.plans.length
-      return {
-        group,
-        row,
-        strands: group.plans.map(
-          (plan, i) => new Strand(plan, chance(seed + at * 7 + i) * 6.28)
-        ),
-      }
-    })
+    this.rooted = groups.map((group, at) => this.root(group, seed + at * 7))
     this.head = {
       frame: frameOf([0, 0, 0], [1, 0, 0], 0, 60 * size),
       jaw: 0,
@@ -208,6 +200,16 @@ export class AnimalBody {
       nod: 0,
       yaw: 0,
     }
+  }
+
+  /** Its strands get the next free rows of the sheet. */
+  private root(group: StrandGroup, seed: number): Rooted {
+    const row = this.strandCount
+    this.strandCount += group.plans.length
+    const strands = group.plans.map(
+      (plan, i) => new Strand(plan, chance(seed + i) * 6.28)
+    )
+    return { group, row, strands }
   }
 
   get canGrow() {

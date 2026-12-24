@@ -16,7 +16,7 @@ const FINER = 6
 export const comesAlongRail = (at: number) => at > ON_RAIL
 
 /** A place on the rail, and how far along it. */
-export interface Landing extends Place {
+interface Landing extends Place {
   distance: number
 }
 

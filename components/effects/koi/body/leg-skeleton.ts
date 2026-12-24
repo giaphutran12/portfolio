@@ -3,6 +3,7 @@ import {
   across,
   cross,
   from,
+  size,
   take,
   unit,
   type Vec,
@@ -79,14 +80,21 @@ export const seenFrom = (axes: Axes, of: Axes): Axes => [
   from(axes, of[2]),
 ]
 
+/** Where a bone is and how it is turned. */
+export interface Bone {
+  at: Vec3
+  axes: Axes
+}
+
 export interface RestLeg {
   hip: Vec3
   knee: Vec3
   ankle: Vec3
   palm: Vec3
   toes: { root: Vec3; knuckle: Vec3; tip: Vec3; curl: Vec3 }[]
-  thigh: Axes
-  shin: Axes
+  /** Length of upper leg and lower leg. */
+  long: readonly [upper: number, lower: number]
+  bones: readonly Bone[]
   /** The foot as modelled, seen from the lower leg. */
   foot: Axes
 }
@@ -94,29 +102,31 @@ export interface RestLeg {
 /** The mesh at rest, for either side of the body. */
 export function restLeg(flip: number): RestLeg {
   const mirrored = ([x, y, z]: Vec3): Vec3 => [x, y, z * flip]
-  const [hip, knee, ankle, palm] = [
-    mirrored(REST.hip),
-    mirrored(REST.knee),
-    mirrored(REST.ankle),
-    mirrored(REST.palm),
-  ]
-  const hinge = unit(cross(take(knee, hip), take(ankle, knee)))
-  const shin = boneAxes(take(ankle, knee), hinge)
+  const [hip, knee] = [mirrored(REST.hip), mirrored(REST.knee)]
+  const [ankle, palm] = [mirrored(REST.ankle), mirrored(REST.palm)]
+  const [upper, lower] = [take(knee, hip), take(ankle, knee)]
+  const hinge = unit(cross(upper, lower))
+  const shin = boneAxes(lower, hinge)
   const toes = REST_TOES.map((toe) => {
-    const root = mirrored(toe[0])
-    const knuckle = mirrored(toe[1])
-    const tip = mirrored(toe[2])
+    const [root, knuckle, tip] = toe.map(mirrored) as [Vec3, Vec3, Vec3]
     const curl = unit(cross(take(knuckle, root), take(tip, knuckle)))
     return { root, knuckle, tip, curl }
   })
+  const unturned = (at: Vec3): Bone => ({ at, axes: plainAxes() })
   return {
     hip,
     knee,
     ankle,
     palm,
     toes,
-    thigh: boneAxes(take(knee, hip), hinge),
-    shin,
+    long: [size(upper), size(lower)],
+    bones: [
+      { at: hip, axes: boneAxes(upper, hinge) },
+      { at: knee, axes: shin },
+      unturned(ankle),
+      ...toes.map(({ root }) => unturned(root)),
+      ...toes.map(({ knuckle }) => unturned(knuckle)),
+    ],
     foot: seenFrom(shin, plainAxes(flip)),
   }
 }

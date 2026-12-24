@@ -119,7 +119,7 @@ export function girthAt(girth: number, share: number): [number, number] {
 }
 
 /** Where the fins sit that the legs grow out of, on a koi. */
-export const FIN_SEATS = [0.05, 0.05, 0.46, 0.46] as const
+const FIN_SEATS = [0.05, 0.05, 0.46, 0.46] as const
 
 /**
  * Where the legs sit in the air: two pairs, at the places of the finished pose.

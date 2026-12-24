@@ -23,6 +23,7 @@ import {
 import type { LegPlan } from './leg-drawings'
 import {
   BONES,
+  type Bone,
   boneAxes,
   plainAxes,
   type RestLeg,
@@ -112,7 +113,7 @@ export const seatOf = ({ ahead, up, side }: Hold, flank: number): Axes => [
 const angleAround = (a: Vec3, b: Vec3, axis: Vec3) =>
   Math.atan2(dot(cross(a, b), axis), dot(a, b)) / DEGREE
 
-export const limited = (stance: Stance): Stance => ({
+const limited = (stance: Stance): Stance => ({
   ...stance,
   knee: clamp(stance.knee, ...LIMITS.knee),
 })
@@ -156,18 +157,6 @@ const AIR_SEAT: Vec3 = [0, -0.3, 0.42]
 /** Every leg is of one size in flight, in half widths of the body. */
 const AIR_THICK = 1.75
 const AIR_LONG = 3.2
-
-/** Where a bone is and how it is turned. */
-interface Bone {
-  at: Vec3
-  axes: Axes
-}
-
-/** How long and how thick a bone is, against the mesh. */
-interface BoneSize {
-  along: number
-  across: number
-}
 
 const PLAIN = plainAxes()
 
@@ -234,18 +223,8 @@ export class Leg {
     shape.hip = add(hold.at, into(seat, hipInSeat), hold.half)
     shape.knee = add(shape.hip, thighAxes[0], upper)
     shape.ankle = add(shape.knee, shinAxes[0], lower)
-    this.writeBone(
-      0,
-      { at: rest.hip, axes: rest.thigh },
-      { at: shape.hip, axes: thighAxes },
-      { along: upper / size(take(rest.knee, rest.hip)), across: fat }
-    )
-    this.writeBone(
-      1,
-      { at: rest.knee, axes: rest.shin },
-      { at: shape.knee, axes: shinAxes },
-      { along: lower / size(take(rest.ankle, rest.knee)), across: fat }
-    )
+    this.writeBone(0, shape.hip, thighAxes, upper / rest.long[0], fat)
+    this.writeBone(1, shape.knee, shinAxes, lower / rest.long[1], fat)
     this.placeFoot(turnedBy(shinAxes, foot), fat * FOOT, held)
     return shape
   }
@@ -270,21 +249,17 @@ export class Leg {
     const sole = turnedBy(axes, plainAxes(-this.plan.flank))
     const onFoot = (at: Vec3) =>
       add(ankle, into(sole, take(at, rest.ankle)), paw)
-    this.writeBone(
-      2,
-      { at: rest.ankle, axes: PLAIN },
-      { at: ankle, axes: sole },
-      { along: paw, across: paw }
-    )
+    this.writeBone(2, ankle, sole, paw, paw)
     shape.palm = onFoot(rest.palm)
     shape.toes = rest.toes.map((toe, i) =>
-      this.placeToe(i, { at: onFoot(toe.root), axes: sole }, paw, held)
+      this.placeToe(i, onFoot(toe.root), sole, paw, held)
     )
   }
 
   private placeToe(
     i: number,
-    { at: root, axes: sole }: Bone,
+    root: Vec3,
+    sole: Axes,
     paw: number,
     { grip, claws }: Held
   ): LegShape['toes'][number] {
@@ -295,51 +270,34 @@ export class Leg {
     const knuckle = onToe(toe.knuckle)
     const clawGrown = mix(0.16, 1, claws)
     const nail = paw * clawGrown
-    this.writeBone(
-      3 + i,
-      { at: toe.root, axes: PLAIN },
-      { at: root, axes },
-      { along: paw, across: paw }
-    )
-    this.writeBone(
-      3 + TOES + i,
-      { at: toe.knuckle, axes: PLAIN },
-      { at: knuckle, axes },
-      { along: nail, across: mix(nail, paw, 0.35) }
-    )
+    this.writeBone(3 + i, root, axes, paw, paw)
+    this.writeBone(3 + TOES + i, knuckle, axes, nail, mix(nail, paw, 0.35))
     const tip = onToe(blend(toe.knuckle, toe.tip, clawGrown))
     return { root, knuckle, tip }
   }
 
   /**
    * Writes the way from the mesh at rest to the page for one bone, by columns.
-   * The mesh is mirrored first for the other side of the body.
+   * The mesh is mirrored first for the other side of the body. `along` and
+   * `wide` are how long and how thick the bone is, against the mesh.
    */
   private writeBone(
     index: number,
-    rest: Bone,
-    { at, axes }: Bone,
-    { along, across: wide }: BoneSize
+    at: Vec3,
+    axes: Axes,
+    along: number,
+    wide: number
   ) {
+    const rest = this.rest.bones[index] as Bone
     const stretched: Axes = [
       scaled(axes[0], along),
       scaled(axes[1], wide),
       scaled(axes[2], wide),
     ]
     const toPage = (spot: Vec3) => into(stretched, from(rest.axes, spot))
-    const [x, y, z] = plainAxes(-this.plan.flank)
-    this.shape.bones.set(
-      [
-        ...toPage(x),
-        0,
-        ...toPage(y),
-        0,
-        ...toPage(z),
-        0,
-        ...take(at, toPage(rest.at)),
-        1,
-      ],
-      index * 16
-    )
+    const mirror = plainAxes(-this.plan.flank)
+    const turn = mirror.flatMap((axis) => [...toPage(axis), 0])
+    const place = take(at, toPage(rest.at))
+    this.shape.bones.set([...turn, ...place, 1], index * 16)
   }
 }

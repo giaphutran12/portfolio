@@ -10,7 +10,7 @@ import { SHEET } from './fall-drawing'
 import type { FallPath } from './fall-path'
 import { easeBetween, headDistanceAt, lengthAt, unitAt } from './fall-story'
 
-export interface WindowSize {
+interface WindowSize {
   width: number
   height: number
 }

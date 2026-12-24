@@ -150,7 +150,8 @@ The words: [dragon-glossary.md](dragon-glossary.md).
 | `swimming/shoal.ts` | The other koi, how many and where. |
 | `world/climbing-world.ts` | The same story when the reader comes to the fall from below. `fallStretchOf` gives it a `travel` below 0. |
 | `page-parts/covers.ts` | Which words are behind a headline that waits under the bar. |
-| `body/animal-body.ts`, `body/strand-plans.ts`, `body/strand.ts` | The one body: its spine, legs and head, and everything soft that hangs on it. |
+| `body/animal-body.ts`, `body/strand-plans.ts`, `body/strand.ts`, `body/short-hair.ts` | The one body: its spine and head, and everything soft that hangs on it. |
+| `body/along-line.ts` | Reading a line between two of its rows, its direction, and straightening a fold. |
 | `body/wind.ts` | The wind once he is out of the water: air on a grid of about 760 cells over the window that flows round his body. 0.06 ms a tick. Hair, whiskers and fur read it where they are. |
 | `swimming/swimmer.ts`, `swimming/swimming-body.ts`, `swimming/tail-rhythm.ts`, `swimming/trail.ts` | How the koi swims: its mind, a chain of joints with weight, the muscles' clock, what the head did where. |
 | `flying/flight.ts`, `motion/smooth-path.ts` | The dragon over the page, and a designed path for the ending. |
@@ -184,10 +185,14 @@ All sizes are in pixels of a sheet 2688 by 1520.
 | File | What |
 |------|------|
 | `falling/fall-story.ts` | Every change and its slice of the scroll (`SLICES`). Tune the timing here. |
+| `falling/fall-drawing.ts` | The drawing: every place of the finished pose and the climb, as one even line of rows. |
 | `falling/fall-path.ts` | The one path, from the foot of the fall to the finished pose. The head rides it, and every part of the body lies where the head has been, like a train. |
-| `falling/fall-scene.ts` | One number (the scroll) in, the whole pose out, and the camera. |
+| `falling/fall-scene.ts` | One number (the scroll) in, the whole pose out. |
+| `falling/fall-camera.ts` | Where the window stands on the sheet at every moment, planned once for its size. |
+| `falling/rail-join.ts` | How he comes onto the path from his own swimming or flying, without a leap. |
 | `body/growth.ts` | What a koi has, what a dragon has, and how wide the body is along its length. |
-| `body/leg.ts`, `body/leg-skeleton.ts` | One leg mesh used four times, on joints with limits (`LIMITS`). |
+| `body/leg.ts`, `body/leg-skeleton.ts`, `body/leg-drawings.ts` | One leg mesh used four times, on joints with limits (`LIMITS`), and the four legs as they were drawn. |
+| `body/body-legs.ts` | How the four legs row in the air and keep off the body. |
 | `drawing/skin-shaders.ts`, `drawing/hair-shaders.ts`, `drawing/shader-parts.ts` | The one brush: every shader of body, head and legs, of fins, hair and food, and what they share. Light only decides between paint and bare ground. |
 | `drawing/animal-painter.ts` | Three.js draws the animals into a picture. It shares the canvas and the graphics context with the water. |
 | `drawing/painted-animal.ts`, `drawing/painted-food.ts` | What one animal is painted from and how its parts are posed between two ticks, and the food, which is painted last because it lies over all of them. Hair and food do not hide what is painted after them. |
