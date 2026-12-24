@@ -87,9 +87,9 @@ const checks: Check[] = [
     fix: 'Run: bun run setup:styles',
   },
   {
-    name: 'CLAUDE.md exists',
-    check: () => has('CLAUDE.md'),
-    fix: 'Create CLAUDE.md in project root',
+    name: 'AGENTS.md exists',
+    check: () => has('AGENTS.md'),
+    fix: 'Create AGENTS.md in project root',
   },
   {
     name: 'COMPONENTS.md exists',
