@@ -1,5 +1,6 @@
 import type { Shape } from './screen'
-import { CLOSES, OPENS, type Spot, veilOn, type Way } from './veil-paint'
+import { type Spot, veilOn } from './veil-paint'
+import { CLOSES, OPENS, type Way } from './veil-ways'
 
 interface Passage {
   /** The spot the eye goes to, in shares of the drawing. */
