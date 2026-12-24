@@ -3,6 +3,7 @@ import { type Shape, unpackShape } from './beast/shapes'
 import { brushShader, paintBrush } from './brush'
 import { breathe, cardAnswers, cardIsIdle, shadersReady } from './graphics'
 import { PondLife, sizeCanvas } from './life'
+import { awaitLoaderKoi } from './loader-koi'
 import { noteProgress } from './progress'
 
 const SHAPES = ['/pond/dragon-head.bin', '/pond/dragon-leg.bin'] as const
@@ -91,6 +92,7 @@ export async function openPond(canvas: HTMLCanvasElement): Promise<() => void> {
   const beast = await openBeast(breathe)
   const life = new PondLife(canvas, gl, { beast, onGiveUp: close })
   const { pond } = life
+  life.world.arrival.guide = awaitLoaderKoi
   await breathe()
 
   const brush = brushShader(gl)

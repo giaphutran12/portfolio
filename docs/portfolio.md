@@ -63,20 +63,29 @@ the page runs down as before.
 
 ## The opening
 
-`components/layout/opening`. The first visit in a session starts with a count to
-100 and one brush stroke that fills.
+`components/layout/opening`. In the first visit of a session the big koi swims a
+ring of ink, counterclockwise: the ring is how much of the page is here. When all
+of it is here the koi breaks away, straight up, and the ring opens past it. Then
+it is in the pond, and the real koi goes on from there.
 
 - The count is real: the two fonts (20 %), the pictures of the first two and a
   half screens (35 %) and the koi (45 %, `onKoiProgress` in
   `components/effects/koi/progress.ts`). Without real graphics the koi count as
   ready at once.
-- `climb.ts` turns that into the number on screen: only up, no jumps, at least
-  1.6 s, at most 8 s. A timer in the HTML opens the page after 9 s even if the
-  scripts never arrive.
+- `climb.ts` turns that into a share: only up, no jumps, at least 1.6 s, at most
+  8 s. It stops at 97 % until everything is here; from 98 % on the koi escapes. A
+  timer in the HTML opens the page after 9 s even if the scripts never arrive.
+- `ring.ts` draws, as text in the page, so it moves before any other file is
+  here. `koi-picture.ts` is a photo of the real koi (webp, 13 KB), bent along its
+  way in thin strips. Take a new photo when the skin of the koi changes. Its
+  length is that of `World.fit`, and `arrival.test.ts` keeps the two equal.
+- The hand-over: `ring.ts` tells `window.loaderKoi` where the spine is, and the
+  pond (`koi/arrival.ts`) lays the real koi exactly under it, tick by tick. The
+  photo fades once the ring has passed it, and the real koi swims on with the same
+  speed. If the pond is late the photo swims off the top instead.
 - The page underneath is complete and painted from the start, so search engines
   and the largest-paint score see it. Not shown again in the same session, with
   reduced motion or without scripts.
-- `hairs.ts` is the stroke, hair by hair.
 
 ## The wireframe
 

@@ -3,8 +3,6 @@
   inset: 0;
   z-index: 9000;
   display: none;
-  align-items: center;
-  justify-content: center;
   color: var(--color-paper);
 }
 
@@ -15,7 +13,7 @@
 }
 
 :global([data-opening]) .cover {
-  display: flex;
+  display: block;
 }
 
 :global([data-opening]) {
@@ -27,14 +25,13 @@
 :global([data-opening="done"]) .cover {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease 0.9s;
+  transition: opacity 0.2s ease 1.3s;
 }
 
-/* Its colour is the red spot on the head of the koi. */
+/* The koi leaves the ring for the window, so this is as large as that. */
 .ring {
-  position: relative;
-  flex: none;
-  width: min(80vw, 22.5rem);
-  aspect-ratio: 1;
-  color: var(--color-eye);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }

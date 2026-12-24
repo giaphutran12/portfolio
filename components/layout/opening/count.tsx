@@ -4,8 +4,7 @@ import { useEffect } from 'react'
 import { getGraphics, knowsGraphics } from '@/components/effects/field/signal'
 import { onKoiProgress } from '@/components/effects/koi/progress'
 import { aheadOf } from '@/lib/climb'
-import { climb, type Ready, shareOf } from './climb'
-import { OPENS_MS } from './ring'
+import { climb, OPENS_MS, type Ready, shareOf } from './climb'
 
 const FONTS = ['--next-font-display', '--next-font-body'] as const
 /** Pictures that begin within this many screens belong to the opening. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { climb, LEAST_MS, MOST_MS, shareOf } from './climb'
+import { climb, ESCAPES_AT, LEAST_MS, MOST_MS, shareOf } from './climb'
 
 const FRAME = 1000 / 60
 
@@ -45,6 +45,14 @@ describe('the opening', () => {
       expect(share).toBeGreaterThanOrEqual(before)
       expect(share - before).toBeLessThan(0.02)
     }
+  })
+
+  test('lets the koi break away only when everything is here', () => {
+    let shown = 0
+    for (let age = 0; age < 5000; age += FRAME) {
+      shown = climb({ shown, ready: 0.99, age, step: FRAME })
+    }
+    expect(shown).toBeLessThan(ESCAPES_AT)
   })
 
   test('waits for what is really missing', () => {
