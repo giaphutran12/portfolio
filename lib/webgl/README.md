@@ -55,6 +55,7 @@ Root Layout → GlobalCanvas (mounts on first webgl page visit)
 | `WebGLTunnel` | Portal 3D content to GlobalCanvas |
 | `DOMTunnel` | Portal HTML overlays |
 | `GlobalCanvas` | Persistent canvas (in layout) |
+| `Scene` | Camera, frame loop and simulations every canvas holds |
 
 ## Hooks
 

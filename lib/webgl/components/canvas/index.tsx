@@ -14,14 +14,14 @@ import { useWebGLStore } from '@/lib/webgl/store'
 
 const WebGLCanvas = dynamic(
   () => import('./webgl').then(({ WebGLCanvas }) => WebGLCanvas),
-  {
-    ssr: false,
-  }
+  { ssr: false }
 )
 
+type Tunnel = ReturnType<typeof tunnel>
+
 type CanvasContextValue = {
-  WebGLTunnel?: ReturnType<typeof tunnel>
-  DOMTunnel?: ReturnType<typeof tunnel>
+  WebGLTunnel?: Tunnel
+  DOMTunnel?: Tunnel
 }
 
 type CanvasProps = PropsWithChildren<{
@@ -44,38 +44,29 @@ export function Canvas({
 
   const { activate, setActive, getWebGLTunnel, getDOMTunnel } = useWebGLStore()
 
-  const [localWebGLTunnel] = useState(() => (local ? tunnel() : null))
-  const [localDOMTunnel] = useState(() => (local ? tunnel() : null))
+  const [localTunnels] = useState(() =>
+    local ? { WebGLTunnel: tunnel(), DOMTunnel: tunnel() } : null
+  )
 
-  const globalWebGLTunnel = !local && shouldRender ? getWebGLTunnel() : null
-  const globalDOMTunnel = !local && shouldRender ? getDOMTunnel() : null
+  const isGlobal = shouldRender && !local
+  const isLocal = shouldRender && local && localTunnels !== null
 
   useLayoutEffect(() => {
-    if (!local && shouldRender) {
-      activate()
-      setActive(true)
-      return () => setActive(false)
-    }
-    return undefined
-  }, [local, shouldRender, activate, setActive])
+    if (!isGlobal) return undefined
 
-  const WebGLTunnel = local ? localWebGLTunnel : globalWebGLTunnel
-  const DOMTunnel = local ? localDOMTunnel : globalDOMTunnel
+    activate()
+    setActive(true)
+    return () => setActive(false)
+  }, [isGlobal, activate, setActive])
 
-  const tunnelsReady = local
-    ? localWebGLTunnel && localDOMTunnel
-    : globalWebGLTunnel && globalDOMTunnel
-
-  const contextValue: CanvasContextValue =
-    shouldRender && tunnelsReady && WebGLTunnel && DOMTunnel
-      ? { WebGLTunnel, DOMTunnel }
-      : {}
+  const pickTunnels = (): CanvasContextValue => {
+    if (!isGlobal) return (shouldRender && localTunnels) || {}
+    return { WebGLTunnel: getWebGLTunnel(), DOMTunnel: getDOMTunnel() }
+  }
 
   return (
-    <CanvasContext.Provider value={contextValue}>
-      {local && shouldRender && localWebGLTunnel && localDOMTunnel && (
-        <WebGLCanvas {...props} />
-      )}
+    <CanvasContext.Provider value={pickTunnels()}>
+      {isLocal && <WebGLCanvas {...props} />}
       {children}
     </CanvasContext.Provider>
   )

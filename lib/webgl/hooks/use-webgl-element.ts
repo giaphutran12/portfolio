@@ -25,38 +25,7 @@ export function useWebGLElement<T extends HTMLElement = HTMLElement>({
   const elementRef = useRef<T | null>(null)
   const observerRef = useRef<IntersectionObserver | null>(null)
 
-  const setRef = (element: T | null) => {
-    setRectRef(element)
-
-    if (observerRef.current) {
-      observerRef.current.disconnect()
-      observerRef.current = null
-    }
-
-    elementRef.current = element
-
-    if (element) {
-      observerRef.current = new IntersectionObserver(
-        ([entry]) => {
-          if (entry) setIsVisible(entry.isIntersecting)
-        },
-        { rootMargin, threshold: threshold ?? 0 }
-      )
-      observerRef.current.observe(element)
-    }
-  }
-
-  useEffect(() => {
-    return () => {
-      observerRef.current?.disconnect()
-    }
-  }, [])
-
-  useEffect(() => {
-    const element = elementRef.current
-    if (!element) return
-
-    observerRef.current?.disconnect()
+  const watch = (element: T) => {
     observerRef.current = new IntersectionObserver(
       ([entry]) => {
         if (entry) setIsVisible(entry.isIntersecting)
@@ -64,15 +33,26 @@ export function useWebGLElement<T extends HTMLElement = HTMLElement>({
       { rootMargin, threshold: threshold ?? 0 }
     )
     observerRef.current.observe(element)
+  }
 
-    return () => {
-      observerRef.current?.disconnect()
-    }
+  const setRef = (element: T | null) => {
+    setRectRef(element)
+    observerRef.current?.disconnect()
+    observerRef.current = null
+    elementRef.current = element
+    if (element) watch(element)
+  }
+
+  useEffect(() => () => observerRef.current?.disconnect(), [])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: watch only reads the options listed here
+  useEffect(() => {
+    if (!elementRef.current) return
+
+    observerRef.current?.disconnect()
+    watch(elementRef.current)
+    return () => observerRef.current?.disconnect()
   }, [rootMargin, threshold])
 
-  return {
-    setRef,
-    rect,
-    isVisible,
-  }
+  return { setRef, rect, isVisible }
 }

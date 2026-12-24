@@ -9,6 +9,18 @@ import {
 } from 'three'
 import Program from '../program'
 
+const NUMBERS = { type: HalfFloatType, depthBuffer: false }
+const POINTER_GAIN = 100
+const POINTER_EASE = 0.07
+
+const pointerEvents = () =>
+  'ontouchstart' in window
+    ? (['touchstart', 'touchmove'] as const)
+    : (['mousemove'] as const)
+
+const pagePointOf = (event: MouseEvent | TouchEvent) =>
+  'changedTouches' in event ? event.changedTouches[0] : event
+
 export class Flowmap {
   renderer: WebGLRenderer
   uniform = { value: null as Texture | null }
@@ -37,13 +49,8 @@ export class Flowmap {
   ) {
     this.renderer = renderer
 
-    const options = {
-      type: HalfFloatType,
-      depthBuffer: false,
-    }
-
-    this.mask.read = new WebGLRenderTarget(size, size, options)
-    this.mask.write = new WebGLRenderTarget(size, size, options)
+    this.mask.read = new WebGLRenderTarget(size, size, NUMBERS)
+    this.mask.write = new WebGLRenderTarget(size, size, NUMBERS)
     this.mask.swap()
 
     this.material = new ShaderMaterial({
@@ -67,65 +74,54 @@ export class Flowmap {
 
     this.program = new Program(this.material)
 
-    const isTouchCapable = 'ontouchstart' in window
-    if (isTouchCapable) {
-      window.addEventListener('touchstart', this.updateMouse, false)
-      window.addEventListener('touchmove', this.updateMouse, false)
-    } else {
-      window.addEventListener('mousemove', this.updateMouse, false)
+    for (const name of pointerEvents()) {
+      window.addEventListener(name, this.updateMouse, false)
     }
   }
 
-  updateMouse = (e: MouseEvent | TouchEvent) => {
-    let pageX: number
-    let pageY: number
+  updateMouse = (event: MouseEvent | TouchEvent) => {
+    const point = pagePointOf(event)
+    if (!point) return
 
-    if ('changedTouches' in e && e.changedTouches.length) {
-      pageX = e.changedTouches[0]?.pageX ?? 0
-      pageY = e.changedTouches[0]?.pageY ?? 0
-    } else if ('pageX' in e) {
-      pageX = e.pageX
-      pageY = e.pageY
-    } else {
-      return
-    }
-
-    const viewportSize = this.renderer.getSize(new Vector2())
-    this.aspect = viewportSize.width / viewportSize.height
+    const { width, height } = this.renderer.getSize(new Vector2())
+    this.aspect = width / height
     this.material.uniforms.uAspect!.value = this.aspect
-
-    const x = pageX / viewportSize.width
-    const y = 1 - pageY / viewportSize.height
-
-    this.targetMouse.set(x, y)
+    this.targetMouse.set(point.pageX / width, 1 - point.pageY / height)
   }
 
   update() {
-    const lastVelocity = this.velocity.length()
+    this.followPointer()
+    this.stamp()
+  }
+
+  private followPointer() {
+    const wasStill = this.velocity.length() === 0
 
     this.velocity
-      .copy(this.targetMouse.clone().sub(this.mouse))
-      .multiplyScalar(100)
+      .copy(this.targetMouse)
+      .sub(this.mouse)
+      .multiplyScalar(POINTER_GAIN)
+    this.mouse.lerp(this.targetMouse, wasStill ? 1 : POINTER_EASE)
 
-    this.mouse.lerp(this.targetMouse, lastVelocity === 0 ? 1 : 0.07)
+    if (this.velocity.length() < 1) this.forgetPointer()
+  }
 
-    if (this.velocity.length() < 1) {
-      this.targetMouse.set(-1, -1)
-      this.mouse.set(-1, -1)
-      this.velocity.set(0, 0)
-    }
+  private forgetPointer() {
+    this.targetMouse.set(-1, -1)
+    this.mouse.set(-1, -1)
+    this.velocity.set(0, 0)
+  }
 
-    const oldAutoClear = this.renderer.autoClear
-    this.renderer.autoClear = false
-    if (this.mask.write) {
-      this.renderer.setRenderTarget(this.mask.write)
-    }
+  private stamp() {
+    const { renderer, mask } = this
+    const { autoClear } = renderer
+    renderer.autoClear = false
+    if (mask.write) renderer.setRenderTarget(mask.write)
+    this.program.render(renderer)
+    mask.swap()
 
-    this.program.render(this.renderer)
-    this.mask.swap()
-
-    this.renderer.autoClear = oldAutoClear
-    this.renderer.setRenderTarget(null)
+    renderer.autoClear = autoClear
+    renderer.setRenderTarget(null)
   }
 
   set falloff(value) {
@@ -145,12 +141,8 @@ export class Flowmap {
   }
 
   destroy(): null {
-    const isTouchCapable = 'ontouchstart' in window
-    if (isTouchCapable) {
-      window.removeEventListener('touchstart', this.updateMouse, false)
-      window.removeEventListener('touchmove', this.updateMouse, false)
-    } else {
-      window.removeEventListener('mousemove', this.updateMouse, false)
+    for (const name of pointerEvents()) {
+      window.removeEventListener(name, this.updateMouse, false)
     }
 
     this.mask.read?.dispose()

@@ -15,28 +15,16 @@ export function Stats() {
     document.body.appendChild(domElement)
     if (s.stats) domElement.classList.add(s.stats)
 
-    return () => {
-      domElement.remove()
-    }
+    return () => domElement.remove()
   }, [stats])
 
-  useTempus(
-    () => {
-      stats.begin()
-    },
-    {
-      priority: Number.NEGATIVE_INFINITY,
-    }
-  )
-
+  useTempus(() => stats.begin(), { priority: Number.NEGATIVE_INFINITY })
   useTempus(
     () => {
       stats.end()
       stats.update()
     },
-    {
-      priority: Number.POSITIVE_INFINITY,
-    }
+    { priority: Number.POSITIVE_INFINITY }
   )
 
   return null

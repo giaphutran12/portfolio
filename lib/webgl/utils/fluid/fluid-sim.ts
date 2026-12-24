@@ -70,6 +70,14 @@ function getDoubleRenderTarget(
   return renderTarget
 }
 
+const NUMBERS: RenderTargetOptions = { type: HalfFloatType, depthBuffer: false }
+const SINGLE_NUMBERS: RenderTargetOptions = {
+  ...NUMBERS,
+  format: RedFormat,
+  magFilter: NearestFilter,
+  minFilter: NearestFilter,
+}
+
 function getFullscreenTriangle(): BufferGeometry {
   const geometry = new BufferGeometry()
   geometry.setAttribute(
@@ -311,6 +319,29 @@ void main () {
 }
 `
 
+type Uniforms = Record<string, { value: unknown }>
+
+function makeMaterial(fragmentShader: string, uniforms: Uniforms) {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3,
+    uniforms,
+    vertexShader: baseVertexShader,
+    fragmentShader,
+    blending: NoBlending,
+    depthTest: false,
+    depthWrite: false,
+  })
+}
+
+function tell(
+  { uniforms }: RawShaderMaterial,
+  values: Record<string, Texture | number>
+) {
+  for (const [name, value] of Object.entries(values)) {
+    uniforms[name]!.value = value
+  }
+}
+
 export class Fluid {
   private renderer: WebGLRenderer
   private simRes: number
@@ -323,7 +354,7 @@ export class Fluid {
   public curlStrength: number
   public radius: number
 
-  private splats: Splat[]
+  private splats: Splat[] = []
 
   private density: DoubleRenderTarget
   private velocity: DoubleRenderTarget
@@ -340,9 +371,9 @@ export class Fluid {
   private pressureMaterial: RawShaderMaterial
   private gradientSubtractMaterial: RawShaderMaterial
 
-  private screenCamera: OrthographicCamera
-  private screenTriangle: BufferGeometry
-  private screen: Mesh
+  private screenCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private screenTriangle = getFullscreenTriangle()
+  private screen = new Mesh(this.screenTriangle)
 
   public uniform: { value: Texture }
 
@@ -369,168 +400,63 @@ export class Fluid {
     this.curlStrength = curlStrength
     this.radius = radius
 
-    this.splats = []
-
-    this.density = getDoubleRenderTarget(dyeRes, dyeRes, {
-      type: HalfFloatType,
-      depthBuffer: false,
-    })
-
+    this.density = getDoubleRenderTarget(dyeRes, dyeRes, NUMBERS)
     this.velocity = getDoubleRenderTarget(size, size, {
-      type: HalfFloatType,
+      ...NUMBERS,
       format: RGFormat,
-      depthBuffer: false,
     })
-
-    this.pressure = getDoubleRenderTarget(size, size, {
-      type: HalfFloatType,
-      format: RedFormat,
-      magFilter: NearestFilter,
-      minFilter: NearestFilter,
-      depthBuffer: false,
-    })
-
-    this.divergence = new WebGLRenderTarget(size, size, {
-      type: HalfFloatType,
-      format: RedFormat,
-      magFilter: NearestFilter,
-      minFilter: NearestFilter,
-      depthBuffer: false,
-    })
-
-    this.curl = new WebGLRenderTarget(size, size, {
-      type: HalfFloatType,
-      format: RedFormat,
-      magFilter: NearestFilter,
-      minFilter: NearestFilter,
-      depthBuffer: false,
-    })
-
+    this.pressure = getDoubleRenderTarget(size, size, SINGLE_NUMBERS)
+    this.divergence = new WebGLRenderTarget(size, size, SINGLE_NUMBERS)
+    this.curl = new WebGLRenderTarget(size, size, SINGLE_NUMBERS)
     this.uniform = { value: this.density.read.texture }
 
     const texelSize = { value: new Vector2(1 / size, 1 / size) }
-
-    this.clearMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      uniforms: {
-        texelSize,
-        uTexture: { value: null },
-        value: { value: pressureDissipation },
-      },
-      vertexShader: baseVertexShader,
-      fragmentShader: clearShader,
-      blending: NoBlending,
-      depthTest: false,
-      depthWrite: false,
+    this.clearMaterial = makeMaterial(clearShader, {
+      texelSize,
+      uTexture: { value: null },
+      value: { value: pressureDissipation },
     })
-
-    this.splatMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      uniforms: {
-        texelSize,
-        uTarget: { value: null },
-        uAspect: { value: 1 },
-        color: { value: new Color() },
-        point: { value: new Vector2() },
-        radius: { value: 1 },
-      },
-      vertexShader: baseVertexShader,
-      fragmentShader: splatShader,
-      blending: NoBlending,
-      depthTest: false,
-      depthWrite: false,
+    this.splatMaterial = makeMaterial(splatShader, {
+      texelSize,
+      uTarget: { value: null },
+      uAspect: { value: 1 },
+      color: { value: new Color() },
+      point: { value: new Vector2() },
+      radius: { value: 1 },
     })
-
-    this.advectionMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      uniforms: {
-        texelSize,
-        dyeTexelSize: { value: new Vector2(1 / dyeRes, 1 / dyeRes) },
-        uVelocity: { value: null },
-        uSource: { value: null },
-        dt: { value: 0.016 },
-        dissipation: { value: 1 },
-      },
-      vertexShader: baseVertexShader,
-      fragmentShader: advectionShader,
-      blending: NoBlending,
-      depthTest: false,
-      depthWrite: false,
+    this.advectionMaterial = makeMaterial(advectionShader, {
+      texelSize,
+      dyeTexelSize: { value: new Vector2(1 / dyeRes, 1 / dyeRes) },
+      uVelocity: { value: null },
+      uSource: { value: null },
+      dt: { value: 0.016 },
+      dissipation: { value: 1 },
     })
-
-    this.divergenceMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      uniforms: {
-        texelSize,
-        uVelocity: { value: null },
-      },
-      vertexShader: baseVertexShader,
-      fragmentShader: divergenceShader,
-      blending: NoBlending,
-      depthTest: false,
-      depthWrite: false,
+    this.divergenceMaterial = makeMaterial(divergenceShader, {
+      texelSize,
+      uVelocity: { value: null },
     })
-
-    this.curlMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      uniforms: {
-        texelSize,
-        uVelocity: { value: null },
-      },
-      vertexShader: baseVertexShader,
-      fragmentShader: curlShader,
-      blending: NoBlending,
-      depthTest: false,
-      depthWrite: false,
+    this.curlMaterial = makeMaterial(curlShader, {
+      texelSize,
+      uVelocity: { value: null },
     })
-
-    this.vorticityMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      uniforms: {
-        texelSize,
-        uVelocity: { value: null },
-        uCurl: { value: null },
-        curl: { value: curlStrength },
-        dt: { value: 0.016 },
-      },
-      vertexShader: baseVertexShader,
-      fragmentShader: vorticityShader,
-      blending: NoBlending,
-      depthTest: false,
-      depthWrite: false,
+    this.vorticityMaterial = makeMaterial(vorticityShader, {
+      texelSize,
+      uVelocity: { value: null },
+      uCurl: { value: null },
+      curl: { value: curlStrength },
+      dt: { value: 0.016 },
     })
-
-    this.pressureMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      uniforms: {
-        texelSize,
-        uPressure: { value: null },
-        uDivergence: { value: null },
-      },
-      vertexShader: baseVertexShader,
-      fragmentShader: pressureShader,
-      blending: NoBlending,
-      depthTest: false,
-      depthWrite: false,
+    this.pressureMaterial = makeMaterial(pressureShader, {
+      texelSize,
+      uPressure: { value: null },
+      uDivergence: { value: null },
     })
-
-    this.gradientSubtractMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      uniforms: {
-        texelSize,
-        uPressure: { value: null },
-        uVelocity: { value: null },
-      },
-      vertexShader: baseVertexShader,
-      fragmentShader: gradientSubtractShader,
-      blending: NoBlending,
-      depthTest: false,
-      depthWrite: false,
+    this.gradientSubtractMaterial = makeMaterial(gradientSubtractShader, {
+      texelSize,
+      uPressure: { value: null },
+      uVelocity: { value: null },
     })
-
-    this.screenCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-    this.screenTriangle = getFullscreenTriangle()
-    this.screen = new Mesh(this.screenTriangle)
     this.screen.frustumCulled = false
   }
 
@@ -539,159 +465,131 @@ export class Fluid {
   }
 
   update(): void {
-    const renderer = this.renderer
-    const simRes = this.simRes
-    const dyeRes = this.dyeRes
-    const iterations = this.iterations
-    const densityDissipation = this.densityDissipation
-    const velocityDissipation = this.velocityDissipation
-    const pressureDissipation = this.pressureDissipation
-    const curlStrength = this.curlStrength
-    const radius = this.radius
-
-    const currentRenderTarget = renderer.getRenderTarget()
-    const currentAutoClear = renderer.autoClear
+    const { renderer } = this
+    const target = renderer.getRenderTarget()
+    const { autoClear } = renderer
     renderer.autoClear = false
 
-    for (let i = this.splats.length - 1; i >= 0; i--) {
-      const splat = this.splats.splice(i, 1)[0]
-      if (!splat) continue
-      const { x, y, dx, dy } = splat
-
-      this.splatMaterial.uniforms.uTarget!.value = this.velocity.read.texture
-      this.splatMaterial.uniforms.point!.value.set(x, y)
-      this.splatMaterial.uniforms.color!.value.set(dx, dy, 1)
-      this.splatMaterial.uniforms.radius!.value = radius / 100
-      this.screen.material = this.splatMaterial
-      renderer.setRenderTarget(this.velocity.write)
-      renderer.render(this.screen, this.screenCamera)
-      this.velocity.swap()
-
-      this.splatMaterial.uniforms.uTarget!.value = this.density.read.texture
-      this.screen.material = this.splatMaterial
-      renderer.setRenderTarget(this.density.write)
-      renderer.render(this.screen, this.screenCamera)
-      this.density.swap()
-    }
-
-    this.curlMaterial.uniforms.uVelocity!.value = this.velocity.read.texture
-    this.screen.material = this.curlMaterial
-    renderer.setRenderTarget(this.curl)
-    renderer.render(this.screen, this.screenCamera)
-
-    this.vorticityMaterial.uniforms.uVelocity!.value =
-      this.velocity.read.texture
-    this.vorticityMaterial.uniforms.uCurl!.value = this.curl.texture
-    this.vorticityMaterial.uniforms.curl!.value = curlStrength
-    this.screen.material = this.vorticityMaterial
-    renderer.setRenderTarget(this.velocity.write)
-    renderer.render(this.screen, this.screenCamera)
-    this.velocity.swap()
-
-    this.divergenceMaterial.uniforms.uVelocity!.value =
-      this.velocity.read.texture
-    this.screen.material = this.divergenceMaterial
-    renderer.setRenderTarget(this.divergence)
-    renderer.render(this.screen, this.screenCamera)
-
-    this.clearMaterial.uniforms.uTexture!.value = this.pressure.read.texture
-    this.clearMaterial.uniforms.value!.value = pressureDissipation
-    this.screen.material = this.clearMaterial
-    renderer.setRenderTarget(this.pressure.write)
-    renderer.render(this.screen, this.screenCamera)
-    this.pressure.swap()
-
-    this.pressureMaterial.uniforms.uDivergence!.value = this.divergence.texture
-
-    for (let i = 0; i < iterations; i++) {
-      this.pressureMaterial.uniforms.uPressure!.value =
-        this.pressure.read.texture
-      this.screen.material = this.pressureMaterial
-      renderer.setRenderTarget(this.pressure.write)
-      renderer.render(this.screen, this.screenCamera)
-      this.pressure.swap()
-    }
-
-    this.gradientSubtractMaterial.uniforms.uPressure!.value =
-      this.pressure.read.texture
-    this.gradientSubtractMaterial.uniforms.uVelocity!.value =
-      this.velocity.read.texture
-    this.screen.material = this.gradientSubtractMaterial
-    renderer.setRenderTarget(this.velocity.write)
-    renderer.render(this.screen, this.screenCamera)
-    this.velocity.swap()
-
-    this.advectionMaterial.uniforms.dyeTexelSize!.value.set(
-      1 / simRes,
-      1 / simRes
-    )
-    this.advectionMaterial.uniforms.uVelocity!.value =
-      this.velocity.read.texture
-    this.advectionMaterial.uniforms.uSource!.value = this.velocity.read.texture
-    this.advectionMaterial.uniforms.dissipation!.value = velocityDissipation
-    this.screen.material = this.advectionMaterial
-    renderer.setRenderTarget(this.velocity.write)
-    renderer.render(this.screen, this.screenCamera)
-    this.velocity.swap()
-
-    this.advectionMaterial.uniforms.dyeTexelSize!.value.set(
-      1 / dyeRes,
-      1 / dyeRes
-    )
-    this.advectionMaterial.uniforms.uVelocity!.value =
-      this.velocity.read.texture
-    this.advectionMaterial.uniforms.uSource!.value = this.density.read.texture
-    this.advectionMaterial.uniforms.dissipation!.value = densityDissipation
-    this.screen.material = this.advectionMaterial
-    renderer.setRenderTarget(this.density.write)
-    renderer.render(this.screen, this.screenCamera)
-    this.density.swap()
-
+    this.addWaitingSplats()
+    this.measureCurl()
+    this.addVorticity()
+    this.measureDivergence()
+    this.fadePressure()
+    this.solvePressure()
+    this.subtractPressure()
+    this.carry(this.velocity, this.velocityDissipation, this.simRes)
+    this.carry(this.density, this.densityDissipation, this.dyeRes)
     this.uniform.value = this.density.read.texture
 
-    renderer.autoClear = currentAutoClear
-    renderer.setRenderTarget(currentRenderTarget)
+    renderer.autoClear = autoClear
+    renderer.setRenderTarget(target)
+  }
+
+  private paint(material: RawShaderMaterial, target: WebGLRenderTarget) {
+    this.screen.material = material
+    this.renderer.setRenderTarget(target)
+    this.renderer.render(this.screen, this.screenCamera)
+  }
+
+  private paintAndSwap(
+    material: RawShaderMaterial,
+    target: DoubleRenderTarget
+  ) {
+    this.paint(material, target.write)
+    target.swap()
+  }
+
+  private addWaitingSplats() {
+    for (const splat of this.splats.splice(0).reverse()) this.stamp(splat)
+  }
+
+  private stamp({ x, y, dx, dy }: Splat) {
+    const { splatMaterial } = this
+    splatMaterial.uniforms.point!.value.set(x, y)
+    splatMaterial.uniforms.color!.value.set(dx, dy, 1)
+    tell(splatMaterial, { radius: this.radius / 100 })
+    for (const target of [this.velocity, this.density]) {
+      tell(splatMaterial, { uTarget: target.read.texture })
+      this.paintAndSwap(splatMaterial, target)
+    }
+  }
+
+  private measureCurl() {
+    tell(this.curlMaterial, { uVelocity: this.velocity.read.texture })
+    this.paint(this.curlMaterial, this.curl)
+  }
+
+  private addVorticity() {
+    tell(this.vorticityMaterial, {
+      uVelocity: this.velocity.read.texture,
+      uCurl: this.curl.texture,
+      curl: this.curlStrength,
+    })
+    this.paintAndSwap(this.vorticityMaterial, this.velocity)
+  }
+
+  private measureDivergence() {
+    tell(this.divergenceMaterial, { uVelocity: this.velocity.read.texture })
+    this.paint(this.divergenceMaterial, this.divergence)
+  }
+
+  private fadePressure() {
+    tell(this.clearMaterial, {
+      uTexture: this.pressure.read.texture,
+      value: this.pressureDissipation,
+    })
+    this.paintAndSwap(this.clearMaterial, this.pressure)
+  }
+
+  private solvePressure() {
+    tell(this.pressureMaterial, { uDivergence: this.divergence.texture })
+    for (let i = 0; i < this.iterations; i++) {
+      tell(this.pressureMaterial, { uPressure: this.pressure.read.texture })
+      this.paintAndSwap(this.pressureMaterial, this.pressure)
+    }
+  }
+
+  private subtractPressure() {
+    tell(this.gradientSubtractMaterial, {
+      uPressure: this.pressure.read.texture,
+      uVelocity: this.velocity.read.texture,
+    })
+    this.paintAndSwap(this.gradientSubtractMaterial, this.velocity)
+  }
+
+  private carry(
+    carried: DoubleRenderTarget,
+    dissipation: number,
+    resolution: number
+  ) {
+    const { advectionMaterial } = this
+    advectionMaterial.uniforms.dyeTexelSize!.value.setScalar(1 / resolution)
+    tell(advectionMaterial, {
+      uVelocity: this.velocity.read.texture,
+      uSource: carried.read.texture,
+      dissipation,
+    })
+    this.paintAndSwap(advectionMaterial, carried)
   }
 
   destroy(): null {
-    this.density.dispose()
-    this.velocity.dispose()
-    this.pressure.dispose()
-    this.divergence.dispose()
-    this.curl.dispose()
-
-    this.clearMaterial.dispose()
-    this.splatMaterial.dispose()
-    this.advectionMaterial.dispose()
-    this.divergenceMaterial.dispose()
-    this.curlMaterial.dispose()
-    this.vorticityMaterial.dispose()
-    this.pressureMaterial.dispose()
-    this.gradientSubtractMaterial.dispose()
-
-    this.screenTriangle.dispose()
-
-    Object.assign(this, {
-      renderer: null,
-      density: null,
-      velocity: null,
-      pressure: null,
-      divergence: null,
-      curl: null,
-      clearMaterial: null,
-      splatMaterial: null,
-      advectionMaterial: null,
-      divergenceMaterial: null,
-      curlMaterial: null,
-      vorticityMaterial: null,
-      pressureMaterial: null,
-      gradientSubtractMaterial: null,
-      screenCamera: null,
-      screenTriangle: null,
-      screen: null,
-      uniform: null,
-    } as unknown as Partial<this>)
-
+    const owned = [
+      this.density,
+      this.velocity,
+      this.pressure,
+      this.divergence,
+      this.curl,
+      this.clearMaterial,
+      this.splatMaterial,
+      this.advectionMaterial,
+      this.divergenceMaterial,
+      this.curlMaterial,
+      this.vorticityMaterial,
+      this.pressureMaterial,
+      this.gradientSubtractMaterial,
+      this.screenTriangle,
+    ]
+    for (const part of owned) part.dispose()
     return null
   }
 }

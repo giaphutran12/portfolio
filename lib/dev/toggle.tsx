@@ -11,6 +11,26 @@ type OrchestraToggleProps = Omit<
   defaultValue?: boolean
 }
 
+function useOrchestraValue(id: string, defaultValue: boolean | undefined) {
+  useEffect(() => {
+    Orchestra.setState((state) => ({ [id]: defaultValue ?? state[id] }))
+  }, [defaultValue, id])
+
+  const [isActive, setIsActive] = useState(
+    defaultValue ?? Orchestra.getState()[id]
+  )
+
+  useEffect(
+    () =>
+      Orchestra.subscribe(({ [id]: value }) => value, setIsActive, {
+        fireImmediately: true,
+      }),
+    [id]
+  )
+
+  return isActive
+}
+
 export function OrchestraToggle({
   id,
   children,
@@ -19,35 +39,15 @@ export function OrchestraToggle({
   className,
   ...props
 }: OrchestraToggleProps) {
-  useEffect(() => {
-    Orchestra.setState((state) => ({ [id]: defaultValue ?? state[id] }))
-  }, [defaultValue, id])
-
-  const [active, setActive] = useState(defaultValue ?? Orchestra.getState()[id])
-
-  useEffect(() => {
-    const unsubscribe = Orchestra.subscribe(
-      ({ [id]: value }) => value,
-      (value) => {
-        setActive(value)
-      },
-      {
-        fireImmediately: true,
-      }
-    )
-    return unsubscribe
-  }, [id])
+  const isActive = useOrchestraValue(id, defaultValue)
+  const toggle = () => Orchestra.setState((state) => ({ [id]: !state[id] }))
 
   return (
     <button
       type="button"
       {...props}
-      onClick={() => {
-        Orchestra.setState((state) => ({ [id]: !state[id] }))
-      }}
-      style={{
-        backgroundColor: active ? 'rgba(0, 255, 0, 0.5)' : '',
-      }}
+      onClick={toggle}
+      style={{ backgroundColor: isActive ? 'rgba(0, 255, 0, 0.5)' : '' }}
       className="grid size-20 place-items-center rounded-[8px] text-[64px]"
       title={id}
     >

@@ -6,13 +6,9 @@ export function RAF({ render = true }) {
 
   useTempus(
     (time: number) => {
-      if (render) {
-        advance(time / 1000)
-      }
+      if (render) advance(time / 1000)
     },
-    {
-      priority: 1,
-    }
+    { priority: 1 }
   )
 
   return null

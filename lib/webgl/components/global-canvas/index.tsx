@@ -1,19 +1,35 @@
 'use client'
 
-import { OrthographicCamera } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import cn from 'clsx'
 import dynamic from 'next/dynamic'
-import { Suspense, useState } from 'react'
-import { SheetProvider } from '@/lib/dev/theatre'
+import { useState } from 'react'
 import { useWebGLStore } from '@/lib/webgl/store'
-import { createRenderer } from '@/lib/webgl/utils/create-renderer'
+import {
+  createRenderer,
+  type RendererType,
+} from '@/lib/webgl/utils/create-renderer'
 import { detectGPUCapability } from '@/lib/webgl/utils/gpu-detection'
-import { FlowmapProvider } from '../flowmap-provider'
-import { PostProcessing } from '../postprocessing'
-import { Preload } from '../preload'
-import { RAF } from '../raf'
+import { SCENE_CANVAS, Scene } from '../scene'
 import s from './global-canvas.module.css'
+
+const isDevelopment = process.env.NODE_ENV === 'development'
+
+const RendererBadge = ({ type }: { type: RendererType }) => (
+  <div
+    style={{
+      position: 'absolute',
+      bottom: 8,
+      right: 8,
+      fontSize: 10,
+      opacity: 0.5,
+      pointerEvents: 'none',
+      fontFamily: 'monospace',
+    }}
+  >
+    {type === 'webgpu' ? '🚀 WebGPU' : '🎮 WebGL'}
+  </div>
+)
 
 type GlobalCanvasProps = {
   render?: boolean
@@ -32,27 +48,34 @@ export function GlobalCanvas({
 }: GlobalCanvasProps) {
   const { isActivated, isActive, getWebGLTunnel, getDOMTunnel } =
     useWebGLStore()
-  const [rendererType, setRendererType] = useState<'webgpu' | 'webgl' | null>(
-    null
-  )
+  const [rendererType, setRendererType] = useState<RendererType | null>(null)
+  const { hasGPU, dpr } = detectGPUCapability()
 
-  const capability = detectGPUCapability()
+  if (!isActivated) return null
 
-  if (!isActivated) {
-    return null
-  }
-
-  if (!capability.hasGPU) {
-    if (process.env.NODE_ENV === 'development') {
+  if (!hasGPU) {
+    if (isDevelopment) {
       console.info('🎮 No GPU detected. WebGL/WebGPU canvas disabled.')
     }
     return null
   }
 
+  const openRenderer = async (canvas: HTMLCanvasElement) => {
+    const { renderer, type } = await createRenderer({
+      canvas,
+      alpha,
+      antialias: !postprocessing && dpr < 2,
+      powerPreference: 'high-performance',
+      stencil: !postprocessing,
+      depth: !postprocessing,
+      forceWebGL,
+    })
+    setRendererType(type)
+    return renderer
+  }
+
   const WebGLTunnel = getWebGLTunnel()
   const DOMTunnel = getDOMTunnel()
-
-  const shouldRender = render && isActive
 
   return (
     <div
@@ -63,65 +86,22 @@ export function GlobalCanvas({
       }}
     >
       <Canvas
-        gl={async (props) => {
-          const { renderer, type } = await createRenderer({
-            canvas: props.canvas as HTMLCanvasElement,
-            alpha,
-            antialias: !postprocessing && capability.dpr < 2,
-            powerPreference: 'high-performance',
-            stencil: !postprocessing,
-            depth: !postprocessing,
-            forceWebGL,
-          })
-          setRendererType(type)
-          return renderer
-        }}
-        dpr={[1, capability.dpr]}
-        orthographic
-        frameloop="never"
-        linear
-        flat
+        {...SCENE_CANVAS}
+        gl={({ canvas }) => openRenderer(canvas as HTMLCanvasElement)}
+        dpr={[1, dpr]}
         {...(typeof document !== 'undefined' && {
           eventSource: document.documentElement,
         })}
-        eventPrefix="client"
-        resize={{ scroll: false, debounce: 500 }}
         style={{ pointerEvents: isActive ? 'all' : 'none' }}
       >
-        <SheetProvider id="webgl">
-          <OrthographicCamera
-            makeDefault
-            position={[0, 0, 5000]}
-            near={0.001}
-            far={10000}
-            zoom={1}
-          />
-          <RAF render={shouldRender} />
-          <FlowmapProvider>
-            {postprocessing && <PostProcessing />}
-            <Suspense>
-              <WebGLTunnel.Out />
-            </Suspense>
-          </FlowmapProvider>
-          <Preload />
-        </SheetProvider>
+        <Scene
+          render={render && isActive}
+          postprocessing={postprocessing}
+          Content={WebGLTunnel.Out}
+        />
       </Canvas>
       <DOMTunnel.Out />
-      {process.env.NODE_ENV === 'development' && rendererType && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 8,
-            right: 8,
-            fontSize: 10,
-            opacity: 0.5,
-            pointerEvents: 'none',
-            fontFamily: 'monospace',
-          }}
-        >
-          {rendererType === 'webgpu' ? '🚀 WebGPU' : '🎮 WebGL'}
-        </div>
-      )}
+      {isDevelopment && rendererType && <RendererBadge type={rendererType} />}
     </div>
   )
 }
