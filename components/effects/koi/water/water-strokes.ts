@@ -5,7 +5,8 @@ import {
   type Surface,
   sendCopies,
 } from '@/components/effects/koi/drawing/graphics'
-import type { Shot } from '@/components/effects/koi/falling/fall-scene'
+import type { Shot } from '@/components/effects/koi/shared/camera-shot'
+
 import { chance, mix } from '@/components/effects/koi/shared/numbers'
 import { type Dice, makeDice } from '@/components/effects/koi/shared/random'
 import type { River } from './river'

@@ -6,6 +6,7 @@ import type {
 import { SAMPLES } from '@/components/effects/koi/body/animal-body'
 import { ropeAt } from '@/components/effects/koi/body/growth'
 import { type Hold, LEGS, Leg } from '@/components/effects/koi/body/leg'
+import type { Shot } from '@/components/effects/koi/shared/camera-shot'
 import {
   clamp,
   mix,
@@ -26,14 +27,6 @@ import {
   through,
   unitAt,
 } from './fall-story'
-
-/** What the eye sees: the middle of the picture, and how close it is. */
-export interface Shot {
-  x: number
-  y: number
-  /** Screen pixels for one pixel of the drawing. */
-  zoom: number
-}
 
 const SHOTS = 240
 const FOOT = 2024
